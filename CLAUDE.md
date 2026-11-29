@@ -24,6 +24,7 @@ El responsable hace preguntas de arquitectura, infraestructura, funcionales o ge
 El responsable delega una tarea.
 
 0. Si es un desarrollo nuevo (una feature, una enmienda o un cambio pedido), preguntale antes al responsable por cuál carril va, liviano o completo, con las dos opciones, qué se gana y qué se pierde en ese caso, y tu recomendación (ADR-0081). No lo elijas vos.
+   **Excepción (decisión del responsable del 2026-11-28):** una corrección trivial de presentación y sin riesgo (un texto que no entra, estilos, alineación, un rótulo), que no toca lógica de evaluación, datos, esquema, instrucciones al modelo ni seguridad, no se le consulta ni espera su aprobación: va por el carril liviano de corrido, con su tarea, su test y su verificación liviana, se integra y se le informa al final. Tampoco se le pregunta si corregirla.
 1. Ubicá en qué etapa del flujo está la feature y qué compuerta sigue.
 2. Delegá en el agente que corresponde, de a un paso del flujo. Dentro de un paso podés lanzar varios agentes a la vez (ver "Trabajo en paralelo").
 3. Revisá lo que devuelve contra la spec antes de avanzar.
