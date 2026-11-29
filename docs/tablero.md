@@ -92,7 +92,7 @@ flowchart LR
 | [019 · Las filas técnicas se deciden solo con el ok del informe técnico](#019) | El sistema rechaza y deja anotado todo pedido de confirmar, corregir o rechazar un cruce de una fila técnica por renglón, llegue por donde llegue; la pantalla no cambia (decisión del responsable del 2026-11-18, carril completo) | 5 de 7 · Verificación | 3/3 | ██████████ 100% |
 | [020 · Evi, la guía del procedimiento](#020) | Un botón en cada pantalla abre el circuito de los siete pasos con «Usted está aquí», la explicación de cada paso y qué hacer en ese procedimiento; textos fijos, sin IA (decisión del responsable del 2026-11-18, carril liviano). Las preguntas respondidas por la IA local quedan para una segunda entrega experimental | 2 de 7 · Plan | 2/2 | ██████████ 100% |
 | [021 · Una imagen por proyecto de trabajo](#021) | Construir desde una copia de trabajo ya no pisa la imagen del piloto; el piloto conserva su nombre de imagen (falla hallada en el despliegue de la 020; decisión del responsable del 2026-11-19, carril liviano) | 2 de 7 · Plan | 1/1 | ██████████ 100% |
-| [023 · Las preguntas a la Comisión, enteras a la vista](#023) | La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar hacia el costado (falla vista al preparar la demo del caso 00; decisión del responsable del 2026-11-28, carril liviano) | 2 de 7 · Plan | 0/1 | ░░░░░░░░░░ 0% |
+| [023 · Las preguntas a la Comisión, enteras a la vista](#023) | La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar hacia el costado (falla vista al preparar la demo del caso 00; decisión del responsable del 2026-11-28, carril liviano) | 2 de 7 · Plan | 1/1 | ██████████ 100% |
 
 <a id="001"></a>
 
@@ -2181,17 +2181,17 @@ flowchart LR
 ### Qué falta
 
 - **Próximo paso:** El planificador entrega `plan.md`; lo aprueba el responsable.
-- ▶ T-371 · La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar (en curso)
 
 ### Qué se hizo
 
 - Etapas completas: Spec.
+- ✓ T-371 · La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar (`a4d06f7d` 2026-11-28)
 
 ### Mapa de tareas
 
 ```mermaid
 flowchart TD
-  T371["▶ T-371 · La tabla de preguntas y pedidos de subsanac…"]:::active
+  T371["✓ T-371 · La tabla de preguntas y pedidos de subsanac…"]:::done
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff

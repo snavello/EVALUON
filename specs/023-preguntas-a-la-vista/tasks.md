@@ -12,7 +12,7 @@ Estados: pendiente · en curso · en verificación · terminada · bloqueada
 
 | ID | Tarea | Requisitos | Depende de | Estado |
 |---|---|---|---|---|
-| T-371 | La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar | REQ-180 | — | en curso |
+| T-371 | La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar | REQ-180 | — | terminada |
 
 ### T-371 · Tabla de preguntas a la vista
 
