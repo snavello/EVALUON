@@ -26,3 +26,10 @@
 .s4-preg blockquote.cita { white-space: pre-wrap; overflow-wrap: anywhere; border-left: 3px solid var(--ev-azul-300); padding: 4px 12px; margin: 6px 0; font-size: var(--ev-t-sm); max-width: 80ch; }
 .s4-preg .lectura { color: var(--ev-texto-suave); display: block; margin-top: 2px; }
 @media (max-width: 900px) { .s4-preg .ctx-grid { grid-template-columns: 1fr; } }
+
+/* Tabla a la vista (T-371, REQ-180). El asunto de cada fila es el texto de la pregunta o del pedido, y
+   si trae una cadena sin espacios (un código, un enlace, una referencia) la celda de fila no puede
+   bajar de renglón: su ancho mínimo pasa a ser el de esa cadena, la tabla supera al bloque y las otras
+   tres columnas quedan fuera de la vista. Con `anywhere` la cadena se corta donde haga falta, el
+   asunto baja de renglón y las cuatro columnas comparten el ancho del bloque. No se recorta texto. */
+.s4-preg .matriz tbody th { overflow-wrap: anywhere; }
