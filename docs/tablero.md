@@ -29,6 +29,7 @@ flowchart LR
   F019["▶ 019 · Las filas técnicas se deciden…"]:::active
   F020["▶ 020 · Evi, la guía del procedimiento"]:::active
   F021["▶ 021 · Una imagen por proyecto de tr…"]:::active
+  F023["▶ 023 · Las preguntas a la Comisión,…"]:::active
   F001 --> F002
   F003 --> F002
   F001 --> F003
@@ -60,6 +61,7 @@ flowchart LR
   F017 --> F018
   F004 --> F019
   F018 --> F020
+  F014 --> F023
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -90,6 +92,7 @@ flowchart LR
 | [019 · Las filas técnicas se deciden solo con el ok del informe técnico](#019) | El sistema rechaza y deja anotado todo pedido de confirmar, corregir o rechazar un cruce de una fila técnica por renglón, llegue por donde llegue; la pantalla no cambia (decisión del responsable del 2026-11-18, carril completo) | 5 de 7 · Verificación | 3/3 | ██████████ 100% |
 | [020 · Evi, la guía del procedimiento](#020) | Un botón en cada pantalla abre el circuito de los siete pasos con «Usted está aquí», la explicación de cada paso y qué hacer en ese procedimiento; textos fijos, sin IA (decisión del responsable del 2026-11-18, carril liviano). Las preguntas respondidas por la IA local quedan para una segunda entrega experimental | 2 de 7 · Plan | 2/2 | ██████████ 100% |
 | [021 · Una imagen por proyecto de trabajo](#021) | Construir desde una copia de trabajo ya no pisa la imagen del piloto; el piloto conserva su nombre de imagen (falla hallada en el despliegue de la 020; decisión del responsable del 2026-11-19, carril liviano) | 2 de 7 · Plan | 1/1 | ██████████ 100% |
+| [023 · Las preguntas a la Comisión, enteras a la vista](#023) | La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar hacia el costado (falla vista al preparar la demo del caso 00; decisión del responsable del 2026-11-28, carril liviano) | 2 de 7 · Plan | 0/1 | ░░░░░░░░░░ 0% |
 
 <a id="001"></a>
 
@@ -2152,6 +2155,43 @@ flowchart LR
 ```mermaid
 flowchart TD
   T369["✓ T-369 · El nombre de la imagen de la aplicación sal…"]:::done
+  classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
+  classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
+  classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
+  classDef blocked fill:#cf222e,stroke:#a40e26,color:#ffffff
+  classDef todo fill:#eaeef2,stroke:#8c959f,color:#24292f
+```
+
+<a id="023"></a>
+
+## 023 · Las preguntas a la Comisión, enteras a la vista
+
+**Etapa actual:** 2 de 7 · Plan (1 dudas abiertas) · [carpeta](../specs/023-preguntas-a-la-vista)
+
+```mermaid
+flowchart LR
+  E0["✓ 1. Spec"]:::done --> E1["▶ 2. Plan"]:::active --> E2["○ 3. Tareas"]:::todo --> E3["○ 4. Desarrollo"]:::todo --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
+  classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
+  classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
+  classDef blocked fill:#cf222e,stroke:#a40e26,color:#ffffff
+  classDef todo fill:#eaeef2,stroke:#8c959f,color:#24292f
+```
+
+### Qué falta
+
+- **Próximo paso:** El planificador entrega `plan.md`; lo aprueba el responsable.
+- ▶ T-371 · La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar (en curso)
+
+### Qué se hizo
+
+- Etapas completas: Spec.
+
+### Mapa de tareas
+
+```mermaid
+flowchart TD
+  T371["▶ T-371 · La tabla de preguntas y pedidos de subsanac…"]:::active
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
