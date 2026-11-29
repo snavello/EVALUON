@@ -1,6 +1,6 @@
 # Spec 023 · Las preguntas a la Comisión, enteras a la vista
 
-Estado: borrador · Fecha: 2026-11-28 · Carril: liviano (ADR-0081, elegido por el responsable el 2026-11-28)
+Estado: aprobada · Fecha: 2026-11-28 · Aprobó: responsable del proyecto (2026-11-28, «Sí, aprobada») · Carril: liviano (ADR-0081, elegido por el responsable el 2026-11-28)
 
 > La spec dice qué se necesita y por qué. Cada duda se marca `[A ACLARAR: pregunta concreta]`.
 
