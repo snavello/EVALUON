@@ -35,7 +35,7 @@ Qué significa cada prefijo:
 | **P10** |  | Simplicidad |  |
 | **P11** |  | Compuertas humanas |  |
 
-## Features (21)
+## Features (23)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -52,6 +52,8 @@ Qué significa cada prefijo:
 | **019** | 019 | Las filas técnicas se deciden solo con el ok del informe técnico: El sistema rechaza y deja anotado todo pedido de confirmar, corregir o rechazar un cruce de una fila técnica… |  |
 | **020** | 020 | Evi, la guía del procedimiento: Un botón en cada pantalla abre el circuito de los siete pasos con «Usted está aquí», la explicación de cada… |  |
 | **021** | 021 | Una imagen por proyecto de trabajo: Construir desde una copia de trabajo ya no pisa la imagen del piloto; el piloto conserva su nombre de imagen… |  |
+| **022** | 022 | Los controles externos del Cuadro de la Comisión: La consulta de condenas por delitos dolosos queda como «Falta la hoja de compliance», y sanciones de ARCA y… |  |
+| **023** | 023 | Las preguntas a la Comisión, enteras a la vista: La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar hacia el costado… |  |
 | **004** | 004 | Evaluación asistida de ofertas: Por cada oferta y cada requisito de la matriz, una propuesta de cumple, no cumple o no determinado con su… |  |
 | **005** | 005 | Hojas de compliance: La carga, por la Comisión, del documento de compliance de cada oferta: lo verificado en sistemas no… |  |
 | **009** | 009 | Validación continua con la Comisión: Un circuito único para que la Comisión responda y valide preguntas y respuestas del sistema, y registre sus… |  |
@@ -61,7 +63,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (376)
+## Tareas (378)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -441,8 +443,10 @@ Qué significa cada prefijo:
 | **T-367** | 020 | Evi fija: botón en todas las pantallas, circuito con «Usted está aquí», recorrido guiado, textos de los siete pasos y… | terminada |
 | **T-368** | 020 | «Pregúntele a Evi», experimental: preguntas respondidas por la IA local | terminada |
 | **T-369** | 021 | El nombre de la imagen de la aplicación sale del proyecto de Compose; el piloto conserva el suyo | terminada |
+| **T-370** | 022 | Catálogo de verificaciones externas: sumar condenas por delitos dolosos y separar sanciones de ARCA de REPSAL | en curso |
+| **T-371** | 023 | La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar | terminada |
 
-## Requisitos (164)
+## Requisitos (168)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -610,6 +614,10 @@ Qué significa cada prefijo:
 | **REQ-172** | 020 | La respuesta se apoya solo en los textos de la guía y en el estado del procedimiento abierto. Explica qué hay que… |  |
 | **REQ-173** | 020 | Las preguntas no deben afectar al resto: no cambian las instrucciones, la recuperación ni el modelo de la evaluación… |  |
 | **REQ-169** | 020 | Evi no decide ni recomienda: explica qué hay que completar y qué opciones existen. No escribe, no cambia ni guarda nada… |  |
+| **REQ-176** | 022 | Un requisito del pliego que pide que la Comisión verifique, consulte o constate condenas por delitos dolosos o… |  |
+| **REQ-177** | 022 | La declaración jurada en la que el propio oferente dice no tener condenas ni causas penales sigue siendo un documento… |  |
+| **REQ-178** | 022 | Sanciones de ARCA (suspensión o inhabilitación) y REPSAL se reconocen como dos consultas distintas, cada una con su… |  |
+| **REQ-179** | 022 | Todo lo que hoy queda como «Falta la hoja de compliance» sigue quedando igual. |  |
 
 ## Decisiones (ADR) (82)
 
