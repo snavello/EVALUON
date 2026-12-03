@@ -2,7 +2,7 @@
 
 Plan: `specs/023-preguntas-a-la-vista/spec.md`, sección «Plan corto» (aprobado el 2026-11-28 por el responsable, «Sí, aprobada»)
 
-Despliegue: pendiente
+Despliegue: aprobado 2026-12-03 (responsable del proyecto, «Sí, registralo»; raíz del piloto al día con main; estilos recolectados y aplicación reiniciada en el piloto y en las dos demos, sin reconstruir la imagen)
 
 > El tablero (`docs/tablero.md`) se genera de este archivo. Al aprobarse el despliegue, la línea de arriba pasa a `Despliegue: aprobado AAAA-MM-DD`.
 
