@@ -1,0 +1,24 @@
+# Tareas 022 · Los controles externos del Cuadro de la Comisión
+
+Plan: `specs/022-controles-externos-del-cuadro/spec.md`, sección «Plan corto» (aprobado el 2026-12-03 por el responsable, «Sí, aprobada»)
+
+Despliegue: pendiente
+
+> El tablero (`docs/tablero.md`) se genera de este archivo. Al aprobarse el despliegue, la línea de arriba pasa a `Despliegue: aprobado AAAA-MM-DD`.
+
+Estados: pendiente · en curso · en verificación · terminada · bloqueada
+
+**Ritmo (carril liviano, ADR-0081, elegido por el responsable aunque toca el catálogo de evaluación).** Una tarea; el desarrollador corre los tests de su área; una sola verificación y una sola suite completa al cierre. La rama de tarea no toca este archivo ni el tablero. Si el cambio excede el catálogo y sus tests, se frena.
+
+| ID | Tarea | Requisitos | Depende de | Estado |
+|---|---|---|---|---|
+| T-370 | Catálogo de verificaciones externas: sumar condenas por delitos dolosos y separar sanciones de ARCA de REPSAL | REQ-176, REQ-177, REQ-178, REQ-179 | — | en curso |
+
+### T-370 · Condenas y sanciones en el catálogo
+
+- **Requisitos:** REQ-176, REQ-177, REQ-178, REQ-179.
+- **Nivel:** liviana.
+- **Qué hay que hacer:** en `evaluon/assessment/externals.py`, sumar al catálogo la entrada de condenas por delitos dolosos (rótulo «condenas por delitos dolosos») y partir la entrada `sancionados` en dos: «sanciones de ARCA» y «REPSAL». Subir `ASSESSMENT_RULES_VERSION`. Un test por cada fila de la tabla «Ejemplos» de la spec.
+- **Aviso de tareas anteriores:** (T-231) la declaración jurada que el oferente completa y adjunta es un documento de la oferta, no una verificación externa: la entrada nueva solo reconoce el pliego que dice que la condena se verifica o consulta, o que nombra ATENA.
+- **Verificación:** `tests/assessment/test_externals.py` y los tests de `tests/assessment` que afirman el rótulo viejo; los tests nuevos fallan antes del cambio y pasan después.
+- **No tocar:** instrucciones al modelo (`evaluon/**/prompts/`), modelos de datos y migraciones, pantallas y plantillas, `tasks.md`, el tablero, la spec.

@@ -1,6 +1,6 @@
 # Spec 022 · Los controles externos del Cuadro de la Comisión
 
-Estado: borrador · Fecha: 2026-11-27 · Aprobó: — · Carril: liviano (ADR-0081, elegido por el responsable el 2026-11-27, «Carril liviano»)
+Estado: aprobada · Fecha: 2026-12-03 · Aprobó: responsable del proyecto (2026-12-03, «Sí, aprobada») · Carril: liviano (ADR-0081, elegido por el responsable el 2026-11-27, «Carril liviano»)
 
 > La spec dice qué se necesita y por qué. Cada duda se marca `[A ACLARAR: pregunta concreta]`.
 
