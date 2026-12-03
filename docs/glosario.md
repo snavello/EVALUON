@@ -35,7 +35,7 @@ Qué significa cada prefijo:
 | **P10** |  | Simplicidad |  |
 | **P11** |  | Compuertas humanas |  |
 
-## Features (23)
+## Features (24)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -54,6 +54,7 @@ Qué significa cada prefijo:
 | **021** | 021 | Una imagen por proyecto de trabajo: Construir desde una copia de trabajo ya no pisa la imagen del piloto; el piloto conserva su nombre de imagen… |  |
 | **022** | 022 | Los controles externos del Cuadro de la Comisión: La consulta de condenas por delitos dolosos queda como «Falta la hoja de compliance», y sanciones de ARCA y… |  |
 | **023** | 023 | Las preguntas a la Comisión, enteras a la vista: La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar hacia el costado… |  |
+| **024** | 024 | Pliego, oferta y sistema, separados a la vista: Cada pregunta a la Comisión y cada pedido de subsanación es una ficha que separa, con rótulo, ícono y forma… |  |
 | **004** | 004 | Evaluación asistida de ofertas: Por cada oferta y cada requisito de la matriz, una propuesta de cumple, no cumple o no determinado con su… |  |
 | **005** | 005 | Hojas de compliance: La carga, por la Comisión, del documento de compliance de cada oferta: lo verificado en sistemas no… |  |
 | **009** | 009 | Validación continua con la Comisión: Un circuito único para que la Comisión responda y valide preguntas y respuestas del sistema, y registre sus… |  |
@@ -63,7 +64,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (378)
+## Tareas (380)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -445,6 +446,8 @@ Qué significa cada prefijo:
 | **T-369** | 021 | El nombre de la imagen de la aplicación sale del proyecto de Compose; el piloto conserva el suyo | terminada |
 | **T-370** | 022 | Catálogo de verificaciones externas: sumar condenas por delitos dolosos y separar sanciones de ARCA de REPSAL | en curso |
 | **T-371** | 023 | La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar | terminada |
+| **T-372** | 024 | Cada pregunta o pedido de subsanación es una ficha que separa pliego, oferta y sistema | pendiente |
+| **T-373** | 024 | Las mismas tres marcas en el detalle de la propuesta y en el fundamento de los descartes | pendiente |
 
 ## Requisitos (168)
 
