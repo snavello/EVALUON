@@ -2234,7 +2234,7 @@ flowchart LR
 ### Qué se hizo
 
 - Etapas completas: Spec.
-- ✓ T-371 · La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar
+- ✓ T-371 · La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar (`a4d06f7d` 2026-11-28)
 
 ### Mapa de tareas
 
