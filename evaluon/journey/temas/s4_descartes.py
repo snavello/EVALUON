@@ -73,10 +73,9 @@ class GroundView:
     by_vision: bool = False  # su página se leyó por visión (P3, ADR-0041)
     portal: list = field(default_factory=list)  # los datos del Portal en que se apoya
     # Presentación de «El sistema propone» (feature 024, REQ-184): el resultado que propuso para el
-    # requisito, su explicación y el tinte de la caja (el del resultado de origen).
+    # requisito y el tinte de la caja (el del resultado de origen).
     result_icon: str = ""
     result_name: str = ""
-    explanation: str = ""
     tint: str = ""
 
 
@@ -168,7 +167,7 @@ def _grounds(unit, procedure, cited, portal):
             quote=quote, by_vision=quote is not None and quote.by_vision,
             portal=portal.get(ground.result.pk, []),
             result_icon=icon, result_name=not_applicable.result_label(ground.result),
-            explanation=ground.result.explanation, tint=tint))
+            tint=tint))
     return views
 
 

@@ -31,6 +31,7 @@
 .s4-prop .det-grid dt { font-family: var(--ev-fuente-titulo); font-weight: 700; font-size: var(--ev-t-xs); letter-spacing: var(--ev-espaciado-etiqueta); text-transform: uppercase; color: var(--ev-texto-suave); }
 .s4-prop .par-oferta { border-top: 1px solid var(--ev-borde); padding-top: 8px; margin-top: 8px; }
 .s4-prop .par-oferta:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.s4-prop .det-grid .fte.fte-pliego { background: var(--tile-h); }
 .s4-prop .par-oferta > .fte { margin-top: 8px; }
 .s4-prop .det-grid > div > .fte { margin-top: 6px; }
 .s4-prop .fte .condiciones { margin-top: 8px; }

@@ -154,6 +154,7 @@
                 {% if c.explanation or c.conditions %}
                 <section class="fte fte-sistema {{ c.origin_class }}" aria-label="El sistema propone">
                   <h5>{% include "journey/_marca_fuente.html" with fuente="sistema" %}<span class="fte-aclara">No es texto del pliego ni de la oferta. Decide la Comisión.</span></h5>
+                  <p class="fte-result">{% include "journey/_icono.html" with icon=c.origin_icon name=c.origin_name %} <b>{{ c.origin_name }}</b></p>
                   {% if c.explanation %}<p class="fte-texto">{{ c.explanation }}</p>{% endif %}
                   {% if c.conditions %}<div class="condiciones"><p class="fte-sub">Condiciones del requisito, una por una</p>
                     <ul class="lista-condiciones">{% for k in c.conditions %}<li>{% include "journey/_icono.html" with icon=k.icon name=k.name %} <b>{{ k.name }}</b> · {{ k.text }} <span class="suave">· {% if k.datum %}dato: {{ k.datum }}{% else %}sin dato{% endif %}</span>{% if k.where %} <span class="registro">({{ k.where }})</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}

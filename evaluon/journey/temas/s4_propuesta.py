@@ -136,6 +136,8 @@ class CellView:
     state_text: str = ""
     decided: str = ""  # «Corregido por … el 07/10/2026 16:40 · motivo: …»
     explanation: str = ""
+    origin_icon: str = ""  # ícono y nombre del resultado que propuso el sistema (el de origen)
+    origin_name: str = ""
     origin_class: str = ""  # tinte de la caja del sistema: el resultado que propuso, no la corrección
     conditions: list = field(default_factory=list)  # cada condición con su dato y su resultado
     quotes: list = field(default_factory=list)  # citas de la oferta (texto, documento, página)
@@ -363,7 +365,8 @@ def _cell_views(page, user):
         decision = last.get(result.pk)
         view.decided = decision_line(decision) if decision else ""
         view.explanation = result.explanation
-        view.origin_class = origin_class(result)
+        view.origin_icon, view.origin_class = origin_look(result)
+        view.origin_name = not_applicable.result_label(result)
         view.conditions = condition_views(result.facts)
         view.quotes = offer_quotes.get(result.pk, [])
         view.portal = portal_data.get(result.pk, [])

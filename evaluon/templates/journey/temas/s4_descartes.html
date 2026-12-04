@@ -71,7 +71,6 @@
             <section class="fte fte-sistema {{ g.tint }}" aria-label="El sistema propone">
               <h5>{% include "journey/_marca_fuente.html" with fuente="sistema" %}<span class="fte-aclara">No es texto del pliego ni de la oferta. Decide la Comisión.</span></h5>
               <p class="fte-result">{% include "journey/_icono.html" with icon=g.result_icon name=g.result_name %} <b>{{ g.result_name }}</b></p>
-              {% if g.explanation %}<p class="fte-texto">{{ g.explanation }}</p>{% endif %}
             </section>
           </div>
           {% endfor %}

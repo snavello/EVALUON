@@ -9,6 +9,7 @@
 .s4-desc .motivo-tit { margin: 0 0 6px; }
 /* La celda es angosta: las tres partes van una debajo de la otra y nada ensancha la tabla. */
 .s4-desc .motivo > .fte { margin-top: 6px; max-width: 100%; }
+.s4-desc .motivo > .fte.fte-pliego { background: var(--tile-h); }
 .s4-desc .fte { padding: 10px 12px; }
 .s4-desc .fte .fte-origen { margin-bottom: 4px; }
 .s4-desc .registro { font-size: var(--ev-t-xs); color: var(--ev-texto-suave); margin: 2px 0 6px; overflow-wrap: anywhere; }

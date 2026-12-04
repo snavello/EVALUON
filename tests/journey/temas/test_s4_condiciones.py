@@ -73,7 +73,9 @@ def test_the_tab_and_the_pair_page_list_each_condition_with_its_result(
         assert "La cotización se realiza en pesos argentinos" in html
         assert "dato: ARS" in html and "dato del Portal de Compras" in html
         assert "La cotización incluye IVA" in html and "sin dato" in html
-        assert html.index("<b>Cumple</b>") < html.index("<b>No determinado</b>")
+        # El orden de las condiciones, contado desde su lista (antes va el resultado de la caja).
+        listed = html[html.index("Condiciones del requisito"):]
+        assert listed.index("<b>Cumple</b>") < listed.index("<b>No determinado</b>")
 
 
 def test_a_result_without_conditions_shows_no_list(client, procedure, offer, operator_user):

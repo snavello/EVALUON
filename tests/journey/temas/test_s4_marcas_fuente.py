@@ -94,6 +94,11 @@ def test_the_system_box_tint_follows_the_proposed_result_not_the_correction(
     assert "Corregido por" in pair(det, a, declaration)
     assert "fte-sistema r-cumple" in pair(det, a, declaration)
     assert "fte-sistema r-nocumple" in pair(det, b, declaration)
+    # La caja dice el resultado propuesto con su ícono, no el corregido (arriba figura «No cumple»).
+    (system_box,) = box(pair(det, a, declaration), "sistema")
+    assert "fte-result" in system_box and "<b>Cumple</b>" in system_box
+    assert "No cumple" not in system_box
+    assert 'aria-label="Cumple"' in system_box
 
 
 def test_a_pair_without_text_keeps_its_message_and_a_pair_not_evaluated_has_no_boxes(
@@ -182,3 +187,26 @@ def test_the_consequence_goes_in_the_pliego_part(client, evaluated, procedure, o
     row = section(page(client, procedure), f"desc-{b.number}", "</tr>")
     assert "Consecuencia prevista:" in box(row, "pliego")[0]
     assert "Consecuencia prevista:" not in box(row, "sistema")[0]
+
+
+def test_the_discard_system_part_has_the_result_and_not_the_explanation(
+        client, two_grounds, procedure, operator_user):  # noqa: F811
+    """REQ-184: la parte «El sistema propone» de un descarte dice el resultado propuesto con su
+    ícono y su nombre, y no suma la explicación, que esa pantalla no mostraba."""
+    log_in(client, operator_user)
+    row = section(page(client, procedure), f"desc-{two_grounds.number}", "</tr>")
+    for system_box in box(row, "sistema"):
+        assert "fte-result" in system_box and "<b>No cumple</b>" in system_box
+        assert 'aria-label="No cumple"' in system_box
+        assert "Inventado: no figura." not in system_box
+
+
+def test_the_pliego_box_stands_out_on_the_grey_background_of_both_blocks():
+    """REQ-184: sobre el fondo gris de la propuesta y de los descartes, la caja del pliego usa el
+    gris más hondo (`--tile-h`), con una regla más específica que la de `fuentes.css`."""
+    from pathlib import Path
+    base = Path(__file__).resolve().parents[3] / "evaluon" / "static" / "journey"
+    for sheet, prefix in (("s4_propuesta.css", ".s4-prop"), ("s4_descartes.css", ".s4-desc")):
+        css = (base / sheet).read_text(encoding="utf-8")
+        rule = re.search(re.escape(prefix) + r"[^{}]*\.fte\.fte-pliego\s*\{([^}]*)\}", css)
+        assert rule and "background: var(--tile-h)" in rule.group(1), sheet

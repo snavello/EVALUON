@@ -510,4 +510,5 @@ def test_a_missing_sheet_row_does_not_say_what_was_read(
     start = html.index('id="s4-preguntas"')
     lines = re.findall(r'<article class="dec" id="sub-\d+">(.*?)</article>', html[start:], re.S)
     external_line = [line for line in lines if "falta la hoja de compliance" in plain(line).lower()]
-    assert external_line and all("Se leyó" not in plain(line) for line in external_line)
+    assert external_line and all(
+        "Se leyó" not in plain(line) and "Se leyeron" not in plain(line) for line in external_line)
