@@ -123,5 +123,6 @@ def test_questions_filter_shows_only_the_counted_ones(client, procedure, asked, 
     log_in(client, evaluator_user)
     full = client.get(tab(procedure)).content.decode()
     filtered = client.get(tab(procedure) + "?preg=abiertas").content.decode()
-    assert "Subsanación:" in full and "Subsanación:" not in filtered
-    assert filtered.count("Pregunta: ") == 1
+    tipo = 'class="dec-tipo">'
+    assert f"{tipo}Subsanación<" in full and f"{tipo}Subsanación<" not in filtered
+    assert filtered.count(f"{tipo}Pregunta<") == 1

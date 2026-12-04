@@ -1,4 +1,5 @@
-{% load static %}{% comment %}Tema s4_preguntas (T-208, REQ-090): preguntas a la Comisión y pedidos de subsanación, con su respuesta registrada, quién y cuándo. Las acciones del evaluador son formularios POST a las rutas de s4_preguntas_acciones, que llaman a los mismos servicios que la pantalla vieja y vuelven a esta pestaña; un operador no ve los botones. Recibe `t` (ver evaluon/journey/temas/s4_preguntas.py).{% endcomment %}
+{% load static %}{% comment %}Tema s4_preguntas (T-208, REQ-090): preguntas a la Comisión y pedidos de subsanación, con su respuesta registrada, quién y cuándo. Las acciones del evaluador son formularios POST a las rutas de s4_preguntas_acciones, que llaman a los mismos servicios que la pantalla vieja y vuelven a esta pestaña; un operador no ve los botones. Cada una es una ficha que separa lo que el pliego pide, lo que la oferta dice y lo que el sistema propone (feature 024, T-372, REQ-181 a REQ-183). Recibe `t` (ver evaluon/journey/temas/s4_preguntas.py).{% endcomment %}
+<link rel="stylesheet" href="{% static 'journey/fuentes.css' %}">
 <link rel="stylesheet" href="{% static 'journey/s4_preguntas.css' %}">
 <link rel="stylesheet" href="{% static 'journey/punto.css' %}">
 <div class="bloque s4-preg" id="s4-preguntas">
@@ -14,78 +15,96 @@
   {% endif %}
   {% if t.only_open %}<p class="ayuda" id="preg-filtro">Se muestra solo lo abierto. <a href="{% url 'expedientes:evaluacion' t.pid %}#s4-preguntas">Ver todas</a></p>{% endif %}
   {% if t.lines %}
-  <div class="tabla-scroll"><table class="matriz lectura">
-    <thead><tr><th scope="col">Asunto</th><th scope="col">Oferta · requisito</th><th scope="col">Estado</th><th scope="col">Respuesta registrada / acción</th></tr></thead>
-    {% for line in t.lines %}
-    <tbody class="linea" id="{{ line.anchor }}">
-      <tr>
-        <th scope="row">{{ line.subject }}{% if line.reason %}<small class="suave"> · {{ line.reason }}</small>{% endif %}</th>
-        <td>{{ line.where }}</td>
-        <td>{% include "journey/_icono.html" with icon=line.icon name=line.name %} {{ line.name }}</td>
-        <td>
-          {% for text in line.registered %}<p class="registro">{{ text }}</p>{% endfor %}
-          {% if line.can_answer %}
-          <details class="acc"><summary class="btn {% if line.registered %}secundario{% else %}primario{% endif %} chico">{% if line.registered %}Responder de nuevo{% else %}Responder{% endif %}</summary>
-            <form method="post" action="{% url 'expedientes:s4_responder' t.pid line.question_id %}">{% csrf_token %}
-              <label>Respuesta de la Comisión (obligatoria) <textarea name="text" rows="3" required></textarea></label>
-              <label>A qué se aplica <select name="scope">{% for value, label in t.scopes %}<option value="{{ value }}"{% if value == t.default_scope %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-              <p class="ayuda">Queda la respuesta, quién y cuándo. Responder no cambia lo ya evaluado.</p>
-              <button class="btn primario chico" type="submit">Guardar la respuesta</button>
-            </form></details>
-          {% endif %}
-          {% if line.can_ask %}
-          <details class="acc"><summary class="btn primario chico">Pedir que se subsane</summary>
-            <form method="post" action="{% url 'expedientes:s4_pedir_subsanacion' t.pid line.result_id %}">{% csrf_token %}
-              <label>Motivo del pedido (obligatorio) <textarea name="note" rows="2" required></textarea></label>
-              <button class="btn primario chico" type="submit">Pedir la subsanación</button>
-            </form></details>
-          {% endif %}
-          {% if line.can_decline %}
-          <details class="acc"><summary class="btn secundario chico">No pedir</summary>
-            <form method="post" action="{% url 'expedientes:s4_no_pedir_subsanacion' t.pid line.result_id %}">{% csrf_token %}
-              <label>Motivo para no pedirla (obligatorio) <textarea name="note" rows="2" required></textarea></label>
-              <p class="ayuda">Queda la decisión de la Comisión, quién y cuándo. El resultado no cambia.</p>
-              <button class="btn primario chico" type="submit">No pedir la subsanación</button>
-            </form></details>
-          {% endif %}
-          {% if line.can_revert %}
-          <details class="acc"><summary class="btn secundario chico">Revertir</summary>
-            <form method="post" action="{% url 'expedientes:s4_revertir_no_pedir' t.pid line.result_id %}">{% csrf_token %}
-              <label>Motivo para revertir (obligatorio) <textarea name="note" rows="2" required></textarea></label>
-              <p class="ayuda">La decisión de no pedir queda registrada; esta subsanación vuelve a estar por decidir. Queda quién, cuándo y por qué.</p>
-              <button class="btn primario chico" type="submit">Revertir «no pedir»</button>
-            </form></details>
-          {% endif %}
-          {% if line.can_add %}
-          <details class="acc"><summary class="btn secundario chico">{% if line.can_reevaluate %}Agregar otro documento{% else %}Agregar el documento{% endif %}</summary>
-            <form method="post" enctype="multipart/form-data" action="{% url 'expedientes:s4_agregar_documento' t.pid line.result_id %}">{% csrf_token %}
-              <label>Documento presentado por el oferente <input type="file" name="file" required></label>
-              <label>Nota (opcional) <textarea name="note" rows="2"></textarea></label>
-              <button class="btn primario chico" type="submit">Agregar el documento a la oferta</button>
-            </form></details>
-          {% endif %}
-          {% if line.can_reevaluate %}
-          <form class="en-linea" method="post" action="{% url 'expedientes:s4_evaluar_subsanacion' t.pid line.result_id %}">{% csrf_token %}<button class="btn primario chico" type="submit"{% if line.reevaluate_waits %} disabled{% endif %}>Evaluar de nuevo este requisito</button></form>
-          {% if line.reevaluate_waits %}<span class="suave">Se puede cuando termine de leerse el documento.</span>{% endif %}
-          {% endif %}
-          {% if not t.is_evaluator and line.icon == "nodet" %}<span class="suave">Lo decide un evaluador.</span>{% endif %}
-        </td>
-      </tr>
-      <tr class="contexto"><td colspan="4">
-        <div class="ctx-grid">
-          <div><p class="ctx-tit">Requisito {{ line.requirement.number }}</p>
-            {% include "journey/_punto_pliego.html" with points=line.points %}</div>
-          <div><p class="ctx-tit">Oferta {{ line.offer.number }} · {{ line.offer.bidder }}</p>
-            {% for c in line.citations %}<blockquote class="cita">{{ c.text }}</blockquote>
-            <p class="registro"><a href="{% url 'offers:document_original' c.document.pk %}#page={{ c.page }}" target="_blank" rel="noopener">{{ c.document.title }} · página {{ c.page }}</a> · ver el original</p>
-            {% if c.by_vision %}{% include "journey/_cita_vision.html" with document_id=c.document_id page=c.page %}{% endif %}
-            {% empty %}<p class="suave">Sin texto de la oferta que respalde una conclusión.{% if line.read_note %} <span class="lectura">{{ line.read_note }}</span>{% endif %}</p>{% endfor %}
-            {% for p in line.portal %}<p class="registro">Dato del Portal: {{ p.text }}<br>{% if p.label %}{{ p.label }} · {% endif %}{% include "portal/_fuente_dato.html" with item=p.portal_item %}</p>{% endfor %}</div>
-        </div>
-      </td></tr>
-    </tbody>
-    {% endfor %}
-  </table></div>
+  <p class="dec-leyenda">En cada pregunta o pedido: {% include "journey/_marca_fuente.html" with fuente="pliego" %}{% include "journey/_marca_fuente.html" with fuente="oferta" %}{% include "journey/_marca_fuente.html" with fuente="sistema" %}<span>El texto del pliego y el de la oferta son citas literales; lo del sistema es una propuesta.</span></p>
+  {% for line in t.lines %}
+  <article class="dec" id="{{ line.anchor }}">
+    <header class="dec-cab">
+      <span class="dec-tipo">{% if line.kind == "pregunta" %}Pregunta{% else %}Subsanación{% endif %}</span>
+      <span class="dec-donde"><b>Oferta {{ line.offer.number }}</b> · {{ line.offer.bidder }} <span class="dec-sep" aria-hidden="true">/</span> <b>Requisito {{ line.requirement.number }}</b></span>
+      <span class="dec-estado">{% include "journey/_icono.html" with icon=line.icon name=line.name %} {{ line.name }}</span>
+    </header>
+    <div class="dec-q">
+      <p class="dec-rot">{{ line.rot }}</p>
+      <h4>{{ line.title }}</h4>
+      {% if line.note %}<p class="dec-nota">{{ line.note }}</p>{% endif %}
+      {% if line.reason %}<p class="dec-nota">{{ line.reason }}</p>{% endif %}
+    </div>
+    <div class="dec-fuentes">
+      <section class="fte fte-pliego" aria-label="El pliego pide">
+        <h5>{% include "journey/_marca_fuente.html" with fuente="pliego" %}</h5>
+        {% include "journey/_punto_pliego.html" with points=line.points %}
+      </section>
+      <section class="fte fte-oferta" aria-label="La oferta dice">
+        <h5>{% include "journey/_marca_fuente.html" with fuente="oferta" %}</h5>
+        {% for c in line.citations %}<blockquote class="cita">{{ c.text }}</blockquote>
+        <p class="fte-origen"><a href="{% url 'offers:document_original' c.document.pk %}#page={{ c.page }}" target="_blank" rel="noopener">{{ c.document.title }} · página {{ c.page }}</a> · ver el original</p>
+        {% if c.by_vision %}{% include "journey/_cita_vision.html" with document_id=c.document_id page=c.page %}{% endif %}
+        {% empty %}<p class="fte-vacio">No hay un texto de la oferta que responda a este requisito.</p>
+        {% if line.read %}{% if line.read.items %}<details class="fte-mas"><summary>{% if line.read.exact %}Se {% if line.read.items|length == 1 %}leyó 1 documento{% else %}leyeron {{ line.read.items|length }} documentos{% endif %} de la oferta{% else %}La evaluación analizó {{ line.read.items|length }} documento{{ line.read.items|length|pluralize }} de la oferta; no quedó registrado cuáles se leyeron para este requisito{% endif %}</summary><ul>{% for item in line.read.items %}<li>{{ item }}</li>{% endfor %}</ul>{% if line.read.unread %}<p class="fte-origen">No se pudieron leer: {{ line.read.unread|join:"; " }}.</p>{% endif %}</details>{% else %}<p class="fte-origen">No quedó registrado qué se leyó.</p>{% endif %}{% endif %}{% endfor %}
+        {% for group in line.portal_groups %}<div class="fte-portal"><p class="fte-sub">Dato del Portal de Compras</p>
+          <ul>{% for text in group.head %}<li>{{ text }}</li>{% endfor %}</ul>
+          {% if group.rest %}<details class="fte-mas"><summary>Ver los {{ group.total }} datos</summary><ul>{% for text in group.rest %}<li>{{ text }}</li>{% endfor %}</ul></details>{% endif %}
+          <p class="fte-origen">{% if group.label %}{{ group.label }} · {% endif %}{% include "portal/_fuente_dato.html" with item=group.item %}</p></div>{% endfor %}
+      </section>
+      <section class="fte fte-sistema {{ line.result_class }}" aria-label="El sistema propone">
+        <h5>{% include "journey/_marca_fuente.html" with fuente="sistema" %}<span class="fte-aclara">No es texto del pliego ni de la oferta. Decide la Comisión.</span></h5>
+        <p class="fte-result">{% include "journey/_icono.html" with icon=line.result_icon name=line.result_name %} <b>{{ line.result_name }}</b>{% if line.result_motive %} <span class="fte-motivo">{{ line.result_motive }}</span>{% endif %}</p>
+        {% if line.result_text %}<p class="fte-texto">{{ line.result_text }}</p>{% endif %}
+      </section>
+    </div>
+    {% if line.registered or t.is_evaluator or line.icon == "nodet" %}<footer class="dec-pie">
+      {% if line.registered %}<div class="dec-resp"><p class="dec-rot">Respuesta registrada</p>
+        {% for text in line.registered %}<p class="registro">{{ text }}</p>{% endfor %}</div>{% endif %}
+      <div class="dec-acc">
+    {% if line.can_answer %}
+      <details class="acc"><summary class="btn {% if line.registered %}secundario{% else %}primario{% endif %} chico">{% if line.registered %}Responder de nuevo{% else %}Responder{% endif %}</summary>
+        <form method="post" action="{% url 'expedientes:s4_responder' t.pid line.question_id %}">{% csrf_token %}
+          <label>Respuesta de la Comisión (obligatoria) <textarea name="text" rows="3" required></textarea></label>
+          <label>A qué se aplica <select name="scope">{% for value, label in t.scopes %}<option value="{{ value }}"{% if value == t.default_scope %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+          <p class="ayuda">Queda la respuesta, quién y cuándo. Responder no cambia lo ya evaluado.</p>
+          <button class="btn primario chico" type="submit">Guardar la respuesta</button>
+        </form></details>
+      {% endif %}
+      {% if line.can_ask %}
+      <details class="acc"><summary class="btn primario chico">Pedir que se subsane</summary>
+        <form method="post" action="{% url 'expedientes:s4_pedir_subsanacion' t.pid line.result_id %}">{% csrf_token %}
+          <label>Motivo del pedido (obligatorio) <textarea name="note" rows="2" required></textarea></label>
+          <button class="btn primario chico" type="submit">Pedir la subsanación</button>
+        </form></details>
+      {% endif %}
+      {% if line.can_decline %}
+      <details class="acc"><summary class="btn secundario chico">No pedir</summary>
+        <form method="post" action="{% url 'expedientes:s4_no_pedir_subsanacion' t.pid line.result_id %}">{% csrf_token %}
+          <label>Motivo para no pedirla (obligatorio) <textarea name="note" rows="2" required></textarea></label>
+          <p class="ayuda">Queda la decisión de la Comisión, quién y cuándo. El resultado no cambia.</p>
+          <button class="btn primario chico" type="submit">No pedir la subsanación</button>
+        </form></details>
+      {% endif %}
+      {% if line.can_revert %}
+      <details class="acc"><summary class="btn secundario chico">Revertir</summary>
+        <form method="post" action="{% url 'expedientes:s4_revertir_no_pedir' t.pid line.result_id %}">{% csrf_token %}
+          <label>Motivo para revertir (obligatorio) <textarea name="note" rows="2" required></textarea></label>
+          <p class="ayuda">La decisión de no pedir queda registrada; esta subsanación vuelve a estar por decidir. Queda quién, cuándo y por qué.</p>
+          <button class="btn primario chico" type="submit">Revertir «no pedir»</button>
+        </form></details>
+      {% endif %}
+      {% if line.can_add %}
+      <details class="acc"><summary class="btn secundario chico">{% if line.can_reevaluate %}Agregar otro documento{% else %}Agregar el documento{% endif %}</summary>
+        <form method="post" enctype="multipart/form-data" action="{% url 'expedientes:s4_agregar_documento' t.pid line.result_id %}">{% csrf_token %}
+          <label>Documento presentado por el oferente <input type="file" name="file" required></label>
+          <label>Nota (opcional) <textarea name="note" rows="2"></textarea></label>
+          <button class="btn primario chico" type="submit">Agregar el documento a la oferta</button>
+        </form></details>
+      {% endif %}
+      {% if line.can_reevaluate %}
+      <form class="en-linea" method="post" action="{% url 'expedientes:s4_evaluar_subsanacion' t.pid line.result_id %}">{% csrf_token %}<button class="btn primario chico" type="submit"{% if line.reevaluate_waits %} disabled{% endif %}>Evaluar de nuevo este requisito</button></form>
+      {% if line.reevaluate_waits %}<span class="suave">Se puede cuando termine de leerse el documento.</span>{% endif %}
+      {% endif %}
+      {% if not t.is_evaluator and line.icon == "nodet" %}<span class="suave">Lo decide un evaluador.</span>{% endif %}
+      </div>
+    </footer>{% endif %}
+  </article>
+  {% endfor %}
   {% else %}
   <p class="ayuda">No hay preguntas ni pedidos de subsanación.</p>
   {% endif %}

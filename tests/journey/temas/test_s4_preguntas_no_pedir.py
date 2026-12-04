@@ -47,7 +47,7 @@ def test_declining_returns_to_the_tab_with_notice_and_the_pending_disappears(
     assert f"oferta {result.offer.number}" in text
     html = block(client, procedure)
     row = html[html.index(f'id="sub-{result.pk}"'):]
-    row = row[:row.index("</tr>")]
+    row = row[:row.index("</article>")]
     assert "No se pide" in row and "Por decidir" not in row
     assert f"Se decidió no pedirla: {evaluator_user.username} el " in row
     assert "motivo: El faltante no es esencial." in row
@@ -95,7 +95,7 @@ def test_the_decline_is_reverted_from_the_tab_with_a_reason(
     client.post(decline_url(procedure, result), {"note": "No es esencial."})
     html = block(client, procedure)
     row = html[html.index(f'id="sub-{result.pk}"'):]
-    row = row[:row.index("</tr>")]
+    row = row[:row.index("</article>")]
     assert "Revertir" in row and revert_url(procedure, result) in row
     ok, text = notice(client, client.post(revert_url(procedure, result), {"note": " "}))
     assert not ok and "motivo" in text.lower()
@@ -104,7 +104,7 @@ def test_the_decline_is_reverted_from_the_tab_with_a_reason(
     assert ok and "revirtió" in text
     html = block(client, procedure)
     row = html[html.index(f'id="sub-{result.pk}"'):]
-    row = row[:row.index("</tr>")]
+    row = row[:row.index("</article>")]
     assert "Pedir que se subsane" in row and "No pedir" in row
     assert f"Se revirtió «no pedir»: {evaluator_user.username} el " in row
     assert "motivo: Era esencial." in row
