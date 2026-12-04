@@ -195,7 +195,9 @@ def test_the_discard_system_part_has_the_result_and_not_the_explanation(
     ícono y su nombre, y no suma la explicación, que esa pantalla no mostraba."""
     log_in(client, operator_user)
     row = section(page(client, procedure), f"desc-{two_grounds.number}", "</tr>")
-    for system_box in box(row, "sistema"):
+    boxes = box(row, "sistema")
+    assert boxes, "el descarte no tiene la parte «El sistema propone»"
+    for system_box in boxes:
         assert "fte-result" in system_box and "<b>No cumple</b>" in system_box
         assert 'aria-label="No cumple"' in system_box
         assert "Inventado: no figura." not in system_box
