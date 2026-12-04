@@ -20,7 +20,7 @@ Estados: pendiente · en curso · en verificación · terminada · bloqueada
 | T-372 | Cada pregunta o pedido de subsanación es una ficha que separa pliego, oferta y sistema | REQ-181, REQ-182, REQ-183 | — | terminada |
 | T-373 | Las mismas tres marcas en el detalle de la propuesta y en el fundamento de los descartes | REQ-184 | T-372 | terminada |
 | T-375 | El panel del par (Cuadro de cumplimiento y página del par) muestra la pregunta sola y separa pliego, oferta y sistema | REQ-185 | T-372 | terminada |
-| T-376 | Lo que la pantalla llamaba «descarte» de una oferta o un renglón se llama «observación» | REQ-186 | T-373 | pendiente |
+| T-376 | Lo que la pantalla llamaba «descarte» de una oferta o un renglón se llama «observación» | REQ-186 | T-373 | terminada |
 
 ### T-372 · Ficha de preguntas y pedidos de subsanación
 

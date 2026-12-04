@@ -98,7 +98,7 @@ flowchart LR
 | [021 · Una imagen por proyecto de trabajo](#021) | Construir desde una copia de trabajo ya no pisa la imagen del piloto; el piloto conserva su nombre de imagen (falla hallada en el despliegue de la 020; decisión del responsable del 2026-11-19, carril liviano) | 2 de 7 · Plan | 1/1 | ██████████ 100% |
 | [022 · Los controles externos del Cuadro de la Comisión](#022) | La consulta de condenas por delitos dolosos queda como «Falta la hoja de compliance», y sanciones de ARCA y REPSAL se reconocen como dos consultas con su rótulo (Cuadro de cumplimiento de la Comisión del 2026-11-19; decisión del responsable del 2026-11-27, carril liviano) | 2 de 7 · Plan | 2/2 | ██████████ 100% |
 | [023 · Las preguntas a la Comisión, enteras a la vista](#023) | La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar hacia el costado (falla vista al preparar la demo del caso 00; decisión del responsable del 2026-11-28, carril liviano) | 2 de 7 · Plan | 1/1 | ██████████ 100% |
-| [024 · Pliego, oferta y sistema, separados a la vista](#024) | Cada pregunta a la Comisión y cada pedido de subsanación es una ficha que separa, con rótulo, ícono y forma propios, lo que pide el pliego, lo que dice la oferta y lo que propone el sistema; las mismas marcas en la propuesta y en los descartes (pedido del responsable del 2026-12-03, carril liviano) | 2 de 7 · Plan | 2/4 | █████░░░░░ 50% |
+| [024 · Pliego, oferta y sistema, separados a la vista](#024) | Cada pregunta a la Comisión y cada pedido de subsanación es una ficha que separa, con rótulo, ícono y forma propios, lo que pide el pliego, lo que dice la oferta y lo que propone el sistema; las mismas marcas en la propuesta y en los descartes (pedido del responsable del 2026-12-03, carril liviano) | 2 de 7 · Plan | 4/4 | ██████████ 100% |
 
 <a id="001"></a>
 
@@ -2273,14 +2273,14 @@ flowchart LR
 ### Qué falta
 
 - **Próximo paso:** El planificador entrega `plan.md`; lo aprueba el responsable.
-- ○ T-375 · El panel del par (Cuadro de cumplimiento y página del par) muestra la pregunta sola y separa pliego, oferta y sistema (pendiente)
-- ○ T-376 · Lo que la pantalla llamaba «descarte» de una oferta o un renglón se llama «observación» (pendiente)
 
 ### Qué se hizo
 
 - Etapas completas: Spec.
 - ✓ T-372 · Cada pregunta o pedido de subsanación es una ficha que separa pliego, oferta y sistema (`7f4dc2fc` 2026-12-03, `56c0fad0` 2026-12-03)
 - ✓ T-373 · Las mismas tres marcas en el detalle de la propuesta y en el fundamento de los descartes (`1213dd8a` 2026-12-03, `28027428` 2026-12-03, `a4f7b117` 2026-12-03)
+- ✓ T-375 · El panel del par (Cuadro de cumplimiento y página del par) muestra la pregunta sola y separa pliego, oferta y sistema (`5491c94d` 2026-12-04, `5f0abc3b` 2026-12-04)
+- ✓ T-376 · Lo que la pantalla llamaba «descarte» de una oferta o un renglón se llama «observación» (`bd17372b` 2026-12-04, `2d87fcaa` 2026-12-04)
 
 ### Mapa de tareas
 
@@ -2288,8 +2288,8 @@ flowchart LR
 flowchart TD
   T372["✓ T-372 · Cada pregunta o pedido de subsanación es un…"]:::done
   T373["✓ T-373 · Las mismas tres marcas en el detalle de la…"]:::done
-  T375["○ T-375 · El panel del par (Cuadro de cumplimiento y…"]:::todo
-  T376["○ T-376 · Lo que la pantalla llamaba «descarte» de un…"]:::todo
+  T375["✓ T-375 · El panel del par (Cuadro de cumplimiento y…"]:::done
+  T376["✓ T-376 · Lo que la pantalla llamaba «descarte» de un…"]:::done
   T372 --> T373
   T372 --> T375
   T373 --> T376
