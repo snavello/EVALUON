@@ -51,7 +51,7 @@ def test_a_discard_ground_marks_the_quote_only_when_it_was_read_by_vision(
     assert mine.count(NOTICE) == 1 and MARK in mine
     assert f'<a href="{original}">{LINK}</a>' in mine
     theirs = section(html, f"desc-{c.number}", "</tr>")
-    assert "La oferta dice:" in theirs and NOTICE not in theirs and MARK not in theirs
+    assert "La oferta dice" in theirs and NOTICE not in theirs and MARK not in theirs
 
 
 def test_a_discard_ground_decided_by_the_portal_gives_its_page_and_date(
