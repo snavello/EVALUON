@@ -54,6 +54,11 @@ _VERIFIED = r"(?:verific|consult|constat|comprob|control|valid)"
 _POLICY_VERB = r"(?:verific|consult|constat|comprob|validar|validacion|validen?\b)"
 
 
+# T-370 (H-1): verbos de la entrada de condenas, mas estrictos que `_VERIFIED`: «valid» casaria con
+# «valida» (adjetivo) y «control» con «controladas/controlantes» en una declaracion jurada.
+_CONVICTION_VERB = r"(?:verific|consult|constat|comprob|validar|validacion|validen?\b|controlar)"
+
+
 @dataclass(frozen=True)
 class ExternalCheck:
     """Un tipo de verificación externa: clave estable, rótulo (qué consulta falta) y la
@@ -92,8 +97,8 @@ CATALOG = (
     # tener condenas es un documento de la oferta (mismo criterio que `habilidad_contratar`).
     _check("condenas_dolosas", "condenas por delitos dolosos",
            rf"\batena\b"
-           rf"|(?:condenas?|antecedentes penales|delitos? dolosos?).{{0,100}}{_VERIFIED}"
-           rf"|{_VERIFIED}\w*.{{0,100}}(?:condenas?|antecedentes penales|delitos? dolosos?)"),
+           rf"|(?:condenas?|antecedentes penales|delitos? dolosos?).{{0,100}}{_CONVICTION_VERB}"
+           rf"|{_CONVICTION_VERB}\w*.{{0,100}}(?:condenas?|antecedentes penales|delitos? dolosos?)"),
     _check("deuda", "situación de deuda del oferente",
            r"deuda exigible|existencia de deuda|deuda (?:tributaria|previsional|fiscal)"
            r"|situacion (?:fiscal|previsional)"),

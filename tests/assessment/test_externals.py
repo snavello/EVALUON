@@ -89,11 +89,28 @@ def labels_of(text):
     ("Se verificará que el oferente no esté suspendido o inhabilitado por ARCA.",
      ["sanciones de ARCA"]),
     ("No podrán presentarse oferentes incluidos en el REPSAL o sancionados.",
-     ["sanciones de ARCA", "REPSAL"]),
+     ["REPSAL", "sanciones de ARCA"]),
 ], ids=["fila1", "fila2", "fila4", "fila5", "fila6"])
 def test_spec_022_examples_with_the_feature(text, labels):
-    """REQ-176, REQ-178: filas 1, 2, 4, 5 y 6 de la tabla «Ejemplos» de la spec 022."""
-    assert sorted(labels_of(text)) == sorted(labels)
+    """REQ-176, REQ-178: filas 1, 2, 4, 5 y 6 de la tabla «Ejemplos» de la spec 022 (los
+    rótulos, en ese orden)."""
+    assert labels_of(text) == labels
+
+
+@pytest.mark.parametrize("text", [
+    "El oferente deberá presentar declaración jurada válida de no tener condenas penales ni "
+    "antecedentes penales.",
+    "La declaración jurada deberá constar que las empresas controladas o controlantes no poseen "
+    "condenas por delitos dolosos.",
+    "Declaración jurada de que el oferente, sus empresas controladas o controlantes no tienen "
+    "causas penales ni condenas, la que deberá constar en la oferta.",
+    "Presentar declaración jurada válida firmada por el representante legal, donde manifieste no "
+    "poseer condenas ni causas penales.",
+])
+def test_sworn_statements_with_valid_or_controlled_are_not_external(text):
+    """REQ-177: «válida», «controladas» o «controlantes» en una declaración del oferente no
+    la vuelven una verificación externa."""
+    assert externals.match(text) == []
 
 
 def test_spec_022_example_row_3_sworn_statement_is_not_external():
