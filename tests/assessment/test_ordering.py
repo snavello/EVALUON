@@ -124,7 +124,7 @@ def test_a_technical_no_cumple_discards_only_that_line_and_the_offer_stays_in_th
     assert (b.number, 1) in positions(lines[1].rows)
     assert b.number not in [r.offer.number for r in lines[2].rows]
     total = next(r for r in page.order.totals if r.offer.pk == b.pk)
-    assert total.position == 1 and "renglones descartados: 2" in total.note
+    assert total.position == 1 and "renglones con observación confirmada: 2" in total.note
 
 
 def test_an_economic_no_cumple_discards_through_a_single_constant(

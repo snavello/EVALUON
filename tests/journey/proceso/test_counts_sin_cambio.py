@@ -93,7 +93,7 @@ def test_descarte_propuesto(procedure, offer, operator_user, declaration):  # no
     assert tuple(found) == (1, 0, 0, 1) and found.pending == 2
     stage = matriz_evaluacion.compute(operator_user, procedure)
     assert (stage.state, stage.pending) == (base.A_DECIDIR, 2)
-    assert stage.detail == "Falta decidir: 1 par por decidir; 1 descarte propuesto."
+    assert stage.detail == "Falta decidir: 1 par por decidir; 1 observación propuesta."
 
 
 def test_los_cuatro_tipos_juntos(procedure, technical_offer, offer, declaration,  # noqa: F811

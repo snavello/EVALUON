@@ -6,7 +6,7 @@
 <p><a href="{% url 'tenders:procedure' page.procedure.pk %}">Procedimiento {{ page.procedure.number }}</a></p>
 <h1>Matriz de evaluación del procedimiento {{ page.procedure.number }}</h1>
 
-<p class="notice" role="note">Todo lo que sigue es una propuesta del sistema: los resultados, los descartes y el orden. La decisión es de la Comisión.</p>
+<p class="notice" role="note">Todo lo que sigue es una propuesta del sistema: los resultados, las observaciones y el orden. La decisión es de la Comisión.</p>
 
 {% if request_error %}<p class="notice notice-failed" role="alert">{{ request_error }}</p>{% endif %}
 {% if requested %}
@@ -107,23 +107,23 @@
 </section>
 
 <section class="matrix-discards" aria-labelledby="discards-title">
-  <h2 id="discards-title">Descartes propuestos</h2>
+  <h2 id="discards-title">Observaciones</h2>
   {% for discard in page.discards %}
   <article>
-    <h3>Oferta {{ discard.offer.number }} · {{ discard.offer.bidder }}: {% if discard.is_whole %}se propone descartar la oferta entera{% else %}se propone descartar {% if discard.items|length == 1 %}el renglón{% else %}los renglones{% endif %} {{ discard.items|join:", " }}{% endif %}</h3>
+    <h3>Oferta {{ discard.offer.number }} · {{ discard.offer.bidder }}: {% if discard.is_whole %}observación sobre la oferta entera{% else %}observación sobre {% if discard.items|length == 1 %}el renglón{% else %}los renglones{% endif %} {{ discard.items|join:", " }}{% endif %}</h3>
     {% for ground in discard.whole %}{% include "assessment/_ground.html" %}{% endfor %}
     {% for item, grounds in discard.by_item.items %}{% for ground in grounds %}{% include "assessment/_ground.html" %}{% endfor %}{% endfor %}
   </article>
   {% empty %}
   <p>Ninguna oferta tiene un «no cumple» formal, técnico o económico.</p>
   {% endfor %}
-  <p><small>«No se encontró el documento» y «no determinado» no descartan. Decide la Comisión.</small></p>
+  <p><small>«No se encontró el documento» y «no determinado» no generan una observación. Decide la Comisión.</small></p>
 </section>
 
 <section class="matrix-order" aria-labelledby="order-title">
   <h2 id="order-title">Orden económico propuesto</h2>
   {% if page.order %}
-  <p><small>Ofertas no descartadas, con la cotización del Portal. Es una propuesta: decide la Comisión.</small></p>
+  <p><small>Ofertas sin observación confirmada, con la cotización del Portal. Es una propuesta: decide la Comisión.</small></p>
   <h3>Por precio total</h3>
   {% if page.order.warning %}<p class="notice" role="status">{{ page.order.warning }}</p>{% endif %}
   <table>

@@ -1,5 +1,6 @@
 """Tema s4_descartes: resultado por oferta, orden económico y descartes propuestos de la sección
-«Evaluación y dictamen» (REQ-091; plan 014, T-210).
+«Evaluación y dictamen» (REQ-091; plan 014, T-210). En pantalla, lo que aquí se llama «descarte»
+se llama «observación» (REQ-186): los nombres internos no cambian.
 
 Dos bloques, en el orden de la maqueta aprobada:
 
@@ -52,11 +53,11 @@ PARTIAL = "journey/temas/s4_descartes.html"
 CHANNEL = Channel.SCREEN
 
 STATE_VIEW = {
-    service.PROPOSED: ("nodet", "Propuesto, sin decidir"),
-    service.CONFIRMED: ("cumple", "Confirmado"),
-    service.REJECTED: ("nocumple", "Rechazado"),
+    service.PROPOSED: ("nodet", "Propuesta, sin decidir"),
+    service.CONFIRMED: ("cumple", "Confirmada"),
+    service.REJECTED: ("nocumple", "Rechazada"),
 }
-VERBS = {service.CONFIRMED: "Confirmado", service.REJECTED: "Rechazado"}
+VERBS = {service.CONFIRMED: "Confirmada", service.REJECTED: "Rechazada"}
 DONE = {DiscardAction.CONFIRMAR: "Se confirmó", DiscardAction.RECHAZAR: "Se rechazó"}
 
 
@@ -184,10 +185,10 @@ def _decided(decision):
 
 # --- Estado y pendientes --------------------------------------------------------------------------
 
-# Por qué importa cada descarte por decidir (REQ-129, T-328). Dice lo que el sistema hace y no
+# Por qué importa cada observación por decidir (REQ-129, T-328). Dice lo que el sistema hace y no
 # hace: no inventa nada del caso.
-WHY_DISCARD = ("El sistema lo propone con su fundamento; solo vale cuando la Comisión lo confirma "
-               "o lo rechaza, y mientras tanto la oferta sigue en el orden económico.")
+WHY_DISCARD = ("El sistema la señala con su fundamento; solo vale cuando la Comisión la confirma "
+               "o la rechaza, y mientras tanto la oferta sigue en el orden económico.")
 
 
 def status(user, procedure):
@@ -197,9 +198,9 @@ def status(user, procedure):
     found = service.units(page)
     undecided = [u for u in found if u.state == service.PROPOSED]
     items = tuple(
-        Item(f"Descarte propuesto por decidir: oferta {u.offer.number} ({_scope(u)})",
+        Item(f"Observación propuesta por decidir: oferta {u.offer.number} ({_scope(u)})",
              f"{base.tab_url(procedure)}#{_anchor(u)}", 1, "Resolver", kind="descarte",
-             noun="descartes propuestos por decidir", why=WHY_DISCARD,
+             noun="observaciones por decidir", why=WHY_DISCARD,
              group_url=f"{base.tab_url(procedure)}#s4-descartes") for u in undecided)
     return TemaStatus(pending_items=items)
 
@@ -235,13 +236,13 @@ def _situation(units_of, questions, row_note, observed=()):
     for unit in units_of:
         if unit.is_whole:
             if unit.state == service.PROPOSED:
-                parts.append("Descarte propuesto, sin decidir")
+                parts.append("Observación propuesta, sin decidir")
             elif unit.state == service.REJECTED:
-                parts.append("Descarte rechazado por la Comisión")
+                parts.append("Observación rechazada por la Comisión")
         elif unit.state == service.CONFIRMED:
-            parts.append(f"Renglón {unit.line} descartado")
+            parts.append(f"Renglón {unit.line} con observación confirmada")
         elif unit.state == service.PROPOSED:
-            parts.append(f"Descarte propuesto del renglón {unit.line}, sin decidir")
+            parts.append(f"Observación propuesta del renglón {unit.line}, sin decidir")
     parts.extend(observed)  # sin evaluar, no se encontró el documento, subsanación (T-231, E-9)
     if questions:
         parts.append(_plural(questions, "pregunta abierta", "preguntas abiertas"))
@@ -296,7 +297,7 @@ def _economic(page, found):
         totals.append(TotalRow(
             position="—", label=f"{offer.number} · {offer.bidder}", lines=lines_text(offer),
             total=_money(info.total, info.currency) if info else "—",
-            situation=f"Descartada. {_decided(whole.decision)}", struck=True))
+            situation=f"Observación confirmada. {_decided(whole.decision)}", struck=True))
 
     lines = []
     for line_order in order.lines:
@@ -390,7 +391,7 @@ def tiles(user, procedure, ctx):
     ctx = ctx if ctx is not None else context(user, procedure, None)
     detail = detail_id(KEY)
     if not ctx["evaluated"]:
-        return [Tile(key="descartes", title="Descartes propuestos", detail=detail,
+        return [Tile(key="descartes", title="Observaciones", detail=detail,
                      sub="Todavía no hay una evaluación", missing="Pendiente")]
     rows = ctx["rows"]
     waiting = [r for r in rows if r.state == service.PROPOSED]
@@ -401,14 +402,14 @@ def tiles(user, procedure, ctx):
         if len(waiting) > SHOWN_TITLES:
             text += f" y {len(waiting) - SHOWN_TITLES} más"
         parts.append(text)
-    for state, one, many in ((service.CONFIRMED, "confirmado", "confirmados"),
-                             (service.REJECTED, "rechazado", "rechazados")):
+    for state, one, many in ((service.CONFIRMED, "confirmada", "confirmadas"),
+                             (service.REJECTED, "rechazada", "rechazadas")):
         count = sum(1 for r in rows if r.state == state)
         if count:
             parts.append(f"{count} {one if count == 1 else many}")
     if not rows:
-        parts.append("El sistema no propuso descartes")
-    return [Tile(key="descartes", title="Descartes propuestos", detail=detail,
+        parts.append("El sistema no tiene observaciones")
+    return [Tile(key="descartes", title="Observaciones", detail=detail,
                  big=len(waiting), unit="por decidir", sub=" · ".join(parts))]
 
 
@@ -440,7 +441,7 @@ def decide(request, procedure_id):
     except service.DiscardRefused as error:
         return _back(procedure, str(error), ok=False)
     scope = "completa" if line is None else f"renglón {line}"
-    return _back(procedure, f"{DONE[done.decision.action]} el descarte de la oferta "
+    return _back(procedure, f"{DONE[done.decision.action]} la observación de la oferta "
                                 f"{done.decision.offer.number} ({scope}). "
                                 "Quedó registrado quién y cuándo.")
 

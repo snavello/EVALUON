@@ -72,7 +72,7 @@ NOMBRES_DE_TIPO = {
     "preguntas abiertas": "pregunta",
     "ofertas sin el ok del informe técnico": "informe_ok",
     "ofertas sin informe técnico": "informe_falta",
-    "descartes propuestos por decidir": "descarte",
+    "observaciones por decidir": "descarte",
     "ofertas con filas de la ficha por confirmar": "ficha",
     "ofertas subidas con nombre y CUIT para aprobar": "oferta_borrador",
     "ofertas subidas que no se pudieron leer": "oferta_borrador_fallida",
@@ -257,7 +257,7 @@ def _linea_pendiente(paso, kind, grupo, procedure):
     elif kind == "pregunta":
         texto, url, boton = f"Contestar {_plural(n, 'pregunta', 'preguntas')}", f"{ev}?preg=abiertas#s4-preguntas", "Contestar"
     elif kind == "descarte":
-        texto, boton = f"Resolver {_plural(n, 'descarte propuesto', 'descartes propuestos')}", "Resolver"
+        texto, boton = f"Resolver {_plural(n, 'observación propuesta', 'observaciones propuestas')}", "Resolver"
     elif kind == pasos.KIND_DICTAMEN:
         texto, post = "Aprobar el dictamen publicado en el Portal", primero.post
         url = primero.url or ""

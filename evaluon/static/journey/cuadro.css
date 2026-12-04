@@ -18,6 +18,8 @@
 .cu-dos.con-panel { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
 .cu-panel { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; background: var(--tile); border-radius: var(--r); padding: 1rem 1.25rem; }
 .cu-panel .dos { grid-template-columns: minmax(0, 1fr); }
+.cu-panel .dos { gap: 10px; }
+.cu-panel .fte, .cu-panel .bloque { min-width: 0; }
 .cu-panel .bloque { background: var(--bg); }
 .cu-panel .encab-parte h2 { font-size: 1.05rem; }
 @media (max-width: 1000px) {

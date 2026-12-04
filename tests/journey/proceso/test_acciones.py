@@ -80,7 +80,7 @@ def test_req147_varios_en_curso_lista_literal(caso_varios_en_curso):
     assert sum(a.cuenta for a in _pendientes(lista)) == _pendientes_de_hoy(overview) == 19
     assert [(a.paso, a.tipo, a.texto, a.cuenta) for a in lista] == [
         (4, "pendiente", "Cargar el informe técnico del área (falta en 2 ofertas)", 2),
-        (6, "pendiente", "Resolver 1 descarte propuesto", 1),
+        (6, "pendiente", "Resolver 1 observación propuesta", 1),
         (6, "pendiente", "Contestar 4 preguntas", 4),
         (6, "pendiente", "Decidir 6 puntos no determinados", 6),
         (6, "pendiente", "Revisar 1 «no cumple»", 1),

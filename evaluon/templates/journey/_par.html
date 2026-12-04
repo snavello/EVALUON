@@ -10,36 +10,40 @@
     <div class="bloque-cab"><h3>Estado</h3></div>
     <p>{% if review.state == "propuesto" and desde == "cuadro" and technical %}{% include "journey/_icono.html" with icon="nodet" name="Espera informe" %} Espera el informe técnico del área: esta fila se resuelve con el ok de ese informe. <a href="{% url 'expedientes:evaluacion' pid %}#s4-informe">Cargar el informe técnico</a>.{% elif review.state == "propuesto" %}{% include "journey/_icono.html" with icon="nodet" name="A decidir" %} Falta su decisión: confirmar, corregir o rechazar la propuesta.{% else %}{% include "journey/_icono.html" with icon="cumple" name="Decidido" %} {{ decided }}{% endif %}</p>
     {% if page.newer_version %}<p class="aviso aviso-error">Hay una versión más nueva de la matriz ({{ page.newer_version.number }}): esta propuesta se hizo con la {{ page.run.matrix_version.number }}.</p>{% endif %}
-    {% if page.question %}<p>Pregunta abierta a la Comisión: {{ page.question.text }}</p>{% endif %}
     <p class="ayuda">{{ external_line }}</p>
   </div>
 
+  {% if page.question %}<div class="bloque par-pregunta" id="par-pregunta">
+    <p class="par-rot">Se le pregunta a la Comisión</p>
+    <h4 class="par-q">{{ question_title }}</h4>
+    {% if question_note %}<p class="par-nota">{{ question_note }}</p>{% endif %}
+    <p class="par-resp"><a href="{% url 'expedientes:evaluacion' pid %}#preg-{{ page.question.pk }}">Responder en Preguntas a la Comisión</a></p>
+  </div>{% endif %}
+
   <div class="dos">
-    <div class="bloque"><div class="bloque-cab"><h3>Lo que exige el pliego</h3></div>
+    <section class="fte fte-pliego" aria-label="El pliego pide">
+      <h5>{% include "journey/_marca_fuente.html" with fuente="pliego" %}</h5>
       {% if points %}{% include "journey/_punto_pliego.html" with points=points %}
       {% for c in page.requirement_citations %}{% if c.original_text %}<p class="ayuda">Texto vigente después de una circular:</p><blockquote class="cita">{{ c.text }}</blockquote>{% endif %}{% endfor %}
       {% else %}{% for c in page.requirement_citations %}<blockquote class="cita">{{ c.text }}</blockquote>{% empty %}<p class="suave">Este requisito no tiene cita guardada.</p>{% endfor %}{% endif %}
-      <p class="ayuda">Matriz versión {{ page.run.matrix_version.number }}</p></div>
-    <div class="bloque"><div class="bloque-cab"><h3>Lo que presentó la oferta</h3></div>
+      <p class="ayuda">Matriz versión {{ page.run.matrix_version.number }}</p></section>
+    <section class="fte fte-oferta" aria-label="La oferta dice">
+      <h5>{% include "journey/_marca_fuente.html" with fuente="oferta" %}</h5>
       {% for c in page.offer_citations %}<blockquote class="cita">{{ c.text }}</blockquote><p class="ayuda">{% if sin_original %}{{ c.document.title }} · página {{ c.page }}{% else %}<a href="{% url 'offers:document_original' c.document.pk %}#page={{ c.page }}">{{ c.document.title }} · página {{ c.page }}</a>{% endif %}</p>
       {% if c.by_vision %}{% include "journey/_cita_vision.html" with document_id=c.document_id page=c.page %}
       <figure class="vision-page"><img src="{% url 'assessment:vision_page' page.offer.pk page.requirement.pk c.document.pk c.page %}" alt="Imagen de la página {{ c.page }} de {{ c.document.title }}, que el sistema leyó por visión" width="480" loading="lazy"><figcaption class="ayuda">Página {{ c.page }} tal como la vio el sistema.</figcaption></figure>{% endif %}
       {% empty %}<p class="suave">Sin texto de la oferta que respalde una conclusión.{% if read_note %} {{ read_note }}{% endif %}</p>{% endfor %}
-      {% for c in page.portal_citations %}<p class="ayuda">Dato del Portal: {{ c.text }}<br><span class="registro">{% if c.label %}{{ c.label }} · {% endif %}{% include "portal/_fuente_dato.html" with item=c.portal_item %}</span></p>{% endfor %}</div>
+      {% for c in page.portal_citations %}<p class="ayuda">Dato del Portal: {{ c.text }}<br><span class="registro">{% if c.label %}{{ c.label }} · {% endif %}{% include "portal/_fuente_dato.html" with item=c.portal_item %}</span></p>{% endfor %}</section>
   </div>
-
-  {% if page.norm_citations or page.answer_citations %}
-  <div class="bloque"><div class="bloque-cab"><h3>Normativa y respuestas de la Comisión</h3></div>
-    {% for c in page.norm_citations %}<blockquote class="cita">{{ c.text }}</blockquote><p class="ayuda">{{ c.label }}</p>{% endfor %}
-    {% for c in page.answer_citations %}<blockquote class="cita">{{ c.text }}</blockquote><p class="ayuda">Respuesta de {{ c.answer.answered_by.username }}</p>{% endfor %}
-  </div>
-  {% endif %}
 
   <div class="bloque">
-    <div class="bloque-cab"><h3>Propuesta del sistema</h3></div>
-    <p><span class="suave">Explicación del sistema (no es texto de la oferta ni del pliego):</span> {{ page.result.explanation|default:"sin explicación" }}</p>
+    <section class="fte fte-sistema {{ origin_class }}" aria-label="El sistema propone">
+    <h5>{% include "journey/_marca_fuente.html" with fuente="sistema" %}<span class="fte-aclara">No es texto del pliego ni de la oferta. Decide la Comisión.</span></h5>
+    <p class="fte-result">{% include "journey/_icono.html" with icon=origin_icon name=origin_name %} <b>{{ origin_name }}</b>{% if origin_motive %} <span class="fte-motivo">{{ origin_motive }}</span>{% endif %}</p>
+    <p class="fte-texto">{{ page.result.explanation|default:"sin explicación" }}</p>
     {% if conditions %}<div class="condiciones"><span class="suave">Condiciones del requisito, una por una (cada una con su dato y su resultado):</span>
       <ul class="lista-condiciones">{% for k in conditions %}<li>{% include "journey/_icono.html" with icon=k.icon name=k.name %} <b>{{ k.name }}</b> · {{ k.text }} <span class="suave">· {% if k.datum %}dato: {{ k.datum }}{% else %}sin dato{% endif %}</span>{% if k.where %} <span class="registro">({{ k.where }})</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+    </section>
     {% if technical %}
     <div class="bloque-pie"><span class="suave">Esta fila se decide con el ok del informe técnico del área.</span></div>
     {% elif can_decide %}
@@ -63,6 +67,13 @@
     <div class="bloque-pie"><span class="suave">Confirmar, corregir o rechazar lo propuesto lo decide un evaluador.</span></div>
     {% endif %}
   </div>
+
+  {% if norm_quotes or answer_quotes %}
+  <div class="bloque"><div class="bloque-cab"><h3>Normativa y respuestas de la Comisión</h3></div>
+    {% for c, head, folded, chars in norm_quotes %}<blockquote class="cita">{{ head }}</blockquote>{% if folded %}<details class="punto-ver"><summary>Ver toda la cita ({{ chars }} caracteres)</summary><blockquote class="cita">{{ c.text }}</blockquote></details>{% endif %}<p class="ayuda">{{ c.label }}</p>{% endfor %}
+    {% for c, head, folded, chars in answer_quotes %}<blockquote class="cita">{{ head }}</blockquote>{% if folded %}<details class="punto-ver"><summary>Ver toda la cita ({{ chars }} caracteres)</summary><blockquote class="cita">{{ c.text }}</blockquote></details>{% endif %}<p class="ayuda">Respuesta de {{ c.answer.answered_by.username }}</p>{% endfor %}
+  </div>
+  {% endif %}
 
   <div class="bloque" id="par-historial">
     <div class="bloque-cab"><h3>Historial del par <span class="cta">{{ stages|length }} evaluación{{ stages|length|pluralize:",es" }}</span></h3><span class="linea-portal">Cada propuesta queda como se generó; las decisiones se agregan aparte.</span></div>
