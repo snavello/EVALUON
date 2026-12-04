@@ -79,9 +79,21 @@ CATALOG = (
            rf"|{_VERIFIED}\w*.{{0,80}}registro de proveedores"
            r"|tramite de inscripcion.{0,60}registro de proveedores"
            r"|estado de (?:la )?inscripcion.{0,60}registro de proveedores)"),
-    _check("sancionados", "REPSAL o registro de sancionados",
-           r"\brepsal\b|registro publico de empleadores con sanciones laborales"
-           r"|registro de sancionados|\bsancionad[oa]s?\b"),
+    # T-370 (REQ-178): REPSAL y las sanciones de ARCA son dos consultas distintas, cada una con su
+    # rótulo; un texto que nombra las dos las muestra las dos.
+    _check("repsal", "REPSAL",
+           r"\brepsal\b|registro publico de empleadores con sanciones laborales"),
+    _check("sanciones_arca", "sanciones de ARCA",
+           r"registro de sancionados|\bsancionad[oa]s?\b"
+           r"|\b(?:suspendid|inhabilitad)[oa]s?\b.{0,60}\b(?:arca|afip)\b"),
+    # T-370 (REQ-176, REQ-177): las condenas por delitos dolosos (art. 18 inc. h, Disp. 247/2022)
+    # se consultan fuera de la oferta. Solo se reconoce el pliego que dice que la Comisión las
+    # verifica o consulta, o que nombra ATENA; la declaración jurada en que el oferente dice no
+    # tener condenas es un documento de la oferta (mismo criterio que `habilidad_contratar`).
+    _check("condenas_dolosas", "condenas por delitos dolosos",
+           rf"\batena\b"
+           rf"|(?:condenas?|antecedentes penales|delitos? dolosos?).{{0,100}}{_VERIFIED}"
+           rf"|{_VERIFIED}\w*.{{0,100}}(?:condenas?|antecedentes penales|delitos? dolosos?)"),
     _check("deuda", "situación de deuda del oferente",
            r"deuda exigible|existencia de deuda|deuda (?:tributaria|previsional|fiscal)"
            r"|situacion (?:fiscal|previsional)"),
