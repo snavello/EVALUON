@@ -93,7 +93,7 @@ def test_the_tab_lists_each_discard_with_its_grounds_and_state(
     assert f"Oferta {b.number} completa" in descartes
     assert f"Oferta {c.number} · renglón 2" in descartes
     assert "Presentar la declaración jurada" in descartes  # el requisito del pliego
-    assert "La oferta dice:" in descartes and "Propuesto, sin decidir" in descartes
+    assert "La oferta dice" in descartes and "Propuesto, sin decidir" in descartes
     for sample in ("Mascotas del Litoral", "evaluador de muestra", "Nutrición Canina"):
         assert sample not in html
 

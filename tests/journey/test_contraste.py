@@ -109,6 +109,11 @@ def _pares() -> list[tuple[str, str, str, float]]:
         add(f"texto --ink-2 / {s}", "--ink-2", s, TEXTO)
     for s in ("--bg", "--tile"):
         add(f"texto --ink-3 / {s}", "--ink-3", s, TEXTO)
+    # Caja «El sistema propone» (`fuentes.css`, feature 024): su texto y su rótulo (--ink) sobre cada
+    # tinte según el resultado; el texto de estado va además con su ícono y su nombre.
+    for e in ("ok", "no", "nd"):
+        add(f"caja del sistema: texto --ink / --{e}-bg", "--ink", f"--{e}-bg", TEXTO)
+        add(f"caja del sistema: texto --ink-2 / --{e}-bg", "--ink-2", f"--{e}-bg", TEXTO)
     # Acciones, pestañas y mosaico oscuro.
     add("texto sobre lima", "--on-lime", "--lime", TEXTO)
     add("botón", "--on-btn", "--btn", TEXTO)

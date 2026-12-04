@@ -17,8 +17,8 @@ Estados: pendiente · en curso · en verificación · terminada · bloqueada
 
 | ID | Tarea | Requisitos | Depende de | Estado |
 |---|---|---|---|---|
-| T-372 | Cada pregunta o pedido de subsanación es una ficha que separa pliego, oferta y sistema | REQ-181, REQ-182, REQ-183 | — | pendiente |
-| T-373 | Las mismas tres marcas en el detalle de la propuesta y en el fundamento de los descartes | REQ-184 | T-372 | pendiente |
+| T-372 | Cada pregunta o pedido de subsanación es una ficha que separa pliego, oferta y sistema | REQ-181, REQ-182, REQ-183 | — | terminada |
+| T-373 | Las mismas tres marcas en el detalle de la propuesta y en el fundamento de los descartes | REQ-184 | T-372 | terminada |
 
 ### T-372 · Ficha de preguntas y pedidos de subsanación
 

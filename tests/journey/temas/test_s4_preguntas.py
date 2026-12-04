@@ -135,8 +135,9 @@ def test_the_block_has_the_approved_titles_and_none_of_the_mockup_samples_or_old
     pantallas viejas."""
     log_in(client, evaluator_user)
     html = block(client, procedure)
-    for text in ("Preguntas a la Comisión y pedidos de subsanación", "Asunto",
-                 "Oferta · requisito", "Respuesta registrada / acción"):
+    for text in ("Preguntas a la Comisión y pedidos de subsanación", "Se le pregunta a la Comisión",
+                 "El pliego pide", "La oferta dice", "El sistema propone",
+                 "Respuesta registrada"):
         assert text in html
     assert "por decidir" in html and "1 resuelto" in html
     for sample in ("pago a 15 días", "hoja de compliance según", "evaluador de muestra",
@@ -229,7 +230,8 @@ def test_a_remediable_result_is_a_remedy_to_decide_and_only_the_evaluator_has_bu
     result = missing(evaluated, procedure)
     log_in(client, operator_user)
     html = block(client, procedure)
-    assert "Subsanación: falta el documento" in html and "Por decidir" in html
+    assert "Falta el documento: ¿se le pide al oferente que subsane?" in html
+    assert "Por decidir" in html
     assert f'id="sub-{result.pk}"' in html and "<form" not in html
     assert "Lo decide un evaluador" in html
     client.logout()

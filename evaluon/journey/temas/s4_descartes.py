@@ -42,7 +42,7 @@ from evaluon.journey.sections.base import Item, TemaStatus
 from evaluon.journey.tablero.tiles import Tile, detail_id
 from evaluon.journey.temas import s1_datos
 from evaluon.journey.temas import s4_propuesta_acciones as base
-from evaluon.journey.temas.s4_propuesta import _excerpt, when
+from evaluon.journey.temas.s4_propuesta import _excerpt, origin_look, when
 from evaluon.portal.models import PortalLine, PortalOfferData, PortalQuote
 from evaluon.tenders.models import Procedure
 
@@ -72,6 +72,11 @@ class GroundView:
     quote: object = None  # la cita de la oferta que se muestra
     by_vision: bool = False  # su página se leyó por visión (P3, ADR-0041)
     portal: list = field(default_factory=list)  # los datos del Portal en que se apoya
+    # Presentación de «El sistema propone» (feature 024, REQ-184): el resultado que propuso para el
+    # requisito y el tinte de la caja (el del resultado de origen).
+    result_icon: str = ""
+    result_name: str = ""
+    tint: str = ""
 
 
 @dataclass
@@ -149,6 +154,7 @@ def _grounds(unit, procedure, cited, portal):
             title += f" · renglón {ground.item}"
         quotes = cited.get(ground.result.pk, [])
         quote = quotes[0] if quotes else None
+        icon, tint = origin_look(ground.result)
         offer_text = ""
         if quote is not None:
             where = quote.document.title if quote.document_id else ""
@@ -159,7 +165,9 @@ def _grounds(unit, procedure, cited, portal):
             consequences=", ".join(ground.consequences),
             url=base.pair_url(procedure, unit.offer.pk, ground.requirement.pk),
             quote=quote, by_vision=quote is not None and quote.by_vision,
-            portal=portal.get(ground.result.pk, [])))
+            portal=portal.get(ground.result.pk, []),
+            result_icon=icon, result_name=not_applicable.result_label(ground.result),
+            tint=tint))
     return views
 
 

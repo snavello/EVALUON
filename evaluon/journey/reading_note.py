@@ -10,6 +10,7 @@ guardó nada, lo dice. Solo lee lo registrado: no cambia ningún resultado ni su
 """
 
 from collections import defaultdict
+from dataclasses import dataclass, field
 
 from evaluon.assessment.models import Doubt, Outcome, Purpose, Step
 
@@ -91,3 +92,61 @@ def notes_for(results):
             .order_by("pk").values_list("run_id", "requirement_id", "documents")):
         steps[(run_id, requirement_id)].append(documents)
     return {r.pk: note_for(r.run, steps.get((r.run_id, r.requirement_id), [])) for r in results}
+
+
+@dataclass
+class ReadDocuments:
+    """Lo leído de un resultado como lista (la ficha de preguntas, feature 024): `items` son los
+    documentos, cada uno con sus páginas si se conocen; `exact` dice si los pedidos al modelo
+    registraron cuáles se leyeron para ese requisito (si no, son los documentos que analizó la
+    evaluación de la oferta); `unread` son las partes que no se pudieron leer."""
+
+    items: list = field(default_factory=list)
+    exact: bool = True
+    unread: list = field(default_factory=list)
+
+
+def lists_for(results):
+    """`{id del resultado: ReadDocuments}` de los `results` dados (con su corrida cargada): lo
+    mismo que `notes_for`, pero como lista y no como frase. Una sola consulta a los pedidos al
+    modelo; los resultados «falta la hoja de compliance» no figuran."""
+    results = [r for r in results
+               if not (r.outcome == Outcome.NO_DETERMINADO and r.doubt == Doubt.EXTERNO)]
+    if not results:
+        return {}
+    steps = defaultdict(list)
+    for run_id, requirement_id, documents in (
+            Step.objects.filter(run_id__in={r.run_id for r in results},
+                                requirement_id__in={r.requirement_id for r in results},
+                                purpose=Purpose.GRUPO)
+            .order_by("pk").values_list("run_id", "requirement_id", "documents")):
+        steps[(run_id, requirement_id)].append(documents)
+    return {r.pk: _list_for(r.run, steps.get((r.run_id, r.requirement_id), [])) for r in results}
+
+
+def _list_for(run, steps):
+    record = {entry["document"]: entry for entry in (run.documents or [])
+              if isinstance(entry, dict) and "document" in entry}
+    read = defaultdict(list)
+    for step in steps:
+        for entry in step or []:
+            if not isinstance(entry, dict) or "document" not in entry:
+                continue
+            known = record.get(entry["document"], {})
+            pages = entry.get("pages") or ([1, known["pages"]] if known.get("pages") else None)
+            read[entry["document"]].append(tuple(pages) if pages else None)
+    unread = _unread(record.values())
+    if read:
+        items = []
+        for document, ranges in read.items():
+            title = record.get(document, {}).get("title", f"documento {document}")
+            known = [r for r in ranges if r]
+            where = f" ({_range_text(known)})" if known else ""
+            items.append(f"«{title}»{where}")
+        return ReadDocuments(items=items, exact=True, unread=unread)
+    items = []
+    for entry in record.values():
+        count = entry.get("pages")
+        items.append(f"«{entry.get('title', '')}»"
+                     + (f" ({count} página{'' if count == 1 else 's'})" if count else ""))
+    return ReadDocuments(items=items, exact=False, unread=unread)

@@ -225,7 +225,7 @@ def test_a_question_brings_its_requirement_offer_cited_fragment_and_original_lin
         text="¿Este requisito está cumplido?", reason="No se pudo determinar")
     html = block(client, procedure, evaluator_user)
     start = html.index(f'id="preg-{question.pk}"')
-    mine = html[start:html.index("</tbody>", start)]
+    mine = html[start:html.index("</article>", start)]
     text = plain(mine)
     assert f"Requisito {guarantee.number}" in text
     assert squash(first_quote(guarantee).segment.text) in text
@@ -246,7 +246,7 @@ def test_every_question_and_remedy_line_has_its_context(
         procedure=procedure, requirement=guarantee, offer=c,
         result=am.Result.objects.get(offer=c, requirement=guarantee), text="¿Vigente?")
     html = block(client, procedure, evaluator_user)
-    rows = re.findall(r'<tbody class="linea" id="(?:preg|sub)-\d+">(.*?)</tbody>', html, re.S)
+    rows = re.findall(r'<article class="dec" id="(?:preg|sub)-\d+">(.*?)</article>', html, re.S)
     assert len(rows) >= 2  # la pregunta y la subsanación de la constancia (sin documento)
     for row in rows:
         assert 'class="punto-pliego"' in row
@@ -508,6 +508,7 @@ def test_a_missing_sheet_row_does_not_say_what_was_read(
     response = client.get(reverse("expedientes:s4_par", args=[procedure.pk, c.pk, registry.pk]))
     assert "Se leyó" not in plain(response.content.decode())
     start = html.index('id="s4-preguntas"')
-    lines = re.findall(r'<tbody class="linea" id="sub-\d+">(.*?)</tbody>', html[start:], re.S)
+    lines = re.findall(r'<article class="dec" id="sub-\d+">(.*?)</article>', html[start:], re.S)
     external_line = [line for line in lines if "falta la hoja de compliance" in plain(line).lower()]
-    assert external_line and all("Se leyó" not in plain(line) for line in external_line)
+    assert external_line and all(
+        "Se leyó" not in plain(line) and "Se leyeron" not in plain(line) for line in external_line)

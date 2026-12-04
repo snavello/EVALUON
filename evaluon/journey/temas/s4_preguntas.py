@@ -1,7 +1,9 @@
 """Tema s4_preguntas: preguntas a la Comisión y pedidos de subsanación de la sección «Evaluación y
 dictamen» (REQ-090; plan 014, T-208).
 
-Una sola tabla: asunto, oferta y requisito, estado y la respuesta registrada o la acción que
+Una ficha por pregunta o pedido (feature 024, T-372): encabezado con el tipo, la oferta, el requisito
+y el estado; la pregunta como título; lo que el pliego pide, lo que la oferta dice y lo que el sistema
+propone en tres cajas separadas (`journey/fuentes.css`); y al pie la respuesta registrada y la acción que
 corresponde. Las preguntas abiertas se responden desde la fila (texto y alcance) y las respondidas
 muestran su respuesta, quién y cuándo. Los resultados que se pueden subsanar (no se encontró el
 documento o falta la hoja de compliance) muestran su recorrido: por decidir, pedida, documento
@@ -26,6 +28,7 @@ from dataclasses import dataclass, field
 from django.utils import timezone
 
 from evaluon.accounts.models import CommissionRole
+from evaluon.assessment import not_applicable
 from evaluon.assessment.models import (
     Action,
     AnswerScope,
@@ -57,18 +60,46 @@ CLOSED = ("cumple", "Subsanada")
 DECLINED = ("cumple", "No se pide")
 
 
+# Resultado de origen -> (ícono, clase que tiñe la caja del sistema). Sin documento se ve como
+# «no cumple», igual que en la propuesta; lo demás sin conclusión, como «no determinado».
+RESULT_LOOK = {
+    Outcome.CUMPLE: ("cumple", "r-cumple"),
+    Outcome.NO_CUMPLE: ("nocumple", "r-nocumple"),
+    Outcome.SIN_DOCUMENTO: ("nocumple", "r-nocumple"),
+    Outcome.NO_DETERMINADO: ("nodet", "r-nodet"),
+}
+NOT_APPLICABLE_LOOK = ("na", "r-nodet")
+SHOWN_PORTAL = 3  # datos del Portal a la vista por fuente; el resto va plegado
+ASK_REMEDY = "¿se le pide al oferente que subsane?"
+
+
 def when(moment):
     """Fecha y hora locales (America/Argentina/Buenos_Aires), no las de la base en UTC."""
     return f"{timezone.localtime(moment):%d/%m/%Y %H:%M}"
 
 
 @dataclass
+class PortalGroup:
+    """Los datos del Portal de una misma fuente: se muestran juntos y la fuente (enlace y fecha) una
+    sola vez. `head` son los primeros a la vista y `rest` el resto, plegado."""
+
+    item: object
+    label: str
+    head: list = field(default_factory=list)
+    rest: list = field(default_factory=list)
+
+    @property
+    def total(self):
+        return len(self.head) + len(self.rest)
+
+
+@dataclass
 class Line:
-    """Una fila de la tabla."""
+    """Una ficha: una pregunta a la Comisión o un pedido de subsanación."""
 
     anchor: str
-    subject: str
-    where: str
+    title: str  # la pregunta, o qué falta y la decisión que se pide
+    rot: str  # el rótulo sobre el título
     icon: str
     name: str
     kind: str  # «pregunta» o «subsanacion»
@@ -83,6 +114,15 @@ class Line:
     can_reevaluate: bool = False
     reevaluate_waits: bool = False
     reason: str = ""
+    note: str = ""  # lo que sigue a la pregunta en su último renglón
+    # Presentación del resultado de origen (feature 024, REQ-183).
+    result_icon: str = ""
+    result_class: str = ""
+    result_name: str = ""
+    result_motive: str = ""
+    result_text: str = ""
+    result_motive2: str = ""  # otro motivo conocido de la pregunta, por su nombre
+    result_note: str = ""  # motivo de la pregunta en texto libre
     # El contexto de la fila (T-228): se llena después, con pocas consultas para todas las filas.
     requirement: object = None
     offer: object = None
@@ -90,11 +130,23 @@ class Line:
     points: list = field(default_factory=list)  # el punto completo del pliego del requisito
     citations: list = field(default_factory=list)  # lo citado de la oferta (documento y página)
     portal: list = field(default_factory=list)  # los datos del Portal citados (página y fecha)
-    read_note: str = ""  # sin cita de la oferta: qué se leyó
+    portal_groups: list = field(default_factory=list)  # los mismos, agrupados por fuente
+    read: object = None  # sin cita de la oferta: qué documentos se leyeron (`ReadDocuments`)
 
 
-def _where(offer, requirement):
-    return f"Oferta {offer.number} · requisito {requirement.number}"
+def split_question(text):
+    """`(título, nota)` del texto guardado de una pregunta. `compose_question` lo arma en cuatro
+    renglones (la cita del pliego, la conclusión del sistema, el texto de la oferta y la pregunta de
+    cierre): el título es el último, hasta el primer «?», y lo que sigue es la nota. Sin ese formato
+    (un solo renglón) el texto entero es el título. El texto guardado no se toca."""
+    lines = [line.strip() for line in (text or "").strip().split("\n") if line.strip()]
+    if len(lines) < 2:
+        return " ".join((text or "").split()), ""
+    last = lines[-1]
+    end = last.find("?")
+    if end < 0:
+        return last, ""
+    return last[:end + 1], last[end + 1:].strip()
 
 
 def _question_lines(user, procedure, is_evaluator):
@@ -102,8 +154,9 @@ def _question_lines(user, procedure, is_evaluator):
     for row in questions_service.question_list(user, procedure, channel=Channel.SCREEN):
         question = row.question
         state = ANSWERED if row.answer else OPEN
-        line = Line(anchor=f"preg-{question.pk}", subject=f"Pregunta: {question.text}",
-                    where=_where(question.offer, question.requirement), kind="pregunta",
+        title, note = split_question(question.text)
+        line = Line(anchor=f"preg-{question.pk}", title=title, note=note,
+                    rot="Se le pregunta a la Comisión", kind="pregunta",
                     icon=state[0], name=state[1], question_id=question.pk,
                     reason=question.reason, can_answer=is_evaluator,
                     requirement=question.requirement, offer=question.offer,
@@ -154,10 +207,10 @@ def _remedy_lines(user, procedure, is_evaluator):
             if not state.applicable:
                 continue
             live.add(result.pk)
-            what = ("falta la hoja de compliance" if result.outcome == "no_determinado"
-                    else "falta el documento")
-            line = Line(anchor=f"sub-{result.pk}", subject=f"Subsanación: {what}",
-                        where=_where(offer, requirement), kind="subsanacion",
+            what = ("Falta la hoja de compliance" if result.outcome == "no_determinado"
+                    else "Falta el documento")
+            line = Line(anchor=f"sub-{result.pk}", title=f"{what}: {ASK_REMEDY}",
+                        rot="Decide la Comisión", kind="subsanacion",
                         icon=TO_DECIDE[0], name=TO_DECIDE[1], result_id=result.pk,
                         requirement=requirement, offer=offer, result=result)
             if state.requested is not None:
@@ -213,8 +266,8 @@ def _closed_lines(procedure, live):
     lines = []
     for result_id, mine in by_result.items():
         result = mine[0].result
-        line = Line(anchor=f"sub-{result_id}", subject="Subsanación: ya se evaluó de nuevo",
-                    where=_where(result.offer, result.requirement), kind="subsanacion",
+        line = Line(anchor=f"sub-{result_id}", title="Subsanación: ya se evaluó de nuevo",
+                    rot="Pedido de subsanación", kind="subsanacion",
                     icon=CLOSED[0], name=CLOSED[1], result_id=result_id,
                     requirement=result.requirement, offer=result.offer, result=result)
         for decision in mine:
@@ -243,12 +296,48 @@ def _add_context(lines, user, procedure):
     result_ids = {line.result.pk for line in lines}
     cited, portal = basis.of_results(result_ids)
     uncited = Result.objects.filter(pk__in=result_ids - set(cited)).select_related("run")
-    notes = reading_note.notes_for(uncited)
+    reads = reading_note.lists_for(uncited)
     for line in lines:
         line.points = point_map.get(line.requirement.pk, [])
         line.citations = cited.get(line.result.pk, [])
         line.portal = portal.get(line.result.pk, [])
-        line.read_note = notes.get(line.result.pk, "")
+        line.portal_groups = _portal_groups(line.portal)
+        line.read = reads.get(line.result.pk)
+        _add_result(line)
+
+
+def _portal_groups(citations):
+    """Los datos del Portal agrupados por su fuente (el ítem de origen y la etiqueta), en el orden
+    de la evaluación."""
+    groups = {}
+    for citation in citations:
+        # Una misma página del Portal puede traer datos de fuentes distintas (cuadro comparativo, acta
+        # de apertura): cada dato queda bajo su propia etiqueta (P3).
+        group = groups.setdefault((citation.portal_item_id, citation.label), PortalGroup(
+            item=citation.portal_item, label=citation.label))
+        (group.head if len(group.head) < SHOWN_PORTAL else group.rest).append(citation.text)
+    return list(groups.values())
+
+
+def _add_result(line):
+    """Lo que propone el sistema para la ficha: el resultado de origen con su motivo por nombre y su
+    explicación completa (REQ-183). Solo presentación: nada se decide acá (P3)."""
+    result = line.result
+    if not_applicable.shows_not_applicable(result):
+        line.result_icon, line.result_class = NOT_APPLICABLE_LOOK
+    else:
+        line.result_icon, line.result_class = RESULT_LOOK[result.outcome]
+    line.result_name = result.get_outcome_display()
+    line.result_motive = result.get_doubt_display() if result.doubt else ""
+    line.result_text = result.explanation
+    # El motivo de la pregunta (`question.reason`): nunca el código crudo.
+    reason = line.reason
+    if reason in Doubt.values:
+        name = Doubt(reason).label
+        if name != line.result_motive:
+            line.result_motive2 = name
+    else:
+        line.result_note = reason
 
 
 def status(user, procedure):

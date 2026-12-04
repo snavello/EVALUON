@@ -1,0 +1,46 @@
+/* Las tres fuentes de lo que se muestra en una decisión (feature 024, REQ-181 a REQ-184): lo que el
+   pliego pide, lo que la oferta dice y lo que el sistema propone. Cada una tiene su rótulo (`.marca`,
+   con su ícono y su texto: ver `journey/_marca_fuente.html`) y su caja (`.fte`). La diferencia va en la
+   forma, el rótulo y el ícono, nunca solo en el color (guía visual): pliego, relleno gris con rótulo
+   macizo; oferta, fondo liso con marco y comilla; sistema, caja punteada con destello. La caja del
+   sistema se tiñe con el resultado (`.r-cumple`, `.r-nocumple`, `.r-nodet`) y además dice su nombre
+   con su ícono. Solo tokens de `diseno/tokens.css`. Las reglas no llevan prefijo de pantalla: las usan
+   las preguntas, la propuesta y los descartes. La disposición de las cajas (en columnas o en una) es
+   de cada pantalla. */
+
+.marca { display: inline-flex; align-items: center; gap: 6px; font-size: var(--ev-t-2xs); font-weight: 600; letter-spacing: var(--ev-espaciado-etiqueta); text-transform: uppercase; line-height: 1; padding: 5px 9px 5px 7px; border-radius: var(--ev-radio-s); white-space: nowrap; }
+.marca svg { width: 14px; height: 14px; flex: none; }
+.marca.m-pliego { background: var(--ink); color: var(--bg); }
+.marca.m-oferta { background: var(--bg); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.marca.m-sistema { background: transparent; color: var(--ink); outline: 1.5px dashed var(--ink-3); outline-offset: -1.5px; }
+
+.fte { border-radius: var(--ev-radio-tarjeta); padding: 12px 14px; min-width: 0; font-size: var(--ev-t-sm); line-height: 1.5; overflow-wrap: anywhere; }
+.fte > h5 { margin: 0 0 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font: inherit; }
+.fte p { margin: 0 0 6px; }
+.fte.fte-pliego { background: var(--tile); }
+.fte.fte-oferta { background: var(--bg); box-shadow: inset 0 0 0 1px var(--ink-3); }
+.fte.fte-sistema { background: var(--nd-bg); outline: 1.5px dashed var(--nd); outline-offset: -1.5px; }
+.fte.fte-sistema.r-cumple { background: var(--ok-bg); outline-color: var(--ok); }
+.fte.fte-sistema.r-nocumple { background: var(--no-bg); outline-color: var(--no); }
+.fte.fte-sistema.r-nodet { background: var(--nd-bg); outline-color: var(--nd); }
+
+/* Lo que va dentro de las cajas. */
+.fte .fte-aclara { font-size: var(--ev-t-xs); color: var(--ink); }
+.fte .fte-result { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.fte .fte-motivo { font-size: var(--ev-t-xs); border: 1px solid currentColor; border-radius: var(--ev-radio-chip); padding: 0 8px; line-height: 1.6; }
+.fte .fte-texto { max-width: 96ch; color: var(--ink); }
+/* El punto del pliego, sin su propia caja: la caja es la de la fuente. */
+.fte-pliego .punto-pliego { border: 0; background: none; padding: 0; margin: 0 0 8px; max-width: none; }
+.fte-pliego .punto-tit { display: none; }
+.fte-pliego .punto-texto mark { background: var(--bg); border-bottom: 0; padding: 1px 3px; font-weight: 500; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.fte-oferta blockquote.cita { margin: 0 0 4px; padding: 2px 0 2px 12px; border-left: 3px solid var(--ink); max-width: none; font-size: var(--ev-t-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Origen de una cita, lista de documentos leídos y dato del Portal. */
+.fte .fte-origen { font-size: var(--ev-t-xs); color: var(--ink-2); overflow-wrap: anywhere; margin-bottom: 10px; }
+.fte .fte-vacio { color: var(--ink); font-weight: 600; }
+.fte .fte-mas { font-size: var(--ev-t-xs); margin: 4px 0 8px; }
+.fte .fte-mas > summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.fte ul { margin: 4px 0 6px; padding-left: 18px; }
+.fte li { overflow-wrap: anywhere; margin: 1px 0; }
+.fte .fte-portal { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
+.fte .fte-portal:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+.fte .fte-sub { font-size: var(--ev-t-2xs); font-weight: 600; letter-spacing: var(--ev-espaciado-etiqueta); text-transform: uppercase; color: var(--ink-2); }

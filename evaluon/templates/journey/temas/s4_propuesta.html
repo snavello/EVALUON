@@ -1,6 +1,7 @@
 {% load static %}{% comment %}Tema s4_propuesta (T-207, REQ-089): «Evaluar todas las ofertas», el avance y la tabla de requisitos por ofertas con lo que el sistema propone y su fundamento. Las decisiones del evaluador (confirmar, corregir, rechazar) son formularios POST a las rutas de s4_propuesta_acciones, que llaman a los mismos servicios que la pantalla vieja y vuelven a esta pestaña; un operador no ve los botones. Los filtros son un formulario GET: funcionan sin scripts. Recibe `t` (ver evaluon/journey/temas/s4_propuesta.py).{% endcomment %}
 <link rel="stylesheet" href="{% static 'journey/s4_propuesta.css' %}">
 <link rel="stylesheet" href="{% static 'journey/punto.css' %}">
+<link rel="stylesheet" href="{% static 'journey/fuentes.css' %}">
 <div class="s4-prop">
 {% if t.aviso %}<p class="aviso {% if t.aviso.ok %}aviso-ok{% else %}aviso-error{% endif %}" id="s4-aviso" role="{% if t.aviso.ok %}status{% else %}alert{% endif %}">{{ t.aviso.text }}</p>{% else %}<span id="s4-aviso"></span>{% endif %}
 
@@ -125,8 +126,11 @@
             <div>
               <dl>
                 <dt>Requisito {{ row.number }} · {{ row.document }}{% if row.external %} · <span class="marca-externa">Externo</span> {{ row.external|join:", " }}{% endif %}</dt>
-                <dd>{% if row.points or not row.commons_count %}{% include "journey/_punto_pliego.html" with points=row.points %}{% endif %}{% if row.commons_count %}<p class="punto-comunes"><a href="#comunes-tecnico">+ {{ row.commons_count }} {% if row.commons_count == 1 %}cláusula común{% else %}cláusulas comunes{% endif %}</a></p>{% endif %}</dd>
               </dl>
+              <section class="fte fte-pliego" aria-label="El pliego pide">
+                <h5>{% include "journey/_marca_fuente.html" with fuente="pliego" %}</h5>
+                {% if row.points or not row.commons_count %}{% include "journey/_punto_pliego.html" with points=row.points %}{% endif %}{% if row.commons_count %}<p class="punto-comunes"><a href="#comunes-tecnico">+ {{ row.commons_count }} {% if row.commons_count == 1 %}cláusula común{% else %}cláusulas comunes{% endif %}</a></p>{% endif %}
+              </section>
             </div>
             <div>
               {% for c in row.cells %}
@@ -136,16 +140,27 @@
                   {% if c.result %}
                   <dd>{% include "journey/_icono.html" with icon=c.icon name=c.name %} <b>{{ c.name }}</b> · {{ c.state_text }}</dd>
                   {% if c.decided %}<dd class="registro">{{ c.decided }}</dd>{% endif %}
-                  {% if c.explanation %}<dd><span class="suave">Explicación del sistema (no es texto de la oferta ni del pliego):</span> {{ c.explanation }}</dd>{% endif %}
-                  {% if c.conditions %}<dd class="condiciones"><span class="suave">Condiciones del requisito, una por una:</span>
-                    <ul class="lista-condiciones">{% for k in c.conditions %}<li>{% include "journey/_icono.html" with icon=k.icon name=k.name %} <b>{{ k.name }}</b> · {{ k.text }} <span class="suave">· {% if k.datum %}dato: {{ k.datum }}{% else %}sin dato{% endif %}</span>{% if k.where %} <span class="registro">({{ k.where }})</span>{% endif %}</li>{% endfor %}</ul></dd>{% endif %}
-                  {% for q in c.quotes %}<dd><blockquote class="cita">{{ q.text }}</blockquote><span class="registro">{{ q.document.title }} · página {{ q.page }}</span>{% if q.by_vision %}{% include "journey/_cita_vision.html" with document_id=q.document_id page=q.page %}{% endif %}</dd>
-                  {% empty %}<dd class="suave">Sin texto de la oferta que respalde una conclusión.{% if c.read_note %} <span class="lectura">{{ c.read_note }}</span>{% endif %}</dd>{% endfor %}
-                  {% for p in c.portal %}<dd>Dato del Portal: {{ p.text }}<br><span class="registro">{% if p.label %}{{ p.label }} · {% endif %}{% include "portal/_fuente_dato.html" with item=p.portal_item %}</span></dd>{% endfor %}
                   {% else %}
                   <dd class="suave">Todavía no se evaluó.</dd>
                   {% endif %}
                 </dl>
+                {% if c.result %}
+                <section class="fte fte-oferta" aria-label="La oferta dice">
+                  <h5>{% include "journey/_marca_fuente.html" with fuente="oferta" %}</h5>
+                  {% for q in c.quotes %}<blockquote class="cita">{{ q.text }}</blockquote><p class="fte-origen registro">{{ q.document.title }} · página {{ q.page }}</p>{% if q.by_vision %}{% include "journey/_cita_vision.html" with document_id=q.document_id page=q.page %}{% endif %}
+                  {% empty %}<p class="fte-vacio">Sin texto de la oferta que respalde una conclusión.</p>{% if c.read_note %}<p class="fte-origen lectura">{{ c.read_note }}</p>{% endif %}{% endfor %}
+                  {% for p in c.portal %}<div class="fte-portal"><p>Dato del Portal: {{ p.text }}</p><p class="fte-origen registro">{% if p.label %}{{ p.label }} · {% endif %}{% include "portal/_fuente_dato.html" with item=p.portal_item %}</p></div>{% endfor %}
+                </section>
+                {% if c.explanation or c.conditions %}
+                <section class="fte fte-sistema {{ c.origin_class }}" aria-label="El sistema propone">
+                  <h5>{% include "journey/_marca_fuente.html" with fuente="sistema" %}<span class="fte-aclara">No es texto del pliego ni de la oferta. Decide la Comisión.</span></h5>
+                  <p class="fte-result">{% include "journey/_icono.html" with icon=c.origin_icon name=c.origin_name %} <b>{{ c.origin_name }}</b></p>
+                  {% if c.explanation %}<p class="fte-texto">{{ c.explanation }}</p>{% endif %}
+                  {% if c.conditions %}<div class="condiciones"><p class="fte-sub">Condiciones del requisito, una por una</p>
+                    <ul class="lista-condiciones">{% for k in c.conditions %}<li>{% include "journey/_icono.html" with icon=k.icon name=k.name %} <b>{{ k.name }}</b> · {{ k.text }} <span class="suave">· {% if k.datum %}dato: {{ k.datum }}{% else %}sin dato{% endif %}</span>{% if k.where %} <span class="registro">({{ k.where }})</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+                </section>
+                {% endif %}
+                {% endif %}
                 {% if c.result %}
                 <div class="acciones-fila">
                   <a class="btn secundario chico" href="{{ c.pair_url }}">Abrir el detalle</a>

@@ -73,13 +73,14 @@ def detail(client, procedure, offer, requirement):
 
 
 def cell(client, procedure, offer, requirement):
-    """El HTML de la celda del par en la pestaña: del bloque de la oferta hasta el final de su
-    lista de datos."""
+    """El HTML de la celda del par en la pestaña: del bloque de la oferta (con sus cajas de la oferta
+    y del sistema, feature 024) hasta el siguiente par o el final de la fila."""
     response = client.get(reverse("expedientes:evaluacion", args=[procedure.pk]))
     assert response.status_code == 200
     html = response.content.decode()
     start = html.index(f'id="par-{offer.number}-{requirement.number}"')
-    return html[start:html.index("</dl>", start)]
+    end = min(i for i in (html.find('class="par-oferta"', start), html.find("</tr>", start)) if i > 0)
+    return html[start:end]
 
 
 def original_of(document, page):

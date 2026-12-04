@@ -124,12 +124,12 @@ def test_a_question_marks_only_the_citation_read_by_vision(
     ninguna leída por visión no los llevan."""
     open_, done = asked_with_sources
     html = questions_block(client, procedure)
-    line = section(html, f"preg-{open_.pk}", '<tbody class="linea"')
+    line = section(html, f"preg-{open_.pk}", '<article class="dec"')
     document = open_.offer.documents.first()
     original = original_of(document, 2)
     assert line.count(NOTICE) == 1 and line.count(MARK) == 1
     assert f'<a href="{original}">{LINK}</a>' in line
-    other = section(html, f"preg-{done.pk}", '<tbody class="linea"')
+    other = section(html, f"preg-{done.pk}", '<article class="dec"')
     assert NOTICE not in other and MARK not in other
 
 
@@ -139,8 +139,9 @@ def test_a_question_gives_the_portal_page_and_the_date_of_its_datum(
     página y la fecha en que se tomó."""
     open_, _ = asked_with_sources
     line = section(questions_block(client, procedure), f"preg-{open_.pk}",
-                   '<tbody class="linea"')
-    assert "Dato del Portal: Garantía: tipo inventado, monto 1000.00" in line
+                   '<article class="dec"')
+    assert "Dato del Portal de Compras" in line
+    assert "<li>Garantía: tipo inventado, monto 1000.00</li>" in line
     assert f'<a href="{PAGE_URL}">página del Portal</a>' in line
     assert f"página consultada el {SHOWN}" in line
 

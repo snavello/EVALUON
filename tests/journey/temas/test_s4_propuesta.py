@@ -83,7 +83,7 @@ def test_the_tab_shows_each_requirement_by_offer_with_its_grounds(
                  "No se encontró el documento"):
         assert f'aria-label="{name}"' in html
     assert "Lo dice el texto." in html  # la explicación del sistema, rotulada
-    assert "Explicación del sistema (no es texto de la oferta ni del pliego)" in html
+    assert "No es texto del pliego ni de la oferta. Decide la Comisión." in html  # el aviso de la caja del sistema
     assert "Declaro ba" in html and "página 1" in html  # la cita de la oferta
     assert "Presentar la declaración jurada" in html  # la cita del pliego
     declaration = requirement(procedure, "declaración jurada")

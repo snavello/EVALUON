@@ -307,7 +307,7 @@ def test_la_pagina_abre_con_el_tablero_y_el_detalle_conserva_el_fundamento(
     assert [t["id"] for t in mios] == [f"m-{k}" for k in CLAVES]
     assert "Lo dice el texto." in p.text_of(DETALLE)
     assert "Declaro ba" in p.text_of(DETALLE) and "página 1" in p.text_of(DETALLE)
-    assert "Explicación del sistema (no es texto de la oferta ni del pliego)" in p.text_of(DETALLE)
+    assert "No es texto del pliego ni de la oferta. Decide la Comisión." in p.text_of(DETALLE)
     assert "s4-propuesta" in p.details[DETALLE]["ids"]
 
 
