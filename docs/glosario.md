@@ -64,7 +64,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (380)
+## Tareas (381)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -445,6 +445,7 @@ Qué significa cada prefijo:
 | **T-368** | 020 | «Pregúntele a Evi», experimental: preguntas respondidas por la IA local | terminada |
 | **T-369** | 021 | El nombre de la imagen de la aplicación sale del proyecto de Compose; el piloto conserva el suyo | terminada |
 | **T-370** | 022 | Catálogo de verificaciones externas: sumar condenas por delitos dolosos y separar sanciones de ARCA de REPSAL | terminada |
+| **T-374** | 022 | Catálogo de verificaciones externas: dejar de reconocer por nombre el sistema de consulta de condenas (Atenea, interno… | terminada |
 | **T-371** | 023 | La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar | terminada |
 | **T-372** | 024 | Cada pregunta o pedido de subsanación es una ficha que separa pliego, oferta y sistema | terminada |
 | **T-373** | 024 | Las mismas tres marcas en el detalle de la propuesta y en el fundamento de los descartes | terminada |
