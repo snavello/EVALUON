@@ -47,7 +47,7 @@ def test_el_panel_nunca_muestra_marcado_escrito(client, caso_varios_en_curso, re
     panel = panel_de(client, request, caso_varios_en_curso, rol)
     assert "&lt;" not in panel and "&gt;" not in panel
     assert "<h2>Oferta 1 × requisito" in panel
-    assert "Lo que exige el pliego" in panel and "Historial del par" in panel
+    assert "El pliego pide" in panel and "Historial del par" in panel
     assert "oferta.pdf · página 1" in panel
 
 

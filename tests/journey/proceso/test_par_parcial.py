@@ -41,7 +41,7 @@ def test_the_pair_page_still_shows_its_body_and_forms(
     html = client.get(par_url(procedure, b, req)).content.decode()
     assert "← Volver a Evaluación" in html and "Historial del par" in html
     assert html.count('name="desde" value="par"') == 3 and 'name="filtro"' not in html
-    for text in ("Confirmar", "Corregir", "Rechazar", "Propuesta del sistema"):
+    for text in ("Confirmar", "Corregir", "Rechazar", "El sistema propone"):
         assert text in html
     assert html.count('class="seccion seccion-evaluacion s4-prop"') == 1
 
@@ -55,7 +55,9 @@ def test_the_body_with_desde_cuadro_has_no_back_link_and_carries_the_filter(
     log_in(client, evaluator_user)
     context = client.get(par_url(procedure, b, req)).context
     keys = ("page", "review", "points", "conditions", "technical", "can_decide", "stages",
-            "aviso", "external_line", "read_note", "pid", "tab_url", "decided")
+            "aviso", "external_line", "read_note", "pid", "tab_url", "decided",
+            "question_title", "question_note", "origin_icon", "origin_class", "origin_name",
+            "origin_motive", "norm_quotes", "answer_quotes")
     flat = {key: context[key] for key in keys}
     flat.update({"desde": "cuadro", "filtro": "a-decidir"})
     html = render_to_string("journey/_par.html", flat)
@@ -166,14 +168,14 @@ def test_a_refused_decision_from_the_cuadro_returns_to_it_with_the_filter(
 
 def test_the_par_body_keeps_its_blocks_and_three_submit_buttons(
         client, evaluated, procedure, evaluator_user):
-    """REQ-154: `_par.html` conserva Estado, «Lo que exige el pliego», «Propuesta del sistema» e
+    """REQ-154: `_par.html` conserva Estado, los rótulos «El pliego pide» y «El sistema propone» e
     «Historial del par», y cada uno de los tres formularios de decisión tiene su botón de envío."""
     b = evaluated[1]
     req = requirement(procedure, "declaración jurada")
     log_in(client, evaluator_user)
     html = client.get(par_url(procedure, b, req)).content.decode()
-    for heading in ("<h3>Estado</h3>", "<h3>Lo que exige el pliego</h3>",
-                    "<h3>Propuesta del sistema</h3>", "<h3>Historial del par"):
+    for heading in ("<h3>Estado</h3>", "</svg>El pliego pide</span>",
+                    "</svg>El sistema propone</span>", "<h3>Historial del par"):
         assert heading in html
     forms = re.findall(r'<form[^>]*action="[^"]*decidir/"[^>]*>(.*?)</form>', html, re.S)
     assert len(forms) == 3

@@ -81,3 +81,16 @@
 .s4-prop details.comunes-det > summary .suave { font-weight: 400; font-size: var(--ev-t-xs); }
 .s4-prop .comunes-lista { margin-top: 6px; }
 .s4-prop .punto-comunes { margin: 4px 0 0; font-size: var(--ev-t-sm); }
+
+/* El par oferta × requisito (panel del cuadro y página del par, feature 024, T-375, REQ-185): la
+   pregunta sola bajo su rótulo y las tres fuentes en cajas (`journey/fuentes.css`). Nada ensancha el
+   panel: el texto corta y las cajas pueden achicarse. */
+.s4-prop .par-pregunta { min-width: 0; overflow-wrap: anywhere; }
+.s4-prop .par-pregunta .par-rot { margin: 0 0 4px; font-size: var(--ev-t-2xs); font-weight: 600; letter-spacing: var(--ev-espaciado-etiqueta); text-transform: uppercase; color: var(--ink-2); }
+.s4-prop .par-pregunta .par-q { margin: 0 0 6px; font-size: var(--ev-t-lg); line-height: 1.35; max-width: 72ch; }
+.s4-prop .par-pregunta .par-nota { margin: 0 0 6px; font-size: var(--ev-t-sm); color: var(--ink-2); }
+.s4-prop .par-pregunta .par-resp { margin: 0; font-size: var(--ev-t-sm); }
+.s4-prop .dos > .fte.fte-pliego { background: var(--tile-h); }
+.s4-prop .bloque > .fte.fte-sistema { margin: 6px 0 10px; }
+.s4-prop .fte .lista-condiciones { padding-left: 18px; }
+.s4-prop .fte figure.vision-page { max-width: 100%; }

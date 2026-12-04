@@ -784,6 +784,21 @@ def opens(request):
 # --- Detalle de un par, dentro de la pestaña ------------------------------------------------------
 
 
+def fold_quote(text):
+    """`(comienzo, plegada, caracteres)` de una cita de norma o de respuesta: con el mismo criterio
+    que un punto del pliego (`journey/points.py`: las primeras líneas y como máximo esos
+    caracteres), la cita larga muestra su comienzo y el texto entero va plegado. Una cita corta
+    se muestra entera (`plegada` es falso). No cambia el texto guardado."""
+    text = text or ""
+    head = "\n".join(text.split("\n")[:points.HEAD_LINES])
+    if len(head) > points.HEAD_CHARS:
+        cut = head.rfind(" ", 0, points.HEAD_CHARS)
+        head = head[:cut if cut > points.HEAD_CHARS // 2 else points.HEAD_CHARS]
+    if len(head) >= len(text):
+        return text, False, len(text)
+    return head.rstrip() + " …", True, len(text)
+
+
 def par_context(request, procedure, offer_id, requirement_id, *, desde="par", filtro=None):
     """Lo que `journey/_par.html` necesita para dibujar el par oferta × requisito: lo usan la
     página del par (`desde="par"`) y el panel del cuadro de cumplimiento (`desde="cuadro"`, T-351,
@@ -805,8 +820,17 @@ def par_context(request, procedure, offer_id, requirement_id, *, desde="par", fi
         stage.lines = [decision_line(d) for d in stage.decisions]
     notes = ({} if page.offer_citations
              else reading_note.notes_for([page.result]))
+    question_title, question_note = (s4_preguntas.split_question(page.question.text)
+                                     if page.question else ("", ""))
+    origin_icon, origin_cls = origin_look(page.result)
     return {
         "page": page, "stages": stages,
+        "question_title": question_title, "question_note": question_note,
+        "origin_icon": origin_icon, "origin_class": origin_cls,
+        "origin_name": not_applicable.result_label(page.result),
+        "norm_quotes": [(c, *fold_quote(c.text)) for c in page.norm_citations],
+        "answer_quotes": [(c, *fold_quote(c.text)) for c in page.answer_citations],
+        "origin_motive": page.result.get_doubt_display() if page.result.doubt else "",
         "review": pair_review, "technical": technical,
         "can_decide": pair_review.can_decide and not technical,
         "aviso": acciones.unpack(request.GET.get("aviso")), "pid": procedure.pk,
