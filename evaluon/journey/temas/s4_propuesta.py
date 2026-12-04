@@ -805,8 +805,15 @@ def par_context(request, procedure, offer_id, requirement_id, *, desde="par", fi
         stage.lines = [decision_line(d) for d in stage.decisions]
     notes = ({} if page.offer_citations
              else reading_note.notes_for([page.result]))
+    question_title, question_note = (s4_preguntas.split_question(page.question.text)
+                                     if page.question else ("", ""))
+    origin_icon, origin_cls = origin_look(page.result)
     return {
         "page": page, "stages": stages,
+        "question_title": question_title, "question_note": question_note,
+        "origin_icon": origin_icon, "origin_class": origin_cls,
+        "origin_name": not_applicable.result_label(page.result),
+        "origin_motive": page.result.get_doubt_display() if page.result.doubt else "",
         "review": pair_review, "technical": technical,
         "can_decide": pair_review.can_decide and not technical,
         "aviso": acciones.unpack(request.GET.get("aviso")), "pid": procedure.pk,

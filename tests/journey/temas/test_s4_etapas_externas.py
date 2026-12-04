@@ -42,4 +42,4 @@ def test_the_pair_in_the_tab_says_which_stages_ran_outside_the_equipment(
     assert NONE_LINE in pages[c]
     assert pages[a].count("Etapas fuera del equipo") == 1
     assert pages[a].index("<h3>Estado</h3>") < pages[a].index(VERIFIER_LINE) \
-        < pages[a].index("Lo que exige el pliego")
+        < pages[a].index("El pliego pide")

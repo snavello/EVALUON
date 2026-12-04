@@ -42,11 +42,12 @@ def test_la_celda_abierta_trae_pliego_oferta_ubicaciones_y_motivo(client, caso_v
     response, html, offer, req = abrir(client, caso, 0, "garantía de mantenimiento")
     assert response.status_code == 200
     panel = html[html.index('id="cu-panel"'):]
-    assert "Lo que exige el pliego" in panel and "Punto del pliego" in panel
+    assert "El pliego pide" in panel and "Punto del pliego" in panel
     assert "garantía de mantenimiento de la oferta" in panel
     assert re.search(r'class="punto-donde">[^<]+', panel)  # la ubicación en el pliego
-    assert "Lo que presentó la oferta" in panel and "oferta.pdf · página 1" in panel
-    assert "Explicación del sistema" in panel and "Lo dice el texto." in panel
+    assert "La oferta dice" in panel and "oferta.pdf · página 1" in panel
+    assert "No es texto del pliego ni de la oferta. Decide la Comisión." in panel
+    assert "Lo dice el texto." in panel
     assert re.search(rf'id="c-{offer.pk}-{req.pk}"[^>]*aria-current="true"', html)
     assert len(re.findall(r'<a class="cu-cel [^"]* sel"', html)) == 1  # solo una celda marcada
     # La duda de otra celda: el motivo se dice en la primera línea del panel.
@@ -128,7 +129,7 @@ def test_operador_y_lectura_ven_el_panel_sin_botones(client, caso_varios_en_curs
     response, html, _, _ = abrir(client, caso, 1, "declaración jurada")
     assert response.status_code == 200
     panel = html[html.index('id="cu-panel"'):]
-    assert "Lo que exige el pliego" in panel and "Historial del par" in panel
+    assert "El pliego pide" in panel and "Historial del par" in panel
     assert "/decidir/" not in panel and 'name="desde"' not in panel
     if quien == "operator_user":
         assert "lo decide un evaluador" in panel

@@ -166,7 +166,7 @@ def test_req154_decidir_lleva_en_un_clic_al_panel_de_la_primera_celda_a_decidir(
     cuerpo = comprobar_destino(client, accion.url)
     assert clics <= CLICS_MAXIMOS
     panel = cuerpo[cuerpo.index('id="cu-panel"'):]
-    assert "Lo que exige el pliego" in panel and "Lo que presentó la oferta" in panel
+    assert "El pliego pide" in panel and "La oferta dice" in panel
     assert re.search(r'class="punto-donde">[^<]+', panel)  # la ubicación en el pliego
     assert re.search(rf'id="c-{oferta}-{req}"[^>]*aria-current="true"', cuerpo)
 
