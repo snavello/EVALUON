@@ -12,11 +12,13 @@ El sistema reconoce los tres primeros y los deja como «Falta la hoja de complia
 
 Decisión literal del responsable (2026-11-19): «Lo de causas penales también debe entrar en hoja de compliance».
 
+Enmienda (2026-12-04), decisión literal del responsable: «Lo de Atenas está mal el sistema se llama Atenea y es un sistema interno de arca que no se nombra en un pliego». El Cuadro de la Comisión lo llama «ATENA». Se quitó de REQ-176 y de los ejemplos el reconocimiento por nombre del sistema (T-374, pedida con «Termina de una vez»).
+
 ## Qué se necesita
 
 | ID | Requisito | Origen normativo |
 |---|---|---|
-| REQ-176 | Un requisito del pliego que pide que la Comisión verifique, consulte o constate condenas por delitos dolosos o antecedentes penales del oferente, o que nombra el sistema ATENA, queda como «Falta la hoja de compliance», con el rótulo «condenas por delitos dolosos». | Disp. AFIP 247/2022, art. 18 inc. h) |
+| REQ-176 | Un requisito del pliego que pide que la Comisión verifique, consulte o constate condenas por delitos dolosos o antecedentes penales del oferente queda como «Falta la hoja de compliance», con el rótulo «condenas por delitos dolosos». | Disp. AFIP 247/2022, art. 18 inc. h) |
 | REQ-177 | La declaración jurada en la que el propio oferente dice no tener condenas ni causas penales sigue siendo un documento de la oferta y se evalúa por lectura, como hoy. | Disp. AFIP 247/2022, art. 18 |
 | REQ-178 | Sanciones de ARCA (suspensión o inhabilitación) y REPSAL se reconocen como dos consultas distintas, cada una con su rótulo: «sanciones de ARCA» y «REPSAL». Un requisito que nombra las dos muestra los dos rótulos. | Disp. AFIP 247/2022, art. 18 inc. a) y e) |
 | REQ-179 | Todo lo que hoy queda como «Falta la hoja de compliance» sigue quedando igual. | — |
@@ -26,7 +28,6 @@ Decisión literal del responsable (2026-11-19): «Lo de causas penales también 
 | Texto del pliego | Hoy | Con esta feature |
 |---|---|---|
 | «La Comisión verificará que el oferente no registre condenas por delitos dolosos.» | Se evalúa leyendo la oferta | Falta la hoja de compliance (condenas por delitos dolosos) |
-| «Se consultará el sistema ATENA.» | Se evalúa leyendo la oferta | Falta la hoja de compliance (condenas por delitos dolosos) |
 | «El oferente presentará declaración jurada de no tener causas penales.» | Se evalúa leyendo la oferta | Igual: se evalúa leyendo la oferta |
 | «No podrán presentarse oferentes incluidos en el REPSAL.» | Falta la hoja (REPSAL o registro de sancionados) | Falta la hoja (REPSAL) |
 | «Se verificará que el oferente no esté suspendido o inhabilitado por ARCA.» | Falta la hoja (REPSAL o registro de sancionados) | Falta la hoja (sanciones de ARCA) |
@@ -53,7 +54,7 @@ Ninguno nuevo. Los textos de los tests son inventados, calcados de pliegos públ
 
 ## Plan corto
 
-Una tarea (T-370): sumar la entrada de condenas al catálogo de verificaciones externas, partir la de sancionados en dos y subir la versión de las reglas, con sus tests. Verificación liviana: diff y tests del área; suite completa una vez, al cierre. Como toca la lógica de evaluación por decisión de carril del responsable, si el cambio excede el catálogo y sus tests, se frena y se vuelve a preguntar.
+Dos tareas. T-374: quitar del catálogo el reconocimiento por nombre del sistema y subir la versión de las reglas. T-370: sumar la entrada de condenas al catálogo de verificaciones externas, partir la de sancionados en dos y subir la versión de las reglas, con sus tests. Verificación liviana: diff y tests del área; suite completa una vez, al cierre. Como toca la lógica de evaluación por decisión de carril del responsable, si el cambio excede el catálogo y sus tests, se frena y se vuelve a preguntar.
 
 Despliegue: requiere actualizar la raíz del piloto y reiniciar la aplicación; lo aprueba el responsable.
 
