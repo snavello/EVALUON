@@ -449,8 +449,8 @@ Qué significa cada prefijo:
 | **T-371** | 023 | La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar | terminada |
 | **T-372** | 024 | Cada pregunta o pedido de subsanación es una ficha que separa pliego, oferta y sistema | terminada |
 | **T-373** | 024 | Las mismas tres marcas en el detalle de la propuesta y en el fundamento de los descartes | terminada |
-| **T-375** | 024 | El panel del par (Cuadro de cumplimiento y página del par) muestra la pregunta sola y separa pliego, oferta y sistema | pendiente |
-| **T-376** | 024 | Lo que la pantalla llamaba «descarte» de una oferta o un renglón se llama «observación» | pendiente |
+| **T-375** | 024 | El panel del par (Cuadro de cumplimiento y página del par) muestra la pregunta sola y separa pliego, oferta y sistema | terminada |
+| **T-376** | 024 | Lo que la pantalla llamaba «descarte» de una oferta o un renglón se llama «observación» | terminada |
 
 ## Requisitos (168)
 
