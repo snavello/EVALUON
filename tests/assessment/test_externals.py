@@ -32,9 +32,15 @@ ENTRIES = {
     "registro_proveedores": (
         "El oferente deberá estar inscripto en el Registro de Proveedores del organismo.",
         "Acompañar la constancia de inscripción del oferente en el registro de proveedores."),
-    "sancionados": (
-        "No podrán presentarse oferentes incluidos en el REPSAL o sancionados.",
+    "repsal": (
+        "No podrán presentarse oferentes incluidos en el REPSAL.",
         "Informar el domicilio del oferente en el registro de la actividad comercial."),
+    "sanciones_arca": (
+        "No podrán presentarse oferentes sancionados.",
+        "Informar el domicilio del oferente en el registro de la actividad comercial."),
+    "condenas_dolosas": (
+        "La Comisión verificará que el oferente no registre condenas por delitos dolosos.",
+        "El oferente presentará declaración jurada de no tener causas penales."),
     "deuda": (
         "La inexistencia de deuda exigible del oferente se verificará al evaluar.",
         "Informar el plazo de pago de las deudas con proveedores del oferente."),
@@ -68,6 +74,78 @@ EXTRA_FORMS = [
      "La existencia de deuda del oferente también deberá constatarse al evaluar.",
      "Informar la existencia de contratos vigentes del oferente con otros organismos."),
 ]
+
+
+def labels_of(text):
+    return [c.label for c in externals.match(text)]
+
+
+# Spec 022, tabla «Ejemplos»: texto literal de cada fila y rótulos con esta feature.
+@pytest.mark.parametrize("text,labels", [
+    ("La Comisión verificará que el oferente no registre condenas por delitos dolosos.",
+     ["condenas por delitos dolosos"]),
+    ("Se consultará el sistema ATENA.", ["condenas por delitos dolosos"]),
+    ("No podrán presentarse oferentes incluidos en el REPSAL.", ["REPSAL"]),
+    ("Se verificará que el oferente no esté suspendido o inhabilitado por ARCA.",
+     ["sanciones de ARCA"]),
+    ("No podrán presentarse oferentes incluidos en el REPSAL o sancionados.",
+     ["REPSAL", "sanciones de ARCA"]),
+], ids=["fila1", "fila2", "fila4", "fila5", "fila6"])
+def test_spec_022_examples_with_the_feature(text, labels):
+    """REQ-176, REQ-178: filas 1, 2, 4, 5 y 6 de la tabla «Ejemplos» de la spec 022 (los
+    rótulos, en ese orden)."""
+    assert labels_of(text) == labels
+
+
+@pytest.mark.parametrize("text", [
+    "El oferente deberá presentar declaración jurada válida de no tener condenas penales ni "
+    "antecedentes penales.",
+    "La declaración jurada deberá constar que las empresas controladas o controlantes no poseen "
+    "condenas por delitos dolosos.",
+    "Declaración jurada de que el oferente, sus empresas controladas o controlantes no tienen "
+    "causas penales ni condenas, la que deberá constar en la oferta.",
+    "Presentar declaración jurada válida firmada por el representante legal, donde manifieste no "
+    "poseer condenas ni causas penales.",
+])
+def test_sworn_statements_with_valid_or_controlled_are_not_external(text):
+    """REQ-177: «válida», «controladas» o «controlantes» en una declaración del oferente no
+    la vuelven una verificación externa."""
+    assert externals.match(text) == []
+
+
+def test_spec_022_example_row_3_sworn_statement_is_not_external():
+    """REQ-177: fila 3: la declaración jurada del oferente se evalúa leyendo la oferta."""
+    text = "El oferente presentará declaración jurada de no tener causas penales."
+    assert "condenas por delitos dolosos" not in labels_of(text)
+    assert externals.match(text) == []
+
+
+@pytest.mark.parametrize("text", [
+    "La Comisión consultará los antecedentes penales del oferente.",
+    "Se constatarán las condenas por delito doloso del oferente.",
+    "Declaración jurada de no tener condenas por delitos dolosos, firmada por el oferente.",
+])
+def test_condenas_verbs_and_sworn_statement(text):
+    """REQ-176, REQ-177: el verbo de verificación la reconoce; la declaración del oferente no."""
+    found = "condenas por delitos dolosos" in labels_of(text)
+    assert found == (not text.startswith("Declaración"))
+
+
+@pytest.mark.parametrize("text", [
+    "Registro de sancionados del organismo.",
+    "Los oferentes sancionados no podrán presentarse.",
+    "Registro Público de Empleadores con Sanciones Laborales.",
+])
+def test_everything_recognized_before_is_still_recognized(text):
+    """REQ-179: lo que daba externo antes sigue dándolo."""
+    assert externals.match(text)
+
+
+@pytest.mark.parametrize("text", [
+    "No estar suspendido por la AFIP.", "No estar inhabilitado por ARCA."])
+def test_suspended_or_disabled_by_arca(text):
+    """REQ-178: suspendido o inhabilitado por ARCA/AFIP es «sanciones de ARCA»."""
+    assert labels_of(text) == ["sanciones de ARCA"]
 
 
 @pytest.mark.decision_literal
@@ -143,13 +221,13 @@ def test_a_catalog_requirement_is_a_missing_compliance_sheet_even_if_the_offer_d
     result = results_of(runs[0])[number]
     assert (result.outcome, result.doubt) == ("no_determinado", "externo")
     assert result.facts["regla"] == "externo_catalogo"
-    assert result.facts["version_reglas"] == "reglas-v15"
+    assert result.facts["version_reglas"] == "reglas-v16"
     assert result.facts["externo"]["tipos"] == ["libre_deuda"]
     assert "constancia fiscal de deuda" in result.explanation
     assert "hoja de compliance" in result.explanation
     assert not am.Question.objects.filter(requirement__number=number).exists()
     assert runs[0].counts["by_rule"]["externo_catalogo"] == 1
-    assert runs[0].prompt_versions["reglas"] == "reglas-v15"
+    assert runs[0].prompt_versions["reglas"] == "reglas-v16"
 
 
 @pytest.mark.decision_literal
@@ -238,5 +316,5 @@ def test_external_is_the_first_rule_and_wins_over_a_missing_document():
     ctx = SimpleNamespace(offer=0)
     assert rules.apply(pair, ctx) == "externo_catalogo"
     assert pair.combined.doubt == "externo" and pair.combined.question == ""
-    assert pair.combined.facts["version_reglas"] == "reglas-v15"
+    assert pair.combined.facts["version_reglas"] == "reglas-v16"
     assert pair.combined.facts["externo"]["tipos"] == ["seguros"]
