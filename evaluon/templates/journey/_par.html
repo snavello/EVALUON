@@ -36,15 +36,7 @@
       {% for c in page.portal_citations %}<p class="ayuda">Dato del Portal: {{ c.text }}<br><span class="registro">{% if c.label %}{{ c.label }} · {% endif %}{% include "portal/_fuente_dato.html" with item=c.portal_item %}</span></p>{% endfor %}</section>
   </div>
 
-  {% if page.norm_citations or page.answer_citations %}
-  <div class="bloque"><div class="bloque-cab"><h3>Normativa y respuestas de la Comisión</h3></div>
-    {% for c in page.norm_citations %}<blockquote class="cita">{{ c.text }}</blockquote><p class="ayuda">{{ c.label }}</p>{% endfor %}
-    {% for c in page.answer_citations %}<blockquote class="cita">{{ c.text }}</blockquote><p class="ayuda">Respuesta de {{ c.answer.answered_by.username }}</p>{% endfor %}
-  </div>
-  {% endif %}
-
   <div class="bloque">
-    <div class="bloque-cab"><h3>Propuesta del sistema</h3></div>
     <section class="fte fte-sistema {{ origin_class }}" aria-label="El sistema propone">
     <h5>{% include "journey/_marca_fuente.html" with fuente="sistema" %}<span class="fte-aclara">No es texto del pliego ni de la oferta. Decide la Comisión.</span></h5>
     <p class="fte-result">{% include "journey/_icono.html" with icon=origin_icon name=origin_name %} <b>{{ origin_name }}</b>{% if origin_motive %} <span class="fte-motivo">{{ origin_motive }}</span>{% endif %}</p>
@@ -75,6 +67,13 @@
     <div class="bloque-pie"><span class="suave">Confirmar, corregir o rechazar lo propuesto lo decide un evaluador.</span></div>
     {% endif %}
   </div>
+
+  {% if norm_quotes or answer_quotes %}
+  <div class="bloque"><div class="bloque-cab"><h3>Normativa y respuestas de la Comisión</h3></div>
+    {% for c, head, folded, chars in norm_quotes %}<blockquote class="cita">{{ head }}</blockquote>{% if folded %}<details class="punto-ver"><summary>Ver toda la cita ({{ chars }} caracteres)</summary><blockquote class="cita">{{ c.text }}</blockquote></details>{% endif %}<p class="ayuda">{{ c.label }}</p>{% endfor %}
+    {% for c, head, folded, chars in answer_quotes %}<blockquote class="cita">{{ head }}</blockquote>{% if folded %}<details class="punto-ver"><summary>Ver toda la cita ({{ chars }} caracteres)</summary><blockquote class="cita">{{ c.text }}</blockquote></details>{% endif %}<p class="ayuda">Respuesta de {{ c.answer.answered_by.username }}</p>{% endfor %}
+  </div>
+  {% endif %}
 
   <div class="bloque" id="par-historial">
     <div class="bloque-cab"><h3>Historial del par <span class="cta">{{ stages|length }} evaluación{{ stages|length|pluralize:",es" }}</span></h3><span class="linea-portal">Cada propuesta queda como se generó; las decisiones se agregan aparte.</span></div>

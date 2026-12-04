@@ -185,3 +185,56 @@ def test_las_dos_pantallas_cargan_la_hoja_de_las_fuentes(client, caso_varios_en_
     _, cuadro = _cuadro(client, caso_varios_en_curso, offer, req)
     par = _par(client, caso_varios_en_curso, offer, req)
     assert "journey/fuentes.css" in cuadro and "journey/fuentes.css" in par
+
+
+def _con_norma(caso, texto, make_norm, make_document, make_reading, order=8):
+    offer, req, _ = _caso(caso)
+    unit = make_reading(make_document(make_norm()), [("art-1", "Artículo 1. Texto.")]
+                        ).units_by_key["art-1"]
+    result = am.Result.objects.get(offer=offer, requirement=req)
+    am.Citation.objects.create(result=result, order=order, kind=am.CitationKind.NORMA,
+                               norm_unit=unit, label="Norma inventada, art. 7", text=texto)
+    return offer, req
+
+
+def test_una_cita_de_norma_larga_muestra_su_comienzo_y_el_resto_va_plegado(
+        client, caso_varios_en_curso, make_norm, make_document, make_reading):
+    """REQ-185: la cita larga muestra su comienzo y «Ver toda la cita (N caracteres)» abre el texto
+    entero (que sigue en la página); el rótulo queda a la vista; una cita corta no se pliega."""
+    larga = " ".join(f"palabra{n}" for n in range(300))
+    offer, req = _con_norma(caso_varios_en_curso, larga, make_norm, make_document, make_reading)
+    for nombre, html in _pantallas(client, caso_varios_en_curso, offer, req).items():
+        bloque = html[html.index("<h3>Normativa y respuestas de la Comisión</h3>"):
+                      html.index('id="par-historial"')]
+        assert f"Ver toda la cita ({len(larga)} caracteres)" in bloque, nombre
+        antes = bloque[:bloque.index("<details")]
+        assert "palabra0 palabra1" in antes and "palabra299" not in antes, nombre
+        pliegue = bloque[bloque.index("<details"):bloque.index("</details>")]
+        assert larga in pliegue, nombre
+        assert bloque.index("</details>") < bloque.index("Norma inventada, art. 7"), nombre
+
+
+def test_una_cita_de_norma_corta_no_se_pliega(
+        client, caso_varios_en_curso, make_norm, make_document, make_reading):
+    """REQ-185: una cita corta se muestra entera, sin «Ver toda la cita»."""
+    offer, req = _con_norma(caso_varios_en_curso, "Artículo 7. Texto breve inventado.", make_norm,
+                            make_document, make_reading)
+    for nombre, html in _pantallas(client, caso_varios_en_curso, offer, req).items():
+        assert "Artículo 7. Texto breve inventado." in html, nombre
+        assert "Ver toda la cita" not in html, nombre
+        assert "Norma inventada, art. 7" in html, nombre
+
+
+def test_la_normativa_va_despues_de_la_propuesta_del_sistema_y_sus_acciones(
+        client, caso_varios_en_curso, make_norm, make_document, make_reading):
+    """REQ-185: orden Estado, pregunta, pliego, oferta, sistema con sus acciones, normativa e
+    historial; el título «Propuesta del sistema» ya no está sobre la caja."""
+    offer, req = _con_norma(caso_varios_en_curso, "Artículo 7. Breve.", make_norm,
+                            make_document, make_reading)
+    for nombre, html in _pantallas(client, caso_varios_en_curso, offer, req).items():
+        orden = [html.index(x) for x in (
+            "<h3>Estado</h3>", "Se le pregunta a la Comisión", "fte fte-pliego", "fte fte-oferta",
+            "fte fte-sistema", 'class="bloque-pie acciones-fila"',
+            "<h3>Normativa y respuestas de la Comisión</h3>", 'id="par-historial"')]
+        assert orden == sorted(orden), nombre
+        assert "<h3>Propuesta del sistema</h3>" not in html, nombre
