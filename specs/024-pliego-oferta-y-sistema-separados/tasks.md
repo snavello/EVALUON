@@ -2,7 +2,7 @@
 
 Plan: `specs/024-pliego-oferta-y-sistema-separados/spec.md`, sección «Plan corto» (aprobado el 2026-12-03 por el responsable, «Sí, liviano», sobre el prototipo en pantalla)
 
-Despliegue: pendiente
+Despliegue: aprobado 2026-12-04 (responsable del proyecto, «Si», a la pregunta «¿Despliego main en el piloto y las demos, con la 024 y la 022 juntas?»; raíz del piloto al día con main `e4887d89`; estilos recolectados y aplicación y trabajadores reiniciados en el piloto y en las dos demos, sin reconstruir la imagen ni migraciones; comprobado en pantalla en la segunda demo)
 
 > El tablero (`docs/tablero.md`) se genera de este archivo. Al aprobarse el despliegue, la línea de arriba pasa a `Despliegue: aprobado AAAA-MM-DD`.
 
