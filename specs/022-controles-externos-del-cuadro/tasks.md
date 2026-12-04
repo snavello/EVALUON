@@ -13,7 +13,7 @@ Estados: pendiente · en curso · en verificación · terminada · bloqueada
 | ID | Tarea | Requisitos | Depende de | Estado |
 |---|---|---|---|---|
 | T-370 | Catálogo de verificaciones externas: sumar condenas por delitos dolosos y separar sanciones de ARCA de REPSAL | REQ-176, REQ-177, REQ-178, REQ-179 | — | terminada |
-| T-374 | Catálogo de verificaciones externas: dejar de reconocer por nombre el sistema de consulta de condenas (Atenea, interno de ARCA) | REQ-176 | T-370 | en verificación |
+| T-374 | Catálogo de verificaciones externas: dejar de reconocer por nombre el sistema de consulta de condenas (Atenea, interno de ARCA) | REQ-176 | T-370 | terminada |
 
 ### T-370 · Condenas y sanciones en el catálogo
 
