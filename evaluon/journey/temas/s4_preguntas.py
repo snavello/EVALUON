@@ -121,6 +121,8 @@ class Line:
     result_name: str = ""
     result_motive: str = ""
     result_text: str = ""
+    result_motive2: str = ""  # otro motivo conocido de la pregunta, por su nombre
+    result_note: str = ""  # motivo de la pregunta en texto libre
     # El contexto de la fila (T-228): se llena después, con pocas consultas para todas las filas.
     requirement: object = None
     offer: object = None
@@ -305,11 +307,13 @@ def _add_context(lines, user, procedure):
 
 
 def _portal_groups(citations):
-    """Los datos del Portal agrupados por su fuente (el ítem de origen), en el orden de la
-    evaluación."""
+    """Los datos del Portal agrupados por su fuente (el ítem de origen y la etiqueta), en el orden
+    de la evaluación."""
     groups = {}
     for citation in citations:
-        group = groups.setdefault(citation.portal_item_id, PortalGroup(
+        # Una misma página del Portal puede traer datos de fuentes distintas (cuadro comparativo, acta
+        # de apertura): cada dato queda bajo su propia etiqueta (P3).
+        group = groups.setdefault((citation.portal_item_id, citation.label), PortalGroup(
             item=citation.portal_item, label=citation.label))
         (group.head if len(group.head) < SHOWN_PORTAL else group.rest).append(citation.text)
     return list(groups.values())
@@ -326,6 +330,14 @@ def _add_result(line):
     line.result_name = result.get_outcome_display()
     line.result_motive = result.get_doubt_display() if result.doubt else ""
     line.result_text = result.explanation
+    # El motivo de la pregunta (`question.reason`): nunca el código crudo.
+    reason = line.reason
+    if reason in Doubt.values:
+        name = Doubt(reason).label
+        if name != line.result_motive:
+            line.result_motive2 = name
+    else:
+        line.result_note = reason
 
 
 def status(user, procedure):
