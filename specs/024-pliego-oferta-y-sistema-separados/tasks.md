@@ -2,7 +2,7 @@
 
 Plan: `specs/024-pliego-oferta-y-sistema-separados/spec.md`, sección «Plan corto» (aprobado el 2026-12-03 por el responsable, «Sí, liviano», sobre el prototipo en pantalla)
 
-Despliegue: aprobado 2026-12-04 (responsable del proyecto, «Si», a la pregunta «¿Despliego main en el piloto y las demos, con la 024 y la 022 juntas?»; raíz del piloto al día con main `e4887d89`; estilos recolectados y aplicación y trabajadores reiniciados en el piloto y en las dos demos, sin reconstruir la imagen ni migraciones; comprobado en pantalla en la segunda demo)
+Despliegue: aprobado 2026-12-04 (responsable del proyecto, «Si», a la pregunta «¿Despliego main en el piloto y las demos, con la 024 y la 022 juntas?»; raíz del piloto al día con main `e4887d89`; estilos recolectados y aplicación y trabajadores reiniciados en el piloto y en las dos demos, sin reconstruir la imagen ni migraciones; comprobado en pantalla en la segunda demo) · Enmienda (T-375 y T-376): aprobado 2026-12-04 (responsable del proyecto, «Sí, desplegá»; raíz del piloto al día con main `86aee639`; estilos recolectados y aplicación y trabajadores reiniciados en el piloto y en las dos demos, sin migraciones; el Coordinador recorrió en la segunda demo, entrando por el ingreso, el Cuadro de cumplimiento con una celda con pregunta, sus formularios de decisión sin enviarlos, el enlace para responder y los mosaicos, en los dos temas)
 
 > El tablero (`docs/tablero.md`) se genera de este archivo. Al aprobarse el despliegue, la línea de arriba pasa a `Despliegue: aprobado AAAA-MM-DD`.
 
