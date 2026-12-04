@@ -19,6 +19,8 @@ Estados: pendiente · en curso · en verificación · terminada · bloqueada
 |---|---|---|---|---|
 | T-372 | Cada pregunta o pedido de subsanación es una ficha que separa pliego, oferta y sistema | REQ-181, REQ-182, REQ-183 | — | terminada |
 | T-373 | Las mismas tres marcas en el detalle de la propuesta y en el fundamento de los descartes | REQ-184 | T-372 | terminada |
+| T-375 | El panel del par (Cuadro de cumplimiento y página del par) muestra la pregunta sola y separa pliego, oferta y sistema | REQ-185 | T-372 | pendiente |
+| T-376 | Lo que la pantalla llamaba «descarte» de una oferta o un renglón se llama «observación» | REQ-186 | T-373 | pendiente |
 
 ### T-372 · Ficha de preguntas y pedidos de subsanación
 
@@ -37,3 +39,21 @@ Estados: pendiente · en curso · en verificación · terminada · bloqueada
 - **Aviso de tareas anteriores:**
 - **Verificación:** tests de los dos temas (`tests/journey/temas/test_s4_propuesta.py`, `test_s4_descartes*.py`, `test_s4_legible.py`, `tests/journey/test_contraste.py`); capturas de los dos bloques en la segunda demo, en los dos temas.
 - **No tocar:** `s4_propuesta.py` y `s4_descartes.py` salvo campos de presentación, las acciones, `fuentes.css` y `_marca_fuente.html` salvo un defecto que se informa, `tasks.md`, el tablero, la spec.
+
+### T-375 · El panel del par
+
+- **Requisitos:** REQ-185.
+- **Nivel:** liviana.
+- **Qué hay que hacer:** en `journey/_par.html` (panel del Cuadro de cumplimiento y página del par), mostrar la pregunta abierta sola bajo «Se le pregunta a la Comisión», con su nota y un enlace para responderla, y poner lo que exige el pliego, lo que presentó la oferta y la propuesta del sistema bajo los rótulos y cajas de `journey/fuentes.css`. Ninguna pantalla de las secciones muestra el texto guardado de la pregunta entero.
+- **Aviso de tareas anteriores:**
+- **Verificación:** tests del par y del cuadro; comprobación en pantalla del Coordinador en la segunda demo (criterio 14).
+- **No tocar:** `evaluon/assessment/`, las acciones, `fuentes.css` y `_marca_fuente.html`, los archivos de las observaciones (T-376), `tasks.md`, el tablero, la spec.
+
+### T-376 · Las observaciones
+
+- **Requisitos:** REQ-186.
+- **Nivel:** liviana.
+- **Qué hay que hacer:** cambiar, según la tabla de la enmienda de la spec, todo texto visible que llama «descarte» a lo que el sistema señala sobre una oferta o un renglón. Solo textos: sin cambios de lógica, de nombres internos, de direcciones, de anclas ni de modelos; sin migraciones.
+- **Aviso de tareas anteriores:**
+- **Verificación:** tests de los temas y de las pantallas que nombran el concepto; búsqueda de la palabra en lo que dibujan las secciones.
+- **No tocar:** `journey/_par.html`, el cuadro y la página del par (T-375), las etiquetas de modelos que obliguen a una migración, las instrucciones al modelo, `tasks.md`, el tablero, la spec.
