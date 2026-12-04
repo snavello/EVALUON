@@ -17,7 +17,7 @@ from tests.assessment.test_result_fundamento import (  # noqa: F401  (`portal` e
 )
 from tests.assessment.test_technical_report import offers  # noqa: F401  (fixture)
 from tests.journey.conftest import make_run
-from tests.journey.temas.test_s4_fundamento_pantallas import cite_offer, cite_portal, vision_reading
+from tests.journey.temas.test_s4_fundamento_pantallas import cite_offer, vision_reading
 from tests.journey.temas.test_s4_preguntas import (  # noqa: F401  (fixtures y ayudas)
     asked,
     block,
@@ -50,7 +50,7 @@ def plain(fragment):
 
 
 def new_question(evaluated, procedure, user, *, outcome=am.Outcome.NO_DETERMINADO,
-                 doubt=am.Doubt.SIN_DATO, text=FOUR_LINES, cites=(), documents=()):
+                 doubt=am.Doubt.SIN_DATO, text=FOUR_LINES, cites=(), documents=(), reason=""):
     """Una pregunta de la oferta C sobre la declaración jurada, con un resultado nuevo (las filas se
     guardan una sola vez: no se modifican) y las citas dadas: `("oferta", lectura, página)` o
     `("portal", ítem, texto)`."""
@@ -73,9 +73,13 @@ def new_question(evaluated, procedure, user, *, outcome=am.Outcome.NO_DETERMINAD
         if cite[0] == "oferta":
             cite_offer(result, order, cite[1], cite[2])
         else:
-            cite_portal(result, order, cite[1], text=cite[2])
+            am.Citation.objects.create(
+                result=result, order=order, kind=am.CitationKind.PORTAL, portal_item=cite[1],
+                portal_kind=am.PortalKind.GARANTIA, text=cite[2],
+                label=cite[3] if len(cite) > 3 else "Portal: acta de apertura")
     return am.Question.objects.create(procedure=procedure, requirement=declaration, offer=offer,
-                                      result=result, text=text)
+                                      result=result, text=text,
+                                      reason=reason)
 
 
 @pytest.fixture
@@ -272,3 +276,64 @@ def test_the_operator_sees_the_ficha_without_forms_and_with_the_note(
     html = block(client, procedure)
     assert "<form" not in html and "Lo decide un evaluador" in html
     assert html.count('class="marca m-pliego"') >= 2
+
+
+# --- El motivo de la pregunta, por su nombre, nunca el código (REQ-183) ---------------------------
+
+
+def sistema_of(client, procedure, question):
+    mine = ficha(block(client, procedure), f"preg-{question.pk}")
+    return mine, re.search(r'<section class="fte fte-sistema[^"]*".*?</section>', mine, re.S).group(0)
+
+
+def test_a_reason_that_is_a_known_code_never_shows_raw_and_the_name_appears_once(
+        client, evaluated, procedure, evaluator_user):
+    """REQ-183: el motivo de la pregunta que es un código de `Doubt` no se ve crudo en la ficha; si
+    su nombre es el que ya muestra la caja del sistema, figura una sola vez."""
+    question = new_question(evaluated, procedure, evaluator_user, reason="sin_dato")
+    log_in(client, evaluator_user)
+    mine, _ = sistema_of(client, procedure, question)
+    visible = plain(mine)
+    for code in am.Doubt.values:
+        assert not re.search(rf"(?<![\w-]){code}(?![\w-])", visible), code
+    assert visible.count("Falta un dato") == 1
+
+
+def test_a_different_known_reason_is_a_second_label_by_its_name(
+        client, evaluated, procedure, evaluator_user):
+    """REQ-183: otro motivo conocido va por su nombre como segunda etiqueta de la caja del sistema."""
+    question = new_question(evaluated, procedure, evaluator_user, reason="contradiccion")
+    log_in(client, evaluator_user)
+    mine, sistema = sistema_of(client, procedure, question)
+    assert sistema.count('class="fte-motivo"') == 2
+    assert "Contradicción entre documentos" in sistema and "contradiccion" not in plain(mine)
+    assert 'class="dec-nota"' not in mine.replace('<p class="dec-nota">Falta la fecha de la póliza.</p>', "")
+
+
+def test_a_free_text_reason_goes_as_is_in_the_system_box(
+        client, evaluated, procedure, evaluator_user):
+    """REQ-183: un motivo que no es un código se muestra tal cual en la caja del sistema, debajo del
+    resultado, y no bajo el título."""
+    question = new_question(evaluated, procedure, evaluator_user, reason="No se pudo determinar")
+    log_in(client, evaluator_user)
+    mine, sistema = sistema_of(client, procedure, question)
+    assert "No se pudo determinar" in sistema
+    assert mine.count("No se pudo determinar") == 1
+
+
+def test_portal_data_with_two_labels_on_the_same_item_make_two_groups(
+        client, evaluated, procedure, evaluator_user, portal):
+    """REQ-182, P3: cada dato del Portal queda bajo su propia etiqueta y su fuente, aunque vengan del
+    mismo ítem."""
+    cites = [("portal", portal, "Renglón inventado 1", "Portal: cuadro comparativo"),
+             ("portal", portal, "Total inventado 9", "Portal: acta de apertura")]
+    question = new_question(evaluated, procedure, evaluator_user, cites=cites)
+    log_in(client, evaluator_user)
+    html = block(client, procedure)
+    oferta = re.search(r'<section class="fte fte-oferta".*?</section>',
+                       ficha(html, f"preg-{question.pk}"), re.S).group(0)
+    groups = re.findall(r'<div class="fte-portal">.*?</div>', oferta, re.S)
+    assert len(groups) == 2
+    assert "Renglón inventado 1" in groups[0] and "Total inventado 9" not in groups[0]
+    assert "Total inventado 9" in groups[1] and "acta de apertura" in groups[1]
+    assert "cuadro comparativo" in groups[0] and "cuadro comparativo" not in groups[1]

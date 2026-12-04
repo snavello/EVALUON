@@ -27,7 +27,6 @@
       <p class="dec-rot">{{ line.rot }}</p>
       <h4>{{ line.title }}</h4>
       {% if line.note %}<p class="dec-nota">{{ line.note }}</p>{% endif %}
-      {% if line.reason %}<p class="dec-nota">{{ line.reason }}</p>{% endif %}
     </div>
     <div class="dec-fuentes">
       <section class="fte fte-pliego" aria-label="El pliego pide">
@@ -48,7 +47,8 @@
       </section>
       <section class="fte fte-sistema {{ line.result_class }}" aria-label="El sistema propone">
         <h5>{% include "journey/_marca_fuente.html" with fuente="sistema" %}<span class="fte-aclara">No es texto del pliego ni de la oferta. Decide la Comisión.</span></h5>
-        <p class="fte-result">{% include "journey/_icono.html" with icon=line.result_icon name=line.result_name %} <b>{{ line.result_name }}</b>{% if line.result_motive %} <span class="fte-motivo">{{ line.result_motive }}</span>{% endif %}</p>
+        <p class="fte-result">{% include "journey/_icono.html" with icon=line.result_icon name=line.result_name %} <b>{{ line.result_name }}</b>{% if line.result_motive %} <span class="fte-motivo">{{ line.result_motive }}</span>{% endif %}{% if line.result_motive2 %} <span class="fte-motivo">{{ line.result_motive2 }}</span>{% endif %}</p>
+        {% if line.result_note %}<p class="fte-texto">{{ line.result_note }}</p>{% endif %}
         {% if line.result_text %}<p class="fte-texto">{{ line.result_text }}</p>{% endif %}
       </section>
     </div>
