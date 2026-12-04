@@ -84,15 +84,14 @@ def labels_of(text):
 @pytest.mark.parametrize("text,labels", [
     ("La Comisión verificará que el oferente no registre condenas por delitos dolosos.",
      ["condenas por delitos dolosos"]),
-    ("Se consultará el sistema ATENA.", ["condenas por delitos dolosos"]),
     ("No podrán presentarse oferentes incluidos en el REPSAL.", ["REPSAL"]),
     ("Se verificará que el oferente no esté suspendido o inhabilitado por ARCA.",
      ["sanciones de ARCA"]),
     ("No podrán presentarse oferentes incluidos en el REPSAL o sancionados.",
      ["REPSAL", "sanciones de ARCA"]),
-], ids=["fila1", "fila2", "fila4", "fila5", "fila6"])
+], ids=["fila1", "fila3", "fila4", "fila5"])
 def test_spec_022_examples_with_the_feature(text, labels):
-    """REQ-176, REQ-178: filas 1, 2, 4, 5 y 6 de la tabla «Ejemplos» de la spec 022 (los
+    """REQ-176, REQ-178: filas 1, 3, 4 y 5 de la tabla «Ejemplos» de la spec 022 (los
     rótulos, en ese orden)."""
     assert labels_of(text) == labels
 
@@ -113,8 +112,18 @@ def test_sworn_statements_with_valid_or_controlled_are_not_external(text):
     assert externals.match(text) == []
 
 
-def test_spec_022_example_row_3_sworn_statement_is_not_external():
-    """REQ-177: fila 3: la declaración jurada del oferente se evalúa leyendo la oferta."""
+@pytest.mark.parametrize("text", [
+    "Se consultará el sistema ATENA.",
+    "Se consultará el sistema Atenea.",
+])
+def test_the_internal_system_name_alone_is_not_recognized(text):
+    """T-374 (REQ-176, enmienda): el sistema de la consulta es interno de ARCA y los pliegos no
+    lo nombran; su nombre solo no vuelve externa una fila."""
+    assert externals.match(text) == []
+
+
+def test_spec_022_example_row_2_sworn_statement_is_not_external():
+    """REQ-177: fila 2: la declaración jurada del oferente se evalúa leyendo la oferta."""
     text = "El oferente presentará declaración jurada de no tener causas penales."
     assert "condenas por delitos dolosos" not in labels_of(text)
     assert externals.match(text) == []
@@ -221,13 +230,13 @@ def test_a_catalog_requirement_is_a_missing_compliance_sheet_even_if_the_offer_d
     result = results_of(runs[0])[number]
     assert (result.outcome, result.doubt) == ("no_determinado", "externo")
     assert result.facts["regla"] == "externo_catalogo"
-    assert result.facts["version_reglas"] == "reglas-v16"
+    assert result.facts["version_reglas"] == "reglas-v17"
     assert result.facts["externo"]["tipos"] == ["libre_deuda"]
     assert "constancia fiscal de deuda" in result.explanation
     assert "hoja de compliance" in result.explanation
     assert not am.Question.objects.filter(requirement__number=number).exists()
     assert runs[0].counts["by_rule"]["externo_catalogo"] == 1
-    assert runs[0].prompt_versions["reglas"] == "reglas-v16"
+    assert runs[0].prompt_versions["reglas"] == "reglas-v17"
 
 
 @pytest.mark.decision_literal
@@ -316,5 +325,5 @@ def test_external_is_the_first_rule_and_wins_over_a_missing_document():
     ctx = SimpleNamespace(offer=0)
     assert rules.apply(pair, ctx) == "externo_catalogo"
     assert pair.combined.doubt == "externo" and pair.combined.question == ""
-    assert pair.combined.facts["version_reglas"] == "reglas-v16"
+    assert pair.combined.facts["version_reglas"] == "reglas-v17"
     assert pair.combined.facts["externo"]["tipos"] == ["seguros"]

@@ -530,7 +530,9 @@ ASSESSMENT_TECHNICAL_OPINION = True
 # una frase de ausencia de una condición «no consta».
 # T-370 (spec 022): `reglas-v16`, el catálogo de verificaciones externas suma las condenas por
 # delitos dolosos y separa las sanciones de ARCA de REPSAL.
-ASSESSMENT_RULES_VERSION = "reglas-v16"
+# T-374 (spec 022, enmienda): `reglas-v17`, la entrada de condenas deja de reconocer el nombre del
+# sistema de consulta (Atenea es interno de ARCA y no figura en pliegos).
+ASSESSMENT_RULES_VERSION = "reglas-v17"
 # Versión de cada instrucción: archivo `evaluon/assessment/prompts/<versión>.md` (T-150). T-281
 # (spec 016, REQ-119; ADR-0070): instrucciones cortas, solo con las definiciones y las decisiones
 # vigentes y el esqueleto de la salida, sin ejemplos (tabla en specs/016-calidad-medible/

@@ -93,11 +93,12 @@ CATALOG = (
            r"|\b(?:suspendid|inhabilitad)[oa]s?\b.{0,60}\b(?:arca|afip)\b"),
     # T-370 (REQ-176, REQ-177): las condenas por delitos dolosos (art. 18 inc. h, Disp. 247/2022)
     # se consultan fuera de la oferta. Solo se reconoce el pliego que dice que la Comisión las
-    # verifica o consulta, o que nombra ATENA; la declaración jurada en que el oferente dice no
+    # verifica o consulta; la declaración jurada en que el oferente dice no
     # tener condenas es un documento de la oferta (mismo criterio que `habilidad_contratar`).
     _check("condenas_dolosas", "condenas por delitos dolosos",
-           rf"\batena\b"
-           rf"|(?:condenas?|antecedentes penales|delitos? dolosos?).{{0,100}}{_CONVICTION_VERB}"
+           # T-374: el sistema de la consulta (Atenea) es interno de ARCA y los pliegos no lo
+           # nombran: no se reconoce por nombre.
+           rf"(?:condenas?|antecedentes penales|delitos? dolosos?).{{0,100}}{_CONVICTION_VERB}"
            rf"|{_CONVICTION_VERB}\w*.{{0,100}}(?:condenas?|antecedentes penales|delitos? dolosos?)"),
     _check("deuda", "situación de deuda del oferente",
            r"deuda exigible|existencia de deuda|deuda (?:tributaria|previsional|fiscal)"
