@@ -159,14 +159,14 @@ def decide(user, procedure_id, offer_id, line, action, *, note="", channel=Chann
 
 def _decide(user, procedure_id, offer_id, line, action, note, channel):
     if action not in _STATES:
-        raise DiscardRefused("Elija confirmar o rechazar el descarte.", "unknown_action")
+        raise DiscardRefused("Elija confirmar o rechazar la observación.", "unknown_action")
     page = matrix_service.matrix_page(user, procedure_id, channel=channel)
     unit = next((u for u in units(page) if u.key == (offer_id, line)), None)
     if unit is None or unit.request_id is None:
-        raise DiscardRefused("Ese descarte ya no está propuesto: la evaluación cambió. "
-                             "Revise los descartes propuestos.", "discard_not_found")
+        raise DiscardRefused("Esa observación ya no está propuesta: la evaluación cambió. "
+                             "Revise las observaciones propuestas.", "discard_not_found")
     if unit.state == _STATES[action]:
-        raise DiscardRefused("Ese descarte ya tiene esa decisión.", "already_decided")
+        raise DiscardRefused("Esa observación ya tiene esa decisión.", "already_decided")
     event = audit.record(
         EventType.DISCARD_DECISION, outcome=EventOutcome.OK, channel=channel, user=user,
         detail={"procedure": page.procedure.pk, "offer": offer_id, "line": line,

@@ -402,7 +402,7 @@ def test_req168_los_numeros_del_caso_con_varios_pasos_en_curso(client, caso_vari
     portada = _texto(client.get(_url_de("portada", caso)).content.decode())
     seis = _texto(_seccion_de_paso(panel, 6))
     for frase in ("Decidir 6 puntos no determinados", "Contestar 4 preguntas", "Revisar 1 «no cumple»",
-                  "Confirmar 5 propuestas «cumple»", "Resolver 1 descarte propuesto"):
+                  "Confirmar 5 propuestas «cumple»", "Resolver 1 observación propuesta"):
         assert frase in seis and frase in portada
     cuatro = _texto(_seccion_de_paso(panel, 4))
     assert "Cargar el informe técnico del área (falta en 2 ofertas)" in cuatro

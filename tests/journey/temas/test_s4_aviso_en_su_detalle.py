@@ -52,7 +52,7 @@ def test_a_discard_decision_comes_back_to_the_discard_detail(
     log_in(client, evaluator_user)
     detail, text = detail_with_notice(client, descartes.post(client, procedure, proposed[1]))
     assert detail == "d-s4-descartes"
-    assert "Se confirmó el descarte de la oferta" in text
+    assert "Se confirmó la observación de la oferta" in text
 
 
 def test_uploading_the_report_comes_back_to_the_report_detail(

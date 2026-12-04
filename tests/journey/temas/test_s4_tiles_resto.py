@@ -268,7 +268,7 @@ def test_los_descartes_por_decidir_son_los_que_propuso_el_sistema_y_no_decidio_l
                        {"offer": b.pk, "line": "", "action": "confirmar", "note": ""})
     assert done.status_code == 302
     tile = mosaicos()["descartes"]
-    assert tile.big == 1 and "1 confirmado" in tile.sub
+    assert tile.big == 1 and "1 confirmada" in tile.sub
 
 
 def test_sin_descartes_propuestos_el_cero_es_un_dato(client, three, procedure, operator_user,

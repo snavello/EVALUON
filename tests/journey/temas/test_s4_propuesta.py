@@ -413,8 +413,8 @@ def test_the_pending_match_the_bar_one_by_one_or_grouped(
     body = body[body.index("<tbody>", body.index('id="t-eval"')):body.index("</tbody>", body.index('id="t-eval"'))]
     assert body.count("<small>") == 9
     sugg = re.search(r'<section class="panel" id="sugerencias".*?</section>', html, re.S)
-    assert sugg is None or "Descarte propuesto" not in sugg.group(0)
-    assert "Descarte propuesto por decidir: oferta" in panel
+    assert sugg is None or "Observación propuesta" not in sugg.group(0)
+    assert "Observación propuesta por decidir: oferta" in panel
 
 
 def test_few_pending_are_listed_one_by_one(client, evaluated, procedure, operator_user,

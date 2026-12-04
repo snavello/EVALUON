@@ -244,7 +244,7 @@ def economic_order(procedure, offers, discards):
     for row in totals:
         discard = discards.get(row.offer.pk)
         if discard is not None and discard.is_partial and not row.note:
-            row.note = "con renglones descartados: " + ", ".join(str(i) for i in discard.items)
+            row.note = "con renglones con observación confirmada: " + ", ".join(str(i) for i in discard.items)
 
     quotes = {}
     for quote in PortalQuote.objects.filter(offer__in=standing).select_related("line"):

@@ -341,7 +341,7 @@ def _paso6(c):
         paso.resumen = f"Todavía no: {paso.espera}."
     elif not (cuentas.pairs or cuentas.questions or cuentas.discards or abiertas):
         paso.estado = E.HECHO
-        paso.resumen = ("No quedan puntos por decidir, preguntas sin contestar ni descartes "
+        paso.resumen = ("No quedan puntos por decidir, preguntas sin contestar ni observaciones "
                         "por resolver.")
     else:
         paso.estado = E.EN_CURSO
@@ -351,8 +351,8 @@ def _paso6(c):
         if cuentas.questions:
             partes.append(_plural(cuentas.questions, "pregunta abierta", "preguntas abiertas"))
         if cuentas.discards:
-            partes.append(_plural(cuentas.discards, "descarte por resolver",
-                                  "descartes por resolver"))
+            partes.append(_plural(cuentas.discards, "observación por resolver",
+                                  "observaciones por resolver"))
         paso.resumen = ("Falta: " + "; ".join(partes) + ".") if partes else "Hay decisiones por tomar."
     return paso
 

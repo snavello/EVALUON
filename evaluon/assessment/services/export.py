@@ -77,9 +77,9 @@ NOTICE = ("Propuesta de evaluación del sistema: la decisión es de la Comisión
           "Los resultados sin decisión figuran como propuestos.")
 VERBS = {"confirmar": "Confirmado", "corregir": "Corregido", "rechazar": "Rechazado"}
 DISCARD_STATES = {
-    discards_service.PROPOSED: "Propuesto, sin decidir",
-    discards_service.CONFIRMED: "Confirmado",
-    discards_service.REJECTED: "Rechazado",
+    discards_service.PROPOSED: "Propuesta, sin decidir",
+    discards_service.CONFIRMED: "Confirmada",
+    discards_service.REJECTED: "Rechazada",
 }
 EXCERPT = 400
 # El resultado se apoya en una cita de una página leída por visión (decisión del 2026-10-13). El
@@ -145,7 +145,7 @@ def _discard_decision(decision):
     if decision is None:
         return ""
     who = decision.user.username if decision.user_id else "—"
-    verb = "Confirmado" if decision.action == "confirmar" else "Rechazado"
+    verb = "Confirmada" if decision.action == "confirmar" else "Rechazada"
     line = f"{verb} por {who} el {when(decision.at)}"
     if decision.note:
         line += f" · nota: {decision.note}"
@@ -378,13 +378,13 @@ def _economic(page, found, by_offer):
         notes = []
         for unit in mine:
             if unit.is_whole and unit.state == discards_service.PROPOSED:
-                notes.append("Descarte propuesto, sin decidir")
+                notes.append("Observación propuesta, sin decidir")
             elif unit.is_whole and unit.state == discards_service.REJECTED:
-                notes.append("Descarte rechazado por la Comisión")
+                notes.append("Observación rechazada por la Comisión")
             elif not unit.is_whole and unit.state == discards_service.CONFIRMED:
-                notes.append(f"Renglón {unit.line} descartado")
+                notes.append(f"Renglón {unit.line} con observación confirmada")
             elif not unit.is_whole and unit.state == discards_service.PROPOSED:
-                notes.append(f"Descarte propuesto del renglón {unit.line}, sin decidir")
+                notes.append(f"Observación propuesta del renglón {unit.line}, sin decidir")
         notes.extend(observed.get(row.offer.pk, ()))
         if row.position is None and row.note:
             notes.append(row.note)
@@ -402,7 +402,7 @@ def _economic(page, found, by_offer):
         totals.append(Totals(
             position="—", offer=f"{offer.number} · {offer.bidder}", lines=lines_text(offer),
             total=_money(info.total, info.currency) if info else "—",
-            situation=f"Descartada. {_discard_decision(whole.decision)}"))
+            situation=f"Observación confirmada. {_discard_decision(whole.decision)}"))
 
     line_rows = []
     for line_order in order.lines:
@@ -513,13 +513,13 @@ def build_xlsx(data, document):
             for note in sheet_data.portal:
                 sheet.write(row, 0, note, fmt["notice"])
                 row += 1
-            sheet.write(row + 1, 0, "Descartes", fmt["sub"])
+            sheet.write(row + 1, 0, "Observaciones", fmt["sub"])
             if sheet_data.discards:
                 _table(sheet, fmt, row + 2,
                        ["Alcance", "Estado", "Motivos", "Decisión de la Comisión"],
                        [[d.scope, d.state, d.grounds, d.decision] for d in sheet_data.discards])
             else:
-                sheet.write(row + 2, 0, "Sin descartes propuestos.")
+                sheet.write(row + 2, 0, "El sistema no tiene observaciones.")
             for col, width in enumerate([12, 12, 50, 18, 18, 14, 60, 50]):
                 sheet.set_column(col, col, width)
         if not data.sheets:
@@ -558,7 +558,7 @@ def build_xlsx(data, document):
             for col in range(data.columns):
                 if col < len(cells):
                     text, dropped = cells[col]
-                    sheet.write(row, 2 + col, text + (" (descartada)" if dropped else ""),
+                    sheet.write(row, 2 + col, text + (" (con observación confirmada)" if dropped else ""),
                                 fmt["struck"] if dropped else fmt["cell"])
                 else:
                     sheet.write(row, 2 + col, "—", fmt["cell"])
@@ -625,13 +625,13 @@ def build_html(data, document):
                 [[r.number, r.category, r.text, r.proposed, r.effective, r.state, r.basis,
                   r.decision] for r in sheet.rows])
             part += "".join(f'<p class="aviso">{_e(note)}</p>' for note in sheet.portal)
-            part += "<h2>Descartes</h2>"
+            part += "<h2>Observaciones</h2>"
             if sheet.discards:
                 part += _html_table(["Alcance", "Estado", "Motivos", "Decisión"],
                                     [[d.scope, d.state, d.grounds, d.decision]
                                      for d in sheet.discards])
             else:
-                part += "<p>Sin descartes propuestos.</p>"
+                part += "<p>El sistema no tiene observaciones.</p>"
             parts.append(part + "</section>")
         body = "".join(parts) or "<p>El procedimiento no tiene ofertas cargadas.</p>"
         return _page("Planilla por oferta", data, body)
@@ -645,10 +645,10 @@ def build_html(data, document):
     body += "<h2>Orden económico total</h2>" + _html_table(
         ["Orden", "Oferta", "Renglones", "Total", "Situación"],
         [[t.position, t.offer, t.lines, t.total, t.situation] for t in data.totals],
-        struck={i for i, t in enumerate(data.totals) if t.situation.startswith("Descartada")})
+        struck={i for i, t in enumerate(data.totals) if t.situation.startswith("Observación confirmada")})
     line_body = []
     for label, quantity, cells in data.line_rows:
-        texts = [t + (" (descartada)" if d else "") for t, d in cells]
+        texts = [t + (" (con observación confirmada)" if d else "") for t, d in cells]
         texts += ["—"] * (data.columns - len(texts))
         line_body.append([label, quantity] + texts)
     body += "<h2>Orden económico por renglón (precio unitario, menor primero)</h2>" + \

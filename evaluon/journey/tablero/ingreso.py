@@ -198,7 +198,7 @@ def evaluation_tiles(user, procedure):
         sub="Requisitos que cumple cada una, según la propuesta del sistema",
         chart=chart if chart.has_data else None, missing="Pendiente")
     descartes = Tile(
-        key="descartes", title="Descartes propuestos",
+        key="descartes", title="Observaciones",
         href=_evaluation_url(procedure, "d-s4-descartes"),
         big=found.discards if found.evaluated else None, sub="Esperan la decisión de la Comisión",
         missing="Pendiente")

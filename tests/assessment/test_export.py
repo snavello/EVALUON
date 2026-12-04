@@ -118,7 +118,7 @@ def test_the_planilla_has_one_sheet_per_offer_with_every_requirement(
         assert numbers == [str(r.number) for r in page.requirements]
     b_sheet = flat(sheets[f"Oferta {proposed[1].number}"])
     assert "No cumple" in b_sheet and "Lo dice el texto." in b_sheet
-    assert "Oferta completa" in b_sheet and "Propuesto, sin decidir" in b_sheet
+    assert "Oferta completa" in b_sheet and "Propuesta, sin decidir" in b_sheet
 
 
 def test_the_planilla_shows_the_decision_with_who_and_when_and_the_discard_decision(
@@ -136,7 +136,7 @@ def test_the_planilla_shows_the_decision_with_who_and_when_and_the_discard_decis
         rf"Confirmado por {who} el \d\d/\d\d/\d{{4}} \d\d:\d\d · motivo: De acuerdo\.", t)
         for t in texts)
     assert any(re.fullmatch(
-        rf"Confirmado por {who} el \d\d/\d\d/\d{{4}} \d\d:\d\d · nota: Falta la DJ\.", t)
+        rf"Confirmada por {who} el \d\d/\d\d/\d{{4}} \d\d:\d\d · nota: Falta la DJ\.", t)
         for t in texts)
 
 
@@ -161,11 +161,11 @@ def test_the_cuadro_has_every_offer_and_requirement_and_the_economic_order_of_th
     order_start = next(i for i, row in enumerate(sheet) if row[:2] == ["Orden", "Oferta"])
     totals = {row[1]: row for row in sheet[order_start + 1:order_start + 4]}
     mine = totals[f"{c.number} · {c.bidder}"]
-    assert mine[0] == "1" and mine[3] == "$ 500" and "Renglón 2 descartado" in mine[4]
+    assert mine[0] == "1" and mine[3] == "$ 500" and "Renglón 2 con observación confirmada" in mine[4]
     assert totals[f"{a.number} · {a.bidder}"][0] == "2"
     assert totals[f"{b.number} · {b.bidder}"][0] == "—"
-    assert totals[f"{b.number} · {b.bidder}"][4].startswith("Descartada.")
-    assert any("(descartada)" in text for text in flat(sheet))
+    assert totals[f"{b.number} · {b.bidder}"][4].startswith("Observación confirmada.")
+    assert any("(con observación confirmada)" in text for text in flat(sheet))
 
 
 def test_an_undecided_discard_is_marked_and_keeps_ordering(proposed, procedure, operator_user):
@@ -176,7 +176,7 @@ def test_an_undecided_discard_is_marked_and_keeps_ordering(proposed, procedure, 
     sheet = read_xlsx(data)["Cuadro comparativo"]
     row = next(r for r in sheet if len(r) > 1 and r[1] == f"{b.number} · {b.bidder}")
     assert row[0] == "1" and row[3] == "$ 100"
-    assert "Descarte propuesto, sin decidir" in row[4]
+    assert "Observación propuesta, sin decidir" in row[4]
 
 
 @pytest.mark.parametrize("document", ["planilla", "cuadro"])

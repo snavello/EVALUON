@@ -125,7 +125,7 @@ def compute(user, procedure):
             parts.append(_plural(reports - without, "oferta", "ofertas")
                          + " con el ok del informe técnico pendiente")
     if discards:
-        parts.append(_plural(discards, "descarte propuesto", "descartes propuestos"))
+        parts.append(_plural(discards, "observación propuesta", "observaciones propuestas"))
     return base.Stage(state=base.A_DECIDIR, pending=pending, suggestions=suggestions,
                       decide_url=decide_url, detail="Falta decidir: " + "; ".join(parts) + "."
                       + hint, **common)

@@ -164,7 +164,7 @@ def test_an_undecided_discard_is_pending_not_a_suggestion(procedure, offer, oper
     stage = matriz_evaluacion.compute(operator_user, procedure)
     assert stage.suggestions == 0
     assert stage.pending == 2
-    assert "1 descarte propuesto" in stage.detail and "Sugerencias" not in stage.detail
+    assert "1 observación propuesta" in stage.detail and "Sugerencias" not in stage.detail
 
 
 def test_a_discard_decided_with_everything_else_leaves_the_stage_ready(

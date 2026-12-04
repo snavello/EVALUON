@@ -24,7 +24,7 @@
     <thead><tr><th scope="col">Renglón</th><th scope="col" class="n">Cant.</th>{% for n in t.columns %}<th scope="col" class="n">{{ n }}.º</th>{% endfor %}</tr></thead>
     <tbody>
     {% for row in t.lines %}
-      <tr><th scope="row">{{ row.label }}</th><td class="n">{{ row.quantity }}</td>{% for text, dropped in row.cells %}<td class="n">{{ text }}{% if dropped %} <span class="suave">(descartada)</span>{% endif %}</td>{% endfor %}{% for blank in row.pad %}<td class="n">—</td>{% endfor %}</tr>
+      <tr><th scope="row">{{ row.label }}</th><td class="n">{{ row.quantity }}</td>{% for text, dropped in row.cells %}<td class="n">{{ text }}{% if dropped %} <span class="suave">(con observación confirmada)</span>{% endif %}</td>{% endfor %}{% for blank in row.pad %}<td class="n">—</td>{% endfor %}</tr>
     {% empty %}
       <tr><td colspan="{{ t.columns|length|add:2 }}" class="suave">El procedimiento no tiene renglones cargados.</td></tr>
     {% endfor %}
@@ -32,7 +32,7 @@
   </table></div>
 
   <div class="tabla-scroll sep"><table class="matriz lectura orden" id="t-orden-total">
-    <caption>Orden económico total (una oferta con descarte confirmado figura como descartada y no se ordena)</caption>
+    <caption>Orden económico total (una oferta con la observación confirmada no se ordena)</caption>
     <thead><tr><th scope="col" class="n">Orden</th><th scope="col">Oferta</th><th scope="col" class="n">Renglones</th><th scope="col" class="n">Total</th><th scope="col">Situación</th></tr></thead>
     <tbody>
     {% for row in t.totals %}
@@ -45,11 +45,11 @@
 </div>
 
 <div class="bloque s4-desc" id="s4-descartes">
-  <div class="bloque-cab"><h3>Descartes propuestos{% if t.rows %} <span class="cta">{{ t.to_decide }} por decidir · {{ t.decided }} {% if t.decided == 1 %}decidido{% else %}decididos{% endif %}</span>{% endif %}</h3></div>
+  <div class="bloque-cab"><h3>Observaciones{% if t.rows %} <span class="cta">{{ t.to_decide }} por decidir · {{ t.decided }} {% if t.decided == 1 %}decidida{% else %}decididas{% endif %}</span>{% endif %}</h3></div>
   {% include "journey/temas/_s4_aviso.html" with aviso=t.aviso ident=t.aviso_id %}
   {% if t.rows %}
   <div class="tabla-scroll"><table class="matriz lectura">
-    <thead><tr><th scope="col">Descarte</th><th scope="col">Fundamento</th><th scope="col">Estado</th><th scope="col">Decisión</th></tr></thead>
+    <thead><tr><th scope="col">Observación</th><th scope="col">Fundamento</th><th scope="col">Estado</th><th scope="col">Decisión</th></tr></thead>
     <tbody>
     {% for row in t.rows %}
       <tr id="{{ row.anchor }}">
@@ -82,8 +82,8 @@
           <form method="post" action="{% url 'expedientes:s4_decidir_descarte' t.pid %}">{% csrf_token %}
             <input type="hidden" name="offer" value="{{ row.offer_id }}"><input type="hidden" name="line" value="{{ row.line|default_if_none:'' }}">
             <details class="acc"><summary class="suave">Agregar una nota (opcional)</summary><textarea name="note" rows="2" aria-label="Nota (opcional)"></textarea></details>
-            <button class="btn primario chico" type="submit" name="action" value="confirmar">Confirmar el descarte</button>
-            <button class="btn secundario chico" type="submit" name="action" value="rechazar">Rechazar el descarte</button>
+            <button class="btn primario chico" type="submit" name="action" value="confirmar">Confirmar la observación</button>
+            <button class="btn secundario chico" type="submit" name="action" value="rechazar">Rechazar la observación</button>
           </form>
           {% elif row.state == "propuesto" %}<span class="suave">Lo decide un evaluador.</span>{% endif %}
         </td>
@@ -93,6 +93,6 @@
   </table></div>
   <div class="bloque-pie"><span>Cada decisión queda registrada con quién y cuándo.</span></div>
   {% else %}
-  <p class="ayuda">{% if t.evaluated %}El sistema no propone descartar ninguna oferta ni renglón.{% else %}Todavía no se evaluó ninguna oferta: no hay descartes que proponer.{% endif %}</p>
+  <p class="ayuda">{% if t.evaluated %}El sistema no tiene observaciones sobre ninguna oferta ni renglón.{% else %}Todavía no se evaluó ninguna oferta: no hay observaciones que señalar.{% endif %}</p>
   {% endif %}
 </div>

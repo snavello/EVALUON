@@ -89,11 +89,11 @@ def test_the_tab_lists_each_discard_with_its_grounds_and_state(
     html = page(client, procedure)
     assert rows_of(html) == [f"desc-{b.number}", f"desc-{c.number}-2"]
     descartes = block(html, "s4-descartes", "s4-propuesta")
-    assert "Descartes propuestos" in descartes and "2 por decidir · 0 decididos" in descartes
+    assert "Observaciones" in descartes and "2 por decidir · 0 decididas" in descartes
     assert f"Oferta {b.number} completa" in descartes
     assert f"Oferta {c.number} · renglón 2" in descartes
     assert "Presentar la declaración jurada" in descartes  # el requisito del pliego
-    assert "La oferta dice" in descartes and "Propuesto, sin decidir" in descartes
+    assert "La oferta dice" in descartes and "Propuesta, sin decidir" in descartes
     for sample in ("Mascotas del Litoral", "evaluador de muestra", "Nutrición Canina"):
         assert sample not in html
 
@@ -108,29 +108,29 @@ def test_the_economic_order_has_the_total_and_one_row_per_line(
     total = resultado.split('id="t-orden-total"', 1)[1].split("</table>", 1)[0]
     assert re.findall(r'<td class="pos">(\d+)</td><th scope="row">(\d+) ·', total) == [
         ("1", str(b.number)), ("2", str(c.number)), ("3", str(a.number))]
-    assert '<tr class="tachada">' in total and "Descarte propuesto, sin decidir" in total
+    assert '<tr class="tachada">' in total and "Observación propuesta, sin decidir" in total
     assert "$ 100" in total and "$ 900" in total and "2 de 2" in total
     per_line = resultado.split('id="t-orden-renglon"', 1)[1].split("</table>", 1)[0]
     assert "Renglón 1" in per_line and "Renglón 2" in per_line
     assert f"Of. {b.number} · $ 5" in per_line
-    assert "(descartada)" not in per_line
+    assert "(con observación confirmada)" not in per_line
     assert "Resultado propuesto por oferta" in resultado and "Confirmados" in resultado
 
 
 def test_an_evaluator_sees_the_buttons_and_an_operator_only_the_state(
         client, proposed, procedure, evaluator_user, operator_user):
-    """REQ-091: «Confirmar el descarte» y «Rechazar el descarte» para el evaluador; el operador
+    """REQ-091: «Confirmar la observación» y «Rechazar la observación» para el evaluador; el operador
     ve el estado y ningún botón ni formulario de descartes."""
     log_in(client, evaluator_user)
     html = block(page(client, procedure), "s4-descartes", "s4-propuesta")
-    assert html.count("Confirmar el descarte") == 2 and html.count("Rechazar el descarte") == 2
+    assert html.count("Confirmar la observación") == 2 and html.count("Rechazar la observación") == 2
     assert url(procedure) in html
     client.logout()
     log_in(client, operator_user)
     html = block(page(client, procedure), "s4-descartes", "s4-propuesta")
-    assert "Confirmar el descarte" not in html and "Rechazar el descarte" not in html
+    assert "Confirmar la observación" not in html and "Rechazar la observación" not in html
     assert url(procedure) not in html and "Lo decide un evaluador" in html
-    assert "Propuesto, sin decidir" in html
+    assert "Propuesta, sin decidir" in html
 
 
 # --- Decidir --------------------------------------------------------------------------------------
@@ -144,18 +144,18 @@ def test_confirming_returns_to_the_tab_with_the_notice_and_shows_who_and_when(
     log_in(client, evaluator_user)
     response = post(client, procedure, b, note="Falta la DJ.")
     ok, text = notice(client, response)
-    assert ok and f"Se confirmó el descarte de la oferta {b.number}" in text
+    assert ok and f"Se confirmó la observación de la oferta {b.number}" in text
     assert "quién y cuándo" in text
     decision = am.DiscardDecision.objects.get()
     moment = f"{timezone.localtime(decision.at):%d/%m/%Y %H:%M}"
     html = block(page(client, procedure), "s4-descartes", "s4-propuesta")
-    assert f"Confirmado por {evaluator_user.username} el {moment} · nota: Falta la DJ." in html
-    assert "1 por decidir · 1 decidido" in html
+    assert f"Confirmada por {evaluator_user.username} el {moment} · nota: Falta la DJ." in html
+    assert "1 por decidir · 1 decidida" in html
     client.logout()
     log_in(client, operator_user)
     html = block(page(client, procedure), "s4-descartes", "s4-propuesta")
-    assert f"Confirmado por {evaluator_user.username} el {moment}" in html
-    assert "Confirmar el descarte" not in html
+    assert f"Confirmada por {evaluator_user.username} el {moment}" in html
+    assert "Confirmar la observación" not in html
 
 
 def test_rejecting_a_line_discard_is_recorded(client, proposed, procedure, evaluator_user):
@@ -163,11 +163,11 @@ def test_rejecting_a_line_discard_is_recorded(client, proposed, procedure, evalu
     c = proposed[2]
     log_in(client, evaluator_user)
     ok, text = notice(client, post(client, procedure, c, line="2", action="rechazar"))
-    assert ok and "Se rechazó el descarte" in text and "renglón 2" in text
+    assert ok and "Se rechazó la observación" in text and "renglón 2" in text
     row = am.DiscardDecision.objects.get()
     assert (row.line, row.action, row.note, row.user) == (2, "rechazar", "", evaluator_user)
     html = page(client, procedure)
-    assert f"Rechazado por {evaluator_user.username} el " in html
+    assert f"Rechazada por {evaluator_user.username} el " in html
 
 
 def test_an_operator_post_is_denied_with_the_attempt_recorded(
@@ -187,7 +187,7 @@ def test_a_decision_that_does_not_apply_returns_an_error_notice_and_saves_nothin
     a = proposed[0]
     log_in(client, evaluator_user)
     ok, text = notice(client, post(client, procedure, a))
-    assert not ok and "ya no está propuesto" in text
+    assert not ok and "ya no está propuesta" in text
     ok, _ = notice(client, client.post(url(procedure), {"offer": "x", "line": "y",
                                                        "action": "confirmar"}))
     assert not ok
@@ -203,11 +203,11 @@ def test_a_new_evaluation_brings_the_discard_back_to_undecided(
     b = proposed[1]
     log_in(client, evaluator_user)
     post(client, procedure, b)
-    assert "1 por decidir · 1 decidido" in page(client, procedure)
+    assert "1 por decidir · 1 decidida" in page(client, procedure)
     add_run(operator_user, procedure, b, {requirement(procedure, "declaración jurada"):
                                           "no_cumple"})
     html = page(client, procedure)
-    assert "2 por decidir · 0 decididos" in html
+    assert "2 por decidir · 0 decididas" in html
     assert am.DiscardDecision.objects.count() == 1
 
 
@@ -226,12 +226,12 @@ def test_a_confirmed_discard_is_shown_as_discarded_in_the_order(
     ordered = [re.search(r'<td class="pos">(.*?)</td><th scope="row">(\d+)', r).groups()
                for r in rows]
     assert ordered == [("1", str(c.number)), ("2", str(a.number)), ("—", str(b.number))]
-    assert "Descartada. Confirmado por" in rows[2] and 'class="tachada"' in rows[2]
-    assert "Descarte propuesto, sin decidir" not in total
-    assert "Renglón 2 descartado" in rows[0]
+    assert "Observación confirmada. Confirmada por" in rows[2] and 'class="tachada"' in rows[2]
+    assert "Observación propuesta, sin decidir" not in total
+    assert "Renglón 2 con observación confirmada" in rows[0]
     per_line = resultado.split('id="t-orden-renglon"', 1)[1].split("</table>", 1)[0]
     line_two = re.findall(r"<tr>.*?</tr>", per_line, re.S)[2]
-    assert line_two.count("(descartada)") == 2  # B (oferta completa) y C (el renglón)
+    assert line_two.count("(con observación confirmada)") == 2  # B (oferta completa) y C (el renglón)
     assert re.findall(r"Of\. (\d+)", line_two)[0] == str(a.number)
 
 
@@ -246,9 +246,9 @@ def test_undecided_discards_are_pending_with_resolve_and_not_suggestions(
     stage = matriz_evaluacion.compute(operator_user, procedure)
     section = sections_for(operator_user, procedure).get("evaluacion")
     assert section.pending == stage.pending and stage.suggestions == 0
-    assert "2 descartes propuestos" in stage.detail and "Sugerencias" not in stage.detail
+    assert "2 observaciones propuestas" in stage.detail and "Sugerencias" not in stage.detail
     assert section.suggestions == 0 and section.suggestion_items == ()
-    items = [i for i in section.pending_items if "Descarte propuesto" in i.text]
+    items = [i for i in section.pending_items if "Observación propuesta" in i.text]
     assert len(items) == 2 and all(i.action == "Resolver" for i in items)
     assert len(section.pending_items) == section.pending
     log_in(client, operator_user)
@@ -258,9 +258,9 @@ def test_undecided_discards_are_pending_with_resolve_and_not_suggestions(
         assert f'id="{anchor}"' in html
     panel = re.search(r'<section class="panel" id="pendientes".*?</section>', html, re.S).group(0)
     assert panel.count("Resolver") == section.pending
-    assert "Descarte propuesto por decidir: oferta" in panel
+    assert "Observación propuesta por decidir: oferta" in panel
     sugg = re.search(r'<section class="panel" id="sugerencias".*?</section>', html, re.S)
-    assert sugg is None or "Descarte propuesto" not in sugg.group(0)
+    assert sugg is None or "Observación propuesta" not in sugg.group(0)
     client.logout()
     log_in(client, evaluator_user)
     post(client, procedure, b)
@@ -275,7 +275,7 @@ def test_without_evaluation_the_blocks_are_there_and_say_so(
     log_in(client, operator_user)
     html = page(client, procedure)
     assert 'id="s4-resultado"' in html and 'id="s4-descartes"' in html
-    assert "no hay descartes que proponer" in html
+    assert "no hay observaciones que señalar" in html
     assert rows_of(html) == []
 
 

@@ -94,11 +94,11 @@ def test_confirmed_and_rejected_observations_are_shown_with_the_new_words(
     assert f"Rechazada por {evaluator_user.username} el " in text
     assert "Observación rechazada por la Comisión" not in text  # la de C es de un renglón
     assert "Observación propuesta del renglón 1, sin decidir" in text
-    assert "(con observación confirmada)" not in text  # sin renglón confirmado todavía
+    assert text.count("(con observación confirmada)") == 2  # la oferta B, en sus dos renglones
     post(client, procedure, c, line="2", action="confirmar")  # cambia de idea: ahora confirma
     text = visible(concept_blocks(page(client, procedure)))
     assert "Renglón 2 con observación confirmada" in text
-    assert "(con observación confirmada)" in text
+    assert text.count("(con observación confirmada)") == 3  # y el renglón 2 de la oferta C
     assert "descart" not in text.lower()
 
 
@@ -126,7 +126,7 @@ def test_pending_items_and_stage_say_observaciones(
     assert items[0].text.startswith("Observación propuesta por decidir: oferta")
     log_in(client, operator_user)
     html = page(client, procedure)
-    tile = html.split('id="m-descartes"', 1)[1].split("</a>", 1)[0]
+    tile = html.split('id="m-descartes"', 1)[1].split("</a>", 1)[0].split(">", 1)[1]
     assert "Observaciones" in visible(tile) and "descart" not in visible(tile).lower()
     assert "descart" not in visible(html).lower()
 
