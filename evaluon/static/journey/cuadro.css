@@ -40,6 +40,7 @@
 .cu-cuadro th.cu-req .rq-o { display: inline; }
 .cu-cuadro th.cu-req .rq-texto { margin-top: 2px; }
 .cu-dos.con-panel .cu-cuadro th.cu-of { width: 7.5rem; min-width: 7.5rem; }
+.cu-dos.con-panel .cu-cuadro th.cu-req { min-width: 18rem; }
 .cu-cuadro th.cu-of { text-align: center; width: 9.5rem; min-width: 9.5rem; color: var(--ink); }
 .cu-cuadro th.cu-of small { display: block; font-size: .75rem; font-weight: 400; color: var(--ink-2); }
 .cu-cuadro tr.cu-grupo th { background: var(--tile); color: var(--ink); font-size: .8125rem; }
