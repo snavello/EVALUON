@@ -635,19 +635,38 @@ def ficha_en(bloque, ancla):
 # --- El primer panel -------------------------------------------------------------------------------
 
 
-def test_req191_el_primer_panel_no_tiene_preguntas_a_la_comision_y_si_por_hacer(
+def test_req188_el_primer_panel_tiene_un_solo_por_hacer_y_nombra_los_puntos_por_decidir(
         client, caso, cuentas):
-    """REQ-191, REQ-188: el primer panel ya no muestra «Preguntas a la Comisión»; muestra «Por hacer»
-    con el mismo número y el mismo renglón que el mosaico de la sección, y su enlace abre la lista."""
+    """REQ-188, REQ-191: el primer panel ya no muestra «Preguntas a la Comisión» ni un segundo «Por
+    hacer»; el general nombra los puntos por decidir con el número del módulo, y su detalle lleva cada
+    punto por decidir a la lista «Por hacer» de Evaluación y dictamen."""
     entrar(client, caso.user)
     primero = client.get(reverse("expedientes:procedimiento", args=[caso.procedure.pk])
                          ).content.decode()
     assert "Preguntas a la Comisión" not in _texto(primero) and 'id="m-preguntas"' not in primero
-    del_panel = _mosaicos(primero)["por-hacer-evaluacion"]
-    de_la_seccion = _mosaicos(_pagina(client, caso, "evaluacion"))["pendientes"]
-    assert _texto(del_panel) == _texto(de_la_seccion) and f"Por hacer {cuentas.total} " in _texto(
-        del_panel)
-    assert f'href="{tab(caso)}#d-pendientes"' in del_panel
+    assert 'id="m-por-hacer-evaluacion"' not in primero
+    general = _texto(_mosaicos(primero)["pendientes"])
+    assert f"{cuentas.por_decidir} puntos por decidir" in general
+    detalle = _detalle(primero, "d-pendientes")
+    enlaces = re.findall(rf'href="{re.escape(tab(caso))}#(punto-\d+-\d+)"', detalle)
+    assert len(enlaces) == cuentas.por_decidir  # cada punto por decidir lleva a su ficha en la lista
+
+
+def test_req188_ninguna_pantalla_repite_el_titulo_de_un_mosaico(client, caso):
+    """REQ-188: en la portada, las cinco secciones y el Cuadro de un procedimiento con evaluación no
+    hay dos mosaicos con el mismo título en la misma pantalla."""
+    entrar(client, caso.user)
+    pid = caso.procedure.pk
+    pantallas = [reverse(f"expedientes:{n}", args=[pid]) for n in
+                 ("portada", "procedimiento", "pliego", "ofertas", "evaluacion", "normativas",
+                  "cuadro")]
+    for url in pantallas:
+        respuesta = client.get(url, follow=True)
+        assert respuesta.status_code == 200, url
+        html = respuesta.content.decode()
+        titulos = [_texto(t) for t in re.findall(r'<span class="th"><span>(.*?)</span>', html, re.S)]
+        repetidos = {t for t in titulos if titulos.count(t) > 1}
+        assert not repetidos, (url, repetidos)
 
 
 # --- La hoja ----------------------------------------------------------------------------------------

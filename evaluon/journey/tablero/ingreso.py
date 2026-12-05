@@ -146,13 +146,12 @@ def numbers(offers, overview, avance, extra_before=(), extra_after=()):
 @dataclass
 class Evaluation:
     """Lo que la evaluación ya tiene para el primer panel: resultado por oferta, observaciones por
-    decidir y lo que hay por hacer en total (las cuentas de `por_hacer`, las mismas de todas las
-    pantallas, REQ-189). `evaluated` es falso si ninguna oferta se evaluó."""
+    decidir (las cuentas de `por_hacer`, las mismas de todas las pantallas, REQ-189). `evaluated` es
+    falso si ninguna oferta se evaluó."""
 
     evaluated: bool = False
     donuts: list = field(default_factory=list)
     discards: int = 0
-    total: int = 0
 
 
 def evaluation(user, procedure):
@@ -169,8 +168,7 @@ def evaluation(user, procedure):
             donuts.append(charts.DonutItem(
                 f"Oferta {status.offer.number}", ok=counts[por_hacer.OK], no=counts[por_hacer.NO],
                 nd=counts[por_hacer.ND], pe=counts[por_hacer.PE] + counts[por_hacer.ESP]))
-        return Evaluation(evaluated=True, donuts=donuts, discards=found.n_observaciones,
-                          total=found.total)
+        return Evaluation(evaluated=True, donuts=donuts, discards=found.n_observaciones)
     return memo.once(("s1", "evaluacion", getattr(user, "pk", None), procedure.pk), build)
 
 
@@ -178,13 +176,10 @@ def _evaluation_url(procedure, detail):
     return reverse("expedientes:evaluacion", args=[procedure.pk]) + f"#{detail}"
 
 
-def evaluation_tiles(user, procedure, rows=()):
-    """«Resultado por oferta», «Observaciones» y «Por hacer»: enlazan a la sección Evaluación; sin
-    evaluación dicen «Pendiente» y no muestran ni cifra ni gráfico. `rows` son las filas de
-    pendientes de la sección Evaluación, `(sección, renglón)`: el renglón de «Por hacer» lo arma la
-    misma función que el mosaico de esa sección."""
-    from evaluon.journey.tablero import resumen  # importa este módulo: se carga al usarlo
-
+def evaluation_tiles(user, procedure):
+    """«Resultado por oferta» y «Observaciones»: enlazan a la sección Evaluación; sin evaluación
+    dicen «Pendiente» y no muestran ni cifra ni gráfico. Lo que falta hacer lo dice el mosaico general
+    «Por hacer» de este panel (un solo «Por hacer» por pantalla, REQ-188)."""
     found = evaluation(user, procedure)
     chart = charts.Donuts(uid="resultado-ingreso", items=found.donuts,
                           title="Resultado de cada oferta por requisito")
@@ -200,13 +195,7 @@ def evaluation_tiles(user, procedure, rows=()):
         href=_evaluation_url(procedure, "d-s4-descartes"),
         big=found.discards if found.evaluated else None, sub="Esperan la decisión de la Comisión",
         missing="Pendiente")
-    por_hacer_tile = Tile(
-        key="por-hacer-evaluacion", title=por_hacer.POR_HACER,
-        href=_evaluation_url(procedure, "d-pendientes"),
-        big=found.total if found.evaluated else None,
-        sub=resumen.named_rows(rows) if found.evaluated and found.total and rows
-        else "Nada espera una decisión", missing="Pendiente")
-    return [resultado, descartes, por_hacer_tile]
+    return [resultado, descartes]
 
 
 # --- Orden económico: indicadores y mosaico (T-322, REQ-130) --------------------------------------
@@ -539,7 +528,7 @@ def context(section, user, procedure, request=None, overview=None):
 
 def tiles(section, user, procedure, contexts):
     """Los mosaicos propios del primer panel, en el orden de la maqueta: orden económico, plazos,
-    avance por sección y los de la evaluación. Los temas de la sección 1 suman los suyos
+    avance por sección y los de la evaluación (resultado y observaciones). Los temas de la sección 1 suman los suyos
     después."""
     own = (contexts or {}).get(KEY) or {}
     found = [orden_tile(economic(user, procedure)), plazos_tile(plazos(procedure))]
@@ -549,8 +538,7 @@ def tiles(section, user, procedure, contexts):
             key="avance", title="Avance por sección", detail=DETAIL_AVANCE, width=2,
             big=avance.done, unit=f"de {avance.total} secciones listas",
             sub=f"{avance.pending} por hacer en total"))
-    rows = [(sec, item) for sec, item in own.get("pending_items", ()) if sec.key == "evaluacion"]
-    return found + evaluation_tiles(user, procedure, rows)
+    return found + evaluation_tiles(user, procedure)
 
 
 def details(section, user, procedure, contexts):
