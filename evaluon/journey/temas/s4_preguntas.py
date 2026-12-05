@@ -433,7 +433,11 @@ def _add_context(fichas, user, procedure, page):
         point_map.update(points.points_of(extra.values()))
     sentences = {pk: points.sentences_of_points(found) for pk, found in point_map.items()}
     results = {f.result.pk: f.result for f in fichas}
-    opinions = opinion.build(results.values(), sentences=sentences,
+    # Sin punto guardado, la evidencia «Del pliego» dice la cita del requisito.
+    texts = points.texts_of_page(page)
+    fallbacks = {pk: s4_propuesta._excerpt(text.quotes[0].text)
+                 for pk, text in texts.items() if text.quotes}
+    opinions = opinion.build(results.values(), sentences=sentences, fallbacks=fallbacks,
                              conditions=s4_propuesta.condition_views)
     cells = {cell.result.pk: cell for cell in page.cells.values() if cell.result is not None}
     for ficha in fichas:
@@ -466,7 +470,8 @@ def _question_views(lines):
         if line.kind == "pregunta" and len(asked) > 1:
             label = f"Pregunta {asked.index(line) + 1} de {len(asked)}"
         views.append(opinion.QuestionView(
-            anchor=line.anchor, title=line.title, note=line.note or line.asks, kind=line.kind,
+            anchor=line.anchor, title=opinion.plain_fixed(line.title),
+            note=opinion.plain_fixed(line.note or line.asks), kind=line.kind,
             done=line.done, icon=line.icon if line.done else "",
             state=line.name if line.done else "", registered=list(line.registered),
             label=label))

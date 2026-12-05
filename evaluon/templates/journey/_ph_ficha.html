@@ -4,9 +4,8 @@
     <span class="dec-donde"><b>Oferta {{ f.offer.number }}</b> · {{ f.offer.bidder }} <span class="dec-sep" aria-hidden="true">/</span> <b>Requisito {{ f.requirement.number }}</b>{% with first=f.sentences.0 %}{% if first.label %} · punto {{ first.label }} del pliego{% endif %}{% endwith %}</span>
     <span class="dec-estado">{% include "journey/_icono.html" with icon=f.icon name=f.name %} {{ f.name }}</span>
   </header>
-  {% if f.sentences %}<p class="dec-requisito">{% include "journey/_requisito.html" with sentences=f.sentences sin_punto=True %}</p>{% endif %}
   {% include "journey/_opinion.html" with o=f.opinion %}
-  <details class="op-puro" open><summary>El texto completo del pliego y de la oferta</summary>
+  <details class="op-puro"><summary>Ver el texto completo del pliego y de la oferta</summary>
   <div class="dec-fuentes">
     <section class="fte fte-pliego" aria-label="El pliego pide">
       <h5>{% include "journey/_marca_fuente.html" with fuente="pliego" %}</h5>
@@ -16,8 +15,7 @@
       <h5>{% include "journey/_marca_fuente.html" with fuente="oferta" %}</h5>
       {% for c in f.citations %}<blockquote class="cita">{{ c.text }}</blockquote>
       <p class="fte-origen">Archivo «{{ c.document.title }}»{% if c.page %} · página {{ c.page }}{% endif %} · <a href="{% url 'offers:document_original' c.document.pk %}#page={{ c.page }}" target="_blank" rel="noopener">ver el original</a></p>
-      {% empty %}<p class="fte-vacio">{{ f.opinion.box_line }}</p>
-      {% if f.read.files and not f.opinion.external %}<details class="fte-mas"><summary>{{ f.opinion.read_summary }}</summary><ul>{% for title, where in f.read.files %}<li>{{ title }}{% if where %} <span class="suave">· {{ where }}</span>{% endif %}</li>{% endfor %}</ul></details>{% endif %}{% endfor %}
+      {% empty %}<p class="fte-vacio">{{ f.opinion.box_line }}</p>{% endfor %}
     </section>
   </div></details>
   {% if f.answered %}<p class="ph-aparte">{% if f.answered|length == 1 %}Ya tiene una pregunta respondida{% else %}Ya tiene {{ f.answered|length }} preguntas respondidas{% endif %}: {% for q in f.answered %}<a href="#{{ q.anchor }}">ver la respuesta{% if f.answered|length > 1 %} {{ forloop.counter }}{% endif %}</a>{% if not forloop.last %}, {% endif %}{% endfor %}. Está en «Respondidas y cerradas».</p>{% endif %}

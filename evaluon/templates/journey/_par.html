@@ -1,8 +1,7 @@
 {% comment %}Cuerpo del punto (oferta × requisito; T-351, REQ-154): lo usan la página del punto (desde="par", por omisión) y el panel del cuadro de cumplimiento (desde="cuadro"). Desde la feature 026 (T-380, REQ-195) va en este orden: encabezado, «Opinión del sistema» (`journey/_opinion.html`), «El texto completo del pliego y de la oferta» (plegable, abierto), «Decisión de la Comisión» con sus acciones y, al pie y plegado, «Estado, historial y registro». El aviso de que decide la Comisión no va acá: lo dice una vez cada pantalla que incluye este cuerpo (REQ-194). Los formularios envían a la misma ruta de decisión; `desde` (y `filtro`, si viene) solo dicen adónde se vuelve.  `sin_original` (el panel del cuadro para quien no tiene rol de la Comisión, T-362): la cita dice el documento y la página sin enlace al archivo original, que esa persona no puede abrir; por omisión no está y la página del par queda igual.{% endcomment %}  {% if desde != "cuadro" %}<p class="volver"><a href="{{ tab_url }}#ev-{{ page.requirement.number }}">← Volver a Evaluación</a></p>{% endif %}
   <div class="encab-parte">
-    <h2{% if desde != "cuadro" %} id="seccion-titulo"{% endif %}>Oferta {{ page.offer.number }} × requisito {{ page.requirement.number }}</h2>
+    <h2{% if desde != "cuadro" %} id="seccion-titulo"{% endif %}>Oferta {{ page.offer.number }} × requisito {{ page.requirement.number }}{% with first=sentences.0 %}{% if first.label %} · punto {{ first.label }} del pliego{% endif %}{% endwith %}</h2>
   </div>
-  <p class="par-requisito">{% include "journey/_requisito.html" with sentences=sentences fallback=requirement_fallback %}</p>
 
   {% if aviso %}<p class="aviso {% if aviso.ok %}aviso-ok{% else %}aviso-error{% endif %}" id="s4-aviso" role="{% if aviso.ok %}status{% else %}alert{% endif %}">{{ aviso.text }}</p>{% else %}<span id="s4-aviso"></span>{% endif %}
   {% if page.newer_version %}<p class="aviso aviso-error">Hay una versión más nueva de la matriz ({{ page.newer_version.number }}): esta propuesta se hizo con la {{ page.run.matrix_version.number }}.</p>{% endif %}
@@ -11,7 +10,7 @@
 
   {% include "journey/_opinion.html" with o=opinion con_imagen=True %}
 
-  <details class="op-puro" open><summary>El texto completo del pliego y de la oferta</summary>
+  <details class="op-puro"><summary>Ver el texto completo del pliego y de la oferta</summary>
   <div class="dos">
     <section class="fte fte-pliego" aria-label="El pliego pide">
       <h5>{% include "journey/_marca_fuente.html" with fuente="pliego" %}</h5>
@@ -21,8 +20,7 @@
     <section class="fte fte-oferta" aria-label="La oferta dice">
       <h5>{% include "journey/_marca_fuente.html" with fuente="oferta" %}</h5>
       {% for q in offer_quotes %}<blockquote class="cita">{{ q.citation.text }}</blockquote><p class="fte-origen">Archivo «{{ q.citation.document.title }}»{% if q.citation.page %} · página {{ q.citation.page }}{% endif %}{% if not sin_original %} · <a href="{% url 'offers:document_original' q.citation.document.pk %}#page={{ q.citation.page }}">ver el original</a>{% endif %}</p>
-      {% empty %}<p class="fte-vacio">{{ opinion.box_line }}</p>
-      {% if opinion.read.files and not opinion.external %}<details class="fte-mas"><summary>{{ opinion.read_summary }}</summary><ul>{% for title, where in opinion.read.files %}<li>{{ title }}{% if where %} <span class="suave">· {{ where }}</span>{% endif %}</li>{% endfor %}</ul></details>{% endif %}{% endfor %}</section>
+      {% empty %}<p class="fte-vacio">{{ opinion.box_line }}</p>{% endfor %}</section>
   </div></details>
 
   <div class="bloque op-decision">

@@ -145,13 +145,12 @@
                   {% endif %}
                 </dl>
                 {% if c.result %}
-                {% include "journey/_opinion.html" with o=c.opinion %}
-                <details class="op-puro" open><summary>El texto completo de la oferta (el del pliego está al comienzo de la fila)</summary>
+                {% include "journey/_opinion.html" with o=c.opinion sin_pliego=True %}
+                <details class="op-puro"><summary>Ver el texto completo de la oferta</summary>
                 <section class="fte fte-oferta" aria-label="La oferta dice">
                   <h5>{% include "journey/_marca_fuente.html" with fuente="oferta" %}</h5>
                   {% for q in c.opinion.quotes %}<blockquote class="cita">{{ q.citation.text }}</blockquote><p class="fte-origen registro">Archivo «{{ q.citation.document.title }}»{% if q.citation.page %} · página {{ q.citation.page }}{% endif %}</p>
-                  {% empty %}<p class="fte-vacio">{{ c.opinion.box_line }}</p>
-                  {% if c.opinion.read.files and not c.opinion.external %}<details class="fte-mas"><summary>{{ c.opinion.read_summary }}</summary><ul>{% for title, where in c.opinion.read.files %}<li>{{ title }}{% if where %} <span class="suave">· {{ where }}</span>{% endif %}</li>{% endfor %}</ul></details>{% endif %}{% endfor %}
+                  {% empty %}<p class="fte-vacio">{{ c.opinion.box_line }}</p>{% endfor %}
                 </section></details>
                 <div class="acciones-fila op-decision">
                   <span class="dec-rot">Decisión de la Comisión</span>

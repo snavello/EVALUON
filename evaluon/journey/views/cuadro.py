@@ -164,7 +164,8 @@ def _grupos(page, base_url, selected, filtro):
                     # Un punto por decidir lleva su nota debajo: «por decidir» si no se determinó
                     # y «sin confirmar» si el sistema propone un resultado (T-377).
                     "unconfirmed": undecided,
-                    "nota": " · ".join(part for part in (missing, note) if part),
+                    # Dos renglones fijos: «falta el documento» y debajo la nota.
+                    "falta": missing, "nota": note,
                     "evaluada": offer.pk in shown,
                     "label": f"Oferta {offer.number}, requisito {requirement.number}",
                     "url": f"{base_url}?{query}#{anchor}" if cell.result is not None else "",

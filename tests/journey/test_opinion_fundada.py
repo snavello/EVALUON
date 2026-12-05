@@ -260,22 +260,38 @@ def test_la_conclusion_que_no_se_sostuvo_se_parte_en_dos_parrafos(answer, second
 
 
 def test_los_alias_de_documento_se_dicen_con_el_nombre_del_archivo():
-    """REQ-193: «[D5]», «D11» y «documento D5» se dicen «el archivo «título»» cuando el alias se
-    resuelve; si no, «un archivo de la oferta». Nunca D más un número."""
-    titles = {1: "planilla.pdf", 2: "anexos.pdf", 3: None}
-    assert opinion.why_of("El documento [D2] es el detalle de la oferta.", titles) == [
-        "El archivo «anexos.pdf» es el detalle de la oferta."]
-    assert opinion.why_of("El documento D1 muestra explícitamente el precio.", titles) == [
-        "El archivo «planilla.pdf» muestra explícitamente el precio."]
-    assert opinion.why_of("Lo dice en D1, página 2.", titles) == [
-        "Lo dice en el archivo «planilla.pdf», página 2."]
+    """REQ-193: el alias entre corchetes, o sin corchetes después de «documento(s)», «archivo(s)» o
+    «doc.», o solo entre paréntesis, se dice con el nombre del archivo; con su sustantivo se
+    reemplaza la frase entera («El documento de la oferta [D1]» → «El archivo «título» de la
+    oferta»); si no se resuelve, «un archivo de la oferta». Nunca D más un número."""
+    titles = {1: "IF-inventado.pdf", 2: "anexos.pdf", 3: None, 5: "detalle.pdf", 11: "nota.pdf"}
+    # Los tres casos reales del procedimiento 9 (con nombres inventados).
+    assert opinion.why_of("El documento de la oferta [D1] contiene la planilla.", titles) == [
+        "El archivo «IF-inventado.pdf» de la oferta contiene la planilla."]
+    assert opinion.why_of("El documento [D5] es el detalle de la oferta.", titles) == [
+        "El archivo «detalle.pdf» es el detalle de la oferta."]
+    assert opinion.why_of("Según el documento D11 muestra explícitamente el precio.", titles) == [
+        "Según el archivo «nota.pdf» muestra explícitamente el precio."]
+    assert opinion.why_of("Lo dice en [D2], página 2.", titles) == [
+        "Lo dice en el archivo «anexos.pdf», página 2."]
     assert opinion.why_of("Según los documentos D1 y D2 hay firma.", titles) == [
-        "Según los archivos «planilla.pdf» y «anexos.pdf» hay firma."]
-    assert opinion.why_of("D3 trae la firma.", titles) == ["Un archivo de la oferta trae la firma."]
+        "Según los archivos «IF-inventado.pdf» y «anexos.pdf» hay firma."]
+    assert opinion.why_of("Figura en la nota (D5).", titles) == [
+        "Figura en la nota (archivo «detalle.pdf»)."]
+    assert opinion.why_of("[D3] trae la firma.", titles) == ["Un archivo de la oferta trae la firma."]
     assert opinion.why_of("Lo dice el documento [D7].", titles) == [
         "Lo dice un archivo de la oferta."]
-    for text in ("El documento [D2] es", "El documento D1 muestra", "D3 trae", "en D1"):
+    for text in ("El documento [D2] es", "El documento D1 muestra", "[D3] trae", "en [D1]"):
         assert not ALIAS.search(" ".join(opinion.why_of(text, titles)))
+
+
+def test_la_vitamina_d3_no_es_un_alias():
+    """REQ-193: sin corchetes ni sustantivo, «D3» queda como está, y nunca es alias si le sigue «:» y
+    un número o una unidad (los renglones técnicos dicen «Vitaminas: A: 17.500 UI; D3: 1.100 UI»)."""
+    titles = {3: "tercero.pdf"}
+    for text in ("Vitaminas: A: 17.500 UI; D3: 1.100 UI.", "El documento D3: 1.100 UI por kilo.",
+                 "La vitamina D3 1100 UI está en la oferta.", "Trae D3 en la fórmula."):
+        assert opinion.why_of(text, titles) == [text]
 
 
 def test_un_alias_se_resuelve_solo_si_es_el_mismo_archivo_en_todos_los_pedidos():
@@ -471,7 +487,7 @@ def test_el_aviso_de_que_decide_la_comision_va_una_vez_por_pantalla(client, proc
 def assert_order(html, start=0):
     """Opinión (resultado, por qué, evidencia, pregunta) → texto completo → decisión → estado."""
     marks = ['<section class="op ', 'class="op-et">Por qué', 'class="op-et">Con qué evidencia',
-             '<details class="op-puro" open>', "Decisión de la Comisión",
+             '<details class="op-puro">', "Decisión de la Comisión",
              "Estado, historial y registro"]
     places = [html.index(mark, start) for mark in marks]
     assert places == sorted(places), list(zip(marks, places))
@@ -579,7 +595,9 @@ def test_la_celda_y_el_detalle_dicen_el_mismo_resultado(client, procedure, every
             assert "No se encontró el documento" not in text
     missing = every_result["No cumple "]
     html = cuadro(client, procedure, missing)
-    assert cell_text(html, missing) == "No cumple falta el documento · sin confirmar"
+    assert cell_text(html, missing) == "No cumple falta el documento sin confirmar"
+    assert ('<small class="cu-nota">falta el documento</small><small class="cu-nota">sin confirmar'
+            '</small>') in html
     assert ("No cumple — no se encontró en la oferta el documento que pide el pliego"
             in visible(opinion_block(panel(html))))
 
@@ -631,3 +649,139 @@ def test_se_leyo_no_se_usa_en_pantalla():
         assert "notes_for" not in path.read_text(encoding="utf-8"), path.name
     for path in (ROOT / "templates" / "journey").rglob("*.html"):
         assert "Se leyó:" not in path.read_text(encoding="utf-8"), path.name
+
+
+# --- Correcciones de la revisión con el procedimiento 9 -------------------------------------------
+
+
+def record_with_unread(offer):
+    """`Run.documents` con un archivo leído entero, uno leído en parte (sin la página 4) y uno del
+    que no se pudo leer ninguna página."""
+    document = offer.documents.first()
+    return [{"document": document.pk, "title": document.title, "pages": 2, "unread_pages": []},
+            {"document": 999000 + offer.pk, "title": "anexo-inventado.pdf", "pages": 5,
+             "unread_pages": [4]},
+            {"document": 998000 + offer.pk, "title": "pagare-inventado.pdf", "pages": 1,
+             "unread_pages": [{"page": 1}]}]
+
+
+def three_read(offer):
+    return [[{"document": offer.documents.first().pk, "tokens": 9, "pages": [1, 2]},
+             {"document": 999000 + offer.pk, "tokens": 9},
+             {"document": 998000 + offer.pk, "tokens": 9}]]
+
+
+def test_un_archivo_sin_ninguna_pagina_leida_no_cuenta_como_leido(client, three, procedure,
+                                                                 evaluator):
+    """REQ-193: el archivo del que no se pudo leer ninguna página no está entre los leídos ni en su
+    cuenta (va solo en «Quedó sin leer»); el leído en parte cuenta y dice qué páginas se leyeron; la
+    frase fija «Se leyeron los N archivos…» usa el mismo número."""
+    a, b, _ = three
+    doubt = point(procedure, evaluator, a, DECLARATION, Outcome.NO_DETERMINADO, Doubt.DUDA,
+                  documents=record_with_unread(a), steps=three_read(a))
+    html = par_page(client, procedure, doubt)
+    block = opinion_block(html)
+    text = visible(block)
+    assert ("De la oferta : se leyeron 2 archivos y en ninguno se encontró un texto que responda a "
+            "este requisito.") in text
+    assert "Ver los 2 archivos leídos" in text
+    assert "anexo-inventado.pdf · páginas 1 a 3 y 5" in text
+    listed = re.search(r'<details class="fte-mas"><summary>Ver los 2 archivos leídos</summary>'
+                       r"(.*?)</details>", block, re.S).group(1)
+    assert "pagare-inventado.pdf" not in listed
+    assert ("Quedó sin leer: la página 4 del archivo «anexo-inventado.pdf»; la página 1 del archivo "
+            "«pagare-inventado.pdf». Lo que falta podría estar ahí.") in text
+    missing = point(procedure, evaluator, b, DECLARATION, Outcome.SIN_DOCUMENTO,
+                    explanation=opinion.ALL_READ, documents=record_with_unread(b),
+                    steps=three_read(b))
+    text = visible(opinion_block(par_page(client, procedure, missing)))
+    assert ("Se leyeron los 2 archivos de la oferta y ninguno es el documento que pide este punto "
+            "del pliego.") in text
+
+
+def test_el_texto_completo_va_plegado_y_no_repite_la_lista(client, three, procedure, evaluator):
+    """REQ-195: «Ver el texto completo del pliego y de la oferta» va cerrado; adentro, «La oferta
+    dice» sin citas es solo la frase, sin repetir la lista de archivos (que está en la evidencia)."""
+    b = three[1]
+    result = point(procedure, evaluator, b, DECLARATION, Outcome.NO_DETERMINADO, Doubt.DUDA,
+                   documents=record(b), steps=both_read(b))
+    for html in (par_page(client, procedure, result), panel(cuadro(client, procedure, result))):
+        assert ('<details class="op-puro"><summary>Ver el texto completo del pliego y de la oferta'
+                "</summary>") in html
+        box = html[html.index('<section class="fte fte-oferta"'):]
+        box = box[:box.index("</section>")]
+        assert "En los 2 archivos leídos no hay un texto que responda a este requisito." in box
+        assert "Ver los" not in box and "anexo-inventado.pdf" not in box
+        assert html.count("Ver los 2 archivos leídos") == 1
+
+
+def test_la_propuesta_no_repite_el_pliego_en_la_evidencia(client, three, procedure, evaluator):
+    """REQ-195: en el detalle por oferta de «Propuesta del sistema» la evidencia no dice «Del
+    pliego» (la caja del pliego está al comienzo de la fila) y el texto de la oferta va plegado."""
+    point(procedure, evaluator, three[0], DECLARATION, Outcome.CUMPLE, quotes=1)
+    html = evaluation(client, procedure)
+    detail = html[html.index('<div class="par-oferta"'):]
+    assert "<b>Del pliego</b>" not in detail[:detail.index("</tr>")]
+    assert '<details class="op-puro"><summary>Ver el texto completo de la oferta</summary>' in html
+
+
+# Inventario de textos fijos que `assessment/` guarda en la explicación o en la pregunta de un
+# resultado (T-380, revisión del Coordinador): cada uno tiene su versión llana sin jerga.
+def fixed_texts():
+    from evaluon.assessment import externals, presentation, verifier
+    from evaluon.assessment.services import evaluate
+    found = list(combine.NO_REASON.values()) + [
+        combine.OPTION_NOTE, combine.SEEN_NOTE, combine.CONCLUDED_NOTE, combine.NO_CLAUSE_NOTE,
+        combine.OPTION_QUESTION, combine.SEEN_QUESTION, combine.CONCLUDED_QUESTION,
+        evaluate.TOO_LONG_NOTE, evaluate.NO_QUOTE_NOTE, evaluate.NO_QUOTE_QUESTION,
+        evaluate.NO_CLAUSE_QUESTION, externals.EXPLANATION, externals.SHEET_GAP,
+        presentation.CIRCULAR, presentation.CIRCULAR_QUESTION, presentation.MISSING,
+        presentation.MARK, presentation.MARK_QUESTION, verifier.MISSING_LABEL,
+        verifier.REASONED_LABEL, opinion.ALL_READ, opinion.SOME_UNREAD, opinion.NOTHING_READ]
+    return found + [original for original, _ in opinion.FIXED]
+
+
+def test_ningun_texto_fijo_conserva_la_jerga():
+    """REQ-193, REQ-196: los textos fijos que el sistema guarda como explicación o pregunta se dicen
+    sin «modelo», «contraste», «salida válida», «corrida», «pedido», «grupo», «ancla» ni
+    «documento(s) de la oferta»; un texto fijo nuevo con jerga y sin versión hace fallar este
+    test."""
+    for text in fixed_texts():
+        plain = opinion.plain_fixed(text)
+        assert not opinion.JARGON.search(plain), (text, plain)
+
+
+def test_los_literales_copiados_siguen_en_el_codigo_que_los_guarda():
+    """Los textos fijos que `opinion.py` copia (no se pueden importar) siguen escritos igual en
+    `assessment/`: si allá cambian, este test lo dice."""
+    from evaluon.assessment.services import evaluate
+    source = "\n".join(p.read_text(encoding="utf-8")
+                       for p in (ROOT / "assessment").rglob("*.py"))
+    flat = " ".join(re.sub(r'"\s*\n\s*(?:f?r?)"', "", source).split())
+    assert opinion.TOO_LONG_NOTE == evaluate.TOO_LONG_NOTE
+    for original, _ in opinion.FIXED:
+        if original[:1].isupper() and original[:1].lower() + original[1:] in dict(
+                opinion.OPTION_REASONS):
+            continue  # la mayúscula la pone `options.rule` al armar la pregunta
+        assert original in flat, original
+
+
+def test_las_dos_frases_del_responsable():
+    """REQ-193: las dos frases reales del procedimiento 9."""
+    assert opinion.why_of("El modelo no devolvió una salida válida.") == [
+        "El sistema no obtuvo una respuesta utilizable al leer la oferta para este requisito."]
+    stored = combine.apply_contrast(
+        combine.Combined(outcome=combine.OUT_CUMPLE, explanation="Cumple el renglón."), "parcial",
+        "el contraste por cláusula no devolvió una salida válida").explanation
+    assert opinion.why_of(stored)[-1] == ("Al revisar esa conclusión contra el texto citado, se "
+                                          "sostuvo solo en parte: la revisión no dio un resultado "
+                                          "utilizable")
+
+
+def test_en_un_contenedor_angosto_las_filas_van_a_una_columna():
+    """REQ-195: en el panel del Cuadro (o cualquier contenedor angosto) la etiqueta va arriba y el
+    texto debajo, a todo el ancho: consulta de contenedor, no solo el ancho de la ventana."""
+    css = (ROOT / "static" / "journey" / "opinion.css").read_text(encoding="utf-8")
+    assert re.search(r"\.op \{[^}]*container: opinion / inline-size", css)
+    assert re.search(r"@container opinion \(max-width: \d+px\) \{\s*\.op \.op-fila \{ "
+                     r"grid-template-columns: minmax\(0, 1fr\)", css)

@@ -124,20 +124,89 @@ SOME_UNREAD_PLAIN = ("No encontró el documento en lo que leyó, pero no puede a
 NOTHING_READ = "La oferta no tiene documentos leídos."
 NOTHING_READ_PLAIN = "La oferta no tiene archivos leídos."
 
-# `combine.apply_contrast`: «… El contraste no corroboró la conclusión (no|parcial): motivo».
-CONTRAST = re.compile(r"\s*El contraste no corroboró la conclusión \((?P<answer>[^)]*)\)"
-                      r"(?::\s*(?P<reason>.*))?\s*$", re.S)
+# Otros textos fijos que `assessment/` guarda en la explicación o en la pregunta de un resultado
+# (inventario de T-380): `(original, versión llana)`, en este orden. Los que son constantes se
+# importan; los literales se copian tal cual (los prueba `tests/journey/test_opinion_fundada.py`).
+INVALID_OUTPUT = "El modelo no devolvió una salida válida."  # services/evaluate.py
+CLAUSE_INVALID = "el contraste por cláusula no devolvió una salida válida"  # services/evaluate.py
+CONTRAST_INVALID = "el contraste no devolvió una salida válida"  # services/evaluate.py
+CONTRAST_TOO_LONG = "el pedido no entra en el contexto"  # services/evaluate.py
+TOO_LONG_NOTE = ("El pedido no entra en el contexto del modelo: una parte de los documentos de la "
+                 "oferta no se pudo leer para este requisito.")  # services/evaluate.TOO_LONG_NOTE
+NOT_HELD_QUESTION = ("¿Cómo resuelve la Comisión este requisito? El resultado que propuso el "
+                     "modelo no coincide con el de sus condiciones.")  # services/evaluate.py
+OPTION_REASONS = (  # options._unsure
+    ("el modelo no marcó que la oferta no use la opción",
+     "la lectura no indicó que la oferta no use la opción"),
+    ("el modelo dice algo sobre la opción y el sistema no ubicó su texto",
+     "la lectura dice algo sobre la opción, pero ese texto no se encontró en la oferta"),
+    ("el modelo concluyó sobre una condición de la opción",
+     "la lectura concluyó algo sobre una condición de la opción"),
+    ("el modelo concluyó sobre la opción", "la lectura concluyó algo sobre la opción"),
+)
+FIXED = (
+    (INVALID_OUTPUT, ("El sistema no obtuvo una respuesta utilizable al leer la oferta para este "
+                      "requisito.")),
+    (CLAUSE_INVALID, "la revisión no dio un resultado utilizable"),
+    (CONTRAST_INVALID, "la revisión no dio un resultado utilizable"),
+    (CONTRAST_TOO_LONG, "el texto era demasiado largo para revisarlo"),
+    (TOO_LONG_NOTE, ("Una parte de los archivos de la oferta no se pudo leer para este requisito: "
+                     "era demasiado larga para leerla junto con el resto.")),
+    (NOT_HELD_QUESTION, ("¿Cómo resuelve la Comisión este requisito? El resultado de la lectura no "
+                         "coincide con el de sus condiciones, revisadas una por una.")),
+    # prompting.missing_note y missing_question
+    ("no se encontró letra por letra en los documentos de la oferta",
+     "no se encontró tal cual en los archivos de la oferta"),
+    # criteria (cumple por ausencia), options (no aplica), presentation, combine (preguntas)
+    ("todos los documentos de la oferta", "todos los archivos de la oferta"),
+    ("ni los documentos de la oferta (", "ni los archivos de la oferta ("),
+    ("ninguno de los documentos leídos (", "ninguno de los archivos leídos ("),
+    ("¿Cuál de los documentos de la oferta rige", "¿Cuál de los archivos de la oferta rige"),
+    # verifier.REASONED_LABEL (cierre de una pregunta)
+    ("Lo que observó el verificador", "Lo que observó la revisión"),
+    *OPTION_REASONS,
+    *((a[:1].upper() + a[1:], b[:1].upper() + b[1:]) for a, b in OPTION_REASONS),
+)
+# services/evaluate.py: la conclusión que no coincide con la de sus condiciones.
+NOT_SUSTAINED = re.compile(r"El resultado que propuso el modelo \(«(?P<said>[^»]*)»\) no coincide con "
+                           r"el de sus condiciones: el sistema no lo da por concluido\.")
+SAID = {"cumple": "cumple", "no_cumple": "no cumple", "no_consta": "no consta",
+        "no_determinado": "no determinado"}
+# Las palabras que ninguna versión llana conserva (un test lo comprueba).
+JARGON = re.compile(r"modelo|contraste|salida válida|corrida|pedido|\bgrupos?\b|ancla|"
+                    r"documentos? de la oferta|verificador", re.I)
+
+
+def _sustained(match):
+    said = SAID.get(match["said"], match["said"].replace("_", " "))
+    return (f"La lectura concluyó «{said}», pero eso no coincide con el resultado de sus "
+            "condiciones, revisadas una por una: no se da por concluido.")
+
+
+# `combine.apply_contrast`: «… El contraste no corroboró la conclusión (no|parcial): motivo»; y
+# `verifier.decide`, lo mismo con «El verificador externo» (y un punto final si no hay motivo).
+CONTRAST = re.compile(r"\s*El (?:contraste|verificador externo) no corroboró la conclusión "
+                      r"\((?P<answer>[^)]*)\)(?::\s*(?P<reason>.*?)|\.)?\s*$", re.S)
 FIRST_READING = "En una primera lectura concluyó: {}"
 NOT_HELD = "Al revisar esa conclusión contra el texto citado, no se sostuvo"
 PARTLY_HELD = "Al revisar esa conclusión contra el texto citado, se sostuvo solo en parte"
 
-# Los alias de documento del pedido al modelo (`prompting.doc_alias`): «[D5]», «D11», «documento D5»,
-# «los documentos D1 y D2». Nunca se muestran.
-_ALIAS = r"\[?D\d{1,3}\]?"
-ALIASES = re.compile(
-    r"(?<![\w\[])(?P<pre>(?:[Ee]n el|[Dd]el|[Aa]l|[Ee]l|[Dd]e los|[Ee]n los|[Ll]os)\s+)?"
-    r"(?P<noun>[Dd]ocumentos?\s+)?"
-    rf"(?P<list>{_ALIAS}(?:\s*(?:,|\by\b|\be\b|\bo\b)\s*{_ALIAS})*)(?![\w\]])")
+# Los alias de documento del pedido al modelo (`prompting.doc_alias`). Nunca se muestran. Es alias
+# `[D12]` entre corchetes, siempre; sin corchetes, solo después de «documento(s)», «archivo(s)» o
+# «doc.», o solo entre paréntesis «(D5)», y nunca si le sigue «:» y un número o una unidad («D3:
+# 1.100 UI» es la vitamina). Con su sustantivo se reemplaza la frase entera: «El documento de la
+# oferta [D1]» → «El archivo «título» de la oferta».
+_BRACKET = r"\[D\d{1,3}\]"
+_BARE = (r"D\d{1,3}(?![\w\]])(?!\s*:\s*\d)"
+         r"(?!\s*(?:UI|mg|mcg|µg|g|kg|ml|cc|l|%)(?![\w]))")
+_ITEM = rf"(?:{_BRACKET}|{_BARE})"
+_SEP = r"\s*(?:,|\by\b|\be\b|\bo\b)\s*"
+_PRE = r"(?P<pre>(?:[Ee]n el|[Dd]el|[Aa]l|[Ee]l|[Dd]e los|[Ee]n los|[Ll]os|[Uu]n)\s+)?"
+WITH_NOUN = re.compile(
+    rf"(?<![\w\[]){_PRE}(?P<noun>[Dd]ocumentos?|[Aa]rchivos?|[Dd]oc\.)(?P<mid>\s+de la oferta)?"
+    rf"\s+(?P<list>{_ITEM}(?:{_SEP}{_ITEM})*)")
+BRACKETS = re.compile(rf"(?<![\w\[]){_PRE}(?P<list>{_BRACKET}(?:{_SEP}{_BRACKET})*)(?![\w\]])")
+IN_PARENS = re.compile(r"(?<=\()(?P<list>D\d{1,3})(?=\s*[),])")
 _NUMBER = re.compile(r"D(\d{1,3})")
 UNKNOWN_FILE = "un archivo de la oferta"
 UNKNOWN_FILES = "archivos de la oferta"
@@ -155,18 +224,23 @@ def _keep_case(original, text):
     return text[:1].upper() + text[1:] if original[:1].isupper() else text
 
 
-def _alias_text(match, titles):
-    """El reemplazo de un alias (o una lista de alias) con el nombre del archivo, o «un archivo de
-    la oferta» si el alias no se resuelve sin ambigüedad."""
+def _alias_text(match, titles, parens=False):
+    """El reemplazo de un alias (o una lista de alias, con su sustantivo y su artículo) con el nombre
+    del archivo, o «un archivo de la oferta» si el alias no se resuelve sin ambigüedad."""
+    groups = match.groupdict()
     numbers = [int(n) for n in _NUMBER.findall(match["list"])]
     names = [titles.get(n) for n in numbers]
-    pre = (match["pre"] or "").strip()
+    pre = (groups.get("pre") or "").strip()
+    noun_word = groups.get("noun") or ""
+    tail = " de la oferta" if groups.get("mid") else ""
     article = pre.lower()
     many = len(numbers) > 1
     if all(names):
         quoted = _join(f"«{name}»" for name in dict.fromkeys(names))
         many = len(set(names)) > 1
-        noun = f"archivos {quoted}" if many else f"archivo {quoted}"
+        noun = (f"archivos {quoted}" if many else f"archivo {quoted}") + tail
+        if parens:
+            return noun
         if article in ("del", "de los"):
             text = f"de los {noun}" if many else f"del {noun}"
         elif article == "al":
@@ -177,6 +251,8 @@ def _alias_text(match, titles):
             text = f"los {noun}" if many else f"el {noun}"
     else:
         noun = UNKNOWN_FILES if many else UNKNOWN_FILE
+        if parens:
+            return noun
         if article in ("del", "de los"):
             text = f"de {noun}"
         elif article == "al":
@@ -189,7 +265,7 @@ def _alias_text(match, titles):
     sentence_start = start == 0 or match.string[:start].rstrip().endswith((".", ":", "\n"))
     if pre:
         return _keep_case(pre, text)
-    if match["noun"] and match["noun"][:1].isupper():
+    if noun_word[:1].isupper():
         return text[:1].upper() + text[1:]
     return text[:1].upper() + text[1:] if sentence_start else text
 
@@ -214,12 +290,15 @@ def alias_titles(run, step_documents):
 
 def _names_files(text):
     """Si la explicación trae un alias de documento o la frase de «se leyeron todos»."""
-    return bool(text) and (ALL_READ in text or ALIASES.search(text) is not None)
+    return bool(text) and (ALL_READ in text or any(
+        pattern.search(text) for pattern in (WITH_NOUN, BRACKETS, IN_PARENS)))
 
 
 def name_files(text, titles):
     """`text` con cada alias de documento dicho con el nombre del archivo (ver `alias_titles`)."""
-    return ALIASES.sub(lambda match: _alias_text(match, titles), text or "")
+    text = WITH_NOUN.sub(lambda match: _alias_text(match, titles), text or "")
+    text = BRACKETS.sub(lambda match: _alias_text(match, titles), text)
+    return IN_PARENS.sub(lambda match: _alias_text(match, titles, parens=True), text)
 
 
 def plain_fixed(text, files=None):
@@ -230,7 +309,11 @@ def plain_fixed(text, files=None):
     count = f"los {files} " if files else "los "
     text = text.replace(ALL_READ, ALL_READ_PLAIN.format(n=count))
     text = text.replace(SOME_UNREAD, SOME_UNREAD_PLAIN)
-    return text.replace(NOTHING_READ, NOTHING_READ_PLAIN)
+    text = text.replace(NOTHING_READ, NOTHING_READ_PLAIN)
+    text = NOT_SUSTAINED.sub(_sustained, text)
+    for original, plain in FIXED:
+        text = text.replace(original, plain)
+    return text
 
 
 def why_of(explanation, titles=None, files=None):
@@ -558,7 +641,8 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
                        alias_titles(result.run, steps.get((result.run_id, result.requirement_id), [])),
                        len(read.files) if read is not None and read.files else None),
             conditions=conditions(result.facts) if conditions else [],
-            sentences=sentences.get(result.requirement_id, []),
+            # La oración va una sola vez, acá, con el tope de T-379 (`points.limit`).
+            sentences=points.limit(sentences.get(result.requirement_id, [])),
             pliego_fallback=fallbacks.get(result.requirement_id, ""),
             quotes=_quotes(offer_quotes), read=None if offer_quotes else read,
             external=external, portal=portal_groups(portal),

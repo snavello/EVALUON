@@ -764,7 +764,8 @@ def par_context(request, procedure, offer_id, requirement_id, *, desde="par", fi
     if page.question:
         title, note = s4_preguntas.split_question(page.question.text)
         view.questions = [opinion.QuestionView(
-            anchor="par-pregunta", title=title, note=note,
+            anchor="par-pregunta", title=opinion.plain_fixed(title),
+            note=opinion.plain_fixed(note),
             link=f"{_tab(procedure)}#preg-{page.question.pk}", link_text="Responder en Por hacer")]
     offer_quotes = [opinion.Quote(c, *opinion.fold_quote(c.text))
                     for c in page.offer_citations]

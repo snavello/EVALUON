@@ -155,22 +155,64 @@ def _list_for(run, steps):
             read[entry["document"]].append(tuple(pages) if pages else None)
     unread = _unread(record.values())
     gaps = _gaps(record.values())
+    missing = {entry["document"]: set(numbers) for entry in record.values()
+               for numbers in [_numbers(entry)] if numbers}
+    items, files = [], []
+    # Un archivo del que no se pudo leer ninguna página no cuenta como leído: va solo en lo que
+    # quedó sin leer. Uno leído en parte dice qué páginas se leyeron (feature 026, REQ-193).
     if read:
-        items, files = [], []
         for document, ranges in read.items():
-            title = record.get(document, {}).get("title", f"documento {document}")
+            entry = record.get(document, {})
+            title = entry.get("title", f"documento {document}")
             known = [r for r in ranges if r]
-            where = _range_text(known) if known else ""
+            pages = {n for first, last in known for n in range(first, last + 1)}
+            lost = missing.get(document, set())
+            available = pages or _whole(entry)
+            if lost and available and not available - lost:
+                continue
+            if lost and pages:
+                where = _range_text(_runs(pages - lost))
+            elif lost:
+                where = _range_text(_runs(_whole(entry) - lost)) if _whole(entry) else ""
+            else:
+                where = _range_text(known) if known else ""
             items.append(f"«{title}»" + (f" ({where})" if where else ""))
             files.append((title, where))
         return ReadDocuments(items=items, exact=True, unread=unread, files=files, gaps=gaps)
-    items, files = [], []
     for entry in record.values():
         count = entry.get("pages")
-        where = f"{count} página{'' if count == 1 else 's'}" if count else ""
+        lost = missing.get(entry["document"], set())
+        if lost and count and not _whole(entry) - lost:
+            continue
+        if lost and count:
+            where = _range_text(_runs(_whole(entry) - lost))
+        else:
+            where = f"{count} página{'' if count == 1 else 's'}" if count else ""
         items.append(f"«{entry.get('title', '')}»" + (f" ({where})" if where else ""))
         files.append((entry.get("title", ""), where))
     return ReadDocuments(items=items, exact=False, unread=unread, files=files, gaps=gaps)
+
+
+def _numbers(entry):
+    pages = entry.get("unread_pages") or []
+    return [p["page"] if isinstance(p, dict) else p for p in pages]
+
+
+def _whole(entry):
+    """Todas las páginas del documento, si se conoce cuántas tiene."""
+    count = entry.get("pages")
+    return set(range(1, count + 1)) if isinstance(count, int) and count > 0 else set()
+
+
+def _runs(pages):
+    """`{1, 2, 3, 5}` -> `[(1, 3), (5, 5)]`."""
+    runs = []
+    for page in sorted(pages):
+        if runs and page == runs[-1][1] + 1:
+            runs[-1][1] = page
+        else:
+            runs.append([page, page])
+    return [tuple(run) for run in runs]
 
 
 def _gaps(documents):

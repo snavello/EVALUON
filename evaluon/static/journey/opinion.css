@@ -6,7 +6,7 @@
    Solo tokens de `diseno/tokens.css`, así vale en el tema claro y en el oscuro. A 900 px o menos las
    filas pasan a una columna. */
 
-.op { margin: 12px 0 0; padding: 14px 16px 12px; border-radius: var(--ev-radio-tarjeta); background: var(--nd-bg); outline: 1.5px dashed var(--nd); outline-offset: -1.5px; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+.op { container: opinion / inline-size; margin: 12px 0 0; padding: 14px 16px 12px; border-radius: var(--ev-radio-tarjeta); background: var(--nd-bg); outline: 1.5px dashed var(--nd); outline-offset: -1.5px; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
 .op.r-cumple { background: var(--ok-bg); outline-color: var(--ok); }
 .op.r-nocumple { background: var(--no-bg); outline-color: var(--no); }
 .op.r-nodet { background: var(--nd-bg); outline-color: var(--nd); }
@@ -39,7 +39,7 @@
 .op .registro { font-size: var(--ev-t-xs); color: var(--ink-2); }
 
 /* El texto puro, sin opinión, plegable y abierto por omisión. */
-.op-puro { margin: 12px 0 0; }
+.op-puro { container: texto-puro / inline-size; margin: 12px 0 0; }
 .op-puro > summary { cursor: pointer; font-size: var(--ev-t-xs); font-weight: 600; color: var(--ink-2); padding: 4px 0; }
 .op-puro > .dec-fuentes, .op-puro > .dos, .op-puro > .op-fuentes { padding: 8px 0 4px; }
 .op-fuentes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -59,6 +59,17 @@
 .ph .dec > .op-puro > .dec-fuentes { padding: 8px 0 14px; }
 .ph .dec .ph-dec { border-radius: 0; }
 .ph .dec > .op-pie { margin: 0; padding: 6px 18px 10px; border-top: 1px solid var(--line); background: var(--tile); border-radius: 0 0 var(--ev-radio-panel) var(--ev-radio-panel); }
+
+/* En un contenedor angosto (el panel del Cuadro, el detalle por oferta de la propuesta) las filas van
+   a una columna: la etiqueta arriba y el texto debajo, a todo el ancho. */
+@container opinion (max-width: 640px) {
+  .op .op-fila { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+@container texto-puro (max-width: 640px) {
+  .op-puro > .op-fuentes, .op-puro > .dos, .ph .op-puro > .dec-fuentes { grid-template-columns: minmax(0, 1fr); }
+}
+/* La celda del Cuadro: cada nota en su renglón, sin partirse. */
+.cu-cel .cu-nota { white-space: nowrap; }
 
 @media (max-width: 900px) {
   .op .op-fila { grid-template-columns: minmax(0, 1fr); }

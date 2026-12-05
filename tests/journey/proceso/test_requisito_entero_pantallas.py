@@ -36,30 +36,50 @@ def test_la_fila_del_cuadro_muestra_la_oracion_completa_y_su_punto(client, caso)
     assert "requisito.css" in html
 
 
-def test_el_panel_del_cuadro_y_la_pagina_del_punto_encabezan_con_el_requisito_entero(client, caso):
-    """REQ-192: el encabezado del panel y de la página del punto lleva la oración con su punto."""
+EVIDENCIA = ("<li><b>Del pliego</b> (7.1): «La documentación que se solicite en el presente punto "
+             f"<mark>{FRAGMENTO}</mark>")
+ANTES = "La documentación que se solicite en el presente punto "
+
+
+def nunca_solo(html):
+    """El fragmento no se muestra solo: cada vez que aparece va dentro de su oración."""
+    texto = " ".join(re.sub(r"<[^>]+>", "", html).split())
+    assert texto.count(FRAGMENTO) >= 1
+    assert texto.count(FRAGMENTO) == texto.count(ANTES + FRAGMENTO)
+
+
+def test_el_panel_del_cuadro_y_la_pagina_del_punto_dicen_la_oracion_una_vez_en_la_evidencia(
+        client, caso):
+    """REQ-192, REQ-195 (feature 026, T-380): el encabezado del panel y de la página del punto dice
+    «Oferta N × requisito M · punto 7.1 del pliego», sin la oración; la oración completa va una sola
+    vez, en «Con qué evidencia → Del pliego (7.1)», y el fragmento nunca se muestra solo."""
     oferta, requisito = caso.offers[0], caso.requisito
     cuadro = client.get(reverse("expedientes:cuadro", args=[caso.procedure.pk])
                         + f"?celda={oferta.pk}-{requisito.pk}").content.decode()
     panel = cuadro.split('id="cu-panel"', 1)[1]
-    encabezado = panel.split('<p class="resumen-linea">', 1)[0]
-    assert '<p class="par-requisito">' in encabezado
-    oracion_en(encabezado)
     pagina = client.get(reverse("expedientes:s4_par", args=[caso.procedure.pk, oferta.pk,
                                                             requisito.pk])).content.decode()
-    oracion_en(pagina.split('<p class="resumen-linea">', 1)[0])
+    for html in (panel, pagina):
+        encabezado = html.split('<section class="op ', 1)[0]
+        assert f"requisito {requisito.number} · punto 7.1 del pliego</h2>" in encabezado
+        assert "par-requisito" not in html and FRAGMENTO not in encabezado
+        opinion = html.split('<section class="op ', 1)[1].split("</section>", 1)[0]
+        assert opinion.count(EVIDENCIA) == 1
+        assert html.count(EVIDENCIA) == 1
+        nunca_solo(html)
 
 
-def test_la_ficha_de_por_hacer_nombra_el_punto_y_trae_la_oracion(client, caso):
-    """REQ-192: la ficha dice «Requisito N · punto 7.1 del pliego» y debajo la oración."""
+def test_la_ficha_de_por_hacer_nombra_el_punto_y_trae_la_oracion_en_la_evidencia(client, caso):
+    """REQ-192, REQ-195 (feature 026, T-380): la ficha dice «Requisito N · punto 7.1 del pliego» en
+    el encabezado, sin la oración; la oración va una vez, en la evidencia de la opinión."""
     html = client.get(reverse("expedientes:evaluacion", args=[caso.procedure.pk])).content.decode()
     oferta = caso.offers[0]
-    ficha = html.split(f'id="punto-{oferta.pk}-{caso.requisito.pk}"', 1)[1]
-    cabecera = ficha.split('<div class="dec-fuentes">', 1)[0]
+    ficha = html.split(f'id="punto-{oferta.pk}-{caso.requisito.pk}"', 1)[1].split("</article>")[0]
+    cabecera = ficha.split('<section class="op ', 1)[0]
     assert f"Requisito {caso.requisito.number}</b> · punto 7.1 del pliego" in cabecera
-    assert '<p class="dec-requisito">' in cabecera
-    assert "La documentación que se solicite en el presente punto <mark>" in cabecera
-    assert f"<mark>{FRAGMENTO}</mark>" in cabecera
+    assert "dec-requisito" not in ficha and FRAGMENTO not in cabecera
+    assert ficha.count(EVIDENCIA) == 1
+    nunca_solo(ficha)
 
 
 def test_la_propuesta_del_sistema_muestra_la_oracion_en_la_fila_del_requisito(client, caso):

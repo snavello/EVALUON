@@ -213,16 +213,18 @@ def test_the_portal_data_are_grouped_by_source_with_three_in_view_and_the_rest_f
 def test_without_a_citation_it_says_so_and_folds_the_documents_read(
         client, evaluated, procedure, evaluator_user):
     """REQ-182, REQ-193: sin cita de la oferta dice que no hay texto que responda al requisito, y la
-    lista de archivos que analizó la evaluación va plegada con su cantidad."""
+    lista de archivos que analizó la evaluación va plegada con su cantidad, una sola vez: en la
+    evidencia de la opinión, no en la caja de la oferta (feature 026)."""
     documents = [{"document": 900 + n, "title": f"Documento inventado {n}", "pages": 3}
                  for n in range(1, 4)]
     question = new_question(evaluated, procedure, evaluator_user, documents=documents)
     log_in(client, evaluator_user)
-    oferta = re.search(r'<section class="fte fte-oferta".*?</section>',
-                       ficha(block(client, procedure), f"preg-{question.pk}"), re.S).group(0)
+    mine = ficha(block(client, procedure), f"preg-{question.pk}")
+    oferta = re.search(r'<section class="fte fte-oferta".*?</section>', mine, re.S).group(0)
     assert "No hay un texto de la oferta que responda a este requisito." in oferta
-    folded = re.search(r'<details class="fte-mas"><summary>(.*?)</summary>(.*?)</details>', oferta,
-                       re.S)
+    assert "Documento inventado" not in oferta
+    folded = re.search(r'<details class="fte-mas"><summary>(.*?)</summary>(.*?)</details>',
+                       opinion_of(mine), re.S)
     assert folded and folded.group(1) == "Ver los 3 archivos analizados"
     for n in range(1, 4):
         assert (f'<li>Documento inventado {n} <span class="suave">· 3 páginas</span></li>'

@@ -60,7 +60,7 @@
           <div class="motivo">
             <p class="motivo-tit"><b>{{ g.title }}</b> (<a href="{{ g.url }}">ver el detalle</a>){% if g.consequences %} · <span class="suave">consecuencia prevista:</span> {{ g.consequences }}{% endif %}</p>
             {% include "journey/_opinion.html" with o=g.opinion %}
-            <details class="op-puro" open><summary>El texto completo del pliego y de la oferta</summary>
+            <details class="op-puro"><summary>Ver el texto completo del pliego y de la oferta</summary>
             <div class="op-fuentes">
             <section class="fte fte-pliego" aria-label="El pliego pide">
               <h5>{% include "journey/_marca_fuente.html" with fuente="pliego" %}</h5>

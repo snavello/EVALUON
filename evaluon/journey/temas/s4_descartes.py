@@ -355,7 +355,9 @@ def _economic(page, found):
 
 def _rows(found, procedure, is_evaluator, sentences):
     results = {ground.result.pk: ground.result for unit in found for ground in unit.grounds}
-    opinions = opinion.build(results.values(), sentences=sentences,
+    fallbacks = {ground.requirement.pk: _excerpt(ground.requirement_text)
+                 for unit in found for ground in unit.grounds}
+    opinions = opinion.build(results.values(), sentences=sentences, fallbacks=fallbacks,
                              conditions=condition_views)
     rows = []
     for unit in found:
