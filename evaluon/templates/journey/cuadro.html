@@ -3,13 +3,14 @@
 {% comment %}Cuadro de cumplimiento con el panel lado a lado (018, T-352; REQ-152 a REQ-154, REQ-156): los requisitos del pliego en filas, las ofertas en columnas, el estado de cada celda escrito con todas sus letras y, con ?celda=, el panel del punto a la derecha (debajo bajo 1000 px). El resultado, los totales y los números de los filtros salen de `journey/por_hacer.py` (feature 025); los nombres de los pasos, de pasos.py. Sin JavaScript.{% endcomment %}
 
 {% block title %}Cuadro de cumplimiento · {{ procedure.number }} · EVALUON{% endblock %}
-{% block section_css %}<link rel="stylesheet" href="{% static section.css %}"><link rel="stylesheet" href="{% static 'journey/fuentes.css' %}"><link rel="stylesheet" href="{% static 'journey/s4_propuesta.css' %}"><link rel="stylesheet" href="{% static 'journey/punto.css' %}"><link rel="stylesheet" href="{% static 'journey/requisito.css' %}"><link rel="stylesheet" href="{% static 'journey/cuadro.css' %}">{% endblock %}
+{% block section_css %}<link rel="stylesheet" href="{% static section.css %}"><link rel="stylesheet" href="{% static 'journey/fuentes.css' %}"><link rel="stylesheet" href="{% static 'journey/s4_propuesta.css' %}"><link rel="stylesheet" href="{% static 'journey/punto.css' %}"><link rel="stylesheet" href="{% static 'journey/requisito.css' %}"><link rel="stylesheet" href="{% static 'journey/cuadro.css' %}"><link rel="stylesheet" href="{% static 'journey/opinion.css' %}">{% endblock %}
 
 {% block cuerpo %}
 <div class="seccion seccion-evaluacion cuadro">
   <p class="volver"><a href="{{ tab_url }}">← Volver a Evaluación y dictamen</a></p>
   <div class="encab-parte"><h2 id="seccion-titulo">Cuadro de cumplimiento</h2></div>
-  <p class="resumen-linea">Lo que pide el pliego, lo que trajo cada oferta y lo que falta decidir. El sistema propone; decide la Comisión.</p>
+  <p class="resumen-linea">Lo que pide el pliego, lo que trajo cada oferta y lo que falta decidir.</p>
+  <p class="aviso-comision">{% include "journey/_marca_fuente.html" with fuente="opinion" %} Todo lo que opina el sistema es una propuesta: decide la Comisión.</p>
 
   <ol class="cu-hilo" aria-label="Los siete pasos del proceso">
     {% for paso in pasos %}<li{% if paso.numero in pasos_aqui %} class="aca"{% endif %}>Paso {{ paso.numero }} · {{ paso.nombre }}{% if paso.numero in pasos_aqui %}<span class="cu-sr"> (se resuelve en este cuadro)</span>{% endif %}</li>{% endfor %}

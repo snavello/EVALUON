@@ -240,7 +240,7 @@ def test_a_question_brings_its_requirement_offer_cited_fragment_and_original_lin
     assert 'class="punto-pliego"' in mine and "<mark>" in mine
     assert f"Oferta {c.number}" in text and c.bidder in text
     assert htmllib.escape(reading_.canonical_text[:12]) in mine
-    assert f"{document.title} · página 1" in text
+    assert f"Archivo «{document.title}» · página 1" in text
     assert f'href="{reverse("offers:document_original", args=[document.pk])}#page=1"' in mine
 
 
@@ -262,8 +262,9 @@ def test_every_question_and_remedy_line_has_its_context(
 
 def test_without_offer_text_the_explanation_says_what_was_read_and_where(
         client, evaluated, procedure, operator_user):
-    """REQ-089: cuando el resultado no tiene cita de la oferta, la explicación dice qué documentos
-    y páginas se leyeron (según los pedidos al modelo de la corrida)."""
+    """REQ-089, REQ-193: cuando el resultado no tiene cita de la oferta, la opinión dice cuántos
+    archivos se leyeron y los lista, con sus páginas (según los pedidos al modelo de la corrida); la
+    frase «Se leyó: …» ya no se usa (feature 026)."""
     guarantee = requirement(procedure, "garantía de mantenimiento")
     c = evaluated[2]
     document = c.documents.first()
@@ -286,12 +287,17 @@ def test_without_offer_text_the_explanation_says_what_was_read_and_where(
     log_in(client, operator_user)
     html = page(client, procedure)
     detail = plain(detail_of(html, guarantee.number))
-    assert "Sin texto de la oferta que respalde una conclusión" in detail
-    assert f"Se leyó: «{document.title}» (páginas 1 a 2)" in detail
+    said = ("De la oferta : se leyó 1 archivo y no se encontró en él un texto que responda a este "
+            "requisito.")
+    assert said in detail and "Ver el archivo leído" in detail
+    assert f"{document.title} · páginas 1 a 2" in detail
+    assert "En el archivo leído no hay un texto que responda a este requisito." in detail
+    assert "Se leyó:" not in detail
     # El detalle del par dice lo mismo.
     response = client.get(reverse("expedientes:s4_par",
                                   args=[procedure.pk, c.pk, guarantee.pk]))
-    assert f"Se leyó: «{document.title}» (páginas 1 a 2)" in plain(response.content.decode())
+    assert said in plain(response.content.decode())
+    assert f"{document.title} · páginas 1 a 2" in plain(response.content.decode())
 
 
 def test_without_a_record_of_the_reading_it_says_so():
@@ -500,8 +506,8 @@ def _result_with_reading(procedure, offer, requirement_, doubt, user):
 
 def test_a_missing_sheet_row_does_not_say_what_was_read(
         client, evaluated, procedure, evaluator_user):
-    """REQ-089 (O-2): en las filas de «falta la hoja de compliance» (celda, detalle del par y
-    subsanación) no figura el «Se leyó…»; en las demás, sí."""
+    """REQ-089 (O-2), REQ-193: en las filas de «falta la hoja de compliance» (celda, detalle del par
+    y subsanación) no se listan los archivos leídos; en las demás, sí."""
     registry = requirement(procedure, "constancia de inscripción")
     guarantee = requirement(procedure, "garantía de mantenimiento")
     c = evaluated[2]
@@ -509,12 +515,12 @@ def test_a_missing_sheet_row_does_not_say_what_was_read(
     _result_with_reading(procedure, c, guarantee, "duda", evaluator_user)
     log_in(client, evaluator_user)
     html = page(client, procedure)
-    assert "Se leyó" not in plain(detail_of(html, registry.number))
-    assert "Sin texto de la oferta que respalde una conclusión" in plain(
-        detail_of(html, registry.number))
-    assert "Se leyó" in plain(detail_of(html, guarantee.number))
+    assert "se leyó" not in plain(detail_of(html, registry.number))
+    assert ("No se resuelve leyendo la oferta: se verifica con la hoja de compliance."
+            in plain(detail_of(html, registry.number)))
+    assert "se leyó 1 archivo" in plain(detail_of(html, guarantee.number))
     response = client.get(reverse("expedientes:s4_par", args=[procedure.pk, c.pk, registry.pk]))
-    assert "Se leyó" not in plain(response.content.decode())
+    assert "se leyó" not in plain(response.content.decode()).lower()
     start = html.index('id="s4-preguntas"')
     lines = re.findall(r'<article class="dec ph-[a-z]+" id="[^"]+">(.*?)</article>', html[start:],
                        re.S)

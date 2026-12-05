@@ -29,7 +29,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
-from evaluon.journey import memo, points, por_hacer
+from evaluon.journey import memo, opinion, points, por_hacer
 from evaluon.journey.proceso import pasos
 from evaluon.journey.temas import s4_propuesta
 from evaluon.journey.temas import s4_propuesta_acciones as acciones
@@ -154,13 +154,17 @@ def _grupos(page, base_url, selected, filtro):
                 anchor = f"c-{offer.pk}-{requirement.pk}"
                 query = f"celda={offer.pk}-{requirement.pk}" + (f"&filtro={filtro}" if filtro else "")
                 undecided = (offer.pk, requirement.pk) in found.claves_por_decidir
+                # «No cumple» por un documento que no se encontró lo dice debajo, como el detalle
+                # (feature 026, REQ-197): «falta el documento», y «· sin confirmar» si no se decidió.
+                missing = opinion.cell_note(cell) if key == por_hacer.NO else ""
+                note = ("" if not undecided
+                        else "por decidir" if key == por_hacer.ND else "sin confirmar")
                 cells.append({
                     "key": key, "text": text, "css": css, "id": anchor,
                     # Un punto por decidir lleva su nota debajo: «por decidir» si no se determinó
                     # y «sin confirmar» si el sistema propone un resultado (T-377).
                     "unconfirmed": undecided,
-                    "nota": ("" if not undecided
-                             else "por decidir" if key == por_hacer.ND else "sin confirmar"),
+                    "nota": " · ".join(part for part in (missing, note) if part),
                     "evaluada": offer.pk in shown,
                     "label": f"Oferta {offer.number}, requisito {requirement.number}",
                     "url": f"{base_url}?{query}#{anchor}" if cell.result is not None else "",

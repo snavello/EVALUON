@@ -34,7 +34,9 @@ def texto(html):
 
 
 def enlace_original(html):
-    return re.search(r'<a href="[^"]*/original/[^"]*">oferta\.pdf · página 1</a>', html)
+    """El enlace «ver el original» de la cita de la oferta (feature 026: el archivo y la página van
+    escritos al lado, «Archivo «oferta.pdf» · página 1»)."""
+    return re.search(r'<a href="[^"]*/original/[^"]*"[^>]*>ver el original</a>', html)
 
 
 # --- H-A1 ----------------------------------------------------------------------------------------
@@ -48,7 +50,7 @@ def test_el_panel_nunca_muestra_marcado_escrito(client, caso_varios_en_curso, re
     assert "&lt;" not in panel and "&gt;" not in panel
     assert "<h2>Oferta 1 × requisito" in panel
     assert "El pliego pide" in panel and "Historial del punto" in panel
-    assert "oferta.pdf · página 1" in panel
+    assert "Archivo «oferta.pdf» · página 1" in panel
 
 
 def test_operador_y_solo_lectura_ven_el_mismo_panel_salvo_el_enlace(
@@ -58,7 +60,7 @@ def test_operador_y_solo_lectura_ven_el_mismo_panel_salvo_el_enlace(
     caso = caso_varios_en_curso
     operador = panel_de(client, request, caso, "operator_user")
     lectura = panel_de(client, request, caso, "no_commission_user")
-    assert texto(operador) == texto(lectura)
+    assert texto(operador).replace(" · ver el original", "") == texto(lectura)
     assert enlace_original(operador) and not enlace_original(lectura)
 
 
@@ -84,7 +86,7 @@ def test_sin_enlace_el_nombre_del_documento_sigue_escapado(client, caso_varios_e
     Document.objects.filter(offer=caso.offers[0]).update(title="<i>x</i>.pdf")
     panel = panel_de(client, request, caso, "no_commission_user")
     assert "<i>x</i>" not in panel
-    assert "&lt;i&gt;x&lt;/i&gt;.pdf · página 1" in panel
+    assert "Archivo «&lt;i&gt;x&lt;/i&gt;.pdf» · página 1" in panel
 
 
 def test_la_vista_no_arma_html_a_mano():

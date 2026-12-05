@@ -41,5 +41,6 @@ def test_the_pair_in_the_tab_says_which_stages_ran_outside_the_equipment(
     assert NONE_LINE in pages[b] and VERIFIER_LINE not in pages[b]
     assert NONE_LINE in pages[c]
     assert pages[a].count("Etapas fuera del equipo") == 1
-    assert pages[a].index("<h3>Estado</h3>") < pages[a].index(VERIFIER_LINE) \
-        < pages[a].index("El pliego pide")
+    # Feature 026 (REQ-195): la línea va al pie, en «Estado, historial y registro».
+    assert pages[a].index("El pliego pide") < pages[a].index("Estado, historial y registro") \
+        < pages[a].index(VERIFIER_LINE)

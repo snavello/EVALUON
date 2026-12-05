@@ -45,14 +45,16 @@ def test_la_celda_abierta_trae_pliego_oferta_ubicaciones_y_motivo(client, caso_v
     assert "El pliego pide" in panel and "Punto del pliego" in panel
     assert "garantía de mantenimiento de la oferta" in panel
     assert re.search(r'class="punto-donde">[^<]+', panel)  # la ubicación en el pliego
-    assert "La oferta dice" in panel and "oferta.pdf · página 1" in panel
-    assert "No es texto del pliego ni de la oferta. Decide la Comisión." in panel
+    assert "La oferta dice" in panel and "Archivo «oferta.pdf» · página 1" in panel
+    # Feature 026: la opinión del sistema abre el panel y no repite que decide la Comisión.
+    assert "Opinión del sistema" in panel and "decide la Comisión" not in panel.lower()
     assert "Lo dice el texto." in panel
     assert re.search(rf'id="c-{offer.pk}-{req.pk}"[^>]*aria-current="true"', html)
     assert len(re.findall(r'<a class="cu-cel [^"]* sel"', html)) == 1  # solo una celda marcada
-    # La duda de otra celda: el motivo se dice en la primera línea del panel.
+    # La duda de otra celda: el motivo se dice con una frase llana (feature 026, REQ-196).
     _, duda, offer, req = abrir(client, caso, 0, "declaración jurada")
-    assert "(duda)" in duda[duda.index('id="cu-panel"'):]
+    assert ("No determinado</b> <span class=\"op-llano\">— no encontró en la oferta un texto que lo "
+            "responda</span>") in duda[duda.index('id="cu-panel"'):]
 
 
 def test_el_panel_lleva_desde_cuadro_y_el_filtro_en_los_tres_formularios(client, caso_varios_en_curso):
@@ -198,11 +200,11 @@ def test_el_lector_no_recibe_el_enlace_al_archivo_original(client, caso_varios_e
     entrar(client, evaluator_user)
     con = client.get(url_de(caso.procedure, query)).content.decode()
     assert "offers/" in con or "original" in con
-    assert re.search(r'<a href="[^"]*original[^"]*">oferta\.pdf · página 1</a>', con)
+    assert re.search(r'<a href="[^"]*original[^"]*"[^>]*>ver el original</a>', con)
     client.logout()
     entrar(client, lector)
     sin = client.get(url_de(caso.procedure, query)).content.decode()
-    assert "oferta.pdf · página 1" in sin
+    assert "Archivo «oferta.pdf» · página 1" in sin
     assert "original" not in sin[sin.index('id="cu-panel"'):]
 
 
@@ -253,8 +255,10 @@ def test_T361_H4_el_panel_ofrece_ir_a_decidir_junto_a_siguiente(client, caso_var
 
 
 def test_T361_el_panel_de_una_celda_tecnica_en_espera_dice_lo_que_pasa(client, caso_varios_en_curso):
-    """REQ-154 (T-361): desde el cuadro, la celda técnica «Espera el informe técnico» dice que espera el informe
-    del área, con el enlace a donde se carga; la página del par conserva su texto de siempre."""
+    """REQ-154 (T-361): la celda técnica «Espera el informe técnico» dice que espera el informe del
+    área, con el enlace a donde se carga, arriba y a la vista; desde la feature 026 (REQ-195) también
+    en la página del punto, que ya no pide confirmar, corregir o rechazar una fila que se decide con
+    el ok del informe."""
     caso = caso_varios_en_curso
     entrar(client, caso.user)
     tecnico = caso.procedure.matrix_versions.get(number=1).requirements.get(
@@ -265,5 +269,6 @@ def test_T361_el_panel_de_una_celda_tecnica_en_espera_dice_lo_que_pasa(client, c
     assert f'href="{reverse("expedientes:evaluacion", args=[caso.procedure.pk])}#s4-informe"' in html
     assert "Falta su decisión: confirmar, corregir o rechazar" not in html
     par = client.get(acciones.pair_url(caso.procedure, caso.offers[0].pk, tecnico.pk)).content.decode()
-    assert "Falta su decisión: confirmar, corregir o rechazar la propuesta." in par
-    assert "Espera el informe técnico del área" not in par
+    assert "Falta su decisión: confirmar, corregir o rechazar la propuesta." not in par
+    assert "Espera el informe técnico del área: esta fila se resuelve con el ok de ese informe." in par
+    assert "Esta fila se decide con el ok del informe técnico del área." in par

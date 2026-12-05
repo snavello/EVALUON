@@ -64,8 +64,9 @@ def test_a_discard_ground_decided_by_the_portal_gives_its_page_and_date(
     evaluate_with(operator_user, procedure, b, declaration, "no_cumple", ("portal", portal))
     log_in(client, operator_user)
     mine = section(page(client, procedure), f"desc-{b.number}", "</tr>")
-    assert "Sin texto de la oferta que lo respalde." in mine
-    assert "Dato del Portal:</span> Garantía: tipo inventado, monto 1000.00" in mine
+    # Feature 026: la caja de la oferta dice que no hay texto y la opinión trae el dato del Portal.
+    assert "No hay un texto de la oferta que responda a este requisito." in mine
+    assert "<b>Del Portal de Compras</b>: Garantía: tipo inventado, monto 1000.00" in mine
     assert f'<a href="{PAGE_URL}">página del Portal</a>' in mine
     assert f"página consultada el {SHOWN}" in mine
 

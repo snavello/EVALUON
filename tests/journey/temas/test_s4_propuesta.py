@@ -78,12 +78,14 @@ def test_the_tab_shows_each_requirement_by_offer_with_its_grounds(
         state__in=("quitado", "sugerido"))}
     for offer in evaluated:
         assert f"Oferta {offer.number}" in html and offer.bidder in html
-    # Los tres resultados y el motivo del «no determinado».
-    for name in ("Cumple", "No cumple", "No determinado: Duda",
-                 "No se encontró el documento"):
+    # Los resultados con el nombre del Cuadro (feature 026, REQ-197): «no se encontró el documento»
+    # es «No cumple», con «falta el documento»; el motivo se dice en la opinión, en lenguaje llano.
+    for name in ("Cumple", "No cumple", "No determinado"):
         assert f'aria-label="{name}"' in html
-    assert "Lo dice el texto." in html  # la explicación del sistema, rotulada
-    assert "No es texto del pliego ni de la oferta. Decide la Comisión." in html  # el aviso de la caja del sistema
+    assert 'aria-label="No determinado: Duda"' not in html
+    assert "No se encontró el documento" not in html and "falta el documento" in html
+    assert "Lo dice el texto." in html  # la explicación del sistema, en «Por qué»
+    assert "Opinión del sistema" in html and "No es texto del pliego ni de la oferta" not in html
     assert "Declaro ba" in html and "página 1" in html  # la cita de la oferta
     assert "Presentar la declaración jurada" in html  # la cita del pliego
     declaration = requirement(procedure, "declaración jurada")
@@ -96,7 +98,8 @@ def test_the_tab_has_the_texts_of_the_approved_mockup_and_none_of_its_samples(
     log_in(client, operator_user)
     html = page(client, procedure)
     assert "Propuesta del sistema, requisito por requisito" in html
-    assert "Haga clic en una fila para ver el fundamento de cada oferta" in html
+    assert ("Haga clic en una fila para ver, en cada oferta, qué opina el sistema, por qué y con qué "
+            "evidencia.") in html
     assert "Evaluar todas las ofertas" in html
     assert "Solo lo abierto" in html and "Técnicos por renglón" in html
     assert "[texto de ejemplo]" not in html and "Nutrición Canina" not in html

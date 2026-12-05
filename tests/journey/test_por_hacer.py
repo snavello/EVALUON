@@ -309,7 +309,9 @@ def test_req189_el_cuadro_da_los_numeros_del_modulo(client, caso, cuentas):
                 f"Espera el informe técnico {contados['esp']}") in texto
     # La celda: «No determinado» y debajo «por decidir» para los tres por decidir.
     assert html.count('<small class="cu-nota">por decidir</small>') == cuentas.no_determinados
-    assert html.count('<small class="cu-nota">sin confirmar</small>') == (
+    # Un «no cumple» por documento no encontrado dice además «falta el documento» (feature 026).
+    assert len(re.findall(r'<small class="cu-nota">(?:falta el documento · )?sin confirmar</small>',
+                          html)) == (
         cuentas.cumple_sin_confirmar + cuentas.no_cumple_sin_confirmar
         + cuentas.no_aplica_sin_confirmar)
     assert html.count("Espera el informe técnico</a>") + html.count(

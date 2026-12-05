@@ -1,7 +1,7 @@
 {% load static %}{% comment %}Tema s4_descartes (T-210, REQ-091): resultado por oferta, orden económico (por renglón y total) y descartes propuestos. El evaluador confirma o rechaza cada descarte con un formulario POST a s4_decidir_descarte (con una nota opcional); un operador ve el estado y no los botones. Recibe `t` (ver evaluon/journey/temas/s4_descartes.py).{% endcomment %}
 <link rel="stylesheet" href="{% static 'journey/requisito.css' %}">
 <link rel="stylesheet" href="{% static 'journey/s4_descartes.css' %}">
-<link rel="stylesheet" href="{% static 'journey/fuentes.css' %}">
+<link rel="stylesheet" href="{% static 'journey/fuentes.css' %}"><link rel="stylesheet" href="{% static 'journey/opinion.css' %}">
 <div class="bloque s4-desc" id="s4-resultado">
   <div class="bloque-cab"><h3>Resultado por oferta y orden económico</h3></div>
   {% if not t.evaluated %}
@@ -58,21 +58,19 @@
         <td>
           {% for g in row.grounds %}
           <div class="motivo">
-            <p class="motivo-tit"><b>{{ g.title }}</b> (<a href="{{ g.url }}">ver el detalle</a>)</p>
+            <p class="motivo-tit"><b>{{ g.title }}</b> (<a href="{{ g.url }}">ver el detalle</a>){% if g.consequences %} · <span class="suave">consecuencia prevista:</span> {{ g.consequences }}{% endif %}</p>
+            {% include "journey/_opinion.html" with o=g.opinion %}
+            <details class="op-puro" open><summary>El texto completo del pliego y de la oferta</summary>
+            <div class="op-fuentes">
             <section class="fte fte-pliego" aria-label="El pliego pide">
               <h5>{% include "journey/_marca_fuente.html" with fuente="pliego" %}</h5>
               <p>{% include "journey/_requisito.html" with sentences=g.sentences fallback=g.requirement %}</p>
-              {% if g.consequences %}<p><span class="suave">Consecuencia prevista:</span> {{ g.consequences }}</p>{% endif %}
             </section>
             <section class="fte fte-oferta" aria-label="La oferta dice">
               <h5>{% include "journey/_marca_fuente.html" with fuente="oferta" %}</h5>
-              {% if g.offer_text %}<p>{{ g.offer_text }}</p>{% if g.by_vision %}{% include "journey/_cita_vision.html" with document_id=g.quote.document_id page=g.quote.page %}{% endif %}{% else %}<p class="fte-vacio">Sin texto de la oferta que lo respalde.</p>{% endif %}
-              {% for p in g.portal %}<div class="fte-portal"><p><span class="suave">Dato del Portal:</span> {{ p.text }}</p><p class="fte-origen registro">{% if p.label %}{{ p.label }} · {% endif %}{% include "portal/_fuente_dato.html" with item=p.portal_item %}</p></div>{% endfor %}
+              {% if g.offer_text %}<p>{{ g.offer_text }}</p>{% else %}<p class="fte-vacio">{{ g.opinion.box_line }}</p>{% endif %}
             </section>
-            <section class="fte fte-sistema {{ g.tint }}" aria-label="El sistema propone">
-              <h5>{% include "journey/_marca_fuente.html" with fuente="sistema" %}<span class="fte-aclara">No es texto del pliego ni de la oferta. Decide la Comisión.</span></h5>
-              <p class="fte-result">{% include "journey/_icono.html" with icon=g.result_icon name=g.result_name %} <b>{{ g.result_name }}</b></p>
-            </section>
+            </div></details>
           </div>
           {% endfor %}
         </td>

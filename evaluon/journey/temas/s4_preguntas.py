@@ -7,12 +7,11 @@ las tres clases de `journey/por_hacer.py` (puntos por decidir, informes técnico
 observaciones por decidir) y, debajo, dos grupos plegados con lo que ya no cuenta como por hacer.
 
 **Una ficha por punto** (`Ficha`): encabezado con la oferta, el oferente, el requisito y el estado del
-punto; las tres cajas separadas (`journey/fuentes.css`): lo que el pliego pide, lo que la oferta dice y
-lo que el sistema propone (resultado, motivo, explicación y condiciones, como el panel del punto);
-«El sistema pregunta» con la pregunta sola y «El sistema necesita» con qué falta y el recorrido de la
-subsanación; y al pie «Decide la Comisión» con todas las acciones del punto. Un punto por decidir es
-UNA ficha aunque tenga preguntas y subsanación (REQ-190). Las preguntas y subsanaciones que no son de un
-punto por decidir siguen a la vista, con la misma ficha y sus acciones, en «De puntos ya decididos»
+punto; la opinión del sistema (feature 026, T-380: el resultado con su frase llana, por qué, con qué
+evidencia y qué le pregunta a la Comisión, de `journey/opinion.py`), el texto completo del pliego y de
+la oferta, plegable, y al pie «Decisión de la Comisión» con todas las acciones del punto y, plegado,
+su estado y registro. Un punto por decidir es UNA ficha aunque tenga preguntas y subsanación
+(REQ-190). Las preguntas y subsanaciones que no son de un punto por decidir siguen a la vista, con la misma ficha y sus acciones, en «De puntos ya decididos»
 (abiertas o por decidir) y «Respondidas y cerradas» (historial); si alguna es de un punto que espera el
 informe técnico o una evaluación nueva, en un tercer grupo que solo se dibuja si no está vacío.
 
@@ -27,24 +26,21 @@ visión», y el dato del Portal que motivó la pregunta, con su enlace y la fech
 todas las fichas se traen juntos (`journey/basis.py`), sin una consulta por ficha.
 """
 
+import dataclasses
 from dataclasses import dataclass, field
 
 from django.utils import timezone
 
 from evaluon.accounts.models import CommissionRole
-from evaluon.assessment import not_applicable
 from evaluon.assessment.models import (
     Action,
     AnswerScope,
     Decision,
-    Doubt,
-    Outcome,
-    Result,
 )
 from evaluon.assessment.services import questions as questions_service
 from evaluon.assessment.services import remedy as remedy_service
 from evaluon.audit.models import Channel
-from evaluon.journey import basis, memo, points, por_hacer, reading_note
+from evaluon.journey import memo, opinion, points, por_hacer
 from evaluon.journey.sections.base import TemaStatus
 from evaluon.journey.tablero import resumen
 from evaluon.journey.temas import s4_preguntas_acciones as acciones
@@ -79,16 +75,9 @@ POINT_OTHER = {por_hacer.ESP: ("pend", por_hacer.RESULTADOS[por_hacer.ESP]),
                por_hacer.PE: ("pend", por_hacer.RESULTADOS[por_hacer.PE])}
 
 
-# Resultado de origen -> (ícono, clase que tiñe la caja del sistema). Sin documento se ve como
-# «no cumple», igual que en la propuesta; lo demás sin conclusión, como «no determinado».
-RESULT_LOOK = {
-    Outcome.CUMPLE: ("cumple", "r-cumple"),
-    Outcome.NO_CUMPLE: ("nocumple", "r-nocumple"),
-    Outcome.SIN_DOCUMENTO: ("nocumple", "r-nocumple"),
-    Outcome.NO_DETERMINADO: ("nodet", "r-nodet"),
-}
-NOT_APPLICABLE_LOOK = ("na", "r-nodet")
-SHOWN_PORTAL = 3  # datos del Portal a la vista por fuente; el resto va plegado
+# Resultado de origen -> (ícono, clase que tiñe la opinión): la definición es de `journey/opinion.py`.
+RESULT_LOOK = opinion.LOOK
+NOT_APPLICABLE_LOOK = opinion.NOT_APPLICABLE_LOOK
 ASK_REMEDY = "¿Se le pide al oferente que subsane?"
 CLOSED_WHAT = "Subsanación: ya se evaluó de nuevo"
 
@@ -98,19 +87,8 @@ def when(moment):
     return f"{timezone.localtime(moment):%d/%m/%Y %H:%M}"
 
 
-@dataclass
-class PortalGroup:
-    """Los datos del Portal de una misma fuente: se muestran juntos y la fuente (enlace y fecha) una
-    sola vez. `head` son los primeros a la vista y `rest` el resto, plegado."""
-
-    item: object
-    label: str
-    head: list = field(default_factory=list)
-    rest: list = field(default_factory=list)
-
-    @property
-    def total(self):
-        return len(self.head) + len(self.rest)
+# Los datos del Portal agrupados por fuente: la definición es de `journey/opinion.py`.
+PortalGroup = opinion.PortalGroup
 
 
 @dataclass
@@ -181,16 +159,12 @@ class Ficha:
     sentences: list = field(default_factory=list)  # su oración con el punto (T-379, REQ-192)
     citations: list = field(default_factory=list)  # lo citado de la oferta (documento y página)
     portal_groups: list = field(default_factory=list)  # datos del Portal, agrupados por fuente
-    read: object = None  # sin cita de la oferta: qué documentos se leyeron (`ReadDocuments`)
-    conditions: list = field(default_factory=list)  # las condiciones del requisito, una por una
-    # El resultado propuesto por el sistema (REQ-183).
-    result_icon: str = ""
-    result_class: str = ""
-    result_name: str = ""
-    result_motive: str = ""
-    result_motive2: str = ""  # otro motivo conocido de la pregunta, por su nombre
-    result_note: str = ""  # motivo de la pregunta en texto libre
-    result_text: str = ""
+    read: object = None  # sin cita de la oferta: qué archivos se leyeron (`ReadDocuments`)
+    # La opinión del sistema (feature 026, T-380): resultado, por qué, con qué evidencia y qué le
+    # pregunta a la Comisión (`journey/opinion.py`).
+    opinion: object = None
+    state_text: str = ""  # el estado del punto en la matriz, para el pie
+    pair_url: str = ""  # la página del punto, con su historial completo
 
     @property
     def questions(self):
@@ -202,7 +176,7 @@ class Ficha:
 
     @property
     def footer(self):
-        """El pie «Decide la Comisión» se dibuja si hay algo que decidir o hacer, o si espera una
+        """El pie «Decisión de la Comisión» se dibuja si hay algo que decidir o hacer, o si espera una
         decisión que este usuario no puede tomar («Lo decide un evaluador.»)."""
         return (self.can_decide or any(line.has_actions or line.waits for line in self.lines)
                 or self.por_decidir)
@@ -368,7 +342,7 @@ def _closed_lines(procedure, live):
 def _outcomes_of(result):
     """Los resultados a los que se puede corregir: todos menos el propuesto (como el panel del
     punto, `review.pair_review`)."""
-    return [(value, label) for value, label in Outcome.choices if value != result.outcome]
+    return opinion.corrected_options(result)
 
 
 def _ficha(anchor, offer, requirement, result, state, lines, *, por_decidir, is_evaluator):
@@ -445,63 +419,61 @@ def _group(page, found, question_lines, remedy_lines, is_evaluator):
 
 def _add_context(fichas, user, procedure, page):
     """A cada ficha le suma lo que hace falta para decidir sin volver atrás (T-228, T-264): el
-    punto completo del pliego de su requisito, lo que la oferta citó (documento, página y enlace al
-    original) y, si no citó nada, qué se leyó, y el resultado propuesto con sus condiciones. Todo en
-    pocas consultas, para todas las fichas."""
+    punto completo del pliego de su requisito, lo que la oferta citó (archivo, página y enlace al
+    original) y, si no citó nada, qué archivos se leyeron, y la opinión del sistema (feature 026,
+    `journey/opinion.py`) con sus condiciones y lo que pregunta. Todo en pocas consultas, para
+    todas las fichas."""
     from evaluon.journey.temas import s4_propuesta  # importa este módulo: se carga al usarlo
+    from evaluon.journey.temas import s4_propuesta_acciones
 
     point_map = dict(points.points_of_page(page))
     extra = {f.requirement.pk: f.requirement for f in fichas
              if f.requirement.pk not in point_map}
     if extra:
         point_map.update(points.points_of(extra.values()))
-    result_ids = {f.result.pk for f in fichas}
-    cited, portal = basis.of_results(result_ids)
-    uncited = Result.objects.filter(pk__in=result_ids - set(cited)).select_related("run")
-    reads = reading_note.lists_for(uncited)
+    sentences = {pk: points.sentences_of_points(found) for pk, found in point_map.items()}
+    results = {f.result.pk: f.result for f in fichas}
+    opinions = opinion.build(results.values(), sentences=sentences,
+                             conditions=s4_propuesta.condition_views)
+    cells = {cell.result.pk: cell for cell in page.cells.values() if cell.result is not None}
     for ficha in fichas:
         result = ficha.result
         ficha.points = point_map.get(ficha.requirement.pk, [])
-        ficha.sentences = points.sentences_of_points(ficha.points)
-        ficha.citations = cited.get(result.pk, [])
-        ficha.portal_groups = _portal_groups(portal.get(result.pk, []))
-        ficha.read = reads.get(result.pk)
-        ficha.conditions = s4_propuesta.condition_views(result.facts)
-        _add_result(ficha)
+        ficha.sentences = sentences.get(ficha.requirement.pk, [])
+        # Una copia por ficha: dos fichas del mismo resultado (el punto y su pregunta ya respondida)
+        # tienen cada una sus propias preguntas.
+        view = dataclasses.replace(opinions[result.pk], questions=_question_views(ficha.lines))
+        ficha.opinion = view
+        ficha.citations = [q.citation for q in view.quotes]
+        ficha.read = view.read
+        ficha.portal_groups = view.portal
+        ficha.conditions = view.conditions
+        cell = cells.get(result.pk)
+        ficha.state_text = (s4_propuesta.STATE_TEXT.get(cell.state, "") if cell is not None
+                            else "De una evaluación anterior")
+        ficha.pair_url = s4_propuesta_acciones.pair_url(procedure, ficha.offer.pk,
+                                                        ficha.requirement.pk)
 
 
-def _portal_groups(citations):
-    """Los datos del Portal agrupados por su fuente (el ítem de origen y la etiqueta), en el orden
-    de la evaluación."""
-    groups = {}
-    for citation in citations:
-        # Una misma página del Portal puede traer datos de fuentes distintas (cuadro comparativo, acta
-        # de apertura): cada dato queda bajo su propia etiqueta (P3).
-        group = groups.setdefault((citation.portal_item_id, citation.label), PortalGroup(
-            item=citation.portal_item, label=citation.label))
-        (group.head if len(group.head) < SHOWN_PORTAL else group.rest).append(citation.text)
-    return list(groups.values())
+def _question_views(lines):
+    """Las preguntas y la subsanación de la ficha, como las muestra la opinión del sistema («Qué le
+    pregunta a la Comisión»): con su ancla, su número si hay más de una pregunta, su estado si ya no
+    espera nada y lo registrado."""
+    asked = [line for line in lines if line.kind == "pregunta"]
+    views = []
+    for line in lines:
+        label = ""
+        if line.kind == "pregunta" and len(asked) > 1:
+            label = f"Pregunta {asked.index(line) + 1} de {len(asked)}"
+        views.append(opinion.QuestionView(
+            anchor=line.anchor, title=line.title, note=line.note or line.asks, kind=line.kind,
+            done=line.done, icon=line.icon if line.done else "",
+            state=line.name if line.done else "", registered=list(line.registered),
+            label=label))
+    return views
 
 
-def _add_result(ficha):
-    """Lo que propone el sistema para la ficha: el resultado de origen con su motivo por nombre y su
-    explicación completa (REQ-183). Solo presentación: nada se decide acá (P3)."""
-    result = ficha.result
-    if not_applicable.shows_not_applicable(result):
-        ficha.result_icon, ficha.result_class = NOT_APPLICABLE_LOOK
-    else:
-        ficha.result_icon, ficha.result_class = RESULT_LOOK[result.outcome]
-    ficha.result_name = not_applicable.result_label(result)
-    ficha.result_motive = result.get_doubt_display() if result.doubt else ""
-    ficha.result_text = result.explanation
-    # El motivo de la pregunta (`question.reason`): nunca el código crudo.
-    reason = next((line.reason for line in ficha.questions if line.reason), "")
-    if reason in Doubt.values:
-        name = Doubt(reason).label
-        if name != ficha.result_motive:
-            ficha.result_motive2 = name
-    else:
-        ficha.result_note = reason
+_portal_groups = opinion.portal_groups
 
 
 def status(user, procedure):

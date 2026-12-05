@@ -1,7 +1,8 @@
 """Las tres marcas (el pliego pide, la oferta dice, el sistema propone) en el detalle de la propuesta
-y en el fundamento de los descartes (feature 024, REQ-184). No cambia qué se muestra: lo que había
-sigue, ahora bajo su rótulo y en su caja. Los resultados se guardan directo, sin el modelo; todo el
-material es inventado (P4)."""
+y en el fundamento de los descartes (feature 024, REQ-184). Desde la feature 026 (T-380, REQ-195) lo
+del sistema es «Opinión del sistema» (`<section class="op …">`), va primero y trae su porqué y su
+evidencia; las cajas del pliego y de la oferta quedan con el texto puro. Los resultados se guardan
+directo, sin el modelo; todo el material es inventado (P4)."""
 
 import re
 
@@ -19,12 +20,15 @@ from tests.offers.conftest import make_offer
 pytestmark = pytest.mark.django_db
 
 OLD_PREFIX = "Explicación del sistema (no es texto"
-NOTICE = "No es texto del pliego ni de la oferta. Decide la Comisión."
-LABELS = ("El pliego pide", "La oferta dice", "El sistema propone")
+LABELS = ("El pliego pide", "La oferta dice", "Opinión del sistema")
 
 
 def box(html, kind):
-    """El HTML de cada caja `.fte-<kind>` de `html`, sin las cajas vecinas."""
+    """El HTML de cada caja `.fte-<kind>` de `html`, sin las cajas vecinas; `sistema` es la opinión
+    del sistema (feature 026)."""
+    if kind == "sistema":
+        parts = re.split(r'(?=<section class="op )', html)
+        return [p.split("</section>")[0] for p in parts if p.startswith('<section class="op ')]
     parts = re.split(r'(?=<section class="fte )', html)
     return [p.split("</section>")[0] for p in parts if p.startswith(f'<section class="fte fte-{kind}')]
 
@@ -40,9 +44,10 @@ def pair(html, offer, requirement_):
 
 def test_the_requirement_detail_has_the_three_marks_in_their_boxes(
         client, evaluated, procedure, operator_user):  # noqa: F811
-    """REQ-184: el detalle de un requisito tiene el rótulo del pliego una vez y los de la oferta y
-    el sistema una vez por cada oferta evaluada; el punto del pliego va en la caja del pliego, la
-    cita de la oferta en la de la oferta, y la explicación y las condiciones en la del sistema."""
+    """REQ-184, REQ-195: el detalle de un requisito tiene el rótulo del pliego una vez y los de la
+    oferta y de la opinión del sistema una vez por cada oferta evaluada; el punto del pliego va en la
+    caja del pliego, la cita de la oferta en la de la oferta, y la explicación en la opinión, que
+    también cita la oferta como evidencia y no repite que decide la Comisión."""
     declaration = requirement(procedure, "declaración jurada")
     log_in(client, operator_user)
     html = page(client, procedure)
@@ -57,8 +62,8 @@ def test_the_requirement_detail_has_the_three_marks_in_their_boxes(
         (offer_box,) = box(one, "oferta")
         (system_box,) = box(one, "sistema")
         assert "Declaro ba" in offer_box and "página 1" in offer_box
-        assert "Lo dice el texto." in system_box and NOTICE in system_box
-        assert "Declaro ba" not in system_box and "Lo dice el texto." not in offer_box
+        assert "Lo dice el texto." in system_box and "decide la Comisión" not in system_box
+        assert "Declaro ba" in system_box and "Lo dice el texto." not in offer_box
     assert OLD_PREFIX not in html
 
 
@@ -77,7 +82,7 @@ def test_the_conditions_one_by_one_go_in_the_system_box(
     assert "Condiciones del requisito, una por una" in system_box
     assert "La cotización incluye IVA" in system_box
     assert "lista-condiciones" not in box(one, "oferta")[0]
-    assert "fte-sistema r-nodet" in one
+    assert '<section class="op r-nodet"' in one
 
 
 def test_the_system_box_tint_follows_the_proposed_result_not_the_correction(
@@ -92,19 +97,21 @@ def test_the_system_box_tint_follows_the_proposed_result_not_the_correction(
         "action": "corregir", "outcome_after": "no_cumple", "note": "No firma."})
     det = section(page(client, procedure), f"ev-det-{declaration.number}", "</tr>")
     assert "Corregido por" in pair(det, a, declaration)
-    assert "fte-sistema r-cumple" in pair(det, a, declaration)
-    assert "fte-sistema r-nocumple" in pair(det, b, declaration)
-    # La caja dice el resultado propuesto con su ícono, no el corregido (arriba figura «No cumple»).
+    assert '<section class="op r-cumple"' in pair(det, a, declaration)
+    assert '<section class="op r-nocumple"' in pair(det, b, declaration)
+    # La opinión dice el resultado propuesto con su ícono, no el corregido (arriba figura «No
+    # cumple»).
     (system_box,) = box(pair(det, a, declaration), "sistema")
-    assert "fte-result" in system_box and "<b>Cumple</b>" in system_box
+    assert "op-res" in system_box and "<b>Cumple</b>" in system_box
     assert "No cumple" not in system_box
     assert 'aria-label="Cumple"' in system_box
 
 
 def test_a_pair_without_text_keeps_its_message_and_a_pair_not_evaluated_has_no_boxes(
         client, evaluated, procedure, operator_user):  # noqa: F811
-    """REQ-184: un par sin texto de la oferta conserva su aviso dentro de la caja de la oferta; un
-    par sin evaluar sigue diciendo «Todavía no se evaluó.» y no tiene cajas."""
+    """REQ-184, REQ-193: un par sin texto de la oferta lo dice dentro de la caja de la oferta y la
+    opinión dice qué archivos se leyeron (aquí, que no quedó registrado); un par sin evaluar sigue
+    diciendo «Todavía no se evaluó.» y no tiene cajas."""
     declaration = requirement(procedure, "declaración jurada")
     registry = requirement(procedure, "constancia de inscripción")
     _, _, c = evaluated
@@ -112,19 +119,23 @@ def test_a_pair_without_text_keeps_its_message_and_a_pair_not_evaluated_has_no_b
     log_in(client, operator_user)
     html = page(client, procedure)
     no_text = pair(section(html, f"ev-det-{registry.number}", "</tr>"), c, registry)
-    assert "Sin texto de la oferta que respalde una conclusión." in box(no_text, "oferta")[0]
+    assert "No hay un texto de la oferta que responda a este requisito." in box(no_text, "oferta")[0]
+    assert "No quedó registrado qué archivos se leyeron." in box(no_text, "sistema")[0]
     unrated = pair(section(html, f"ev-det-{declaration.number}", "</tr>"), d, declaration)
     assert "Todavía no se evaluó." in unrated
     assert 'class="fte ' not in unrated.split('class="par-oferta"')[0]
 
 
 def test_the_actions_stay_under_the_boxes(client, evaluated, procedure, evaluator_user):  # noqa: F811
-    """REQ-184: confirmar, corregir y rechazar siguen, debajo de las cajas, con sus textos."""
+    """REQ-184, REQ-195: confirmar, corregir y rechazar siguen, debajo de la opinión y del texto
+    completo, en «Decisión de la Comisión», con sus textos."""
     declaration = requirement(procedure, "declaración jurada")
     log_in(client, evaluator_user)
     det = section(page(client, procedure), f"ev-det-{declaration.number}", "</tr>")
     one = pair(det, evaluated[1], declaration)
-    assert one.index('class="fte fte-sistema') < one.index("acciones-fila")
+    assert one.index('<section class="op ') < one.index('<details class="op-puro"') < \
+        one.index("acciones-fila") < one.index("Decisión de la Comisión") < \
+        one.index("Estado, historial y registro")
     for text in ("Abrir el detalle", "Confirmar", "Corregir", "Rechazar"):
         assert text in one
 
@@ -157,50 +168,55 @@ def two_grounds(three, procedure, operator_user, portal):  # noqa: F811
 
 def test_each_discard_ground_has_the_three_marks_and_keeps_its_content(
         client, two_grounds, procedure, operator_user):  # noqa: F811
-    """REQ-184: cada motivo de «Descartes propuestos» trae su título, el enlace al detalle, y las
-    tres partes bajo sus rótulos, en orden: el pliego (con la consecuencia prevista), la oferta (con
-    el texto o el aviso y el dato del Portal con su fuente) y el sistema (con el aviso)."""
+    """REQ-184, REQ-195: cada motivo de «Observaciones» trae su título, el enlace al detalle, y las
+    tres partes bajo sus rótulos, en orden: la opinión del sistema (con la evidencia: la cita de la
+    oferta o los archivos leídos, y el dato del Portal con su fuente), y después el pliego y la
+    oferta, puros."""
     log_in(client, operator_user)
     row = section(page(client, procedure), f"desc-{two_grounds.number}", "</tr>")
     motivos = row.split('<div class="motivo">')[1:]
     assert len(motivos) == 2
     for motivo in motivos:
-        marks = [motivo.index(f'aria-label="{label}"') for label in LABELS]
+        marks = [motivo.index(f'aria-label="{label}"') for label in
+                 (LABELS[2], LABELS[0], LABELS[1])]
         assert marks == sorted(marks)
-        assert "ver el detalle" in motivo and "Requisito " in motivo and NOTICE in motivo
-        assert OLD_PREFIX not in motivo
-    with_text = next(m for m in motivos if "Sin texto de la oferta" not in m)
-    without = next(m for m in motivos if "Sin texto de la oferta que lo respalde." in m)
+        assert "ver el detalle" in motivo and "Requisito " in motivo
+        assert "decide la Comisión" not in motivo and OLD_PREFIX not in motivo
+    with_text = next(m for m in motivos if "No hay un texto de la oferta" not in m)
+    without = next(m for m in motivos if "No hay un texto de la oferta" in m)
     assert "Declaro ba" in box(with_text, "oferta")[0]
-    assert "Dato del Portal:" in box(without, "oferta")[0]
-    assert "página del Portal" in box(without, "oferta")[0]
-    assert "Sin texto de la oferta que lo respalde." in box(without, "oferta")[0]
-    assert "fte-sistema r-nocumple" in without
-    assert "Sin texto" not in box(with_text, "pliego")[0]
+    assert "<b>Del Portal de Compras</b>" in box(without, "sistema")[0]
+    assert "página del Portal" in box(without, "sistema")[0]
+    assert ("No hay un texto de la oferta que responda a este requisito."
+            in box(without, "oferta")[0])
+    assert '<section class="op r-nocumple"' in without
+    assert "No hay un texto" not in box(with_text, "pliego")[0]
 
 
 def test_the_consequence_goes_in_the_pliego_part(client, evaluated, procedure, operator_user):  # noqa: F811
-    """REQ-184: la consecuencia prevista sale de la matriz de requisitos y va en la parte del
-    pliego."""
+    """REQ-184, REQ-195: la consecuencia prevista sale de la matriz de requisitos y va con el título
+    del motivo (lo que se observa), antes de la opinión; no en las cajas."""
     b = evaluated[1]
     log_in(client, operator_user)
     row = section(page(client, procedure), f"desc-{b.number}", "</tr>")
-    assert "Consecuencia prevista:" in box(row, "pliego")[0]
-    assert "Consecuencia prevista:" not in box(row, "sistema")[0]
+    title = re.search(r'<p class="motivo-tit">.*?</p>', row, re.S).group(0)
+    assert "consecuencia prevista:" in title
+    assert "consecuencia prevista" not in box(row, "pliego")[0].lower()
+    assert "consecuencia prevista" not in box(row, "sistema")[0].lower()
 
 
 def test_the_discard_system_part_has_the_result_and_not_the_explanation(
         client, two_grounds, procedure, operator_user):  # noqa: F811
-    """REQ-184: la parte «El sistema propone» de un descarte dice el resultado propuesto con su
-    ícono y su nombre, y no suma la explicación, que esa pantalla no mostraba."""
+    """REQ-195 (antes REQ-184): la opinión del sistema de un motivo dice el resultado propuesto con
+    su ícono y su nombre y, desde la feature 026, por qué: qué observa, por qué y con qué evidencia."""
     log_in(client, operator_user)
     row = section(page(client, procedure), f"desc-{two_grounds.number}", "</tr>")
     boxes = box(row, "sistema")
-    assert boxes, "el descarte no tiene la parte «El sistema propone»"
+    assert boxes, "el motivo no tiene la opinión del sistema"
     for system_box in boxes:
-        assert "fte-result" in system_box and "<b>No cumple</b>" in system_box
+        assert "op-res" in system_box and "<b>No cumple</b>" in system_box
         assert 'aria-label="No cumple"' in system_box
-        assert "Inventado: no figura." not in system_box
+        assert "Inventado: no figura." in system_box
 
 
 def test_the_pliego_box_stands_out_on_the_grey_background_of_both_blocks():

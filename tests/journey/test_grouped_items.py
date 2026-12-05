@@ -123,9 +123,9 @@ def test_pairs_filter_shows_exactly_the_counted_pairs(client, procedure, evaluat
 def test_old_questions_filter_keeps_the_remedies_in_the_list(client, procedure, asked,
                                                               evaluator_user):
     """REQ-098, REQ-191: con la dirección vieja la lista conserva las subsanaciones: cada ficha del
-    punto lleva su franja «El sistema necesita» o «El sistema pregunta»."""
+    punto lleva su subsanación o su pregunta en «Qué le pregunta a la Comisión» (feature 026)."""
     log_in(client, evaluator_user)
     full = client.get(tab(procedure)).content.decode()
     filtered = client.get(tab(procedure) + "?preg=abiertas").content.decode()
     for html in (full, filtered):
-        assert "El sistema necesita" in html and html.count("El sistema pregunta") >= 1
+        assert 'class="op-q op-q-sub' in html and html.count('<div class="op-q" id="preg-') >= 1

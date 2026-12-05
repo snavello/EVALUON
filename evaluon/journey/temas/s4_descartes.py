@@ -33,17 +33,17 @@ from django.urls import path
 from django.views.decorators.http import require_POST
 
 from evaluon.accounts.models import CommissionRole
-from evaluon.assessment import not_applicable, ordering, portal_sources, situation
-from evaluon.assessment.models import DiscardAction, Outcome
+from evaluon.assessment import ordering, portal_sources, situation
+from evaluon.assessment.models import DiscardAction
 from evaluon.assessment.services import discards as service
 from evaluon.assessment.services import matrix as matrix_service
 from evaluon.audit.models import Channel
-from evaluon.journey import basis, memo, points, por_hacer
+from evaluon.journey import memo, opinion, points, por_hacer
 from evaluon.journey.sections.base import Item, TemaStatus
 from evaluon.journey.tablero.tiles import Tile, detail_id
 from evaluon.journey.temas import s1_datos
 from evaluon.journey.temas import s4_propuesta_acciones as base
-from evaluon.journey.temas.s4_propuesta import _excerpt, origin_look, when
+from evaluon.journey.temas.s4_propuesta import _excerpt, condition_views, when
 from evaluon.portal.models import PortalLine, PortalOfferData, PortalQuote
 from evaluon.tenders.models import Procedure
 
@@ -73,12 +73,10 @@ class GroundView:
     quote: object = None  # la cita de la oferta que se muestra
     by_vision: bool = False  # su página se leyó por visión (P3, ADR-0041)
     portal: list = field(default_factory=list)  # los datos del Portal en que se apoya
-    # Presentación de «El sistema propone» (feature 024, REQ-184): el resultado que propuso para el
-    # requisito y el tinte de la caja (el del resultado de origen).
-    result_icon: str = ""
-    result_name: str = ""
-    tint: str = ""
     sentences: list = field(default_factory=list)  # su oración del pliego con el punto (T-379)
+    # La opinión del sistema sobre el requisito observado (feature 026, T-380): qué opina, por qué y
+    # con qué evidencia (`journey/opinion.py`).
+    opinion: object = None
 
 
 @dataclass
@@ -146,31 +144,29 @@ def _scope(unit):
     return "completa" if unit.is_whole else f"renglón {unit.line}"
 
 
-def _grounds(unit, procedure, cited, portal, sentences):
-    """Los motivos del descarte. `cited` y `portal` son las citas de la oferta y los datos del Portal
-    de cada resultado (`basis.of_results`), traídos de una vez para todos los motivos."""
+def _grounds(unit, procedure, opinions, sentences):
+    """Los motivos del descarte. `opinions` es la opinión del sistema de cada resultado
+    (`opinion.build`), con sus citas y lo leído traídos de una vez para todos los motivos."""
     views = []
     for ground in unit.grounds:
         title = f"Requisito {ground.requirement.number}"
         if ground.item is not None:
             title += f" · renglón {ground.item}"
-        quotes = cited.get(ground.result.pk, [])
+        view = opinions[ground.result.pk]
+        quotes = [q.citation for q in view.quotes]
         quote = quotes[0] if quotes else None
-        icon, tint = origin_look(ground.result)
         offer_text = ""
         if quote is not None:
             where = quote.document.title if quote.document_id else ""
             page = f" · página {quote.page}" if quote.page else ""
-            offer_text = f"«{_excerpt(quote.text)}» ({where}{page})"
+            offer_text = f"«{_excerpt(quote.text)}» (archivo «{where}»{page})"
         views.append(GroundView(
             title=title, requirement=_excerpt(ground.requirement_text), offer_text=offer_text,
             sentences=sentences.get(ground.requirement.pk, []),
             consequences=", ".join(ground.consequences),
             url=base.pair_url(procedure, unit.offer.pk, ground.requirement.pk),
             quote=quote, by_vision=quote is not None and quote.by_vision,
-            portal=portal.get(ground.result.pk, []),
-            result_icon=icon, result_name=not_applicable.result_label(ground.result),
-            tint=tint))
+            portal=[], opinion=view))
     return views
 
 
@@ -257,6 +253,15 @@ def _situation(units_of, undecided_points, row_note, observed=()):
     return " · ".join(parts) if parts else "Sin observaciones"
 
 
+MISSING_OLD = "No se encontró el documento ("
+MISSING_NEW = "No cumple, falta el documento ("
+
+
+def _same_name(text):
+    """Una observación de la situación de una oferta con el nombre del resultado del Cuadro."""
+    return text.replace(MISSING_OLD, MISSING_NEW, 1) if text.startswith(MISSING_OLD) else text
+
+
 def _economic(page, found):
     """El orden económico con solo los descartes confirmados. Devuelve el total, el orden por
     renglón y los avisos."""
@@ -267,7 +272,10 @@ def _economic(page, found):
         by_offer.setdefault(unit.offer.pk, []).append(unit)
     # Los puntos por decidir de cada oferta, los de `por_hacer` (la pregunta es parte de su punto).
     undecided = por_hacer.de(page).por_decidir_de
-    observed = situation.observations(page)
+    # La situación nombra el resultado como el Cuadro (feature 026, REQ-197): «No cumple, falta el
+    # documento» y no «No se encontró el documento». La exportación conserva su texto.
+    observed = {offer_id: [_same_name(text) for text in texts]
+                for offer_id, texts in situation.observations(page).items()}
     # Con el ítem de origen y su página (el enlace y la fecha del Portal), sin la página bajada.
     data = {d.offer_id: d for d in (PortalOfferData.objects.filter(offer__in=page.offers)
                                     .select_related("item__page", "item__proposal")
@@ -346,14 +354,15 @@ def _economic(page, found):
 
 
 def _rows(found, procedure, is_evaluator, sentences):
-    cited, portal = basis.of_results({ground.result.pk for unit in found
-                                      for ground in unit.grounds})
+    results = {ground.result.pk: ground.result for unit in found for ground in unit.grounds}
+    opinions = opinion.build(results.values(), sentences=sentences,
+                             conditions=condition_views)
     rows = []
     for unit in found:
         icon, name = STATE_VIEW[unit.state]
         rows.append(DiscardRow(
             anchor=_anchor(unit), title=_title(unit), bidder=unit.offer.bidder,
-            grounds=_grounds(unit, procedure, cited, portal, sentences), icon=icon, state_name=name,
+            grounds=_grounds(unit, procedure, opinions, sentences), icon=icon, state_name=name,
             decided=_decided(unit.decision), offer_id=unit.offer.pk, line=unit.line,
             can_decide=is_evaluator and unit.state == service.PROPOSED, state=unit.state))
     return rows

@@ -1,0 +1,582 @@
+"""La opinión del sistema sobre un punto: la única definición de lo que se muestra (feature 026,
+T-380; REQ-193, REQ-195, REQ-196, REQ-197).
+
+Un punto (un requisito mirado en una oferta) abre con «Opinión del sistema»: qué opina, por qué y con
+qué evidencia, y qué le pregunta a la Comisión. Este módulo arma eso para muchos resultados de una vez
+(`build`) y lo dibuja el parcial `journey/_opinion.html`, el mismo en el panel del Cuadro, la página
+del punto, la ficha de «Por hacer», el detalle de «Propuesta del sistema» y «Observaciones».
+
+- **El nombre del resultado** es el de `por_hacer.RESULTADOS`, el mismo de la celda del Cuadro.
+  «No se encontró el documento» no es un resultado aparte: es «No cumple», con la frase de qué pasó.
+- **La frase llana** dice qué pasó, sin el nombre interno del motivo (`Doubt`). «Lectura incompleta»
+  no se muestra como motivo: la frase dice si no encontró o no pudo decidir, y la parte sin leer se
+  nombra aparte, con su archivo y su página.
+- **El porqué** es la explicación guardada, con tres arreglos de presentación: la conclusión que no
+  corroboró la revisión se parte en dos párrafos, los alias de documento del pedido al modelo («D5»)
+  se dicen con el nombre del archivo y las frases fijas de `assessment/combine.py` se dicen con
+  archivos. El texto guardado no cambia y queda entero en el registro (P6).
+- **La evidencia**: la oración del pliego con su punto (T-379), las citas de la oferta con su archivo y
+  su página (o los archivos leídos sin encontrarlo), el dato del Portal, la norma y la respuesta de la
+  Comisión, y lo que quedó sin leer.
+
+Solo lee y presenta: no decide ningún resultado ni motivo (P3). Todo sale de lo que ya traen
+`journey/basis.py` (las citas), `journey/reading_note.py` (lo leído) y `journey/points.py` (la
+oración), con un número fijo de consultas para todos los puntos de una pantalla.
+"""
+
+import re
+from dataclasses import dataclass, field
+
+from django.utils import timezone
+
+from evaluon.assessment import combine, not_applicable
+from evaluon.assessment.models import Doubt, Outcome, Result, Run
+from evaluon.assessment.services import external_stages
+from evaluon.journey import basis, points, por_hacer, reading_note
+
+LABEL = "Opinión del sistema"
+# El aviso de que todo lo del sistema es una propuesta: una vez por pantalla, arriba (REQ-194).
+NOTICE = "Todo lo que opina el sistema es una propuesta: decide la Comisión."
+DECISION = "Decisión de la Comisión"
+UNDECIDED = "Falta su decisión: confirmar, corregir o rechazar la propuesta."
+
+# --- El nombre del resultado (REQ-197) --------------------------------------------------------------
+
+NAMES = {
+    Outcome.CUMPLE: por_hacer.RESULTADOS[por_hacer.OK],
+    Outcome.NO_CUMPLE: por_hacer.RESULTADOS[por_hacer.NO],
+    Outcome.SIN_DOCUMENTO: por_hacer.RESULTADOS[por_hacer.NO],
+    Outcome.NO_DETERMINADO: por_hacer.RESULTADOS[por_hacer.ND],
+}
+NOT_APPLICABLE = por_hacer.RESULTADOS[por_hacer.NA]
+WAITING = por_hacer.RESULTADOS[por_hacer.ESP]
+WITHOUT = por_hacer.RESULTADOS[por_hacer.PE]
+# Debajo de «No cumple» en la celda del Cuadro y en la lista de «Corregir».
+MISSING_SHORT = "falta el documento"
+
+# Resultado -> (ícono, clase que tiñe la opinión).
+LOOK = {
+    Outcome.CUMPLE: ("cumple", "r-cumple"),
+    Outcome.NO_CUMPLE: ("nocumple", "r-nocumple"),
+    Outcome.SIN_DOCUMENTO: ("nocumple", "r-nocumple"),
+    Outcome.NO_DETERMINADO: ("nodet", "r-nodet"),
+}
+NOT_APPLICABLE_LOOK = ("na", "r-nodet")
+WAITING_LOOK = ("pend", "r-nodet")
+
+# --- La frase llana (REQ-196; spec 026, tabla «Los textos») -------------------------------------------
+
+MISSING_DOCUMENT = "no se encontró en la oferta el documento que pide el pliego"
+# Motivo -> (con un texto de la oferta, sin texto de la oferta).
+DOUBT_PHRASES = {
+    Doubt.DUDA: ("leyó la oferta y no pudo decidir con lo que encontró",
+                 "no encontró en la oferta un texto que lo responda"),
+    Doubt.SIN_CORROBORAR: ("encontró un texto en la oferta, pero al revisarlo de nuevo no alcanza "
+                           "para afirmarlo",) * 2,
+    Doubt.CONTRADICCION: ("dos archivos de la oferta dicen cosas opuestas",) * 2,
+    Doubt.LECTURA_INCOMPLETA: (
+        "no pudo decidir con lo que encontró, y una parte de la oferta quedó sin leer",
+        "no lo encontró en lo que leyó, y una parte de la oferta quedó sin leer"),
+    Doubt.SIN_DATO: ("la oferta no trae el dato que pide el pliego",) * 2,
+    Doubt.SIN_CITA: ("la frase en que se apoyaba no se encontró tal cual en los archivos de la "
+                     "oferta",) * 2,
+    Doubt.EXTERNO: ("se verifica fuera de la oferta: falta cargar la hoja de compliance",) * 2,
+    Doubt.NO_SE_PUDO_LEER: ("no se pudo leer el archivo de la oferta",) * 2,
+    # Los que la tabla de la spec no detalla, con el mismo criterio: qué pasó, sin el nombre interno.
+    Doubt.PENDIENTE_INFORME_TECNICO: ("se decide con el informe técnico del área, que todavía no "
+                                      "tiene el ok de la Comisión",) * 2,
+    Doubt.EN_PORTAL: ("el documento está en el Portal de Compras y falta confirmar si responde a lo "
+                      "que pide el pliego",) * 2,
+    Doubt.FALTA_COINCIDENCIA: ("el dato del Portal de Compras y la oferta no coinciden",) * 2,
+}
+UNDETERMINED = "no pudo decidir este requisito"
+# Un «no cumple» sin texto de la oferta (lo decidió una regla).
+NO_QUOTE_PORTAL = "según los datos del Portal de Compras"
+NO_QUOTE = "sin un texto de la oferta que lo muestre"
+NOT_APPLICABLE_PHRASES = {
+    not_applicable.GUARANTEE_RULE: "la oferta eligió otra forma de garantía",
+    not_applicable.OPTION_RULE: "es la condición de una opción que la oferta no usa",
+}
+
+# --- El porqué: las frases fijas de `assessment/combine.py`, dichas con archivos (REQ-193) -----------
+
+# Los valores de `combine.NO_REASON`, por motivo. Un test falla si aparece uno sin su versión.
+PLAIN_NO_REASON = {
+    combine.DOUBT: "No pudo decidir este requisito con lo que leyó de la oferta.",
+    combine.NO_CITATION: ("Llegó a una conclusión, pero la frase en que se apoyaba no se encontró "
+                          "tal cual en los archivos de la oferta: sin esa frase no se da por "
+                          "concluido."),
+    combine.NO_DATA: "La oferta no trae el dato que pide el pliego.",
+    combine.INCOMPLETE: "Una parte de la oferta quedó sin leer.",
+    combine.CONTRADICTION: "Dos archivos de la oferta dicen cosas opuestas sobre este requisito.",
+    combine.EXTERNAL: ("Este requisito se verifica fuera de la oferta: falta cargar la hoja de "
+                       "compliance."),
+}
+# Las que `combine()` escribe como literales: se comparan por su texto exacto.
+ALL_READ = ("Se leyeron todos los documentos de la oferta y ninguno es el documento que el "
+            "pliego exige.")
+ALL_READ_PLAIN = ("Se leyeron {n}archivos de la oferta y ninguno es el documento que pide este "
+                  "punto del pliego.")
+SOME_UNREAD = ("No se puede afirmar que el documento falta: hay partes de la oferta que no se "
+               "pudieron leer.")
+SOME_UNREAD_PLAIN = ("No encontró el documento en lo que leyó, pero no puede afirmar que falta: una "
+                     "parte de la oferta quedó sin leer.")
+NOTHING_READ = "La oferta no tiene documentos leídos."
+NOTHING_READ_PLAIN = "La oferta no tiene archivos leídos."
+
+# `combine.apply_contrast`: «… El contraste no corroboró la conclusión (no|parcial): motivo».
+CONTRAST = re.compile(r"\s*El contraste no corroboró la conclusión \((?P<answer>[^)]*)\)"
+                      r"(?::\s*(?P<reason>.*))?\s*$", re.S)
+FIRST_READING = "En una primera lectura concluyó: {}"
+NOT_HELD = "Al revisar esa conclusión contra el texto citado, no se sostuvo"
+PARTLY_HELD = "Al revisar esa conclusión contra el texto citado, se sostuvo solo en parte"
+
+# Los alias de documento del pedido al modelo (`prompting.doc_alias`): «[D5]», «D11», «documento D5»,
+# «los documentos D1 y D2». Nunca se muestran.
+_ALIAS = r"\[?D\d{1,3}\]?"
+ALIASES = re.compile(
+    r"(?<![\w\[])(?P<pre>(?:[Ee]n el|[Dd]el|[Aa]l|[Ee]l|[Dd]e los|[Ee]n los|[Ll]os)\s+)?"
+    r"(?P<noun>[Dd]ocumentos?\s+)?"
+    rf"(?P<list>{_ALIAS}(?:\s*(?:,|\by\b|\be\b|\bo\b)\s*{_ALIAS})*)(?![\w\]])")
+_NUMBER = re.compile(r"D(\d{1,3})")
+UNKNOWN_FILE = "un archivo de la oferta"
+UNKNOWN_FILES = "archivos de la oferta"
+
+
+def _join(items):
+    """«a», «a y b», «a, b y c»."""
+    items = list(items)
+    if len(items) < 2:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " y " + items[-1]
+
+
+def _keep_case(original, text):
+    return text[:1].upper() + text[1:] if original[:1].isupper() else text
+
+
+def _alias_text(match, titles):
+    """El reemplazo de un alias (o una lista de alias) con el nombre del archivo, o «un archivo de
+    la oferta» si el alias no se resuelve sin ambigüedad."""
+    numbers = [int(n) for n in _NUMBER.findall(match["list"])]
+    names = [titles.get(n) for n in numbers]
+    pre = (match["pre"] or "").strip()
+    article = pre.lower()
+    many = len(numbers) > 1
+    if all(names):
+        quoted = _join(f"«{name}»" for name in dict.fromkeys(names))
+        many = len(set(names)) > 1
+        noun = f"archivos {quoted}" if many else f"archivo {quoted}"
+        if article in ("del", "de los"):
+            text = f"de los {noun}" if many else f"del {noun}"
+        elif article == "al":
+            text = f"a los {noun}" if many else f"al {noun}"
+        elif article in ("en el", "en los"):
+            text = f"en los {noun}" if many else f"en el {noun}"
+        else:
+            text = f"los {noun}" if many else f"el {noun}"
+    else:
+        noun = UNKNOWN_FILES if many else UNKNOWN_FILE
+        if article in ("del", "de los"):
+            text = f"de {noun}"
+        elif article == "al":
+            text = f"a {noun}"
+        elif article in ("en el", "en los"):
+            text = f"en {noun}"
+        else:
+            text = noun
+    start = match.start()
+    sentence_start = start == 0 or match.string[:start].rstrip().endswith((".", ":", "\n"))
+    if pre:
+        return _keep_case(pre, text)
+    if match["noun"] and match["noun"][:1].isupper():
+        return text[:1].upper() + text[1:]
+    return text[:1].upper() + text[1:] if sentence_start else text
+
+
+def alias_titles(run, step_documents):
+    """`{número de alias: título del archivo}` de un resultado: el alias `D<n>` es el documento n.º
+    `n` de un pedido de lectura (`prompting.render_documents`). Se resuelve si en todos los pedidos
+    del requisito ese número es el mismo documento; si no, queda `None` (ambiguo)."""
+    record = {entry["document"]: entry for entry in (getattr(run, "documents", None) or [])
+              if isinstance(entry, dict) and "document" in entry}
+    seen = {}
+    for documents in step_documents:
+        entries = [e for e in documents or [] if isinstance(e, dict) and "document" in e]
+        for number, entry in enumerate(entries, start=1):
+            seen.setdefault(number, set()).add(entry["document"])
+    titles = {}
+    for number, ids in seen.items():
+        title = record.get(next(iter(ids)), {}).get("title") if len(ids) == 1 else None
+        titles[number] = title or None
+    return titles
+
+
+def _names_files(text):
+    """Si la explicación trae un alias de documento o la frase de «se leyeron todos»."""
+    return bool(text) and (ALL_READ in text or ALIASES.search(text) is not None)
+
+
+def name_files(text, titles):
+    """`text` con cada alias de documento dicho con el nombre del archivo (ver `alias_titles`)."""
+    return ALIASES.sub(lambda match: _alias_text(match, titles), text or "")
+
+
+def plain_fixed(text, files=None):
+    """`text` con las frases fijas de `combine.py` dichas con archivos y sin «el modelo». `files`
+    es cuántos archivos se leyeron (o `None` si no se sabe)."""
+    for doubt, original in combine.NO_REASON.items():
+        text = text.replace(original, PLAIN_NO_REASON[doubt])
+    count = f"los {files} " if files else "los "
+    text = text.replace(ALL_READ, ALL_READ_PLAIN.format(n=count))
+    text = text.replace(SOME_UNREAD, SOME_UNREAD_PLAIN)
+    return text.replace(NOTHING_READ, NOTHING_READ_PLAIN)
+
+
+def why_of(explanation, titles=None, files=None):
+    """Los párrafos del porqué: la explicación guardada con los tres arreglos de presentación (el
+    contraste en dos párrafos, los alias con el nombre del archivo y las frases fijas con archivos).
+    No cambia el texto guardado."""
+    text = (explanation or "").strip()
+    if not text:
+        return []
+    paragraphs = []
+    found = CONTRAST.search(text)
+    if found:
+        first = text[:found.start()].strip()
+        reason = (found["reason"] or "").strip()
+        held = PARTLY_HELD if found["answer"].strip() == "parcial" else NOT_HELD
+        if first:
+            paragraphs.append(FIRST_READING.format(first))
+        paragraphs.append(f"{held}: {reason}" if reason else f"{held}.")
+    else:
+        paragraphs.append(text)
+    return [name_files(plain_fixed(p, files), titles or {}) for p in paragraphs]
+
+
+# --- Los nombres -----------------------------------------------------------------------------------
+
+
+def is_waiting_report(result):
+    return result.outcome == Outcome.NO_DETERMINADO and result.doubt == Doubt.PENDIENTE_INFORME_TECNICO
+
+
+def name_of(result):
+    """El nombre del resultado que propuso el sistema, el de `por_hacer.RESULTADOS`."""
+    if not_applicable.shows_not_applicable(result):
+        return NOT_APPLICABLE
+    if is_waiting_report(result):
+        return WAITING
+    return NAMES[result.outcome]
+
+
+def look_of(result):
+    """`(ícono, clase)` del resultado que propuso el sistema."""
+    if not_applicable.shows_not_applicable(result):
+        return NOT_APPLICABLE_LOOK
+    if is_waiting_report(result):
+        return WAITING_LOOK
+    return LOOK[result.outcome]
+
+
+def phrase_of(result, quoted=False, portal=False):
+    """La frase llana de qué pasó, sin el nombre interno del motivo. Vacía para «Cumple» y para un
+    «No cumple» con un texto de la oferta. `quoted`: el resultado tiene una cita de la oferta;
+    `portal`: tiene un dato del Portal."""
+    if not_applicable.shows_not_applicable(result):
+        rule = (result.facts or {}).get("regla")
+        return NOT_APPLICABLE_PHRASES.get(rule, NOT_APPLICABLE_PHRASES[
+            not_applicable.GUARANTEE_RULE])
+    if result.outcome == Outcome.CUMPLE:
+        return ""
+    if result.outcome == Outcome.NO_CUMPLE:
+        if quoted:
+            return ""
+        return NO_QUOTE_PORTAL if portal else NO_QUOTE
+    if result.outcome == Outcome.SIN_DOCUMENTO:
+        return MISSING_DOCUMENT
+    phrases = DOUBT_PHRASES.get(result.doubt)
+    if not phrases:
+        return UNDETERMINED
+    return phrases[0] if quoted else phrases[1]
+
+
+def outcome_name(value):
+    """El nombre de un resultado guardado (`Outcome`) para la lista de «Corregir» y la línea de una
+    decisión: «No cumple — falta el documento» para `sin_documento`; si no, el de `RESULTADOS`."""
+    if value == Outcome.SIN_DOCUMENTO:
+        return f"{NAMES[value]} — {MISSING_SHORT}"
+    return NAMES.get(value, "")
+
+
+def options(choices):
+    """Las opciones de «Corregir» (`(valor, etiqueta)` de `Outcome`) con los nombres de arriba."""
+    return [(value, outcome_name(value)) for value, _ in choices]
+
+
+def corrected_options(result):
+    """Los resultados a los que se puede corregir: todos menos el propuesto."""
+    return options([(v, label) for v, label in Outcome.choices if v != result.outcome])
+
+
+def cell_name(cell, waiting=False):
+    """El nombre del resultado vigente de una celda de la matriz, el de la celda del Cuadro."""
+    return por_hacer.RESULTADOS[por_hacer.visible_state(cell, waiting)]
+
+
+def cell_note(cell):
+    """Lo que va debajo de «No cumple» en la celda: «falta el documento» si el resultado vigente es
+    el propuesto «no se encontró el documento»."""
+    if cell.result is not None and cell.effective_outcome == Outcome.SIN_DOCUMENTO:
+        return MISSING_SHORT
+    return ""
+
+
+# --- La evidencia ----------------------------------------------------------------------------------
+
+
+def fold_quote(text):
+    """`(comienzo, plegada, caracteres)` de una cita: con el mismo criterio que un punto del pliego
+    (`journey/points.py`: las primeras líneas y como máximo esos caracteres), la cita larga muestra su
+    comienzo y el texto entero va plegado. Una cita corta se muestra entera (`plegada` es falso). No
+    cambia el texto guardado."""
+    text = text or ""
+    head = "\n".join(text.split("\n")[:points.HEAD_LINES])
+    if len(head) > points.HEAD_CHARS:
+        cut = head.rfind(" ", 0, points.HEAD_CHARS)
+        head = head[:cut if cut > points.HEAD_CHARS // 2 else points.HEAD_CHARS]
+    if len(head) >= len(text):
+        return text, False, len(text)
+    return head.rstrip() + " …", True, len(text)
+
+
+@dataclass
+class Quote:
+    """Una cita (de la oferta, de la norma o de una respuesta), con su comienzo y si va plegada."""
+
+    citation: object
+    head: str
+    folded: bool
+    chars: int
+    by: str = ""  # de una respuesta de la Comisión: «quién · cuándo»
+
+
+def _quotes(citations):
+    return [Quote(c, *fold_quote(c.text), by=answer_line(c)) for c in citations]
+
+
+@dataclass
+class PortalGroup:
+    """Los datos del Portal de una misma fuente: se muestran juntos y la fuente (enlace y fecha) una
+    sola vez. `head` son los primeros a la vista y `rest` el resto, plegado."""
+
+    item: object
+    label: str
+    head: list = field(default_factory=list)
+    rest: list = field(default_factory=list)
+
+    @property
+    def total(self):
+        return len(self.head) + len(self.rest)
+
+
+SHOWN_PORTAL = 3  # datos del Portal a la vista por fuente; el resto va plegado
+
+
+def portal_groups(citations):
+    """Los datos del Portal agrupados por su fuente (el ítem de origen y la etiqueta), en el orden de
+    la evaluación."""
+    groups = {}
+    for citation in citations:
+        # Una misma página del Portal puede traer datos de fuentes distintas (cuadro comparativo, acta
+        # de apertura): cada dato queda bajo su propia etiqueta (P3).
+        group = groups.setdefault((citation.portal_item_id, citation.label), PortalGroup(
+            item=citation.portal_item, label=citation.label))
+        (group.head if len(group.head) < SHOWN_PORTAL else group.rest).append(citation.text)
+    return list(groups.values())
+
+
+def _pages(numbers):
+    numbers = [str(n) for n in numbers]
+    return f"la página {numbers[0]}" if len(numbers) == 1 else f"las páginas {_join(numbers)}"
+
+
+def unread_line(gaps, missing=True):
+    """«Quedó sin leer: la página 4 del archivo «x». Lo que falta podría estar ahí.» (vacío si no
+    quedó nada sin leer). Con `missing` falso (el sistema concluyó «cumple») no se dice lo último."""
+    if not gaps:
+        return ""
+    parts = [f"{_pages(pages)} del archivo «{title}»" for title, pages in gaps]
+    text = f"Quedó sin leer: {'; '.join(parts)}."
+    return f"{text} Lo que falta podría estar ahí." if missing else text
+
+
+def _files(count):
+    return "1 archivo" if count == 1 else f"{count} archivos"
+
+
+@dataclass
+class QuestionView:
+    """Lo que el sistema le pregunta o le pide a la Comisión sobre el punto: una pregunta o una
+    subsanación, con su ancla (las usan los enlaces de otras pantallas)."""
+
+    anchor: str
+    title: str
+    note: str = ""
+    kind: str = "pregunta"
+    done: bool = False
+    icon: str = ""
+    state: str = ""
+    registered: list = field(default_factory=list)
+    link: str = ""
+    link_text: str = ""
+    label: str = ""  # «Pregunta 1 de 2» si el punto tiene más de una
+
+
+@dataclass
+class Opinion:
+    """La opinión del sistema sobre un punto, lista para `journey/_opinion.html`."""
+
+    result: object
+    icon: str
+    css: str
+    name: str
+    phrase: str = ""
+    why: list = field(default_factory=list)  # párrafos del porqué
+    conditions: list = field(default_factory=list)  # las condiciones del requisito, una por una
+    sentences: list = field(default_factory=list)  # la oración del pliego con su punto (T-379)
+    pliego_fallback: str = ""  # sin oración guardada: la cita del requisito
+    quotes: list = field(default_factory=list)  # citas de la oferta (`Quote`)
+    read: object = None  # sin cita: los archivos leídos (`ReadDocuments`)
+    external: bool = False  # se verifica con la hoja de compliance, no leyendo la oferta
+    portal: list = field(default_factory=list)  # datos del Portal (`PortalGroup`)
+    norms: list = field(default_factory=list)  # citas de la norma (`Quote`)
+    answers: list = field(default_factory=list)  # citas de respuestas de la Comisión (`Quote`)
+    unread: str = ""  # «Quedó sin leer: …»
+    questions: list = field(default_factory=list)  # `QuestionView`
+    external_line: str = ""  # «Etapas fuera del equipo: …»
+    version: object = None  # la versión de la matriz con que se evaluó
+
+    @property
+    def read_count(self):
+        return len(self.read.files) if self.read is not None else 0
+
+    @property
+    def read_line(self):
+        """Sin cita de la oferta: qué archivos se leyeron (REQ-193)."""
+        if self.external:
+            return "No se resuelve leyendo la oferta: se verifica con la hoja de compliance."
+        if self.read is None or not self.read.files:
+            return "No quedó registrado qué archivos se leyeron."
+        count = self.read_count
+        if not self.read.exact:
+            return (f"La evaluación de la oferta analizó {_files(count)}; no quedó registrado "
+                    "cuáles se leyeron para este requisito.")
+        if count == 1:
+            return ("se leyó 1 archivo y no se encontró en él un texto que responda a este "
+                    "requisito.")
+        return (f"se leyeron {count} archivos y en ninguno se encontró un texto que responda a "
+                "este requisito.")
+
+    @property
+    def read_exact(self):
+        return (not self.external and self.read is not None and bool(self.read.files)
+                and self.read.exact)
+
+    @property
+    def read_summary(self):
+        """El rótulo de la lista plegada de archivos."""
+        count = self.read_count
+        if self.read is not None and not self.read.exact:
+            return f"Ver {'el archivo analizado' if count == 1 else f'los {count} archivos analizados'}"
+        return f"Ver {'el archivo leído' if count == 1 else f'los {count} archivos leídos'}"
+
+    @property
+    def box_line(self):
+        """Sin cita, la línea de la caja «La oferta dice» (el texto puro, sin opinión)."""
+        if self.external:
+            return "Este requisito no se resuelve con un texto de la oferta."
+        if self.read is None or not self.read.files or not self.read.exact:
+            return "No hay un texto de la oferta que responda a este requisito."
+        if self.read_count == 1:
+            return "En el archivo leído no hay un texto que responda a este requisito."
+        return (f"En los {self.read_count} archivos leídos no hay un texto que responda a este "
+                "requisito.")
+
+
+def _ensure_runs(results):
+    """Carga, en una sola consulta, la corrida (con su versión de la matriz) de los resultados que no
+    la traen."""
+    run_field = Result._meta.get_field("run")
+    version_field = Run._meta.get_field("matrix_version")
+
+    def loaded(result):
+        return run_field.is_cached(result) and version_field.is_cached(result.run)
+
+    missing = {r.run_id for r in results if not loaded(r)}
+    if not missing:
+        return
+    runs = {run.pk: run for run in Run.objects.filter(pk__in=missing)
+            .select_related("matrix_version")}
+    for result in results:
+        if not loaded(result):
+            result.run = runs[result.run_id]
+
+
+def build(results, *, sentences=None, fallbacks=None, conditions=None):
+    """`{id del resultado: Opinion}` de los `results` dados, con un número fijo de consultas: las
+    citas (`basis.grounds_of`), los pedidos de lectura (`reading_note.steps_for`) y, si falta, la
+    corrida. `sentences` es `{id del requisito: [Sentence]}` (`points.sentences_of_page`); sin él,
+    se buscan juntas las de todos los requisitos. `fallbacks` es `{id del requisito: cita}` para el que
+    no tiene punto guardado. `conditions` arma las condiciones del requisito desde `facts`."""
+    results = [r for r in results if r is not None]
+    if not results:
+        return {}
+    _ensure_runs(results)
+    grounds = basis.grounds_of([r.pk for r in results])
+    # Los pedidos de lectura hacen falta para decir qué se leyó (sin cita de la oferta) y para
+    # nombrar los archivos del porqué; si ningún resultado los necesita, no se consultan.
+    steps = reading_note.steps_for([r for r in results if r.pk not in grounds.offer
+                                    or _names_files(r.explanation)])
+    reads = reading_note.lists_for(results, steps)
+    if sentences is None:
+        sentences = points.sentences_of({r.requirement_id: r.requirement
+                                         for r in results}.values())
+    fallbacks = fallbacks or {}
+    found = {}
+    for result in results:
+        offer_quotes = grounds.offer.get(result.pk, [])
+        portal = grounds.portal.get(result.pk, [])
+        read = reads.get(result.pk)
+        icon, css = look_of(result)
+        external = result.outcome == Outcome.NO_DETERMINADO and result.doubt == Doubt.EXTERNO
+        concluded = result.outcome == Outcome.CUMPLE
+        found[result.pk] = Opinion(
+            result=result, icon=icon, css=css, name=name_of(result),
+            phrase=phrase_of(result, quoted=bool(offer_quotes), portal=bool(portal)),
+            why=why_of(result.explanation,
+                       alias_titles(result.run, steps.get((result.run_id, result.requirement_id), [])),
+                       len(read.files) if read is not None and read.files else None),
+            conditions=conditions(result.facts) if conditions else [],
+            sentences=sentences.get(result.requirement_id, []),
+            pliego_fallback=fallbacks.get(result.requirement_id, ""),
+            quotes=_quotes(offer_quotes), read=None if offer_quotes else read,
+            external=external, portal=portal_groups(portal),
+            norms=_quotes(grounds.norm.get(result.pk, [])),
+            answers=_quotes(grounds.answer.get(result.pk, [])),
+            unread=unread_line(read.gaps if read is not None else [],
+                               missing=not concluded),
+            external_line=external_stages.line([result.run]),
+            version=getattr(result.run, "matrix_version", None))
+    return found
+
+
+def answer_line(citation):
+    """«quién · cuándo» de una respuesta de la Comisión citada."""
+    if not getattr(citation, "answer_id", None):
+        return ""
+    answer = citation.answer
+    if answer is None:
+        return ""
+    who = answer.answered_by.username if answer.answered_by_id else "—"
+    return f"{who} · {timezone.localtime(answer.answered_at):%d/%m/%Y %H:%M}"

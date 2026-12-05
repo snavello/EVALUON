@@ -28,12 +28,11 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from evaluon.accounts.models import CommissionRole
-from evaluon.assessment import not_applicable
-from evaluon.assessment.models import Decision, Outcome, Result
+from evaluon.assessment.models import Citation, CitationKind, Decision, Outcome, Result
 from evaluon.assessment.services import evaluate, external_stages, review
 from evaluon.assessment.services import matrix as matrix_service
 from evaluon.audit.models import Channel
-from evaluon.journey import basis, external, memo, points, por_hacer, reading_note
+from evaluon.journey import external, memo, opinion, points, por_hacer
 from evaluon.journey.renglones import lines_of, renglon_text, table_rows
 from evaluon.journey.sections.base import Item, TemaStatus
 from evaluon.journey.stages import base as stage_base
@@ -66,13 +65,10 @@ SHOW_OPTIONS = (("", "Todos los requisitos"),
                 ("nocumple", "Solo los que no cumplen"))
 EXCERPT = 200
 
-# Resultado -> (ícono, nombre). «Pendiente» es lo que espera el informe técnico o un documento.
-OUTCOME_ICONS = {
-    Outcome.CUMPLE: ("cumple", "Cumple"),
-    Outcome.NO_CUMPLE: ("nocumple", "No cumple"),
-    Outcome.SIN_DOCUMENTO: ("nocumple", "No se encontró el documento"),
-    Outcome.NO_DETERMINADO: ("nodet", "No determinado"),
-}
+# Resultado vigente (la clave de `por_hacer.RESULTADOS`) -> ícono. El nombre es el de la celda del
+# Cuadro (`opinion.cell_name`, REQ-197).
+STATE_ICONS = {por_hacer.OK: "cumple", por_hacer.NO: "nocumple", por_hacer.ND: "nodet",
+               por_hacer.NA: "na", por_hacer.ESP: "pend", por_hacer.PE: "pend"}
 # Resultado de cada condición del requisito -> (ícono, nombre) (T-237, REQ-104).
 CONDITION_ICONS = {
     "cumple": ("cumple", "Cumple"),
@@ -80,11 +76,6 @@ CONDITION_ICONS = {
     "no_consta": ("nodet", "No consta"),
     "no_determinado": ("nodet", "No determinado"),
 }
-PENDING_ICON = ("pend", por_hacer.RESULTADOS[por_hacer.ESP])
-# Un requisito que no aplica a la oferta (forma de garantía no elegida u opción no usada, T-257): nunca
-# «Cumple» (T-240).
-NOT_APPLICABLE_ICON = ("na", not_applicable.LABEL)
-REJECTED_ICON = ("pend", "Propuesta rechazada: sin resultado hasta que se evalúe de nuevo")
 STATE_TEXT = {
     matrix_service.PENDING: "Propuesto, sin decidir",
     matrix_service.CONFIRMED: "Confirmado",
@@ -131,17 +122,13 @@ class CellView:
     offer: object
     cell: object
     icon: str = ""
-    name: str = ""
+    name: str = ""  # el resultado vigente, con el nombre de la celda del Cuadro (REQ-197)
+    note: str = ""  # debajo del nombre: «falta el documento»
     state_text: str = ""
     decided: str = ""  # «Corregido por … el 07/10/2026 16:40 · motivo: …»
-    explanation: str = ""
-    origin_icon: str = ""  # ícono y nombre del resultado que propuso el sistema (el de origen)
-    origin_name: str = ""
-    origin_class: str = ""  # tinte de la caja del sistema: el resultado que propuso, no la corrección
-    conditions: list = field(default_factory=list)  # cada condición con su dato y su resultado
-    quotes: list = field(default_factory=list)  # citas de la oferta (texto, documento, página)
-    portal: list = field(default_factory=list)  # datos del Portal citados (con su página y fecha)
-    read_note: str = ""  # sin cita de la oferta: qué documentos y páginas se leyeron (T-228)
+    # La opinión del sistema (feature 026, T-380): resultado propuesto, por qué, con qué evidencia
+    # y qué le pregunta a la Comisión (`journey/opinion.py`).
+    opinion: object = None
     technical: bool = False
     counted: bool = False  # punto por decidir: el que cuenta «Por hacer» (`por_hacer`)
     can_decide: bool = False
@@ -253,7 +240,7 @@ def _items(page, procedure):
         pending.append(_with_why(
             WHY_QUESTION if point.preguntas else WHY_PAIR,
             text=(f"Oferta {offer.number} · requisito {requirement.number}: "
-                  f"{cell.effective_label.lower()} propuesto, sin decidir"),
+                  f"{opinion.cell_name(cell).lower()} propuesto, sin decidir"),
             url=f"{base}#punto-{offer.pk}-{requirement.pk}", count=1, action="Resolver",
             kind="par", noun=NOUN_POINTS,
             group_url=f"{base}#d-pendientes",
@@ -290,7 +277,7 @@ def decision_line(decision):
     verb = VERBS.get(decision.action, decision.get_action_display())
     line = f"{verb} por {who} el {when(decision.at)}"
     if decision.outcome_after:
-        line += f" · resultado: {Outcome(decision.outcome_after).label}"
+        line += f" · resultado: {opinion.outcome_name(decision.outcome_after)}"
     if decision.note:
         line += f" · motivo: {decision.note}"
     return line
@@ -298,10 +285,8 @@ def decision_line(decision):
 
 def origin_look(result):
     """(ícono, clase) del resultado de origen: el que propuso el sistema, con el mismo criterio que
-    la ficha de preguntas; nunca la corrección de la Comisión (feature 024, REQ-184)."""
-    if not_applicable.shows_not_applicable(result):
-        return s4_preguntas.NOT_APPLICABLE_LOOK
-    return s4_preguntas.RESULT_LOOK[result.outcome]
+    la opinión (`journey/opinion.py`); nunca la corrección de la Comisión (feature 024, REQ-184)."""
+    return opinion.look_of(result)
 
 
 def origin_class(result):
@@ -309,20 +294,22 @@ def origin_class(result):
     return origin_look(result)[1]
 
 
-def _cell_views(page, user):
-    """Una `CellView` por par, con el fundamento y la decisión, en pocas consultas."""
+def _cell_views(page, user, sentences=None):
+    """Una `CellView` por par, con la opinión del sistema y la decisión, en pocas consultas."""
     technical = _technical_cells(page)
+    waiting = por_hacer.waiting_cells(page)
     por_hacer_now = por_hacer.de(page)  # qué puntos están por decidir: los de «Por hacer»
-    ids = [cell.result.pk for cell in page.cells.values() if cell.result is not None]
-    # Las citas de la oferta (con la marca de visión) y los datos del Portal de todos los pares, de
-    # una vez: `journey/basis.py`.
-    offer_quotes, portal_data = basis.of_results(ids)
+    results = [cell.result for cell in page.cells.values() if cell.result is not None]
+    ids = [result.pk for result in results]
+    # La opinión de todos los pares de una vez (citas, lo leído y la oración del pliego):
+    # `journey/opinion.py`.
+    opinions = opinion.build(results, sentences=sentences, conditions=condition_views)
     last = {}
     for decision in (Decision.objects.filter(result_id__in=ids, action__in=review.STATE_ACTIONS)
                      .select_related("user").order_by("at", "pk")):
         last[decision.result_id] = decision
     is_evaluator = getattr(user, "commission_role", "") == CommissionRole.EVALUATOR
-    views, unquoted = {}, []
+    views = {}
     for key, cell in page.cells.items():
         view = CellView(offer=cell.offer, cell=cell)
         views[key] = view
@@ -330,47 +317,26 @@ def _cell_views(page, user):
             continue
         result = cell.result
         view.state_text = STATE_TEXT[cell.state]
-        if cell.effective_outcome is None:
-            view.icon, view.name = REJECTED_ICON
-        elif cell.reason == "pendiente_informe_tecnico":
-            view.icon, view.name = PENDING_ICON
-        elif cell.effective_key == not_applicable.KEY:
-            # T-257: el texto es el de la regla que lo dejó sin aplicar (forma de garantía u opción).
-            view.icon, view.name = NOT_APPLICABLE_ICON[0], cell.effective_label
-        else:
-            view.icon, view.name = OUTCOME_ICONS[cell.effective_outcome]
-            if cell.reason_label:
-                view.name += f": {cell.reason_label}"
+        state = por_hacer.visible_state(cell, key in waiting)
+        view.icon, view.name = STATE_ICONS[state], por_hacer.RESULTADOS[state]
+        view.note = opinion.cell_note(cell) if state == por_hacer.NO else ""
         decision = last.get(result.pk)
         view.decided = decision_line(decision) if decision else ""
-        view.explanation = result.explanation
-        view.origin_icon, view.origin_class = origin_look(result)
-        view.origin_name = not_applicable.result_label(result)
-        view.conditions = condition_views(result.facts)
-        view.quotes = offer_quotes.get(result.pk, [])
-        view.portal = portal_data.get(result.pk, [])
-        if not view.quotes:
-            unquoted.append(result)
+        view.opinion = opinions[result.pk]
         view.technical = key in technical
         view.counted = key in por_hacer_now.claves_por_decidir
         view.can_decide = is_evaluator and not view.technical
-        view.options = [(value, label) for value, label in Outcome.choices
-                        if value != result.outcome]
+        view.options = opinion.corrected_options(result)
         view.pair_url = acciones.pair_url(page.procedure, cell.offer.pk, cell.requirement.pk)
-    # Los resultados sin texto de la oferta dicen qué se leyó (T-228), con una sola consulta.
-    notes = reading_note.notes_for(unquoted)
-    for view in views.values():
-        if view.cell.result is not None and view.cell.result.pk in notes:
-            view.read_note = notes[view.cell.result.pk]
     return views
 
 
 def _rows(page, user):
-    views = _cell_views(page, user)
+    sentence_map = points.sentences_of_page(page)
+    views = _cell_views(page, user, sentence_map)
     quotes = points.quotes_of_page(page)
     texts = points.texts_of_page(page)
     point_map = points.points_of_page(page)
-    sentence_map = points.sentences_of_page(page)
     flagged = {e.requirement.pk: e.checks for e in external.requirements_of_page(page)}
     rows = []
     for requirement in page.requirements:
@@ -761,19 +727,8 @@ def opens(request):
 # --- Detalle de un par, dentro de la pestaña ------------------------------------------------------
 
 
-def fold_quote(text):
-    """`(comienzo, plegada, caracteres)` de una cita de norma o de respuesta: con el mismo criterio
-    que un punto del pliego (`journey/points.py`: las primeras líneas y como máximo esos
-    caracteres), la cita larga muestra su comienzo y el texto entero va plegado. Una cita corta
-    se muestra entera (`plegada` es falso). No cambia el texto guardado."""
-    text = text or ""
-    head = "\n".join(text.split("\n")[:points.HEAD_LINES])
-    if len(head) > points.HEAD_CHARS:
-        cut = head.rfind(" ", 0, points.HEAD_CHARS)
-        head = head[:cut if cut > points.HEAD_CHARS // 2 else points.HEAD_CHARS]
-    if len(head) >= len(text):
-        return text, False, len(text)
-    return head.rstrip() + " …", True, len(text)
+# La cita larga se pliega con el criterio de un punto del pliego: la definición es de `opinion.py`.
+fold_quote = opinion.fold_quote
 
 
 def par_context(request, procedure, offer_id, requirement_id, *, desde="par", filtro=None):
@@ -792,41 +747,72 @@ def par_context(request, procedure, offer_id, requirement_id, *, desde="par", fi
         raise Http404("Esa oferta no es de este procedimiento.")
     pair_review = review.pair_review(request.user, page)
     matrix = matrix_service.matrix_page(request.user, procedure.pk, channel=Channel.SCREEN)
-    technical = (page.offer.pk, page.requirement.pk) in _technical_cells(matrix)
-    for stage in stages:
-        stage.lines = [decision_line(d) for d in stage.decisions]
-    notes = ({} if page.offer_citations
-             else reading_note.notes_for([page.result]))
-    question_title, question_note = (s4_preguntas.split_question(page.question.text)
-                                     if page.question else ("", ""))
-    origin_icon, origin_cls = origin_look(page.result)
+    key = (page.offer.pk, page.requirement.pk)
+    technical = key in _technical_cells(matrix)
+    waiting = key in por_hacer.waiting_cells(matrix)
+    _label_stages(stages)
     requirement_points = points.points_of([page.requirement])[page.requirement.pk]
     cited = page.requirement_citations
+    sentences = points.sentences_of_points(requirement_points)
+    fallback = _excerpt(cited[0].text) if cited else "Sin cita"
+    # La opinión del sistema (feature 026, T-380): resultado, por qué, con qué evidencia y qué le
+    # pregunta a la Comisión, de la misma definición que las demás pantallas.
+    found = opinion.build([page.result], sentences={page.requirement.pk: sentences},
+                          fallbacks={page.requirement.pk: _excerpt(cited[0].text) if cited else ""},
+                          conditions=condition_views)
+    view = found[page.result.pk]
+    if page.question:
+        title, note = s4_preguntas.split_question(page.question.text)
+        view.questions = [opinion.QuestionView(
+            anchor="par-pregunta", title=title, note=note,
+            link=f"{_tab(procedure)}#preg-{page.question.pk}", link_text="Responder en Por hacer")]
+    offer_quotes = [opinion.Quote(c, *opinion.fold_quote(c.text))
+                    for c in page.offer_citations]
     return {
         "page": page, "stages": stages,
         # El requisito entero (T-379, REQ-192): su oración del pliego con el punto; sin punto
         # guardado, la cita o «Sin cita».
-        "sentences": points.sentences_of_points(requirement_points),
-        "requirement_fallback": _excerpt(cited[0].text) if cited else "Sin cita",
-        "question_title": question_title, "question_note": question_note,
-        "origin_icon": origin_icon, "origin_class": origin_cls,
-        "origin_name": not_applicable.result_label(page.result),
-        "norm_quotes": [(c, *fold_quote(c.text)) for c in page.norm_citations],
-        "answer_quotes": [(c, *fold_quote(c.text)) for c in page.answer_citations],
-        "origin_motive": page.result.get_doubt_display() if page.result.doubt else "",
-        "review": pair_review, "technical": technical,
+        "sentences": sentences, "requirement_fallback": fallback,
+        "opinion": view, "offer_quotes": offer_quotes,
+        "review": pair_review, "technical": technical, "waiting": waiting and technical,
+        "outcome_options": opinion.options(pair_review.outcomes),
+        "vigente": _vigente(pair_review),
         "can_decide": pair_review.can_decide and not technical,
         "aviso": acciones.unpack(request.GET.get("aviso")), "pid": procedure.pk,
         "tab_url": _tab(procedure), "built": when(page.run.built_at),
         "decided": decision_line(pair_review.decision) if pair_review.decision else "",
         "state_text": STATE_TEXT.get(pair_review.state, pair_review.state),
         "points": requirement_points,
-        "read_note": notes.get(page.result.pk, ""),
-        "conditions": condition_views(page.result.facts),
         "external_line": external_stages.line([page.run]),
         "desde": "cuadro" if desde == "cuadro" else "par",
         "filtro": filtro if filtro in acciones.FILTROS_CUADRO else None,
     }
+
+
+def _vigente(pair_review):
+    """Si la Comisión ya cambió lo que propuso el sistema, el resultado que rige, con el mismo nombre
+    que la celda del Cuadro (REQ-197): «Sin resultado» si rechazó la propuesta; el resultado
+    corregido si la corrigió. Vacío si rige lo propuesto."""
+    decision = pair_review.decision
+    if pair_review.state == matrix_service.REJECTED:
+        return (f"Resultado vigente: {opinion.WITHOUT}. La Comisión rechazó la propuesta; queda sin "
+                "resultado hasta que se evalúe de nuevo.")
+    if pair_review.state == matrix_service.CORRECTED and decision and decision.outcome_after:
+        return (f"Resultado vigente: {opinion.outcome_name(decision.outcome_after)} (la Comisión "
+                "corrigió la propuesta).")
+    return ""
+
+
+def _label_stages(stages):
+    """El historial del punto: cada propuesta con el nombre y la frase de la opinión (sin nombres
+    internos) y cada decisión en una línea. Una consulta para saber cuáles tenían cita."""
+    quoted = set(Citation.objects.filter(result__in=[s.result for s in stages],
+                                         kind=CitationKind.OFERTA)
+                 .values_list("result_id", flat=True)) if stages else set()
+    for stage in stages:
+        stage.lines = [decision_line(d) for d in stage.decisions]
+        phrase = opinion.phrase_of(stage.result, quoted=stage.result.pk in quoted)
+        stage.label = opinion.name_of(stage.result) + (f" — {phrase}" if phrase else "")
 
 
 @require_GET
