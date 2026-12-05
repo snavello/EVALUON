@@ -1,6 +1,6 @@
 # ADR-0083 · «No determinado» se nombra por su causa: tres nombres
 
-Estado: aceptado · Fecha: 2026-12-05 · Decidió: responsable del proyecto («no me convence agrupar tanto en un concepto que sucede por distintas razones No encontrado en la oferta, evidencia insuficiente en la oferta, se resuelve en documento faltante. Seria asi ?»; y «Sí, liviano» a la pregunta «¿Reemplazo "No determinado" por esos tres nombres en todas las pantallas, por el carril liviano?»)
+Estado: aceptado · Fecha: 2026-12-05 · Decidió: responsable del proyecto («no me convence agrupar tanto en un concepto que sucede por distintas razones No encontrado en la oferta, evidencia insuficiente en la oferta, se resuelve en documento faltante. Seria asi ?»; y «Sí, liviano» a la pregunta «¿Reemplazo "No determinado" por esos tres nombres en todas las pantallas, por el carril liviano?») · Ampliado el 2026-12-05 por el responsable («Sí, No encontrado», a la pregunta «¿"Falta el documento" pasa a "No encontrado en la oferta" en lugar de "No cumple"?»)
 
 ## Contexto
 
@@ -27,15 +27,17 @@ En el procedimiento 9 del piloto, los 93 puntos «No determinado» son tres situ
    | falta un dato, no se pudo leer | — | No encontrado en la oferta |
    | sin corroborar, sin cita ubicada, contradicción entre archivos, el documento está en el Portal, falta de coincidencia con el Portal | — | Evidencia insuficiente en la oferta |
    | se verifica fuera de la oferta (hoja de compliance) | — | Se resuelve con un documento que falta |
+   | (resultado guardado «no se encontró el documento») | — | No encontrado en la oferta |
 
    «Espera el informe técnico» sigue siendo un resultado aparte.
 
 3. Los resultados que se nombran pasan de seis (feature 025, REQ-188) a ocho: Cumple, No cumple, No encontrado en la oferta, Evidencia insuficiente en la oferta, Se resuelve con un documento que falta, No aplica, Espera el informe técnico y Sin resultado. Las cuentas de cada pantalla dan los tres números donde antes daban uno.
 
-4. «No encontrado en la oferta» no es «No cumple — falta el documento». Este último se usa cuando el pliego exige un documento concreto, el sistema leyó todo y ninguno lo es: ahí el sistema afirma. En «No encontrado en la oferta» no afirma: lo que falta puede estar en el Portal o en una parte que quedó sin leer.
+4. «No se encontró el documento» (el pliego exige un documento, el sistema leyó todo y ninguno lo es) también se llama «No encontrado en la oferta», con la frase «falta el documento que pide el pliego». Hasta acá las pantallas lo llamaban «No cumple» (feature 025 y REQ-197 de la 026). La auditoría de fallas de la 026 mostró que ese nombre decía más de lo que el sistema propone: para ese caso las reglas de evaluación no proponen observar la oferta (`assessment/ordering.py`: «es un documento por pedir») y ofrecen la subsanación, y lo definen como «la forma de "no determinado" cuando el pliego exige un documento». «No cumple» queda solo para cuando el sistema encontró, en la oferta o en el Portal, evidencia de que no cumple. En el procedimiento 9 del piloto, las 8 celdas que decían «No cumple» eran todas de este caso: pasan a «No encontrado en la oferta» (71 con las 63 anteriores) y «No cumple» queda en 0.
 
 ## Alternativas
 
+- **Dejar «falta el documento» como «No cumple»:** no cambia las cuentas de «No cumple», pero alguien de la Comisión puede leerlo como motivo de observación cuando el sistema no lo propone. Descartada por el responsable.
 - **Mantener «No determinado» y poner la causa en dos palabras debajo** (recomendación inicial del Coordinador): las cuentas no cambian, pero el concepto sigue agrupado. Descartada por el responsable.
 - **Tres resultados distintos también en lo guardado:** cambia el esquema, la evaluación y los registros; no hace falta para que la Comisión los distinga.
 
@@ -43,4 +45,5 @@ En el procedimiento 9 del piloto, los 93 puntos «No determinado» son tres situ
 
 - El Cuadro, los filtros, los mosaicos, el mapa del proceso, la portada y las fichas dejan de decir «No determinado».
 - Los archivos que se exportan y las pantallas viejas de antes de las secciones siguen diciendo «No determinado» hasta que se decida cambiarlos.
-- 63 puntos de 156 «No encontrado en la oferta» en el procedimiento 9 es mucho; parte viene de requisitos que son cláusulas generales del pliego y parte de la calidad de la lectura. Es del núcleo de evaluación y queda para mirar aparte.
+- La cuenta de «No cumple» baja en lo que antes sumaba «no se encontró el documento» (en el caso 00 de la feature 025, de 1 a 0).
+- 71 puntos de 156 «No encontrado en la oferta» en el procedimiento 9 es mucho; parte viene de requisitos que son cláusulas generales del pliego y parte de la calidad de la lectura. Es del núcleo de evaluación y queda para mirar aparte.
