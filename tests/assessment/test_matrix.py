@@ -317,4 +317,6 @@ def test_a_rejected_proposal_is_in_the_state_count_but_not_in_the_outcome_count(
     assert "no_cumple" not in status.by_outcome and sum(status.by_outcome.values()) == 2
     log_in(client, operator_user)
     text = text_of(client.get(reverse("assessment:matrix", args=[procedure.pk]), follow=True))
-    assert "Propuesta rechazada" in text and "Propuesto" in text
+    # Feature 026 (REQ-197): la propuesta rechazada se llama «Sin resultado», como en el Cuadro, y
+    # su estado dice «Rechazado».
+    assert "Sin resultado" in text and "Rechazado" in text and "Propuesto" in text
