@@ -114,6 +114,10 @@ def _pares() -> list[tuple[str, str, str, float]]:
     for e in ("ok", "no", "nd"):
         add(f"caja del sistema: texto --ink / --{e}-bg", "--ink", f"--{e}-bg", TEXTO)
         add(f"caja del sistema: texto --ink-2 / --{e}-bg", "--ink-2", f"--{e}-bg", TEXTO)
+    # Lista «Por hacer» (feature 025, `por_hacer_lista.css`): la franja «El sistema pregunta» y «El
+    # sistema necesita» (`--bg` sobre `--ink`, sin transparencia), la cuenta de cada clase sobre lima y
+    # la cuenta en cero (`--ink-2` sobre `--tile-h`, ya declarada arriba).
+    add("franja «El sistema pregunta» / «El sistema necesita»: --bg / --ink", "--bg", "--ink", TEXTO)
     # Acciones, pestañas y mosaico oscuro.
     add("texto sobre lima", "--on-lime", "--lime", TEXTO)
     add("botón", "--on-btn", "--btn", TEXTO)

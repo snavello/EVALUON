@@ -256,7 +256,9 @@ def test_aprobar_el_dictamen_desde_el_pendiente_general(client, procedure, opera
     despues = client.get(respuesta["Location"]).content.decode()
     assert TEXTO not in bloque(despues, "pendientes")
     assert '<span class="cta">0</span>' in bloque(despues, "pendientes")
-    assert TEXTO not in bloque(client.get(seccion_url(procedure)).content.decode(), "pendientes")
+    # En «Evaluación y dictamen» la lista «Por hacer» (feature 025, T-378) solo dibuja el panel de
+    # pendientes si la sección suma algo que no es de sus tres clases: ya no hay nada de eso.
+    assert TEXTO not in client.get(seccion_url(procedure)).content.decode()
     assert sections_for(operator_user, procedure).get("evaluacion").pending == 0
 
     item.refresh_from_db()

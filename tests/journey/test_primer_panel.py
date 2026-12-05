@@ -169,8 +169,10 @@ def test_los_mosaicos_de_la_evaluacion_enlazan_sin_repetir_el_detalle(
     enlaces = {t["id"]: t["href"] for t in pagina.tiles if t["id"] in
                ("m-resultado", "m-descartes", "m-preguntas")}
     assert set(enlaces) == {"m-resultado", "m-descartes", "m-preguntas"}
-    for href in enlaces.values():
-        assert href.startswith(destino + "#d-s4-")
+    for clave, href in enlaces.items():
+        # «Preguntas» ya no tiene detalle propio: sus preguntas están en la lista «Por hacer»
+        # (feature 025, T-378).
+        assert href.startswith(destino + ("#d-pendientes" if clave == "m-preguntas" else "#d-s4-"))
 
 
 def test_sin_evaluacion_los_mosaicos_de_la_evaluacion_dicen_pendiente(

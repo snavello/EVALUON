@@ -51,8 +51,9 @@ def visible(html):
 
 
 def concept_blocks(html):
-    """Resultado y orden económico, y el bloque de observaciones."""
-    return html.split('id="s4-resultado"', 1)[1].split('id="s4-preguntas"', 1)[0]
+    """Resultado y orden económico, y el bloque de observaciones (hasta el del informe: las preguntas
+    ya no son un bloque, feature 025, T-378)."""
+    return html.split('id="s4-resultado"', 1)[1].split('id="s4-informe"', 1)[0]
 
 
 def test_the_block_says_observaciones_and_the_undecided_ones(
@@ -63,7 +64,7 @@ def test_the_block_says_observaciones_and_the_undecided_ones(
     html = page(client, procedure)
     text = visible(concept_blocks(html))
     assert "descart" not in text.lower()
-    bloque = visible(block(html, "s4-descartes", "s4-preguntas"))
+    bloque = visible(block(html, "s4-descartes", "s4-informe"))
     assert "Observaciones" in bloque and "3 por decidir · 0 decididas" in bloque
     assert "Observación" in bloque and "Propuesta, sin decidir" in bloque
     assert "Observación propuesta, sin decidir" in text

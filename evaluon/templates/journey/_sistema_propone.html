@@ -1,0 +1,8 @@
+{% comment %}La caja «El sistema propone» (feature 024, REQ-183; extraída de `_par.html` en la feature 025, T-378 para que la usen el panel del punto y la ficha de la lista «Por hacer»): el resultado propuesto con su ícono y su motivo, la explicación y las condiciones del requisito, una por una. Variables: `clase` (la que la tiñe), `icono`, `nombre`, `motivo` y `motivo2` (por su nombre), `nota` (motivo de la pregunta en texto libre), `texto` (la explicación) y `conditions` (de `s4_propuesta.condition_views`). Solo presentación: nada se decide acá (P3).{% endcomment %}<section class="fte fte-sistema {{ clase }}" aria-label="El sistema propone">
+    <h5>{% include "journey/_marca_fuente.html" with fuente="sistema" %}<span class="fte-aclara">No es texto del pliego ni de la oferta. Decide la Comisión.</span></h5>
+    <p class="fte-result">{% include "journey/_icono.html" with icon=icono name=nombre %} <b>{{ nombre }}</b>{% if motivo %} <span class="fte-motivo">{{ motivo }}</span>{% endif %}{% if motivo2 %} <span class="fte-motivo">{{ motivo2 }}</span>{% endif %}</p>
+    {% if nota %}<p class="fte-texto">{{ nota }}</p>{% endif %}
+    {% if texto %}<p class="fte-texto">{{ texto }}</p>{% endif %}
+    {% if conditions %}<div class="condiciones"><span class="suave">Condiciones del requisito, una por una (cada una con su dato y su resultado):</span>
+      <ul class="lista-condiciones">{% for k in conditions %}<li>{% include "journey/_icono.html" with icon=k.icon name=k.name %} <b>{{ k.name }}</b> · {{ k.text }} <span class="suave">· {% if k.datum %}dato: {{ k.datum }}{% else %}sin dato{% endif %}</span>{% if k.where %} <span class="registro">({{ k.where }})</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+    </section>

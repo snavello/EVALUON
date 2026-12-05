@@ -70,7 +70,7 @@ def test_la_pregunta_sale_sola_bajo_su_rotulo_con_enlace_para_responder(client, 
         assert f'<h4 class="par-q">{PREGUNTA}</h4>' in html, nombre
         assert '<p class="par-nota">Responder con la fecha de vencimiento.</p>' in html, nombre
         enlace = reverse("expedientes:evaluacion", args=[caso_varios_en_curso.procedure.pk])
-        assert f'<a href="{enlace}#preg-{question.pk}">Responder en Preguntas a la Comisión</a>' in html
+        assert f'<a href="{enlace}#preg-{question.pk}">Responder en Por hacer</a>' in html
         # Va después de «Estado» y antes de las cajas de las fuentes.
         assert html.index("<h3>Estado</h3>") < html.index("Se le pregunta") < html.index("fte-pliego")
 
@@ -90,7 +90,7 @@ def test_sin_pregunta_abierta_no_hay_bloque_de_pregunta(client, caso_varios_en_c
     offer, req, _ = _caso(caso_varios_en_curso, con_pregunta=False)
     for nombre, html in _pantallas(client, caso_varios_en_curso, offer, req).items():
         assert "Se le pregunta a la Comisión" not in html, nombre
-        assert "par-pregunta" not in html and "Responder en Preguntas" not in html, nombre
+        assert "par-pregunta" not in html and "Responder en Por hacer" not in html, nombre
 
 
 def test_los_tres_rotulos_y_lo_que_va_en_cada_caja(client, caso_varios_en_curso):

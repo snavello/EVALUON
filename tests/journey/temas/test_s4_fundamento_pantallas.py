@@ -94,6 +94,12 @@ def original_of(document, page_number):
     return f"{reverse('offers:document_original', args=[document.pk])}#page={page_number}"
 
 
+def ficha_of(html, anchor):
+    """La ficha (`<article>`) de la lista «Por hacer» que contiene el elemento con ese id."""
+    at = html.index(f'id="{anchor}"')
+    return html[html.rindex("<article", 0, at):html.index("</article>", at)]
+
+
 def section(html, anchor, tag):
     """Desde `anchor` hasta la siguiente etiqueta `tag` (o el final)."""
     start = html.index(f'id="{anchor}"')
@@ -119,27 +125,26 @@ def asked_with_sources(asked, portal, operator_user, client):  # noqa: F811
 
 def test_a_question_marks_only_the_citation_read_by_vision(
         client, asked_with_sources, procedure):
-    """REQ-104, REQ-053, P3: en «Preguntas», la cita de una página leída por visión lleva la
+    """REQ-104, REQ-053, P3: en la ficha del punto de «Por hacer», la cita de una página leída por visión lleva la
     marca, el aviso y el enlace al original; la de una página legible y la pregunta que no cita
     ninguna leída por visión no los llevan."""
     open_, done = asked_with_sources
     html = questions_block(client, procedure)
-    line = section(html, f"preg-{open_.pk}", '<article class="dec"')
+    line = ficha_of(html, f"preg-{open_.pk}")
     document = open_.offer.documents.first()
     original = original_of(document, 2)
     assert line.count(NOTICE) == 1 and line.count(MARK) == 1
     assert f'<a href="{original}">{LINK}</a>' in line
-    other = section(html, f"preg-{done.pk}", '<article class="dec"')
+    other = ficha_of(html, f"preg-{done.pk}")
     assert NOTICE not in other and MARK not in other
 
 
 def test_a_question_gives_the_portal_page_and_the_date_of_its_datum(
         client, asked_with_sources, procedure):
-    """REQ-103, P3: en «Preguntas», el dato del Portal que motiva la pregunta lleva el enlace a su
+    """REQ-103, P3: en la ficha del punto de «Por hacer», el dato del Portal que motiva la pregunta lleva el enlace a su
     página y la fecha en que se tomó."""
     open_, _ = asked_with_sources
-    line = section(questions_block(client, procedure), f"preg-{open_.pk}",
-                   '<article class="dec"')
+    line = ficha_of(questions_block(client, procedure), f"preg-{open_.pk}")
     assert "Dato del Portal de Compras" in line
     assert "<li>Garantía: tipo inventado, monto 1000.00</li>" in line
     assert f'<a href="{PAGE_URL}">página del Portal</a>' in line

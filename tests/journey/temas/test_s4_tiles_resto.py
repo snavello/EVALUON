@@ -43,8 +43,10 @@ from tests.journey.test_tablero_secciones import revisar
 
 pytestmark = pytest.mark.django_db
 
+# El mosaico «Preguntas a la Comisión» ya no existe (feature 025, T-378): sus preguntas y subsanaciones
+# son parte de la lista «Por hacer» y de la ficha de su punto.
 CLAVES = {"informe": "s4_informe", "dictamen": "s4_dictamen", "descartes": "s4_descartes",
-          "preguntas": "s4_preguntas", "exportar": "s4_exportar"}
+          "exportar": "s4_exportar"}
 
 
 def pedido(rf, user, query=""):
@@ -297,25 +299,24 @@ def test_los_pendientes_de_descartes_dicen_por_que_importan_y_se_deciden_a_mano(
         assert "#desc-" in item.url
 
 
-# --- Preguntas --------------------------------------------------------------------------------------
+# --- Preguntas: ya no son un mosaico, son parte de la lista «Por hacer» (T-378, REQ-191) -------------
 
 
-def test_sin_evaluacion_las_preguntas_estan_pendientes(three, mosaicos):
-    """REQ-141: sin evaluación no se muestra «0 preguntas»."""
-    tile = mosaicos()["preguntas"]
-    assert not tile.has_data and tile.missing == "Pendiente"
+def test_las_preguntas_ya_no_son_un_mosaico(asked, procedure, operator_user, rf):
+    """REQ-191: el tema de las preguntas no declara mosaico (era «Preguntas a la Comisión»); sus
+    cuentas son las de `por_hacer`, las mismas que el mosaico «Por hacer»."""
+    tema = temas.by_key("s4_preguntas")
+    assert not hasattr(tema, "tiles")
+    assert tema.DETAIL == "d-pendientes"
+    ctx = tema.context(operator_user, procedure, pedido(rf, operator_user))
+    assert (ctx["por_hacer"].preguntas, ctx["por_hacer"].subsanaciones) == (1, 1)
 
 
-def test_las_preguntas_cuentan_lo_que_espera_una_respuesta_o_una_decision(
-        asked, procedure, operator_user, mosaicos):
-    """REQ-126, REQ-190: una pregunta abierta y una subsanación por decidir, las dos de puntos por
-    decidir, esperan a la Comisión: el mosaico dice 2 («de puntos por decidir») y la desglosa; la
-    respondida ya no figura como «resuelta» y «por resolver» no suma preguntas y subsanaciones."""
-    tile = mosaicos()["preguntas"]
-    assert tile.has_data and tile.big == 2
-    assert tile.unit == "de puntos por decidir"
-    assert "1 pregunta abierta y 1 subsanación por decidir" in tile.sub
-    assert "por resolver" not in tile.unit + tile.sub
+def test_sin_evaluacion_la_lista_lo_dice_y_no_inventa_cuentas(three, procedure, operator_user, rf):
+    """REQ-141, REQ-191: sin evaluación la lista «Por hacer» dice que todavía no hay evaluación, sin
+    clases ni cifras (antes el mosaico decía «Pendiente»)."""
+    ctx = temas.by_key("s4_preguntas").context(operator_user, procedure, pedido(rf, operator_user))
+    assert ctx["evaluated"] is False and ctx["fichas"] == [] and ctx["closed"] == []
 
 
 def test_las_preguntas_no_tienen_pendientes_propios(asked, procedure, operator_user):
@@ -325,22 +326,21 @@ def test_las_preguntas_no_tienen_pendientes_propios(asked, procedure, operator_u
     assert s4_preguntas.status(operator_user, procedure).pending_items == ()
 
 
-def test_el_filtro_de_preguntas_abiertas_abre_su_detalle(rf, operator_user):
-    """REQ-127: `?preg=abiertas` abre el detalle de las preguntas; sin él no abre nada."""
+def test_el_filtro_de_preguntas_abiertas_abre_la_lista_por_hacer(rf, operator_user):
+    """REQ-127, REQ-191: `?preg=abiertas` abre el detalle «Por hacer»; sin él no abre nada."""
     tema = temas.by_key("s4_preguntas")
     assert tema.opens(pedido(rf, operator_user)) is None
-    assert tema.opens(pedido(rf, operator_user, "?preg=abiertas")) == "d-s4-preguntas"
+    assert tema.opens(pedido(rf, operator_user, "?preg=abiertas")) == "d-pendientes"
     assert tema.opens(pedido(rf, operator_user, "?preg=otra")) is None
 
 
-def test_el_filtro_de_preguntas_no_cambia_las_cifras(asked, procedure, operator_user, rf):
-    """P3: filtrar la tabla no cambia el mosaico."""
+def test_el_filtro_de_preguntas_no_cambia_la_lista(asked, procedure, operator_user, rf):
+    """P3, REQ-191: la dirección vieja no filtra: la lista trae las mismas fichas."""
     tema = temas.by_key("s4_preguntas")
-    sin = tema.tiles(operator_user, procedure, tema.context(operator_user, procedure,
-                                                           pedido(rf, operator_user)))
-    con = tema.tiles(operator_user, procedure, tema.context(
-        operator_user, procedure, pedido(rf, operator_user, "?preg=abiertas")))
-    assert sin == con
+    sin = tema.context(operator_user, procedure, pedido(rf, operator_user))
+    con = tema.context(operator_user, procedure, pedido(rf, operator_user, "?preg=abiertas"))
+    anclas = lambda ctx: [f.anchor for f in ctx["fichas"] + ctx["decided"] + ctx["closed"]]  # noqa: E731
+    assert anclas(sin) == anclas(con) and sin["por_hacer"] == con["por_hacer"]
 
 
 # --- Exportar ---------------------------------------------------------------------------------------
@@ -372,17 +372,17 @@ def test_los_mosaicos_son_enlaces_y_no_deciden_nada(client, proposed, procedure,
 
 def test_cada_mosaico_abre_un_detalle_que_existe_con_sus_formularios(
         client, proposed, procedure, evaluator_user):
-    """REQ-126, REQ-127: los cinco detalles existen, sin repetirse, y traen las anclas de la
-    014 de cada tema."""
+    """REQ-126, REQ-127: los detalles existen, sin repetirse, y traen las anclas de la 014 de cada
+    tema (las preguntas, dentro de la lista «Por hacer»)."""
     pagina_ = revisar(pagina(client, evaluator_user, procedure))
     ahora = {t["data-detail"] for t in pagina_.tiles if "data-detail" in t}
-    assert {"d-s4-informe", "d-s4-dictamen", "d-s4-descartes", "d-s4-preguntas",
-            "d-s4-exportar"} <= ahora
+    assert {"d-s4-informe", "d-s4-dictamen", "d-s4-descartes", "d-s4-exportar"} <= ahora
+    assert "d-s4-preguntas" not in ahora and "d-s4-preguntas" not in pagina_.details
     anclas = {"d-s4-informe": "s4-informe", "d-s4-dictamen": "s4-dictamen",
-              "d-s4-descartes": "s4-descartes", "d-s4-preguntas": "s4-preguntas",
-              "d-s4-exportar": "s4-exportar"}
+              "d-s4-descartes": "s4-descartes", "d-s4-exportar": "s4-exportar",
+              "d-pendientes": "s4-preguntas"}  # la lista «Por hacer» conserva el ancla vieja
     for detalle, ancla in anclas.items():
-        assert ancla in pagina_.details[detalle]["ids"], detalle
+        assert ancla in {**pagina_.details, **pagina_.cuadros_detalles}[detalle]["ids"], detalle
 
 
 def test_el_dictamen_aprobado_desde_el_pendiente_cambia_el_mosaico(

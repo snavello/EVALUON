@@ -69,15 +69,17 @@ def rows_of(html):
 
 def test_the_blocks_follow_the_order_of_the_approved_mockup(
         client, proposed, procedure, operator_user):
-    """REQ-091: resultado y orden económico, descartes, preguntas, informe, dictamen y exportar,
+    """REQ-091: resultado y orden económico, descartes, informe, dictamen y exportar,
     en ese orden, con las anclas. Con el tablero (plan 017, T-328) cada bloque es el detalle de su
     mosaico y el lugar de la propuesta lo decide su propio tablero (T-327), no este tema."""
     log_in(client, operator_user)
     html = page(client, procedure)
-    anchors = ["s4-resultado", "s4-descartes", "s4-preguntas", "s4-informe", "s4-dictamen",
-               "s4-exportar"]
+    # «s4-preguntas» ya no es un bloque de esta fila: es la lista «Por hacer» (feature 025, T-378),
+    # el detalle del mosaico «Por hacer», que va antes que los de los temas.
+    anchors = ["s4-resultado", "s4-descartes", "s4-informe", "s4-dictamen", "s4-exportar"]
     places = [html.index(f'id="{anchor}"') for anchor in anchors]
     assert places == sorted(places)
+    assert html.index('id="s4-preguntas"') < places[0]
 
 
 def test_the_tab_lists_each_discard_with_its_grounds_and_state(
@@ -257,9 +259,11 @@ def test_undecided_discards_are_pending_with_resolve_and_not_suggestions(
     for item in items:
         anchor = item.url.split("#")[1]
         assert f'id="{anchor}"' in html
-    panel = re.search(r'<section class="panel" id="pendientes".*?</section>', html, re.S).group(0)
-    assert panel.count("Resolver") == section.pending
-    assert "Observación propuesta por decidir: oferta" in panel
+    start = html.index('<div class="inline-detail" id="d-pendientes"')
+    lista = html[start:html.index('<div class="inline-detail"', start + 10)]
+    obs = re.search(r'<section class="ph-grupo" id="ph-observaciones">.*?</section>', lista, re.S)
+    assert '<span class="ph-n">2</span>' in obs.group(0) and 'href="#s4-descartes"' in obs.group(0)
+    assert "2 observaciones" in " ".join(re.sub(r"<[^>]+>", " ", obs.group(0)).split())
     sugg = re.search(r'<section class="panel" id="sugerencias".*?</section>', html, re.S)
     assert sugg is None or "Observación propuesta" not in sugg.group(0)
     client.logout()

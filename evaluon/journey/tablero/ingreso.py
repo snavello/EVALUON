@@ -198,7 +198,7 @@ def evaluation_tiles(user, procedure):
         missing="Pendiente")
     preguntas = Tile(
         key="preguntas", title="Preguntas a la Comisión",
-        href=_evaluation_url(procedure, "d-s4-preguntas"),
+        href=_evaluation_url(procedure, "d-pendientes"),
         big=found.questions if found.evaluated else None,
         sub="Abiertas, de puntos por decidir", missing="Pendiente")
     return [resultado, descartes, preguntas]

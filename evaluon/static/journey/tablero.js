@@ -2,7 +2,8 @@
    de detalles, que queda visible. Con él: el detalle del mosaico tocado se mueve debajo de la fila
    de ese mosaico y se despliega (la animación es una transición de CSS); hay uno solo abierto; el
    mismo mosaico lo pliega. Abre además el detalle que nombra el # de la dirección (o que contiene
-   el elemento con ese id) y, si no hay #, el que declara el servidor en data-abre. */
+   el elemento con ese id) y, si no hay #, el que declara el servidor en data-abre. Si ese elemento está
+   dentro de un `<details>` plegado, lo abre. */
 (function () {
   "use strict";
   var root = document.querySelector(".tablero");
@@ -82,6 +83,11 @@
     var panel = element && (panels[element.id] ? element : element.closest(".inline-detail"));
     if (!panel || panels[panel.id] !== panel) { return false; }
     show(panel.id, true);
+    // Un elemento dentro de un grupo plegado (`<details>`, p. ej. una ficha de «Por hacer») tiene que
+    // verse abierto al llegar por su dirección.
+    for (var group = element.closest("details"); group; group = group.parentElement && group.parentElement.closest("details")) {
+      group.open = true;
+    }
     if (element !== panel) { element.scrollIntoView(); }
     return true;
   }
