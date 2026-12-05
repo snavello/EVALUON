@@ -410,7 +410,9 @@ def _sentence_of(point, ranges, spans, first, last):
             start = skip
     start0, end0 = start, end
     marks = [(max(a, start), min(b, end)) for a, b in ranges if a < end and b > start]
-    low, high = marks[0][0], marks[-1][1]
+    marks = [(a, b) for a, b in marks if text[a:b].strip()]
+    # Sin nada marcado dentro de la oración (lo marcado era solo espacio), la oración va sin resaltar.
+    low, high = (marks[0][0], marks[-1][1]) if marks else (start, start)
     cut_before = cut_after = False
     if end - start > SENTENCE_CHARS:
         budget = max(0, SENTENCE_CHARS - (high - low))
@@ -455,6 +457,9 @@ def sentences_of_point(point):
         cursor += len(text)
     if not ranges:
         return []
+    # Un resaltado que es solo espacio o un salto de línea no marca nada (auditoría de la 026): se
+    # descarta; si no queda otro, sirve solo para ubicar la oración, que sale sin resaltar.
+    ranges = [(a, b) for a, b in ranges if point.text[a:b].strip()] or ranges
     spans = _boundaries(point.text)
     if not spans:
         return []

@@ -309,3 +309,33 @@ def oracion_en(html, numero_punto="7.1"):
     assert 'en el sistema</mark> "Portal de Compras", en caso que se indique, deberá también' in \
         html.replace("&quot;", '"')
     assert "Los plazos corren" not in html.split(f"<mark>{FRAGMENTO}</mark>")[0][-400:]
+
+
+def _crudo(parts, label="tabla 1"):
+    """Un `Point` inventado armado con sus partes tal cual (sin buscar los fragmentos)."""
+    return points.Point(label=label, where="Pliego", parts=parts, head=parts, long=False,
+                        chars=sum(len(t) for t, _ in parts), segment_id=1)
+
+
+@pytest.mark.parametrize("parts", [
+    (("\n", False), (" ", True), ("el", False)),
+    (("Los oferentes presentarán la póliza.", False), ("\n", True),
+     ("Se verificará en el acto.", False)),
+])
+def test_un_resaltado_en_blanco_no_tira_la_pantalla(parts):
+    """REQ-192 (auditoría de la 026): si lo marcado de un punto es solo espacio o un salto de línea,
+    las oraciones salen igual (sin resaltar), sin `IndexError`, y `limit` y `technical_lead` las
+    aceptan."""
+    found = points.sentences_of_points([_crudo(parts)])
+    assert all(not marked for s in found for _, marked in s.parts)
+    assert found, "la oración sale, sin resaltar"
+    assert all(not marked for s in points.technical_lead(points.limit(found), [1])
+               for _, marked in s.parts)
+
+
+def test_un_resaltado_en_blanco_junto_a_uno_real_no_suma_oraciones():
+    """REQ-192: el resaltado en blanco se descarta; queda la oración del resaltado real."""
+    parts = (("Uno se firmará.", False), (" ", True), ("Dos ", False), ("se archivará", True),
+             (".", False))
+    assert [vista(s) for s in points.sentences_of_points([_crudo(parts, "7.1.")])] == \
+        ["Dos [se archivará]."]
