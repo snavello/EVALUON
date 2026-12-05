@@ -455,8 +455,8 @@ Qué significa cada prefijo:
 | **T-376** | 024 | Lo que la pantalla llamaba «descarte» de una oferta o un renglón se llama «observación» | terminada |
 | **T-377** | 025 | Una sola definición de los nombres y las cuentas de la evaluación, usada por todas las pantallas | terminada |
 | **T-378** | 025 | La lista «Por hacer» muestra cada punto por decidir con una sola ficha y absorbe el bloque de preguntas | terminada |
-| **T-379** | 026 | El requisito se muestra con la oración completa del pliego y su número de punto en todas las pantallas | pendiente |
-| **T-380** | 026 | Cada punto abre con la opinión del sistema (resultado, por qué, con qué evidencia), con los archivos nombrados, el… | pendiente |
+| **T-379** | 026 | El requisito se muestra con la oración completa del pliego y su número de punto en todas las pantallas | terminada |
+| **T-380** | 026 | Cada punto abre con la opinión del sistema (resultado, por qué, con qué evidencia), con los archivos nombrados, el… | terminada |
 
 ## Requisitos (168)
 
