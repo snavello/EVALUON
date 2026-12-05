@@ -1,5 +1,5 @@
-"""Ficha de preguntas y pedidos de subsanación a la vista (feature 023, T-371, REQ-180; adaptada a la
-ficha en la feature 024, T-372).
+"""Ficha del punto en la lista «Por hacer» a la vista (feature 023, T-371, REQ-180; adaptada a la
+ficha en la feature 024, T-372 y a la lista «Por hacer» en la feature 025, T-378, REQ-191).
 
 Medido en el navegador con un asunto sin espacios cortables: una cadena sin espacios (un código, un
 enlace, una referencia) no puede bajar de renglón, su ancho mínimo pasa a ser el de esa cadena y
@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 STATIC = Path(__file__).resolve().parents[3] / "evaluon" / "static" / "journey"
-CSS = STATIC / "s4_preguntas.css"
+CSS = STATIC / "por_hacer_lista.css"
 SOURCES = STATIC / "fuentes.css"
 
 
@@ -25,7 +25,7 @@ def test_el_texto_de_la_ficha_puede_cortarse_en_cualquier_punto():
     """REQ-180: la ficha (`.dec`) y las cajas de las fuentes (`.fte`) cortan el texto largo con
     `overflow-wrap: anywhere` y pueden achicarse (`min-width: 0`) para que una cadena sin espacios no
     fije el ancho del bloque."""
-    for css, selector in ((CSS, ".s4-preg .dec"), (SOURCES, ".fte")):
+    for css, selector in ((CSS, ".ph .dec"), (SOURCES, ".fte")):
         hallada = [body for sel, body in rules(css.read_text(encoding="utf-8"))
                    if sel.split(",")[0].strip() == selector]
         assert any(re.search(r"overflow-wrap\s*:\s*anywhere", body) for body in hallada), selector

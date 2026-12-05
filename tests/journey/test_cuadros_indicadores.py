@@ -122,12 +122,14 @@ def test_cada_seccion_abre_con_los_tres_cuadros_antes_que_el_resto(client, proce
     assert html.index('id="seccion-titulo"') < html.index('id="m-hay-falta"')
     for detalle in ("d-hay-falta", "d-pendientes", "d-sugerencias"):
         assert f'id="{detalle}"' in html
-    for marca in ('id="seccion-resumen"', 'id="pendientes"', 'id="sugerencias"'):
+    # En «Evaluación y dictamen» el detalle de «Por hacer» es la lista de la feature 025 (T-378).
+    lista = 'id="s4-preguntas"' if key == "evaluacion" else 'id="pendientes"'
+    for marca in ('id="seccion-resumen"', lista, 'id="sugerencias"'):
         assert marca in html
     # los ids de la 014 quedan dentro de los detalles, no sueltos en la página
     zona = html[html.index('class="detalles"'):]
     assert zona.index('id="d-hay-falta"') < zona.index('id="seccion-resumen"')
-    assert zona.index('id="d-pendientes"') < zona.index('id="pendientes"')
+    assert zona.index('id="d-pendientes"') < zona.index(lista)
     assert zona.index('id="d-sugerencias"') < zona.index('id="sugerencias"')
 
 

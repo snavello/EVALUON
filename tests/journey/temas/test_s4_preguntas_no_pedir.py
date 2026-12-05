@@ -1,5 +1,5 @@
-"""«No pedir» una subsanación desde la pestaña Evaluación y dictamen (REQ-090; maqueta aprobada,
-bloque de preguntas y subsanaciones; T-225). Resultados guardados directo, sin el modelo; todo el
+"""«No pedir» una subsanación desde la lista «Por hacer» de Evaluación y dictamen (REQ-090; T-225; la
+lista reemplaza al bloque de preguntas y subsanaciones en la feature 025, T-378, REQ-191). Resultados guardados directo, sin el modelo; todo el
 material es inventado (P4)."""
 
 import re
@@ -37,12 +37,13 @@ def test_the_evaluator_sees_no_pedir_next_to_pedir_and_the_operator_does_not(
 
 def test_declining_returns_to_the_tab_with_notice_and_the_pending_disappears(
         client, evaluated, procedure, evaluator_user):
-    """REQ-090: no pedir vuelve a la pestaña con el aviso; la fila deja de estar por decidir y
-    muestra quién, cuándo y el motivo; la cuenta de por decidir baja en uno."""
+    """REQ-090, REQ-190: no pedir vuelve a la lista con el aviso; la subsanación deja de estar por
+    decidir y muestra quién, cuándo y el motivo; el punto sigue por decidir (la subsanación es parte de
+    su punto: la cuenta de «Puntos por decidir» no cambia)."""
     result = missing(evaluated, procedure)
     log_in(client, evaluator_user)
     before = block(client, procedure)
-    to_decide = int(re.search(r"(\d+) de puntos por decidir", before).group(1))
+    to_decide = int(re.search(r'<span class="ph-n[^"]*">(\d+)</span>', before).group(1))
     ok, text = notice(client, client.post(decline_url(procedure, result),
                                           {"note": "El faltante no es esencial."}))
     assert ok and "no pedir la subsanación" in text
@@ -54,7 +55,7 @@ def test_declining_returns_to_the_tab_with_notice_and_the_pending_disappears(
     assert f"Se decidió no pedirla: {evaluator_user.username} el " in row
     assert "motivo: El faltante no es esencial." in row
     assert "Pedir que se subsane" not in row and "No pedir" not in row
-    assert f"{to_decide - 1} de puntos por decidir" in html
+    assert f'<span class="ph-n">{to_decide}</span>' in html
     event = AuditEvent.objects.get(event_type=EventType.EVAL_DECISION,
                                    detail__action=remedy.DECLINE_ACTION,
                                    outcome=AuditOutcome.OK)

@@ -17,7 +17,7 @@
     <p class="par-rot">Se le pregunta a la Comisión</p>
     <h4 class="par-q">{{ question_title }}</h4>
     {% if question_note %}<p class="par-nota">{{ question_note }}</p>{% endif %}
-    <p class="par-resp"><a href="{% url 'expedientes:evaluacion' pid %}#preg-{{ page.question.pk }}">Responder en Preguntas a la Comisión</a></p>
+    <p class="par-resp"><a href="{% url 'expedientes:evaluacion' pid %}#preg-{{ page.question.pk }}">Responder en Por hacer</a></p>
   </div>{% endif %}
 
   <div class="dos">
@@ -37,13 +37,7 @@
   </div>
 
   <div class="bloque">
-    <section class="fte fte-sistema {{ origin_class }}" aria-label="El sistema propone">
-    <h5>{% include "journey/_marca_fuente.html" with fuente="sistema" %}<span class="fte-aclara">No es texto del pliego ni de la oferta. Decide la Comisión.</span></h5>
-    <p class="fte-result">{% include "journey/_icono.html" with icon=origin_icon name=origin_name %} <b>{{ origin_name }}</b>{% if origin_motive %} <span class="fte-motivo">{{ origin_motive }}</span>{% endif %}</p>
-    <p class="fte-texto">{{ page.result.explanation|default:"sin explicación" }}</p>
-    {% if conditions %}<div class="condiciones"><span class="suave">Condiciones del requisito, una por una (cada una con su dato y su resultado):</span>
-      <ul class="lista-condiciones">{% for k in conditions %}<li>{% include "journey/_icono.html" with icon=k.icon name=k.name %} <b>{{ k.name }}</b> · {{ k.text }} <span class="suave">· {% if k.datum %}dato: {{ k.datum }}{% else %}sin dato{% endif %}</span>{% if k.where %} <span class="registro">({{ k.where }})</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
-    </section>
+    {% include "journey/_sistema_propone.html" with clase=origin_class icono=origin_icon nombre=origin_name motivo=origin_motive texto=page.result.explanation|default:"sin explicación" %}
     {% if technical %}
     <div class="bloque-pie"><span class="suave">Esta fila se decide con el ok del informe técnico del área.</span></div>
     {% elif can_decide %}

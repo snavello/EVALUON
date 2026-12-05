@@ -101,7 +101,7 @@ flowchart LR
 | [022 · Los controles externos del Cuadro de la Comisión](#022) | La consulta de condenas por delitos dolosos queda como «Falta la hoja de compliance», y sanciones de ARCA y REPSAL se reconocen como dos consultas con su rótulo (Cuadro de cumplimiento de la Comisión del 2026-11-19; decisión del responsable del 2026-11-27, carril liviano) | 2 de 7 · Plan | 2/2 | ██████████ 100% |
 | [023 · Las preguntas a la Comisión, enteras a la vista](#023) | La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar hacia el costado (falla vista al preparar la demo del caso 00; decisión del responsable del 2026-11-28, carril liviano) | 2 de 7 · Plan | 1/1 | ██████████ 100% |
 | [024 · Pliego, oferta y sistema, separados a la vista](#024) | Cada pregunta a la Comisión y cada pedido de subsanación es una ficha que separa, con rótulo, ícono y forma propios, lo que pide el pliego, lo que dice la oferta y lo que propone el sistema; las mismas marcas en la propuesta y en los descartes (pedido del responsable del 2026-12-03, carril liviano) | 2 de 7 · Plan | 4/4 | ██████████ 100% |
-| [025 · Por hacer: un solo nombre y un solo número](#025) | Lo que falta hacer en la evaluación se llama y se cuenta igual en todas las pantallas: «punto» en lugar de «par», una sola lista «Por hacer» con puntos por decidir, informes técnicos por cargar y observaciones por decidir, y una sola ficha por punto, que incluye su pregunta o su subsanación (pedido del responsable del 2026-12-04, carril liviano) | 2 de 7 · Plan | 1/2 | █████░░░░░ 50% |
+| [025 · Por hacer: un solo nombre y un solo número](#025) | Lo que falta hacer en la evaluación se llama y se cuenta igual en todas las pantallas: «punto» en lugar de «par», una sola lista «Por hacer» con puntos por decidir, informes técnicos por cargar y observaciones por decidir, y una sola ficha por punto, que incluye su pregunta o su subsanación (pedido del responsable del 2026-12-04, carril liviano) | 2 de 7 · Plan | 2/2 | ██████████ 100% |
 
 <a id="001"></a>
 
@@ -2322,19 +2322,19 @@ flowchart LR
 ### Qué falta
 
 - **Próximo paso:** El planificador entrega `plan.md`; lo aprueba el responsable.
-- ○ T-378 · La lista «Por hacer» muestra cada punto por decidir con una sola ficha y absorbe el bloque de preguntas (pendiente)
 
 ### Qué se hizo
 
 - Etapas completas: Spec.
 - ✓ T-377 · Una sola definición de los nombres y las cuentas de la evaluación, usada por todas las pantallas (`a8402a9a` 2026-12-04, `a6e6d94f` 2026-12-04, `7f220300` 2026-12-04)
+- ✓ T-378 · La lista «Por hacer» muestra cada punto por decidir con una sola ficha y absorbe el bloque de preguntas (`071653b0` 2026-12-05, `29d397e2` 2026-12-05, `a9dcbef4` 2026-12-05)
 
 ### Mapa de tareas
 
 ```mermaid
 flowchart TD
   T377["✓ T-377 · Una sola definición de los nombres y las cu…"]:::done
-  T378["○ T-378 · La lista «Por hacer» muestra cada punto por…"]:::todo
+  T378["✓ T-378 · La lista «Por hacer» muestra cada punto por…"]:::done
   T377 --> T378
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff

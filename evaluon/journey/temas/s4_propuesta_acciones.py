@@ -27,6 +27,10 @@ from evaluon.tenders.models import Procedure
 SALT = "journey.s4.aviso"
 AVISO_MAX_AGE = 300
 ANCHOR = "#s4-aviso"
+# El aviso de la lista «Por hacer» (feature 025, T-378): adonde vuelven las acciones hechas desde la
+# ficha de un punto (`desde="por-hacer"`) y las de las preguntas y la subsanación.
+POR_HACER_AVISO = "por-hacer-aviso"
+DESDE_POR_HACER = "por-hacer"
 CHANNEL = Channel.SCREEN
 
 DECIDED = {Action.CONFIRMAR: "Se confirmó", Action.CORREGIR: "Se corrigió",
@@ -128,6 +132,8 @@ def decide(request, procedure_id, result_id):
         raise Http404("No hay un resultado con ese número en este procedimiento.")
     post = request.POST
     desde = post.get("desde")
+    # Desde la ficha de la lista «Por hacer» se vuelve a esa lista, a su aviso; solo cambia adónde.
+    anchor = f"#{POR_HACER_AVISO}" if desde == DESDE_POR_HACER else ANCHOR
     pair = ((result.offer_id, result.requirement_id) if desde == "par" else None)
     cuadro = ((result.offer_id, result.requirement_id, post.get("filtro", ""))
               if desde == "cuadro" else None)
@@ -137,10 +143,10 @@ def decide(request, procedure_id, result_id):
                       outcome_after=post.get("outcome_after", ""), note=post.get("note", ""),
                       channel=CHANNEL)
     except review.ReviewRefused as error:
-        return back(procedure, str(error), ok=False, pair=pair, cuadro=cuadro)
+        return back(procedure, str(error), ok=False, pair=pair, cuadro=cuadro, anchor=anchor)
     text = (f"{DECIDED[action]} la propuesta de la oferta {result.offer.number} para el "
             f"requisito {result.requirement.number}. Quedó registrado quién y cuándo.")
-    return back(procedure, text, pair=pair, cuadro=cuadro)
+    return back(procedure, text, pair=pair, cuadro=cuadro, anchor=anchor)
 
 
 urlpatterns = [

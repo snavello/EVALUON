@@ -1,0 +1,80 @@
+{% load static %}{% comment %}La lista «Por hacer» de Evaluación y dictamen (feature 025, T-378, REQ-191; antes, el bloque de preguntas y pedidos de subsanación del tema s4_preguntas, T-208, REQ-090). Es el detalle del mosaico «Por hacer»: la línea que define el punto, las tres clases con su cuenta (puntos por decidir, informes técnicos por cargar, observaciones por decidir) y dos grupos plegados con lo que ya no cuenta como por hacer. Cada punto por decidir es una ficha (`journey/_ph_ficha.html`). Las acciones del evaluador son formularios POST a las rutas de s4_preguntas_acciones y s4_propuesta_acciones, que llaman a los mismos servicios que las pantallas viejas y vuelven acá, a su aviso; un operador no ve los botones. Recibe `t` (ver evaluon/journey/temas/s4_preguntas.py).{% endcomment %}
+<link rel="stylesheet" href="{% static 'journey/fuentes.css' %}">
+<link rel="stylesheet" href="{% static 'journey/por_hacer_lista.css' %}">
+<link rel="stylesheet" href="{% static 'journey/punto.css' %}">
+{% with found=t.por_hacer %}
+<div class="ph" id="s4-preguntas">
+  {% include "journey/temas/_s4_aviso.html" with aviso=t.aviso ident=t.aviso_id %}
+  {% if t.is_evaluator and t.reevaluate_count %}
+  <form class="en-linea ph-reevaluar" id="preg-reevaluar" method="post" action="{% url 'expedientes:s4_evaluar_respondidas' t.pid %}">{% csrf_token %}
+    <button class="btn primario chico" type="submit">Evaluar de nuevo {% if t.reevaluate_count == 1 %}el punto respondido{% else %}los {{ t.reevaluate_count }} puntos respondidos{% endif %}</button>
+    <span class="suave">Un solo pedido. La evaluación nueva lee la respuesta de la Comisión como fundamento; no la toma como decisión.{% if t.reevaluate_rest %} Quedan {{ t.reevaluate_rest }} {% if t.reevaluate_rest == 1 %}punto respondido{% else %}puntos respondidos{% endif %} que se piden después, de a un pedido por vez.{% endif %}</span>
+  </form>
+  {% elif t.is_evaluator and t.reevaluate_blocked %}
+  <p class="ayuda" id="preg-reevaluar-motivo">{{ t.reevaluate_blocked }} <a href="#s4-avance">Ver el avance de la evaluación</a>.</p>
+  {% endif %}
+  {% if not t.evaluated %}
+  <p class="ayuda">Todavía no hay una evaluación: no hay puntos que decidir.</p>
+  {% else %}
+  <p class="ph-def">Un <b>punto</b> es un requisito mirado en una oferta: {{ found.requisitos }} requisito{{ found.requisitos|pluralize }} × {{ found.ofertas }} oferta{{ found.ofertas|pluralize }} evaluada{{ found.ofertas|pluralize }} = {{ found.total_puntos }} punto{{ found.total_puntos|pluralize }}.</p>
+
+  <section class="ph-grupo" id="ph-puntos">
+    <header><h3>Puntos por decidir</h3><span class="ph-n{% if not found.por_decidir %} ph-cero{% endif %}">{{ found.por_decidir }}</span></header>
+    <p class="ph-que">El sistema propuso un resultado y la Comisión todavía no lo confirmó, corrigió ni rechazó.</p>
+    {% if t.chips %}<p class="ph-chips">{% for before, n, text in t.chips %}<span class="ph-chip">{{ before }}<b>{{ n }}</b> {{ text }}</span>{% endfor %}</p>{% endif %}
+    {% if t.fichas %}
+    <p class="dec-leyenda">En cada punto: {% include "journey/_marca_fuente.html" with fuente="pliego" %}{% include "journey/_marca_fuente.html" with fuente="oferta" %}{% include "journey/_marca_fuente.html" with fuente="sistema" %}<span>El texto del pliego y el de la oferta son citas literales; lo del sistema es una propuesta.</span></p>
+    {% for f in t.fichas %}{% include "journey/_ph_ficha.html" %}{% endfor %}
+    {% else %}<p class="ayuda">No hay puntos por decidir.</p>{% endif %}
+  </section>
+
+  <section class="ph-grupo" id="ph-informes">
+    <header><h3>Informes técnicos por cargar</h3><span class="ph-n{% if not t.n_reports %} ph-cero{% endif %}">{{ t.n_reports }}</span></header>
+    <p class="ph-que">{% if t.waiting %}{{ t.waiting }} punto{{ t.waiting|pluralize }} espera{{ t.waiting|pluralize:",n" }} el informe del área requirente. No se deciden uno por uno: se resuelven al cargar el informe de cada oferta.{% elif t.n_reports %}El informe técnico de cada oferta se resuelve con su ok.{% else %}Ninguna oferta espera el informe técnico del área.{% endif %}</p>
+    {% if t.reports or t.reports_ok %}
+    <ul class="ph-lista">
+      {% for offer, n in t.reports %}<li><span><b>Oferta {{ offer.number }}</b> · {{ offer.bidder }} · {{ n }} punto{{ n|pluralize }} espera{{ n|pluralize:",n" }}</span><a class="btn secundario chico" href="#informe-oferta-{{ offer.number }}">{% if t.is_evaluator %}Subir el informe{% else %}Ver el informe{% endif %}</a></li>{% endfor %}
+      {% for offer in t.reports_ok %}<li><span><b>Oferta {{ offer.number }}</b> · {{ offer.bidder }} · falta el ok del informe técnico</span><a class="btn secundario chico" href="#s4-informe">{% if t.is_evaluator %}Dar el ok{% else %}Ver el informe{% endif %}</a></li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+
+  <section class="ph-grupo" id="ph-observaciones">
+    <header><h3>Observaciones por decidir</h3><span class="ph-n{% if not found.n_observaciones %} ph-cero{% endif %}">{{ found.n_observaciones }}</span></header>
+    {% if found.n_observaciones %}<p class="ph-que">El sistema propone {{ found.n_observaciones }} observaci{{ found.n_observaciones|pluralize:"ón,ones" }} sobre las ofertas que la Comisión todavía no decidió. <a href="#s4-descartes">Ir a las observaciones</a></p>
+    {% else %}<p class="ph-que">El sistema no tiene observaciones sobre ninguna oferta ni renglón.</p>{% endif %}
+  </section>
+
+  {% endif %}
+  {% if other_rows %}
+  <section class="ph-grupo" id="ph-otras">
+    <header><h3>Otras cosas por hacer</h3><span class="ph-n">{{ other_total }}</span></header>
+    <p class="ph-que">También suman a «Por hacer», pero no son puntos, informes técnicos ni observaciones.</p>
+    {% include "journey/_pendientes.html" with solo="pendientes" pending_rows=other_rows pending_total=other_total next_url=request.path %}
+  </section>
+  {% endif %}
+
+  {% if t.evaluated %}
+
+  <details class="ph-plegado" id="ph-decididos">
+    <summary>De puntos ya decididos: {% include "journey/temas/_s4_cuentas.html" with n=t.decided_count %} a la vista</summary>
+    <p class="ph-que">No cuentan en «Por hacer», porque la Comisión ya decidió esos puntos. Están las preguntas abiertas, las subsanaciones por decidir y las ya pedidas que esperan el documento o su evaluación nueva; se pueden seguir respondiendo o decidiendo desde acá.</p>
+    {% for f in t.decided %}{% include "journey/_ph_ficha.html" %}{% empty %}<p class="ayuda">No hay ninguna.</p>{% endfor %}
+  </details>
+
+  <details class="ph-plegado" id="ph-cerradas">
+    <summary>Respondidas y cerradas: {% include "journey/temas/_s4_cuentas.html" with n=t.closed_count %}</summary>
+    <p class="ph-que">El historial de lo que terminó: las preguntas con su respuesta registrada (quién, cuándo y a qué se aplica), las subsanaciones que se decidió no pedir y las ya evaluadas de nuevo o de un resultado anterior.</p>
+    {% for f in t.closed %}{% include "journey/_ph_ficha.html" %}{% empty %}<p class="ayuda">No hay ninguna.</p>{% endfor %}
+  </details>
+
+  {% if t.other %}
+  <details class="ph-plegado" id="ph-otros">
+    <summary>Abiertas de otros puntos: {% include "journey/temas/_s4_cuentas.html" with n=t.other_count %}</summary>
+    <p class="ph-que">Preguntas o subsanaciones que siguen abiertas en puntos que no son por decidir ni decididos: esperan el informe técnico, quedaron sin resultado (por ejemplo, la propuesta se rechazó) o son de una evaluación anterior. No cuentan en «Por hacer». Cada ficha dice el estado de su punto.</p>
+    {% for f in t.other %}{% include "journey/_ph_ficha.html" %}{% endfor %}
+  </details>
+  {% endif %}
+  {% endif %}
+</div>
+{% endwith %}

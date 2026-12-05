@@ -181,12 +181,15 @@ def tiles(section, contexts=None):
             suggestion_tile(found["suggestion_total"], found["suggestion_rows"])]
 
 
-def details(section, contexts=None):
+def details(section, contexts=None, claimed=None):
     """Los detalles de esos cuadros. El de Hay/Falta lee `section` de la página; los otros dos,
-    sus renglones."""
+    sus renglones. `claimed` son los detalles (`{id: Detail}`) que un tema de la sección dibuja él
+    mismo (la lista «Por hacer» de Evaluación y dictamen, feature 025): ocupan el lugar del de acá."""
     found = _source(section, contexts)
-    return [
+    claimed = claimed or {}
+    shown = [
         Detail(DETAIL_HAY_FALTA, "Qué hay y qué falta", "journey/_hay_falta.html"),
         Detail(DETAIL_PENDING, "Por hacer", "journey/_detalle_pendientes.html", found),
         Detail(DETAIL_SUGGESTIONS, "Sugerencias del sistema", "journey/_detalle_sugerencias.html",
                found)]
+    return [claimed.get(d.id, d) for d in shown]

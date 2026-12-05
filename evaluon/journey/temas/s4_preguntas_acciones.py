@@ -4,7 +4,8 @@
 Las rutas de `assessment:*` vuelven a la pantalla vieja. Estas vistas llaman a los MISMOS servicios
 (`questions.answer`, `remedy.request_remedy`, `remedy.decline_remedy`, `remedy.revert_decline`, `remedy.add_document` y
 `remedy.reevaluate`: el mismo cambio, el mismo hecho de auditoría y el mismo rol) y vuelven a la
-pestaña con el aviso de lo hecho, que dibuja `s4_propuesta`. Si el servicio rechaza el pedido no cambia nada y el aviso dice
+lista «Por hacer» con el aviso de lo hecho, que dibuja `s4_preguntas` (feature 025, T-378: las
+preguntas y la subsanación son parte de la ficha de su punto; solo cambió adónde se vuelve). Si el servicio rechaza el pedido no cambia nada y el aviso dice
 por qué. Sin el rol de evaluador, «acceso denegado» (403) con el rechazo registrado por el
 servicio (P6). El sistema no decide nada: cada botón es de una persona (P3).
 """
@@ -22,14 +23,13 @@ from evaluon.offers.services import offers as offers_service
 from evaluon.tenders.models import Procedure
 
 CHANNEL = Channel.SCREEN
-ANCHOR = "#s4-preguntas"
 
-
-AVISO = "s4-preguntas-aviso"
+AVISO = base.POR_HACER_AVISO
 
 
 def _back(procedure, text, ok=True):
-    """Vuelve al detalle de las preguntas, donde se dibuja el aviso (T-335)."""
+    """Vuelve a la lista «Por hacer», donde se dibuja el aviso (T-335; T-378: las preguntas y la
+    subsanación son parte de esa lista)."""
     return redirect(f"{base.tab_url(procedure)}?aviso={base.pack(text, ok)}#{AVISO}")
 
 

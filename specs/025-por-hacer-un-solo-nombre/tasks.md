@@ -19,7 +19,7 @@ Estados: pendiente · en curso · en verificación · terminada · bloqueada
 | ID | Tarea | Requisitos | Depende de | Estado |
 |---|---|---|---|---|
 | T-377 | Una sola definición de los nombres y las cuentas de la evaluación, usada por todas las pantallas | REQ-187, REQ-188, REQ-189, REQ-190 | — | terminada |
-| T-378 | La lista «Por hacer» muestra cada punto por decidir con una sola ficha y absorbe el bloque de preguntas | REQ-191 | T-377 | pendiente |
+| T-378 | La lista «Por hacer» muestra cada punto por decidir con una sola ficha y absorbe el bloque de preguntas | REQ-191 | T-377 | terminada |
 
 ### T-377 · Un solo nombre y un solo número
 

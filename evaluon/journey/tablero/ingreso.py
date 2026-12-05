@@ -146,13 +146,13 @@ def numbers(offers, overview, avance, extra_before=(), extra_after=()):
 @dataclass
 class Evaluation:
     """Lo que la evaluación ya tiene para el primer panel: resultado por oferta, observaciones por
-    decidir y preguntas abiertas de puntos por decidir (las cuentas de `por_hacer`, las mismas de
-    todas las pantallas, REQ-189). `evaluated` es falso si ninguna oferta se evaluó."""
+    decidir y lo que hay por hacer en total (las cuentas de `por_hacer`, las mismas de todas las
+    pantallas, REQ-189). `evaluated` es falso si ninguna oferta se evaluó."""
 
     evaluated: bool = False
     donuts: list = field(default_factory=list)
     discards: int = 0
-    questions: int = 0
+    total: int = 0
 
 
 def evaluation(user, procedure):
@@ -170,7 +170,7 @@ def evaluation(user, procedure):
                 f"Oferta {status.offer.number}", ok=counts[por_hacer.OK], no=counts[por_hacer.NO],
                 nd=counts[por_hacer.ND], pe=counts[por_hacer.PE] + counts[por_hacer.ESP]))
         return Evaluation(evaluated=True, donuts=donuts, discards=found.n_observaciones,
-                          questions=found.preguntas)
+                          total=found.total)
     return memo.once(("s1", "evaluacion", getattr(user, "pk", None), procedure.pk), build)
 
 
@@ -178,9 +178,13 @@ def _evaluation_url(procedure, detail):
     return reverse("expedientes:evaluacion", args=[procedure.pk]) + f"#{detail}"
 
 
-def evaluation_tiles(user, procedure):
-    """«Resultado por oferta», «Descartes propuestos» y «Preguntas a la Comisión»: enlazan a la
-    sección Evaluación; sin evaluación dicen «Pendiente» y no muestran ni cifra ni gráfico."""
+def evaluation_tiles(user, procedure, rows=()):
+    """«Resultado por oferta», «Observaciones» y «Por hacer»: enlazan a la sección Evaluación; sin
+    evaluación dicen «Pendiente» y no muestran ni cifra ni gráfico. `rows` son las filas de
+    pendientes de la sección Evaluación, `(sección, renglón)`: el renglón de «Por hacer» lo arma la
+    misma función que el mosaico de esa sección."""
+    from evaluon.journey.tablero import resumen  # importa este módulo: se carga al usarlo
+
     found = evaluation(user, procedure)
     chart = charts.Donuts(uid="resultado-ingreso", items=found.donuts,
                           title="Resultado de cada oferta por requisito")
@@ -196,12 +200,13 @@ def evaluation_tiles(user, procedure):
         href=_evaluation_url(procedure, "d-s4-descartes"),
         big=found.discards if found.evaluated else None, sub="Esperan la decisión de la Comisión",
         missing="Pendiente")
-    preguntas = Tile(
-        key="preguntas", title="Preguntas a la Comisión",
-        href=_evaluation_url(procedure, "d-s4-preguntas"),
-        big=found.questions if found.evaluated else None,
-        sub="Abiertas, de puntos por decidir", missing="Pendiente")
-    return [resultado, descartes, preguntas]
+    por_hacer_tile = Tile(
+        key="por-hacer-evaluacion", title=por_hacer.POR_HACER,
+        href=_evaluation_url(procedure, "d-pendientes"),
+        big=found.total if found.evaluated else None,
+        sub=resumen.named_rows(rows) if found.evaluated and found.total and rows
+        else "Nada espera una decisión", missing="Pendiente")
+    return [resultado, descartes, por_hacer_tile]
 
 
 # --- Orden económico: indicadores y mosaico (T-322, REQ-130) --------------------------------------
@@ -544,7 +549,8 @@ def tiles(section, user, procedure, contexts):
             key="avance", title="Avance por sección", detail=DETAIL_AVANCE, width=2,
             big=avance.done, unit=f"de {avance.total} secciones listas",
             sub=f"{avance.pending} por hacer en total"))
-    return found + evaluation_tiles(user, procedure)
+    rows = [(sec, item) for sec, item in own.get("pending_items", ()) if sec.key == "evaluacion"]
+    return found + evaluation_tiles(user, procedure, rows)
 
 
 def details(section, user, procedure, contexts):

@@ -66,15 +66,17 @@ def test_section_groups_and_count_matches_the_bar(monkeypatch, procedure, evalua
     assert any("ver=sin-decidir" in u for u in urls)  # los puntos por decidir, agrupados
 
 
-def test_questions_block_filters_to_what_is_open(client, procedure, asked, evaluator_user):
-    """REQ-098: `?preg=abiertas` deja en el bloque solo lo abierto."""
+def test_old_questions_filter_opens_the_list_and_hides_nothing(client, procedure, asked,
+                                                                evaluator_user):
+    """REQ-098, REQ-191: `?preg=abiertas` (la dirección vieja del bloque de preguntas) abre la lista
+    «Por hacer»; la lista ya no se filtra: la pregunta abierta y la respondida siguen a la vista."""
     log_in(client, evaluator_user)
     html = client.get(tab(procedure) + "?preg=abiertas").content.decode()
-    assert "¿La garantía está vigente?" in html
-    assert "¿La firma es del apoderado?" not in html
-    assert 'id="preg-filtro"' in html
+    assert 'data-abre="d-pendientes"' in html
+    assert "¿La garantía está vigente?" in html and "¿La firma es del apoderado?" in html
+    assert 'id="preg-filtro"' not in html
     full = client.get(tab(procedure)).content.decode()
-    assert "¿La firma es del apoderado?" in full
+    assert "¿La firma es del apoderado?" in full and 'data-abre="d-pendientes"' not in full
 
 
 def test_missing_of_the_same_kind_group_when_more_than_three():
@@ -118,11 +120,12 @@ def test_pairs_filter_shows_exactly_the_counted_pairs(client, procedure, evaluat
     assert "Solo los puntos por decidir" in html
 
 
-def test_questions_filter_shows_only_the_counted_ones(client, procedure, asked, evaluator_user):
-    """REQ-098: el filtro deja las preguntas abiertas que cuenta el panel, sin subsanaciones."""
+def test_old_questions_filter_keeps_the_remedies_in_the_list(client, procedure, asked,
+                                                              evaluator_user):
+    """REQ-098, REQ-191: con la dirección vieja la lista conserva las subsanaciones: cada ficha del
+    punto lleva su franja «El sistema necesita» o «El sistema pregunta»."""
     log_in(client, evaluator_user)
     full = client.get(tab(procedure)).content.decode()
     filtered = client.get(tab(procedure) + "?preg=abiertas").content.decode()
-    tipo = 'class="dec-tipo">'
-    assert f"{tipo}Subsanación<" in full and f"{tipo}Subsanación<" not in filtered
-    assert filtered.count(f"{tipo}Pregunta<") == 1
+    for html in (full, filtered):
+        assert "El sistema necesita" in html and html.count("El sistema pregunta") >= 1

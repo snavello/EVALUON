@@ -237,12 +237,13 @@ def test_req189_la_pestana_evaluacion_da_en_todos_sus_lugares_los_numeros_del_mo
     assert mosaicos["descartes"].startswith(f"Observaciones {cuentas.n_observaciones} por decidir")
     # El contador del menú.
     assert _contador_del_menu(html, "evaluacion") == cuentas.total
-    # La lista «Por hacer»: cada punto por decidir una vez; la suma de sus filas es el total.
+    # La lista «Por hacer» (feature 025, T-378): las tres clases con su cuenta suman el total y cada
+    # punto por decidir es una ficha, una sola vez.
     lista = _detalle(html, "d-pendientes")
-    cuentas_de_las_filas = [int(n) for n in re.findall(r'<span class="cuenta"[^>]*>(\d+)</span>',
-                                                       lista)]
-    assert sum(cuentas_de_las_filas) == cuentas.total
-    assert len(re.findall(r"propuesto, sin decidir", lista)) == cuentas.por_decidir
+    cifras = [int(n) for n in re.findall(r'<span class="ph-n[^"]*">(\d+)</span>', lista)]
+    assert cifras == [cuentas.por_decidir, cuentas.n_informes_por_cargar, cuentas.n_observaciones]
+    assert sum(cifras) == cuentas.total
+    assert lista.count('<article class="dec ph-ficha"') == cuentas.por_decidir
     assert "Por hacer" in _texto(lista) and "Pendientes de decidir" not in _texto(html)
     # Nada de «preguntas abiertas» como pendiente aparte (REQ-190).
     assert "pregunta abierta" not in _texto(lista)
@@ -251,14 +252,18 @@ def test_req189_la_pestana_evaluacion_da_en_todos_sus_lugares_los_numeros_del_mo
             "1 observación por decidir") in _texto(html)
 
 
-def test_req189_el_mosaico_de_preguntas_cuenta_las_de_puntos_por_decidir(client, caso, cuentas):
-    """REQ-190: el mosaico de preguntas dice cuántas preguntas y subsanaciones son de puntos por
-    decidir (los números del módulo) y cuántas son de puntos ya decididos, sin sumarlas."""
-    mosaico = _texto(_mosaicos(_pagina(client, caso, "evaluacion"))["preguntas"])
-    assert mosaico.startswith(
-        f"Preguntas a la Comisión {cuentas.preguntas + cuentas.subsanaciones} de puntos por decidir")
-    assert "2 preguntas abiertas y 3 subsanaciones por decidir" in mosaico
-    assert "1 pregunta y 1 subsanación" in mosaico and "por resolver" not in mosaico
+def test_req189_el_mosaico_de_preguntas_ya_no_existe_y_la_lista_da_sus_cuentas(
+        client, caso, cuentas):
+    """REQ-190, REQ-191 (reemplaza al del mosaico de preguntas, que ya no existe): la lista «Por
+    hacer» dice cuántos puntos por decidir tienen pregunta y subsanación (los números del módulo) y
+    cuántas son de puntos ya decididos, sin sumarlas."""
+    html = _pagina(client, caso, "evaluacion")
+    assert "preguntas" not in _mosaicos(html)
+    lista = _texto(_detalle(html, "d-pendientes"))
+    assert (f"de ellos, {cuentas.no_determinados_con_pregunta} con una pregunta del sistema "
+            f"y {cuentas.no_determinados_con_subsanacion} con una subsanación por decidir") in lista
+    assert ("De puntos ya decididos: 1 pregunta y 1 subsanación a la vista") in lista
+    assert "por resolver" not in lista
 
 
 def test_req189_la_portada_y_el_mapa_dan_los_numeros_del_modulo(client, caso, cuentas):
@@ -343,13 +348,16 @@ def test_req190_un_punto_con_pregunta_abierta_cuenta_una_vez(client, caso, cuent
 
 def test_req190_la_pregunta_de_un_punto_decidido_no_cuenta_y_se_sigue_viendo_y_respondiendo(
         client, caso, cuentas):
-    """REQ-190 (criterio 4): la pregunta del punto confirmado sigue en el bloque de preguntas, con su
-    formulario, y no está entre lo que hay por hacer."""
+    """REQ-190 (criterio 4), REQ-191: la pregunta del punto confirmado sigue en la lista, en el grupo
+    plegado de los puntos ya decididos y con su formulario, y no está entre los puntos por decidir."""
     html = _pagina(client, caso, "evaluacion")
     pregunta = caso.preguntas["b_f0"]
-    assert f'id="preg-{pregunta.pk}"' in html
-    assert reverse("expedientes:s4_responder", args=[caso.procedure.pk, pregunta.pk]) in html
-    assert f"preg-{pregunta.pk}" not in _detalle(html, "d-pendientes")
+    lista = _detalle(html, "d-pendientes")
+    decididos = lista[lista.index('id="ph-decididos"'):lista.index('id="ph-cerradas"')]
+    assert f'id="preg-{pregunta.pk}"' in decididos
+    assert reverse("expedientes:s4_responder", args=[caso.procedure.pk, pregunta.pk]) in decididos
+    por_decidir = lista[:lista.index('id="ph-decididos"')]
+    assert f"preg-{pregunta.pk}" not in por_decidir
     assert cuentas.preguntas_de_decididos == 1
 
 
@@ -435,19 +443,21 @@ def test_req189_el_dato_del_paso_4_se_ve_entero_en_el_mapa_y_en_la_lista(client,
     assert dato in _texto(mapa_html[mapa_html.index('class="mp-nodos"'):])
 
 
-def test_req189_la_cabecera_del_bloque_de_preguntas_usa_los_numeros_del_modulo(
-        client, caso, cuentas):
-    """REQ-189, REQ-190: la cabecera del bloque dice cuántas preguntas y subsanaciones son de puntos
-    por decidir, cuántas de puntos ya decididos y cuántas preguntas están respondidas."""
+def test_req189_los_grupos_de_la_lista_usan_los_numeros_del_modulo(client, caso, cuentas):
+    """REQ-189, REQ-190, REQ-191 (reemplaza a la cabecera del bloque de preguntas): el resumen del
+    grupo plegado dice cuántas preguntas y subsanaciones son de puntos ya decididos y el de las
+    respondidas y cerradas, con las cuentas del módulo."""
     html = _pagina(client, caso, "evaluacion")
-    cabecera = _texto(re.search(
-        r'<h3>Preguntas a la Comisión y pedidos de subsanación <span class="cta">(.*?)</span>',
-        html, re.S).group(1))
+    resumenes = [_texto(r) for r in re.findall(
+        r'<details class="ph-plegado" id="ph-[a-z]+">\s*<summary>(.*?)</summary>',
+        _detalle(html, "d-pendientes"), re.S)]
     por_decidir = cuentas.preguntas + cuentas.subsanaciones
     decididos = cuentas.preguntas_de_decididos + cuentas.subsanaciones_de_decididos
     assert por_decidir == 5 and decididos == 2
-    assert cabecera == (f"{por_decidir} de puntos por decidir · {decididos} de puntos ya decididos "
-                        "· 0 respondidas")
+    assert resumenes == [
+        f"De puntos ya decididos: {cuentas.preguntas_de_decididos} pregunta y "
+        f"{cuentas.subsanaciones_de_decididos} subsanación a la vista",
+        "Respondidas y cerradas: 0 preguntas y 0 subsanaciones"]
 
 
 def test_req189_el_mosaico_por_hacer_nombra_lo_que_hay_por_hacer(client, caso):

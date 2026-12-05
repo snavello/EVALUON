@@ -401,20 +401,24 @@ def test_the_pending_match_the_bar_one_by_one_or_grouped(
     assert sum(i.count for i in section.pending_items) == section.pending
     assert section.suggestions == 0 == len(section.suggestion_items)
     html = page(client, procedure)
-    panel = re.search(r'<section class="panel" id="pendientes".*?</section>', html, re.S).group(0)
-    assert f'<span class="cta">{section.pending}</span>' in panel
+    # La lista «Por hacer» (feature 025, T-378) dibuja las tres clases con las mismas cuentas: sus
+    # tres cifras suman la de la sección y cada punto por decidir es una ficha.
+    start = html.index('<div class="inline-detail" id="d-pendientes"')
+    lista = html[start:html.index('<div class="inline-detail"', start + 10)]
+    cifras = [int(n) for n in re.findall(r'<span class="ph-n[^"]*">(\d+)</span>', lista)]
+    assert len(cifras) == 3 and sum(cifras) == section.pending
     pairs = [i for i in section.pending_items if i.text.endswith("puntos por decidir")]
     assert len(pairs) == 1 and pairs[0].count == 9
     assert pairs[0].text == "9 puntos por decidir"
     assert pairs[0].url.endswith("?ver=sin-decidir#s4-propuesta")
-    assert 'href="' + pairs[0].url + '"' in panel
+    assert cifras[0] == 9 and lista.count('<article class="dec ph-ficha"') == 9
     # El filtro muestra exactamente los puntos contados.
     body = page(client, procedure, "?ver=sin-decidir")
     body = body[body.index("<tbody>", body.index('id="t-eval"')):body.index("</tbody>", body.index('id="t-eval"'))]
     assert body.count("<small>") == 9
     sugg = re.search(r'<section class="panel" id="sugerencias".*?</section>', html, re.S)
     assert sugg is None or "Observación propuesta" not in sugg.group(0)
-    assert "Observación propuesta por decidir: oferta" in panel
+    assert "Observaciones por decidir" in lista and 'href="#s4-descartes"' in lista
 
 
 def test_few_pending_are_listed_one_by_one(client, evaluated, procedure, operator_user,
@@ -429,12 +433,16 @@ def test_few_pending_are_listed_one_by_one(client, evaluated, procedure, operato
     log_in(client, operator_user)
     section = sections_for(operator_user, procedure).get("evaluacion")
     html = page(client, procedure)
-    panel = re.search(r'<section class="panel" id="pendientes".*?</section>', html, re.S).group(0)
+    start = html.index('<div class="inline-detail" id="d-pendientes"')
+    lista = html[start:html.index('<div class="inline-detail"', start + 10)]
     assert len(section.pending_items) == section.pending
-    assert panel.count("Resolver") == section.pending
+    # Cada pendiente que es un punto por decidir es una ficha de la lista; los demás son las filas de
+    # las otras dos clases. El ancla de cada uno sigue existiendo en la tabla de la propuesta.
+    puntos = [i for i in section.pending_items if i.kind == "par"]
+    assert lista.count('<article class="dec ph-ficha"') == len(puntos)
     for item in section.pending_items:
         anchor = item.url.split("#")[1]
-        assert f'id="{anchor}"' in html and f'href="{item.url}"' in panel
+        assert f'id="{anchor}"' in html
     # La barra de pestañas muestra las mismas cuentas.
     bar = client.get(reverse("expedientes:barra", args=[procedure.pk])).content.decode()
     mine = re.search(r'data-seccion="evaluacion".*?</a>', bar, re.S).group(0)

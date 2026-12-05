@@ -105,12 +105,24 @@ def build_board(section, user, procedure, contexts, request=None):
     wanted = {tile.detail for tile in tiles if tile.detail}
     details, owned = [], set()
     for tema in section.temas:
-        default = detail_id(tema.KEY)
+        # Un tema puede declarar `DETAIL`: el detalle de otro mosaico que dibuja él (la lista «Por
+        # hacer» de Evaluación y dictamen, feature 025), y `ORIGINS`: de qué temas y etapas son las
+        # filas de pendientes que dibuja. Sin `DETAIL`, el detalle propio del tema.
+        default = getattr(tema, "DETAIL", None) or detail_id(tema.KEY)
         if default in wanted:
-            details.append(Detail(default, titles[default], tema.PARTIAL,
-                                  {"t": contexts.get(tema.KEY)}))
+            context = {"t": contexts.get(tema.KEY)}
+            own = getattr(tema, "ORIGINS", None)
+            if own is not None:
+                # Lo que la sección suma a «Por hacer» y el tema no dibuja él (p. ej. aprobar el
+                # dictamen del Portal): sigue a la vista, con su acción, en el mismo detalle.
+                rows = [(section, item) for item in section.pending_items
+                        if item.origen not in own]
+                context.update(other_rows=rows, other_total=sum(i.count or 1 for _, i in rows))
+            details.append(Detail(default, titles[default], tema.PARTIAL, context))
             owned.add(tema.KEY)
-    details = resumen.details(section, contexts) + details
+    shown = resumen.details(section, contexts, claimed={d.id: d for d in details})
+    taken = {d.id for d in shown}
+    details = shown + [d for d in details if d.id not in taken]
     details += section.details(user, procedure, contexts)
     leftover = [tema for tema in section.temas if tema.KEY not in owned]
     return Board(tiles=tiles, details=details, leftover=leftover,

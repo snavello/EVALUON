@@ -163,21 +163,23 @@ def test_el_tablero_del_primer_panel_no_tiene_mosaicos_de_normativa(
 
 def test_los_mosaicos_de_la_evaluacion_enlazan_sin_repetir_el_detalle(
         client, procedure, matrix, tres, operator_user):
-    """REQ-128 (D-4 del plan): resultado, descartes y preguntas llevan a `evaluacion/#d-s4-…`."""
+    """REQ-128 (D-4 del plan): resultado y descartes llevan a `evaluacion/#d-s4-…`; «Por hacer», a la
+    lista `#d-pendientes` (feature 025, T-378)."""
     pagina = revisar(abrir(client, procedure, operator_user))
     destino = reverse("expedientes:evaluacion", args=[procedure.pk])
     enlaces = {t["id"]: t["href"] for t in pagina.tiles if t["id"] in
-               ("m-resultado", "m-descartes", "m-preguntas")}
-    assert set(enlaces) == {"m-resultado", "m-descartes", "m-preguntas"}
-    for href in enlaces.values():
-        assert href.startswith(destino + "#d-s4-")
+               ("m-resultado", "m-descartes", "m-por-hacer-evaluacion")}
+    assert set(enlaces) == {"m-resultado", "m-descartes", "m-por-hacer-evaluacion"}
+    for clave, href in enlaces.items():
+        assert href.startswith(destino + (
+            "#d-pendientes" if clave == "m-por-hacer-evaluacion" else "#d-s4-"))
 
 
 def test_sin_evaluacion_los_mosaicos_de_la_evaluacion_dicen_pendiente(
         client, procedure, matrix, tres, operator_user):
     """REQ-141: sin evaluación no hay cifras: cada mosaico dice «Pendiente»."""
     html = abrir(client, procedure, operator_user)
-    for clave in ("resultado", "descartes", "preguntas"):
+    for clave in ("resultado", "descartes", "por-hacer-evaluacion"):
         mosaico = html.split(f'id="m-{clave}"')[1].split("</a>")[0]
         assert 'class="missing"' in mosaico and "Pendiente" in mosaico
         assert 'class="big' not in mosaico and 'class="ch"' not in mosaico

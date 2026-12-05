@@ -182,31 +182,39 @@ def test_every_pending_point_carries_the_point_of_the_pliego(
 
 def test_the_pending_panel_shows_the_point_of_each_item(
         client, evaluated, procedure, evaluator_user):
-    """REQ-098: el panel de pendientes de la pestaña dibuja el punto completo de cada pendiente."""
+    """REQ-098, REQ-191: la lista «Por hacer» de la pestaña dibuja el punto completo del pliego en la
+    ficha de cada punto por decidir (la ficha reemplaza al renglón de pendientes)."""
     declaration = requirement(procedure, "declaración jurada")
     for result_ in am.Result.objects.exclude(requirement=declaration):
         decide(evaluator_user, result_, "confirmar")
     log_in(client, evaluator_user)
     html = page(client, procedure)
-    start = html.index('id="pendientes"')
-    panel = html[start:html.index("</section>", start)]
-    items = re.findall(r"<li>(.*?)</li>", panel, re.S)
-    of_requirements = [i for i in items if re.search(r"requisito \d+", plain(i))]
-    assert of_requirements
-    for item in of_requirements:
-        assert 'class="punto-pliego"' in item, plain(item)
-    assert squash(first_quote(declaration).segment.text) in plain(panel)
+    start = html.index('<div class="inline-detail" id="d-pendientes"')
+    lista = html[start:html.index('<div class="inline-detail"', start + 10)]
+    fichas = re.findall(r'<article class="dec ph-ficha"[^>]*>(.*?)</article>', lista, re.S)
+    assert fichas
+    for ficha in fichas:
+        assert 'class="punto-pliego"' in ficha, plain(ficha)
+    assert squash(first_quote(declaration).segment.text) in plain(lista)
 
 
 # --- Punto 2: preguntas con su contexto --------------------------------------------------------
 
 
 def block(client, procedure, user):
+    """La lista «Por hacer» (el detalle `d-pendientes`), donde están las preguntas y las
+    subsanaciones desde la feature 025."""
     log_in(client, user)
     html = page(client, procedure)
-    start = html.index('id="s4-preguntas"')
-    end = html.find('id="s4-informe"', start)
+    start = html.index('<div class="inline-detail" id="d-pendientes"')
+    end = html.find('<div class="inline-detail"', start + 10)
     return html[start:] if end < 0 else html[start:end]
+
+
+def ficha_of(html, anchor):
+    """La ficha (`<article>`) que contiene el elemento con ese id (`preg-N` o `sub-N`)."""
+    at = html.index(f'id="{anchor}"')
+    return html[html.rindex("<article", 0, at):html.index("</article>", at)]
 
 
 def test_a_question_brings_its_requirement_offer_cited_fragment_and_original_link(
@@ -225,8 +233,7 @@ def test_a_question_brings_its_requirement_offer_cited_fragment_and_original_lin
         procedure=procedure, requirement=guarantee, offer=c, result=result,
         text="¿Este requisito está cumplido?", reason="No se pudo determinar")
     html = block(client, procedure, evaluator_user)
-    start = html.index(f'id="preg-{question.pk}"')
-    mine = html[start:html.index("</article>", start)]
+    mine = ficha_of(html, f"preg-{question.pk}")
     text = plain(mine)
     assert f"Requisito {guarantee.number}" in text
     assert squash(first_quote(guarantee).segment.text) in text
@@ -247,7 +254,7 @@ def test_every_question_and_remedy_line_has_its_context(
         procedure=procedure, requirement=guarantee, offer=c,
         result=am.Result.objects.get(offer=c, requirement=guarantee), text="¿Vigente?")
     html = block(client, procedure, evaluator_user)
-    rows = re.findall(r'<article class="dec" id="(?:preg|sub)-\d+">(.*?)</article>', html, re.S)
+    rows = re.findall(r'<article class="dec ph-[a-z]+" id="[^"]+">(.*?)</article>', html, re.S)
     assert len(rows) >= 2  # la pregunta y la subsanación de la constancia (sin documento)
     for row in rows:
         assert 'class="punto-pliego"' in row
@@ -509,7 +516,8 @@ def test_a_missing_sheet_row_does_not_say_what_was_read(
     response = client.get(reverse("expedientes:s4_par", args=[procedure.pk, c.pk, registry.pk]))
     assert "Se leyó" not in plain(response.content.decode())
     start = html.index('id="s4-preguntas"')
-    lines = re.findall(r'<article class="dec" id="sub-\d+">(.*?)</article>', html[start:], re.S)
+    lines = re.findall(r'<article class="dec ph-[a-z]+" id="[^"]+">(.*?)</article>', html[start:],
+                       re.S)
     external_line = [line for line in lines if "falta la hoja de compliance" in plain(line).lower()]
     assert external_line and all(
         "Se leyó" not in plain(line) and "Se leyeron" not in plain(line) for line in external_line)

@@ -1,6 +1,7 @@
-"""Tema «preguntas y subsanación» de la sección Evaluación y dictamen (REQ-090; plan 014, T-208).
-Los resultados se guardan directo, sin el modelo (la GPU no se comparte); todo el material es
-inventado (P4)."""
+"""Preguntas y subsanación dentro de la lista «Por hacer» de la sección Evaluación y dictamen (REQ-090;
+plan 014, T-208; desde la feature 025, T-378, la lista «Por hacer» reemplaza al bloque de preguntas:
+REQ-191). Los resultados se guardan directo, sin el modelo (la GPU no se comparte); todo el material
+es inventado (P4)."""
 
 import datetime
 import html as htmllib
@@ -37,22 +38,24 @@ def tab(procedure):
 
 
 def block(client, procedure):
-    """El bloque «Preguntas a la Comisión y pedidos de subsanación» de la pestaña."""
+    """La lista «Por hacer» (el detalle `d-pendientes`): donde están las preguntas y los pedidos de
+    subsanación desde la feature 025."""
     response = client.get(tab(procedure))
     assert response.status_code == 200
     html = response.content.decode()
-    start = html.index('id="s4-preguntas"')
-    end = html.find('id="s4-informe"', start)
+    start = html.index('<div class="inline-detail" id="d-pendientes"')
+    end = html.find('<div class="inline-detail"', start + 10)
     return html[start:] if end < 0 else html[start:end]
 
 
 def notice(client, response):
+    """El aviso de lo hecho: la acción vuelve a la lista «Por hacer», a su aviso."""
     assert response.status_code == 302
-    assert response["Location"].startswith("/expedientes/") and "#s4-preguntas" in response[
-        "Location"]
+    assert response["Location"].startswith("/expedientes/") and response[
+        "Location"].endswith("#por-hacer-aviso")
     page_ = client.get(response["Location"])
     assert page_.status_code == 200
-    found = re.search(r'<p class="aviso (aviso-ok|aviso-error)" id="s4-aviso"[^>]*>(.*?)</p>',
+    found = re.search(r'<p class="aviso (aviso-ok|aviso-error)" id="por-hacer-aviso"[^>]*>(.*?)</p>',
                       page_.content.decode(), re.S)
     assert found, "la pestaña no muestra el mensaje de lo hecho"
     return found.group(1) == "aviso-ok", htmllib.unescape(found.group(2))
@@ -125,7 +128,7 @@ def test_the_block_shows_the_open_and_the_answered_with_who_and_when_in_local_ti
     assert later.pk != answer.pk
     log_in(client, operator_user)
     html = block(client, procedure)
-    assert "Abierta" in html and "Respondida" in html
+    assert "El sistema pregunta" in html and "Respondida" in html
     assert "¿La garantía está vigente?" in html and "¿La firma es del apoderado?" in html
     assert "Sí, figura en el poder." in html
     assert f"{evaluator_user.username} · 07/10/2099 22:30" in html
@@ -133,17 +136,17 @@ def test_the_block_shows_the_open_and_the_answered_with_who_and_when_in_local_ti
     assert "Responder" not in html
 
 
-def test_the_block_has_the_approved_titles_and_none_of_the_mockup_samples_or_old_links(
+def test_the_list_has_the_approved_titles_and_none_of_the_mockup_samples_or_old_links(
         client, asked, procedure, evaluator_user):
-    """REQ-090/REQ-100: títulos de la maqueta aprobada, sin textos de ejemplo ni enlaces a las
+    """REQ-090/REQ-100/REQ-191: títulos del prototipo aprobado, sin textos de ejemplo ni enlaces a las
     pantallas viejas."""
     log_in(client, evaluator_user)
     html = block(client, procedure)
-    for text in ("Preguntas a la Comisión y pedidos de subsanación", "Se le pregunta a la Comisión",
-                 "El pliego pide", "La oferta dice", "El sistema propone",
-                 "Respuesta registrada"):
+    for text in ("Puntos por decidir", "El sistema pregunta", "El pliego pide", "La oferta dice",
+                 "El sistema propone", "Decide la Comisión", "Respondidas y cerradas: 1 pregunta y 0 subsanaciones"):
         assert text in html
-    assert "de puntos por decidir" in html and "1 respondida" in html
+    assert "De puntos ya decididos: 0 preguntas y 0 subsanaciones a la vista" in " ".join(
+        html.split())
     for sample in ("pago a 15 días", "hoja de compliance según", "evaluador de muestra",
                    "[texto de ejemplo]"):
         assert sample not in html
@@ -234,7 +237,7 @@ def test_a_remediable_result_is_a_remedy_to_decide_and_only_the_evaluator_has_bu
     result = missing(evaluated, procedure)
     log_in(client, operator_user)
     html = block(client, procedure)
-    assert "Falta el documento: ¿se le pide al oferente que subsane?" in html
+    assert "Falta el documento" in html and "¿Se le pide al oferente que subsane?" in html
     assert "Por decidir" in html
     assert f'id="sub-{result.pk}"' in html and "<form" not in html
     assert "Lo decide un evaluador" in html
@@ -346,15 +349,15 @@ def test_a_result_that_was_evaluated_again_stays_as_a_resolved_remedy(
     assert "Pedir que se subsane" not in html
 
 
-def test_the_title_counts_answered_in_singular_and_plural(client, asked, procedure,
-                                                          evaluator_user, evaluated):
-    """REQ-090, REQ-189: la cabecera dice, con los números de `por_hacer`, cuántas preguntas y
-    subsanaciones son de puntos por decidir y de puntos ya decididos, y «1 respondida» en
-    singular y «2 respondidas» en plural."""
+def test_the_groups_count_answered_in_singular_and_plural(client, asked, procedure,
+                                                         evaluator_user, evaluated):
+    """REQ-090, REQ-189, REQ-191: los grupos plegados dicen, con los números de `por_hacer`, cuántas
+    preguntas y subsanaciones son de puntos ya decididos y cuántas están respondidas o cerradas, en
+    singular y en plural."""
     open_, _, _ = asked
     log_in(client, evaluator_user)
-    assert ("2 de puntos por decidir · 0 de puntos ya decididos · 1 respondida<"
-            in block(client, procedure))
+    text = " ".join(block(client, procedure).split())
+    assert "De puntos ya decididos: 0 preguntas y 0 subsanaciones a la vista" in text
+    assert "Respondidas y cerradas: 1 pregunta y 0 subsanaciones<" in text
     client.post(answer_url(procedure, open_), {"text": "Vigente."})
-    assert ("1 de puntos por decidir · 0 de puntos ya decididos · 2 respondidas<"
-            in block(client, procedure))
+    assert "Respondidas y cerradas: 2 preguntas y 0 subsanaciones<" in " ".join(block(client, procedure).split())

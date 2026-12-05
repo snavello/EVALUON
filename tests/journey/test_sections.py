@@ -182,7 +182,9 @@ def test_every_section_uses_the_same_hierarchy(client, procedure, operator_user,
     """REQ-100: título, resumen, pendientes y sugerencias, detalle y acciones, en ese orden."""
     log_in(client, operator_user)
     html = client.get(reverse(f"expedientes:{key}", args=[procedure.pk])).content.decode()
-    marks = ['id="seccion-titulo"', 'id="seccion-resumen"', 'id="pendientes"',
+    # En «Evaluación y dictamen» el detalle de «Por hacer» es la lista de la feature 025 (T-378).
+    lista = 'id="s4-preguntas"' if key == "evaluacion" else 'id="pendientes"'
+    marks = ['id="seccion-titulo"', 'id="seccion-resumen"', lista,
              'id="sugerencias"', 'id="seccion-detalle"']
     positions = [html.index(m) for m in marks]
     assert positions == sorted(positions)

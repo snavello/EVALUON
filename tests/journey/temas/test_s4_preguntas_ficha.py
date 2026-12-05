@@ -1,5 +1,6 @@
-"""Cada pregunta o pedido de subsanación es una ficha que separa lo que pide el pliego, lo que dice la
-oferta y lo que propone el sistema (feature 024, T-372; REQ-181, REQ-182, REQ-183).
+"""Cada punto de la lista «Por hacer» es una ficha que separa lo que pide el pliego, lo que dice la
+oferta y lo que propone el sistema (feature 024, T-372; REQ-181, REQ-182, REQ-183; desde la feature
+025, T-378, REQ-191, la ficha es la del punto y la pregunta y la subsanación son franjas de ella).
 
 Resultados y citas guardados directo, sin el modelo; todo el material es inventado (P4)."""
 
@@ -39,10 +40,10 @@ EXPLANATION = ("Explicación completa e inventada del resultado de origen: la p�
 
 
 def ficha(html, anchor):
-    """La ficha con ese ancla (`preg-N` o `sub-N`)."""
-    found = re.search(rf'<article class="dec"[^>]*id="{anchor}".*?</article>', html, re.S)
-    assert found, f"no hay ficha {anchor}"
-    return found.group(0)
+    """La ficha (`<article>`) que contiene el elemento con ese id (`preg-N` o `sub-N`)."""
+    at = html.index(f'id="{anchor}"')
+    start = html.rindex("<article", 0, at)
+    return html[start:html.index("</article>", at) + len("</article>")]
 
 
 def plain(fragment):
@@ -112,30 +113,32 @@ def test_each_ficha_has_the_three_labels_once(client, full, procedure):
             assert len(re.findall(rf">{text}</span>", mine)) == 1, text
         assert mine.count('<svg viewBox="0 0 16 16" aria-hidden="true"') == 3
     # La leyenda del comienzo del bloque nombra las tres marcas fuera de las fichas.
-    legend = html[:html.index("<article")]
+    legend = html[:html.index('<article class="dec')]
     assert legend.count('class="marca m-') == 3
 
 
 def test_the_header_has_the_kind_the_where_and_the_state_with_its_icon(client, full, procedure):
-    """REQ-181: el encabezado dice el tipo, «Oferta N · oferente / Requisito N» y el estado con su
-    ícono."""
+    """REQ-181, REQ-191: el encabezado dice «Punto», «Oferta N · oferente / Requisito N» y el estado
+    con su ícono."""
     open_, _ = full
     head = re.search(r'<header class="dec-cab">.*?</header>',
                      ficha(block(client, procedure), f"preg-{open_.pk}"), re.S).group(0)
-    assert "Pregunta" in head and f"Oferta {open_.offer.number}" in head
+    assert ">Punto</span>" in head and f"Oferta {open_.offer.number}" in head
     assert open_.offer.bidder in head and f"Requisito {open_.requirement.number}" in head
-    assert 'class="est nodet"' in head and "Abierta" in head
+    assert 'class="est nodet"' in head and "Por decidir" in head
 
 
 def test_the_question_is_the_title_without_the_unions_of_the_stored_text(client, full, procedure):
-    """REQ-181: el título es el último renglón del texto guardado hasta el primer «?»; el resto va
-    como nota; la conclusión, el texto de la oferta y el encabezado de unión no se repiten."""
+    """REQ-181, REQ-191: la franja «El sistema pregunta» trae la pregunta sola: el último renglón del
+    texto guardado hasta el primer «?»; el resto va como nota; la conclusión, el texto de la oferta y el
+    encabezado de unión no se repiten."""
     open_, _ = full
     html = block(client, procedure)
     mine = ficha(html, f"preg-{open_.pk}")
-    assert re.search(r"<h4[^>]*>¿La garantía está vigente\?</h4>", mine)
-    assert "Se le pregunta a la Comisión" in mine
-    assert "Falta la fecha de la póliza." in re.search(r'<p class="dec-nota">(.*?)</p>', mine).group(1)
+    franja = re.search(rf'<div class="ph-pide[^"]*" id="preg-{open_.pk}">.*?</div>', mine, re.S).group(0)
+    assert "El sistema pregunta" in franja
+    assert re.search(r"<p>¿La garantía está vigente\?<small>", franja)
+    assert "Falta la fecha de la póliza." in re.search(r"<small>(.*?)</small>", franja).group(1)
     for union in ("Conclusión del sistema:", "Texto de la oferta:", HEAD):
         assert union not in html
     assert am.Question.objects.get(pk=open_.pk).text == FOUR_LINES  # lo guardado no cambia
@@ -145,22 +148,22 @@ def test_a_text_without_the_four_line_format_is_the_whole_title(client, full, pr
     """REQ-181: sin saltos de renglón, el texto entero es el título y no hay nota."""
     _, done = full
     mine = ficha(block(client, procedure), f"preg-{done.pk}")
-    assert re.search(r"<h4[^>]*>¿La firma es del apoderado\?</h4>", mine)
-    assert 'class="dec-nota"' not in mine
+    assert re.search(r"<p>¿La firma es del apoderado\?</p>", mine)
+    assert "<small>" not in re.search(rf'id="preg-{done.pk}">.*?</div>', mine, re.S).group(0)
 
 
 def test_a_remedy_is_titled_with_what_is_missing_and_the_decision_asked(
         client, evaluated, procedure, evaluator_user):
-    """REQ-181: la subsanación va bajo «Decide la Comisión», con qué falta y la decisión que se
-    pide; las cerradas conservan su asunto."""
+    """REQ-181, REQ-191: la subsanación es la franja «El sistema necesita», con qué falta y la decisión
+    que se pide, y al pie va «Decide la Comisión»."""
     result = missing(evaluated, procedure)
     log_in(client, evaluator_user)
     html = block(client, procedure)
     mine = ficha(html, f"sub-{result.pk}")
-    assert "Decide la Comisión" in mine and "Subsanación" in mine
-    assert re.search(r"<h4[^>]*>Falta el documento: ¿se le pide al oferente que subsane\?</h4>",
+    assert "Decide la Comisión" in mine and "El sistema necesita" in mine
+    assert re.search(r"<p>Falta el documento<small>¿Se le pide al oferente que subsane\?</small></p>",
                      mine)
-    assert "Se le pregunta a la Comisión" not in mine
+    assert "El sistema pregunta" not in mine
 
 
 # --- REQ-182: el pliego y la oferta, sin perder nada ---------------------------------------------
@@ -257,7 +260,7 @@ def test_nothing_is_lost_the_registered_answer_the_actions_and_the_anchors(
     anclas siguen estando en la ficha."""
     open_, done = full
     html = block(client, procedure)
-    assert html.startswith('id="s4-preguntas"')
+    assert 'id="s4-preguntas"' in html
     assert f'id="preg-{open_.pk}"' in html and f'id="preg-{done.pk}"' in html
     mine = ficha(html, f"preg-{done.pk}")
     assert "Sí, figura en el poder." in mine and evaluator_user.username in mine
@@ -307,7 +310,7 @@ def test_a_different_known_reason_is_a_second_label_by_its_name(
     mine, sistema = sistema_of(client, procedure, question)
     assert sistema.count('class="fte-motivo"') == 2
     assert "Contradicción entre documentos" in sistema and "contradiccion" not in plain(mine)
-    assert 'class="dec-nota"' not in mine.replace('<p class="dec-nota">Falta la fecha de la póliza.</p>', "")
+    assert mine.count("<small>") == 1  # solo la nota de la pregunta
 
 
 def test_a_free_text_reason_goes_as_is_in_the_system_box(

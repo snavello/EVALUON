@@ -1,0 +1,83 @@
+/* La lista «Por hacer» de Evaluación y dictamen (feature 025, T-378, REQ-191; las fichas vienen de las
+   preguntas y pedidos de subsanación de la feature 024, T-372, REQ-181 a REQ-183, y de T-208,
+   REQ-090). Todo va bajo `.ph` para no mezclarse con los demás temas. Usa los tokens de la guía visual;
+   ningún color propio, sin recursos externos. Los rótulos y las cajas de las tres fuentes (`.marca`,
+   `.fte`) están en `fuentes.css`: acá va lo propio de la lista y de la ficha. */
+
+.ph label { display: block; font-size: var(--ev-t-sm); font-weight: 600; margin-bottom: 4px; }
+.ph select, .ph textarea {
+  width: 100%; font: inherit; font-size: var(--ev-t-ctl); color: var(--ev-texto); background: var(--ev-superficie);
+  border: 1px solid var(--ev-borde-campo); border-radius: var(--ev-radio-btn); padding: 6px 8px;
+}
+.ph .registro { font-size: var(--ev-t-xs); color: var(--ev-texto-suave); margin: 2px 0 6px; overflow-wrap: anywhere; }
+.ph form.en-linea { display: inline-block; margin: 0 6px 6px 0; }
+.ph details.acc { display: inline-block; vertical-align: top; margin: 0 6px 6px 0; }
+.ph details.acc > summary { list-style: none; cursor: pointer; display: inline-block; }
+.ph details.acc > summary::-webkit-details-marker { display: none; }
+.ph details.acc[open] { display: block; max-width: 36rem; }
+.ph details.acc form { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--ev-borde); border-radius: var(--ev-radio-btn); background: var(--ev-superficie); }
+.ph details.acc label { margin-top: 6px; }
+
+/* La línea que define el punto y el botón de evaluar de nuevo lo respondido, al comienzo. */
+.ph .ph-def { font-size: var(--ev-t-sm); color: var(--ink-2); margin: 0 0 22px; max-width: 92ch; }
+.ph form.ph-reevaluar { display: block; margin: 0 0 18px; }
+.ph form.ph-reevaluar .btn { margin-right: 8px; }
+
+/* Las tres clases: título, cuenta, explicación y desglose. */
+.ph .ph-grupo { margin: 0 0 30px; min-width: 0; }
+.ph .ph-grupo > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 4px; }
+body.app .ph .ph-grupo > header h3 { margin: 0; font: 600 var(--ev-t-h3)/1.2 var(--f); letter-spacing: -.01em; }
+.ph .ph-n { font: 600 var(--ev-t-lg)/1 var(--f); background: var(--lime); color: var(--on-lime); border-radius: 999px; padding: 4px 13px; }
+.ph .ph-n.ph-cero { background: var(--tile-h); color: var(--ink-2); }
+.ph .ph-que { margin: 0 0 12px; color: var(--ink-2); font-size: var(--ev-t-sm); max-width: 92ch; }
+.ph .ph-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.ph .ph-chip { font-size: var(--ev-t-xs); border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 3px 10px; color: var(--ink); }
+.ph .ph-chip b { font-weight: 600; }
+.ph .ph-lista { list-style: none; margin: 0; padding: 0; background: var(--bg); border: 1px solid var(--line); border-radius: var(--ev-radio-panel); }
+.ph .ph-lista li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); font-size: var(--ev-t-sm); overflow-wrap: anywhere; }
+.ph .ph-lista li:first-child { border-top: 0; }
+.ph .ph-lista li > span { flex: 1 1 18rem; min-width: 0; }
+
+/* Los grupos plegados: lo que ya no cuenta como por hacer y se sigue viendo. */
+.ph .ph-plegado { margin: 0 0 14px; border: 1px solid var(--line); border-radius: var(--ev-radio-panel); background: var(--bg); min-width: 0; }
+.ph .ph-plegado > summary { cursor: pointer; padding: 12px 18px; font-weight: 600; color: var(--ink); }
+.ph .ph-plegado[open] > summary { border-bottom: 1px solid var(--line); }
+.ph .ph-plegado > .ph-que, .ph .ph-plegado > .ayuda { margin: 12px 18px; }
+.ph .ph-plegado > .dec { margin: 0 18px 18px; }
+
+/* Leyenda de las tres marcas, antes de las fichas. */
+.ph .dec-leyenda { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 2px 0 16px; font-size: var(--ev-t-xs); color: var(--ink-2); }
+
+/* La ficha de un punto. Ninguna cadena larga la ensancha (REQ-180): todo el texto puede cortarse donde
+   haga falta (`overflow-wrap: anywhere`) y nada se oculta ni se recorta. */
+.ph .dec { background: var(--bg); border: 1px solid var(--line); border-radius: var(--ev-radio-panel); margin: 0 0 18px; scroll-margin-top: 5rem; min-width: 0; overflow-wrap: anywhere; }
+.ph .dec-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 9px 18px; border-bottom: 1px solid var(--line); font-size: var(--ev-t-sm); color: var(--ink-2); }
+.ph .dec-tipo { font-size: var(--ev-t-2xs); font-weight: 600; letter-spacing: var(--ev-espaciado-etiqueta); text-transform: uppercase; color: var(--ink); }
+.ph .dec-donde b { font-weight: 600; color: var(--ink); }
+.ph .dec-sep { margin: 0 4px; color: var(--ink-3); }
+.ph .dec-estado { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 600; }
+.ph .dec-rot { margin: 0 0 4px; font-size: var(--ev-t-2xs); font-weight: 600; letter-spacing: var(--ev-espaciado-etiqueta); text-transform: uppercase; color: var(--ink-2); }
+
+/* Pliego y oferta lado a lado; el sistema debajo, a todo el ancho. Bajo 900 px, una columna. */
+.ph .dec-fuentes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 14px 18px 16px; }
+.ph .dec-fuentes .fte-sistema { grid-column: 1 / -1; }
+@media (max-width: 900px) { .ph .dec-fuentes { grid-template-columns: minmax(0, 1fr); } }
+
+/* Lo que el sistema pregunta o necesita: la franja oscura (`--bg` sobre `--ink`, sin transparencia, así
+   el contraste es el declarado en `test_contraste.py`). Ya respondida o decidida, la franja es clara. */
+.ph .ph-pide { margin: 0 18px 12px; padding: 12px 16px; border-radius: var(--ev-radio-tarjeta); background: var(--ink); color: var(--bg); min-width: 0; }
+.ph .ph-pide .dec-rot { color: var(--bg); }
+.ph .ph-pide p { margin: 0; font-size: var(--ev-t-base); font-weight: 600; line-height: 1.4; max-width: 88ch; }
+.ph .ph-pide p.dec-rot { font-size: var(--ev-t-2xs); }
+.ph .ph-pide small { display: block; font-weight: 400; font-size: var(--ev-t-sm); margin-top: 4px; }
+.ph .ph-pide .registro { margin: 6px 0 0; font-size: var(--ev-t-sm); font-weight: 400; color: var(--bg); }
+.ph .ph-pide.ph-hecha { background: var(--tile); color: var(--ink); border: 1px solid var(--line); }
+.ph .ph-pide.ph-hecha .dec-rot { color: var(--ink-2); }
+.ph .ph-pide.ph-hecha .registro { color: var(--ink-2); }
+.ph .ph-est { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.ph .ph-aparte { margin: 0 18px 12px; font-size: var(--ev-t-sm); color: var(--ink-2); }
+
+/* Al pie: «Decide la Comisión» con las acciones. */
+.ph .ph-dec { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 14px; padding: 12px 18px 8px; border-top: 1px solid var(--line); background: var(--tile); border-radius: 0 0 var(--ev-radio-panel) var(--ev-radio-panel); }
+.ph .ph-dec .dec-rot { margin: 6px 10px 0 0; }
+.ph .dec-acc { flex: 1 1 auto; min-width: 0; }

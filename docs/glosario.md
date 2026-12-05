@@ -453,7 +453,7 @@ Qué significa cada prefijo:
 | **T-375** | 024 | El panel del par (Cuadro de cumplimiento y página del par) muestra la pregunta sola y separa pliego, oferta y sistema | terminada |
 | **T-376** | 024 | Lo que la pantalla llamaba «descarte» de una oferta o un renglón se llama «observación» | terminada |
 | **T-377** | 025 | Una sola definición de los nombres y las cuentas de la evaluación, usada por todas las pantallas | terminada |
-| **T-378** | 025 | La lista «Por hacer» muestra cada punto por decidir con una sola ficha y absorbe el bloque de preguntas | pendiente |
+| **T-378** | 025 | La lista «Por hacer» muestra cada punto por decidir con una sola ficha y absorbe el bloque de preguntas | terminada |
 
 ## Requisitos (168)
 
