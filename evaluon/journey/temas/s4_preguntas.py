@@ -178,6 +178,7 @@ class Ficha:
     answered: list = field(default_factory=list)  # preguntas ya respondidas de este punto
     # El contexto del punto: se llena después, con pocas consultas para todas las fichas.
     points: list = field(default_factory=list)  # el punto completo del pliego del requisito
+    sentences: list = field(default_factory=list)  # su oración con el punto (T-379, REQ-192)
     citations: list = field(default_factory=list)  # lo citado de la oferta (documento y página)
     portal_groups: list = field(default_factory=list)  # datos del Portal, agrupados por fuente
     read: object = None  # sin cita de la oferta: qué documentos se leyeron (`ReadDocuments`)
@@ -461,6 +462,7 @@ def _add_context(fichas, user, procedure, page):
     for ficha in fichas:
         result = ficha.result
         ficha.points = point_map.get(ficha.requirement.pk, [])
+        ficha.sentences = points.sentences_of_points(ficha.points)
         ficha.citations = cited.get(result.pk, [])
         ficha.portal_groups = _portal_groups(portal.get(result.pk, []))
         ficha.read = reads.get(result.pk)

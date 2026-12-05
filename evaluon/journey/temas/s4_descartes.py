@@ -38,7 +38,7 @@ from evaluon.assessment.models import DiscardAction, Outcome
 from evaluon.assessment.services import discards as service
 from evaluon.assessment.services import matrix as matrix_service
 from evaluon.audit.models import Channel
-from evaluon.journey import basis, memo, por_hacer
+from evaluon.journey import basis, memo, points, por_hacer
 from evaluon.journey.sections.base import Item, TemaStatus
 from evaluon.journey.tablero.tiles import Tile, detail_id
 from evaluon.journey.temas import s1_datos
@@ -78,6 +78,7 @@ class GroundView:
     result_icon: str = ""
     result_name: str = ""
     tint: str = ""
+    sentences: list = field(default_factory=list)  # su oración del pliego con el punto (T-379)
 
 
 @dataclass
@@ -145,7 +146,7 @@ def _scope(unit):
     return "completa" if unit.is_whole else f"renglón {unit.line}"
 
 
-def _grounds(unit, procedure, cited, portal):
+def _grounds(unit, procedure, cited, portal, sentences):
     """Los motivos del descarte. `cited` y `portal` son las citas de la oferta y los datos del Portal
     de cada resultado (`basis.of_results`), traídos de una vez para todos los motivos."""
     views = []
@@ -163,6 +164,7 @@ def _grounds(unit, procedure, cited, portal):
             offer_text = f"«{_excerpt(quote.text)}» ({where}{page})"
         views.append(GroundView(
             title=title, requirement=_excerpt(ground.requirement_text), offer_text=offer_text,
+            sentences=sentences.get(ground.requirement.pk, []),
             consequences=", ".join(ground.consequences),
             url=base.pair_url(procedure, unit.offer.pk, ground.requirement.pk),
             quote=quote, by_vision=quote is not None and quote.by_vision,
@@ -343,7 +345,7 @@ def _economic(page, found):
 # --- Los descartes --------------------------------------------------------------------------------
 
 
-def _rows(found, procedure, is_evaluator):
+def _rows(found, procedure, is_evaluator, sentences):
     cited, portal = basis.of_results({ground.result.pk for unit in found
                                       for ground in unit.grounds})
     rows = []
@@ -351,7 +353,7 @@ def _rows(found, procedure, is_evaluator):
         icon, name = STATE_VIEW[unit.state]
         rows.append(DiscardRow(
             anchor=_anchor(unit), title=_title(unit), bidder=unit.offer.bidder,
-            grounds=_grounds(unit, procedure, cited, portal), icon=icon, state_name=name,
+            grounds=_grounds(unit, procedure, cited, portal, sentences), icon=icon, state_name=name,
             decided=_decided(unit.decision), offer_id=unit.offer.pk, line=unit.line,
             can_decide=is_evaluator and unit.state == service.PROPOSED, state=unit.state))
     return rows
@@ -377,7 +379,7 @@ def context(user, procedure, request):
     if not evaluated:
         return empty
     found = service.units(page)
-    rows = _rows(found, procedure, is_evaluator)
+    rows = _rows(found, procedure, is_evaluator, points.sentences_of_page(page))
     to_decide = sum(1 for r in rows if r.state == service.PROPOSED)
     return {**empty, "results": _results(page), "rows": rows, "to_decide": to_decide,
             "decided": len(rows) - to_decide, **_economic(page, found)}

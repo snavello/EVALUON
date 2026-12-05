@@ -175,6 +175,7 @@ class Row:
     external: tuple = ()  # consultas externas que lo cubren; vacío si se resuelve con la oferta
     lead: str = ""  # de un renglón técnico: el comienzo de su cita (T-339)
     commons_count: int = 0  # cuántos puntos comunes tiene (se ven una vez, en el grupo)
+    sentences: list = field(default_factory=list)  # su oración del pliego con el punto (T-379)
 
 
 def _day(moment):
@@ -369,6 +370,7 @@ def _rows(page, user):
     quotes = points.quotes_of_page(page)
     texts = points.texts_of_page(page)
     point_map = points.points_of_page(page)
+    sentence_map = points.sentences_of_page(page)
     flagged = {e.requirement.pk: e.checks for e in external.requirements_of_page(page)}
     rows = []
     for requirement in page.requirements:
@@ -388,7 +390,11 @@ def _rows(page, user):
             quote=now, cells=cells,
             technical=any(c.technical for c in cells),
             points=point_map.get(requirement.pk, []),
-            external=flagged.get(requirement.pk, ()), lead=lead))
+            external=flagged.get(requirement.pk, ()), lead=lead,
+            # Un renglón técnico se presenta con su bien (T-339); su cláusula común va una vez en el
+            # grupo, no repetida en cada fila.
+            sentences=([] if requirement.category == RequirementClass.TECNICO
+                       else sentence_map.get(requirement.pk, []))))
     return rows
 
 
@@ -794,8 +800,14 @@ def par_context(request, procedure, offer_id, requirement_id, *, desde="par", fi
     question_title, question_note = (s4_preguntas.split_question(page.question.text)
                                      if page.question else ("", ""))
     origin_icon, origin_cls = origin_look(page.result)
+    requirement_points = points.points_of([page.requirement])[page.requirement.pk]
+    cited = page.requirement_citations
     return {
         "page": page, "stages": stages,
+        # El requisito entero (T-379, REQ-192): su oración del pliego con el punto; sin punto
+        # guardado, la cita o «Sin cita».
+        "sentences": points.sentences_of_points(requirement_points),
+        "requirement_fallback": _excerpt(cited[0].text) if cited else "Sin cita",
         "question_title": question_title, "question_note": question_note,
         "origin_icon": origin_icon, "origin_class": origin_cls,
         "origin_name": not_applicable.result_label(page.result),
@@ -808,7 +820,7 @@ def par_context(request, procedure, offer_id, requirement_id, *, desde="par", fi
         "tab_url": _tab(procedure), "built": when(page.run.built_at),
         "decided": decision_line(pair_review.decision) if pair_review.decision else "",
         "state_text": STATE_TEXT.get(pair_review.state, pair_review.state),
-        "points": points.points_of([page.requirement])[page.requirement.pk],
+        "points": requirement_points,
         "read_note": notes.get(page.result.pk, ""),
         "conditions": condition_views(page.result.facts),
         "external_line": external_stages.line([page.run]),

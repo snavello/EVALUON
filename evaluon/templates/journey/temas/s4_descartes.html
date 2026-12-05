@@ -1,4 +1,5 @@
 {% load static %}{% comment %}Tema s4_descartes (T-210, REQ-091): resultado por oferta, orden económico (por renglón y total) y descartes propuestos. El evaluador confirma o rechaza cada descarte con un formulario POST a s4_decidir_descarte (con una nota opcional); un operador ve el estado y no los botones. Recibe `t` (ver evaluon/journey/temas/s4_descartes.py).{% endcomment %}
+<link rel="stylesheet" href="{% static 'journey/requisito.css' %}">
 <link rel="stylesheet" href="{% static 'journey/s4_descartes.css' %}">
 <link rel="stylesheet" href="{% static 'journey/fuentes.css' %}">
 <div class="bloque s4-desc" id="s4-resultado">
@@ -60,7 +61,7 @@
             <p class="motivo-tit"><b>{{ g.title }}</b> (<a href="{{ g.url }}">ver el detalle</a>)</p>
             <section class="fte fte-pliego" aria-label="El pliego pide">
               <h5>{% include "journey/_marca_fuente.html" with fuente="pliego" %}</h5>
-              <p>{{ g.requirement }}</p>
+              <p>{% include "journey/_requisito.html" with sentences=g.sentences fallback=g.requirement %}</p>
               {% if g.consequences %}<p><span class="suave">Consecuencia prevista:</span> {{ g.consequences }}</p>{% endif %}
             </section>
             <section class="fte fte-oferta" aria-label="La oferta dice">

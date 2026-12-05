@@ -1,9 +1,10 @@
 {% comment %}La ficha de un punto de la lista «Por hacer» (feature 025, T-378, REQ-191; partiendo de la ficha de la feature 024, T-372, REQ-181 a REQ-183). Encabezado (oferta, oferente, requisito y estado del punto), las tres cajas (lo que el pliego pide, lo que la oferta dice y lo que el sistema propone, con las mismas piezas del panel del punto), lo que el sistema pregunta o necesita y, al pie, «Decide la Comisión» con todas las acciones. Variables: `f` (una `Ficha`, ver evaluon/journey/temas/s4_preguntas.py) y `t` (el contexto de la lista: `pid`, `scopes`, `default_scope`). Los formularios envían a las rutas de siempre; solo el regreso es la lista (`desde="por-hacer"`). Un operador la ve sin botones.{% endcomment %}<article class="dec {% if f.por_decidir %}ph-ficha{% else %}ph-item{% endif %}" id="{{ f.anchor }}">
   <header class="dec-cab">
     <span class="dec-tipo">Punto</span>
-    <span class="dec-donde"><b>Oferta {{ f.offer.number }}</b> · {{ f.offer.bidder }} <span class="dec-sep" aria-hidden="true">/</span> <b>Requisito {{ f.requirement.number }}</b></span>
+    <span class="dec-donde"><b>Oferta {{ f.offer.number }}</b> · {{ f.offer.bidder }} <span class="dec-sep" aria-hidden="true">/</span> <b>Requisito {{ f.requirement.number }}</b>{% with first=f.sentences.0 %}{% if first.label %} · punto {{ first.label }} del pliego{% endif %}{% endwith %}</span>
     <span class="dec-estado">{% include "journey/_icono.html" with icon=f.icon name=f.name %} {{ f.name }}</span>
   </header>
+  {% if f.sentences %}<p class="dec-requisito">{% include "journey/_requisito.html" with sentences=f.sentences sin_punto=True %}</p>{% endif %}
   <div class="dec-fuentes">
     <section class="fte fte-pliego" aria-label="El pliego pide">
       <h5>{% include "journey/_marca_fuente.html" with fuente="pliego" %}</h5>

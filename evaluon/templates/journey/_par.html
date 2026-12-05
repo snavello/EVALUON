@@ -2,6 +2,7 @@
   <div class="encab-parte">
     <h2{% if desde != "cuadro" %} id="seccion-titulo"{% endif %}>Oferta {{ page.offer.number }} × requisito {{ page.requirement.number }}</h2>
   </div>
+  <p class="par-requisito">{% include "journey/_requisito.html" with sentences=sentences fallback=requirement_fallback %}</p>
   <p class="resumen-linea">El sistema propone <b>{{ page.result.get_outcome_display|lower }}</b>{% if page.result.doubt %} ({{ page.result.get_doubt_display|lower }}){% endif %}. Es una propuesta: decide la Comisión.</p>
 
   {% if aviso %}<p class="aviso {% if aviso.ok %}aviso-ok{% else %}aviso-error{% endif %}" id="s4-aviso" role="{% if aviso.ok %}status{% else %}alert{% endif %}">{{ aviso.text }}</p>{% else %}<span id="s4-aviso"></span>{% endif %}

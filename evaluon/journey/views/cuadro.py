@@ -130,6 +130,7 @@ def _columnas(page, figures):
 def _grupos(page, base_url, selected, filtro):
     """Las filas por tipo de requisito, cada celda con su texto, su clase y su enlace."""
     texts = points.texts_of_page(page)
+    sentences = points.sentences_of_page(page)
     waiting = por_hacer.waiting_cells(page)
     found = por_hacer.de(page)
     shown = {status.offer.pk for status in page.statuses if status.evaluated}
@@ -165,7 +166,10 @@ def _grupos(page, base_url, selected, filtro):
                     "url": f"{base_url}?{query}#{anchor}" if cell.result is not None else "",
                     "selected": selected == (offer.pk, requirement.pk),
                     "pendiente": undecided})
-            rows.append({"number": requirement.number, "title": title, "cells": cells})
+            # La oración del pliego con su punto (REQ-192); `title` queda para quien no tiene punto
+            # guardado: la cita (o «Sin cita») y, en una fila técnica, su renglón.
+            rows.append({"number": requirement.number, "title": title, "cells": cells,
+                         "sentences": sentences.get(requirement.pk, [])})
         if rows:
             groups.append({"kind": kind, "label": TIPO_TEXTO[kind], "rows": rows})
     return groups

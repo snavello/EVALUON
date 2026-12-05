@@ -1,7 +1,7 @@
 {% load static %}{% comment %}La lista «Por hacer» de Evaluación y dictamen (feature 025, T-378, REQ-191; antes, el bloque de preguntas y pedidos de subsanación del tema s4_preguntas, T-208, REQ-090). Es el detalle del mosaico «Por hacer»: la línea que define el punto, las tres clases con su cuenta (puntos por decidir, informes técnicos por cargar, observaciones por decidir) y dos grupos plegados con lo que ya no cuenta como por hacer. Cada punto por decidir es una ficha (`journey/_ph_ficha.html`). Las acciones del evaluador son formularios POST a las rutas de s4_preguntas_acciones y s4_propuesta_acciones, que llaman a los mismos servicios que las pantallas viejas y vuelven acá, a su aviso; un operador no ve los botones. Recibe `t` (ver evaluon/journey/temas/s4_preguntas.py).{% endcomment %}
 <link rel="stylesheet" href="{% static 'journey/fuentes.css' %}">
 <link rel="stylesheet" href="{% static 'journey/por_hacer_lista.css' %}">
-<link rel="stylesheet" href="{% static 'journey/punto.css' %}">
+<link rel="stylesheet" href="{% static 'journey/punto.css' %}"><link rel="stylesheet" href="{% static 'journey/requisito.css' %}">
 {% with found=t.por_hacer %}
 <div class="ph" id="s4-preguntas">
   {% include "journey/temas/_s4_aviso.html" with aviso=t.aviso ident=t.aviso_id %}

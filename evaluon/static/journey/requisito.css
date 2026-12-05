@@ -1,0 +1,10 @@
+/* El requisito entero (T-379, REQ-192): parcial `journey/_requisito.html`. La pastilla dice el punto
+   del pliego y debajo va la oración con el fragmento resaltado (negrita y subrayado: no depende
+   del color, sirve en tema claro y oscuro). Solo tokens de la guía visual. */
+
+.rq { display: block; }
+.rq-o { display: block; margin-top: 4px; }
+.rq-o:first-child { margin-top: 0; }
+.rq-punto { display: inline-block; font-size: var(--ev-t-xs); font-weight: 400; color: var(--ink-2); border: 1px solid var(--line); border-radius: var(--ev-radio-chip); padding: 0 8px; line-height: 1.6; margin-bottom: 2px; }
+.rq-texto { display: block; font-size: var(--ev-t-sm); font-weight: 400; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
+.rq mark { background: none; color: inherit; font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
