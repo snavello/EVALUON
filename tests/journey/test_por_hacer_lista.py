@@ -502,6 +502,24 @@ def test_req191_el_enlace_del_punto_responde_en_por_hacer(client, caso):
     assert f'id="preg-{pregunta.pk}"' in lista_de(client.get(tab(caso)).content.decode())
 
 
+# --- El primer panel -------------------------------------------------------------------------------
+
+
+def test_req191_el_primer_panel_no_tiene_preguntas_a_la_comision_y_si_por_hacer(
+        client, caso, cuentas):
+    """REQ-191, REQ-188: el primer panel ya no muestra «Preguntas a la Comisión»; muestra «Por hacer»
+    con el mismo número y el mismo renglón que el mosaico de la sección, y su enlace abre la lista."""
+    entrar(client, caso.user)
+    primero = client.get(reverse("expedientes:procedimiento", args=[caso.procedure.pk])
+                         ).content.decode()
+    assert "Preguntas a la Comisión" not in _texto(primero) and 'id="m-preguntas"' not in primero
+    del_panel = _mosaicos(primero)["por-hacer-evaluacion"]
+    de_la_seccion = _mosaicos(_pagina(client, caso, "evaluacion"))["pendientes"]
+    assert _texto(del_panel) == _texto(de_la_seccion) and f"Por hacer {cuentas.total} " in _texto(
+        del_panel)
+    assert f'href="{tab(caso)}#d-pendientes"' in del_panel
+
+
 # --- La hoja ----------------------------------------------------------------------------------------
 
 
