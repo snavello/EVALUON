@@ -2327,7 +2327,7 @@ flowchart LR
 
 - Etapas completas: Spec.
 - ✓ T-377 · Una sola definición de los nombres y las cuentas de la evaluación, usada por todas las pantallas (`a8402a9a` 2026-12-04, `a6e6d94f` 2026-12-04, `7f220300` 2026-12-04)
-- ✓ T-378 · La lista «Por hacer» muestra cada punto por decidir con una sola ficha y absorbe el bloque de preguntas (`071653b0` 2026-12-05, `29d397e2` 2026-12-05, `a9dcbef4` 2026-12-05)
+- ✓ T-378 · La lista «Por hacer» muestra cada punto por decidir con una sola ficha y absorbe el bloque de preguntas (`26577247` 2026-12-05, `071653b0` 2026-12-05, `29d397e2` 2026-12-05, `a9dcbef4` 2026-12-05)
 
 ### Mapa de tareas
 

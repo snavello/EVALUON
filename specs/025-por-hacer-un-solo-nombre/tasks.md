@@ -2,7 +2,7 @@
 
 Plan: `specs/025-por-hacer-un-solo-nombre/spec.md`, sección «Plan corto» (aprobado el 2026-12-04 por el responsable, «Sí, liviano», sobre el prototipo en pantalla)
 
-Despliegue: pendiente de T-378 · T-377 desplegada el 2026-12-04 (responsable del proyecto, «Desplegá ya»; raíz del piloto al día con main `3a5db198`; estilos recolectados y aplicación y trabajadores reiniciados en el piloto y en las dos demos, sin migraciones; el Coordinador comprobó en la segunda demo, entrando por el ingreso, los números del caso 00 en la portada, el mapa, el Cuadro de cumplimiento y «Evaluación y dictamen», en los dos temas) · T-378: el responsable aprobó por adelantado su despliegue el 2026-12-04 («cuando termines desplega la segunda y termina de una vez sin preguntar»)
+Despliegue: aprobado 2026-12-04 (responsable del proyecto: T-377, «Desplegá ya»; T-378 y su corrección, por adelantado, «cuando termines desplega la segunda y termina de una vez sin preguntar») · T-377 desplegada el 2026-12-04 con main `3a5db198`; T-378 el 2026-12-05 con main `fe78e863`; la corrección del primer panel el 2026-12-05 con main `70e3f89c` · en los tres casos: raíz del piloto al día con main, estilos recolectados y aplicación y trabajadores reiniciados en el piloto y en las dos demos, sin migraciones · el Coordinador recorrió la segunda demo entrando por el ingreso (portada y mapa, pantalla Procedimiento, Cuadro de cumplimiento con una celda, «Evaluación y dictamen» con la lista «Por hacer», sus formularios sin enviarlos, los grupos plegados y la llegada por enlace a una pregunta), en los dos temas, con los números del caso 00
 
 > El tablero (`docs/tablero.md`) se genera de este archivo. Al aprobarse el despliegue, la línea de arriba pasa a `Despliegue: aprobado AAAA-MM-DD`.
 
