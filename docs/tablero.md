@@ -33,6 +33,7 @@ flowchart LR
   F023["▶ 023 · Las preguntas a la Comisión,…"]:::active
   F024["▶ 024 · Pliego, oferta y sistema, sep…"]:::active
   F025["▶ 025 · Por hacer: un solo nombre y u…"]:::active
+  F026["▶ 026 · La opinión del sistema, funda…"]:::active
   F001 --> F002
   F003 --> F002
   F001 --> F003
@@ -68,6 +69,7 @@ flowchart LR
   F014 --> F023
   F014 --> F024
   F024 --> F025
+  F025 --> F026
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -102,6 +104,7 @@ flowchart LR
 | [023 · Las preguntas a la Comisión, enteras a la vista](#023) | La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar hacia el costado (falla vista al preparar la demo del caso 00; decisión del responsable del 2026-11-28, carril liviano) | 2 de 7 · Plan | 1/1 | ██████████ 100% |
 | [024 · Pliego, oferta y sistema, separados a la vista](#024) | Cada pregunta a la Comisión y cada pedido de subsanación es una ficha que separa, con rótulo, ícono y forma propios, lo que pide el pliego, lo que dice la oferta y lo que propone el sistema; las mismas marcas en la propuesta y en los descartes (pedido del responsable del 2026-12-03, carril liviano) | 2 de 7 · Plan | 4/4 | ██████████ 100% |
 | [025 · Por hacer: un solo nombre y un solo número](#025) | Lo que falta hacer en la evaluación se llama y se cuenta igual en todas las pantallas: «punto» en lugar de «par», una sola lista «Por hacer» con puntos por decidir, informes técnicos por cargar y observaciones por decidir, y una sola ficha por punto, que incluye su pregunta o su subsanación (pedido del responsable del 2026-12-04, carril liviano) | 2 de 7 · Plan | 2/2 | ██████████ 100% |
+| [026 · La opinión del sistema, fundada y primero](#026) | Cada punto abre con la opinión del sistema: el resultado en lenguaje llano, por qué y con qué evidencia (la oración completa del pliego, el archivo y la página de la oferta o los archivos leídos sin encontrarlo); después el texto puro del pliego y de la oferta; el aviso de que decide la Comisión una sola vez y el mismo nombre de resultado en el Cuadro y en el detalle (pedido del responsable del 2026-12-05, carril liviano) | 2 de 7 · Plan | 0/2 | ░░░░░░░░░░ 0% |
 
 <a id="001"></a>
 
@@ -2336,6 +2339,46 @@ flowchart TD
   T377["✓ T-377 · Una sola definición de los nombres y las cu…"]:::done
   T378["✓ T-378 · La lista «Por hacer» muestra cada punto por…"]:::done
   T377 --> T378
+  classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
+  classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
+  classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
+  classDef blocked fill:#cf222e,stroke:#a40e26,color:#ffffff
+  classDef todo fill:#eaeef2,stroke:#8c959f,color:#24292f
+```
+
+<a id="026"></a>
+
+## 026 · La opinión del sistema, fundada y primero
+
+**Etapa actual:** 2 de 7 · Plan (1 dudas abiertas) · [carpeta](../specs/026-opinion-fundada-primero)
+
+```mermaid
+flowchart LR
+  E0["✓ 1. Spec"]:::done --> E1["▶ 2. Plan"]:::active --> E2["○ 3. Tareas"]:::todo --> E3["○ 4. Desarrollo"]:::todo --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
+  classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
+  classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
+  classDef blocked fill:#cf222e,stroke:#a40e26,color:#ffffff
+  classDef todo fill:#eaeef2,stroke:#8c959f,color:#24292f
+```
+
+### Qué falta
+
+- **Próximo paso:** El planificador entrega `plan.md`; lo aprueba el responsable.
+- ○ T-379 · El requisito se muestra con la oración completa del pliego y su número de punto en todas las pantallas (pendiente)
+- ○ T-380 · Cada punto abre con la opinión del sistema (resultado, por qué, con qué evidencia), con los archivos nombrados, el aviso una vez, los motivos en lenguaje llano y el mismo nombre de resultado que el Cuadro (pendiente)
+
+### Qué se hizo
+
+- Etapas completas: Spec.
+
+### Mapa de tareas
+
+```mermaid
+flowchart TD
+  T379["○ T-379 · El requisito se muestra con la oración comp…"]:::todo
+  T380["○ T-380 · Cada punto abre con la opinión del sistema…"]:::todo
+  T379 --> T380
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff

@@ -35,7 +35,7 @@ Qué significa cada prefijo:
 | **P10** |  | Simplicidad |  |
 | **P11** |  | Compuertas humanas |  |
 
-## Features (25)
+## Features (26)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -56,6 +56,7 @@ Qué significa cada prefijo:
 | **023** | 023 | Las preguntas a la Comisión, enteras a la vista: La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar hacia el costado… |  |
 | **024** | 024 | Pliego, oferta y sistema, separados a la vista: Cada pregunta a la Comisión y cada pedido de subsanación es una ficha que separa, con rótulo, ícono y forma… |  |
 | **025** | 025 | Por hacer: un solo nombre y un solo número: Lo que falta hacer en la evaluación se llama y se cuenta igual en todas las pantallas: «punto» en lugar de… |  |
+| **026** | 026 | La opinión del sistema, fundada y primero: Cada punto abre con la opinión del sistema: el resultado en lenguaje llano, por qué y con qué evidencia (la… |  |
 | **004** | 004 | Evaluación asistida de ofertas: Por cada oferta y cada requisito de la matriz, una propuesta de cumple, no cumple o no determinado con su… |  |
 | **005** | 005 | Hojas de compliance: La carga, por la Comisión, del documento de compliance de cada oferta: lo verificado en sistemas no… |  |
 | **009** | 009 | Validación continua con la Comisión: Un circuito único para que la Comisión responda y valide preguntas y respuestas del sistema, y registre sus… |  |
@@ -65,7 +66,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (385)
+## Tareas (387)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -454,6 +455,8 @@ Qué significa cada prefijo:
 | **T-376** | 024 | Lo que la pantalla llamaba «descarte» de una oferta o un renglón se llama «observación» | terminada |
 | **T-377** | 025 | Una sola definición de los nombres y las cuentas de la evaluación, usada por todas las pantallas | terminada |
 | **T-378** | 025 | La lista «Por hacer» muestra cada punto por decidir con una sola ficha y absorbe el bloque de preguntas | terminada |
+| **T-379** | 026 | El requisito se muestra con la oración completa del pliego y su número de punto en todas las pantallas | pendiente |
+| **T-380** | 026 | Cada punto abre con la opinión del sistema (resultado, por qué, con qué evidencia), con los archivos nombrados, el… | pendiente |
 
 ## Requisitos (168)
 
