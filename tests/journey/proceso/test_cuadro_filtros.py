@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from evaluon.journey.por_hacer import SIN_DETERMINAR
 from tests.journey.proceso.test_cuadro import entrar, sintetico, url_de
 
 pytestmark = pytest.mark.django_db
@@ -19,22 +20,28 @@ def _filas(response):
 
 
 def test_a_decidir_deja_solo_las_filas_con_una_celda_a_decidir(client, caso_varios_en_curso):
-    """REQ-153, REQ-189: con 6 puntos no determinados, el filtro «No determinados» deja las filas que
-    tienen alguno y su número cuenta puntos (6), no filas; «Todos» cuenta los 18 puntos de las
-    ofertas evaluadas (9 requisitos × 2 ofertas)."""
+    """REQ-153, REQ-189, REQ-198: con 6 puntos sin determinar (las dudas sin cita: «No encontrado
+    en la oferta»), la clave vieja `a-decidir` deja las filas que tienen alguno y marca los tres
+    filtros de los sin determinar; el número de «No encontrados en la oferta» cuenta puntos (6), no
+    filas; «Todos» cuenta los 18 puntos de las ofertas evaluadas (9 requisitos × 2 ofertas)."""
     caso = caso_varios_en_curso
     entrar(client, caso.user)
     todas = client.get(url_de(caso.procedure))
     filtrada = client.get(url_de(caso.procedure, "?filtro=a-decidir"))
-    esperadas = [r for r in _filas(todas) if any(c["key"] == "nd" for c in r["cells"])]
+    esperadas = [r for r in _filas(todas) if any(c["key"] in SIN_DETERMINAR for c in r["cells"])]
     assert esperadas and len(_filas(filtrada)) == len(esperadas) < len(_filas(todas))
-    assert all(any(c["key"] == "nd" for c in r["cells"]) for r in _filas(filtrada))
+    assert all(any(c["key"] in SIN_DETERMINAR for c in r["cells"]) for r in _filas(filtrada))
     cantidades = {f["clave"]: f["n"] for f in filtrada.context["filtros"]}
-    assert cantidades["a-decidir"] == sum(1 for r in _filas(todas) for c in r["cells"]
-                                          if c["key"] == "nd") == 6
+    assert cantidades["no-encontrado"] == sum(1 for r in _filas(todas) for c in r["cells"]
+                                              if c["key"] == "ne") == 6
+    assert cantidades["evidencia-insuficiente"] == cantidades["falta-documento"] == 0
     assert cantidades["todos"] == 18 and len(_filas(todas)) == 9
     html = filtrada.content.decode()
-    assert 'aria-current="true"' in html and "No determinados <b>6</b>" in html
+    assert 'aria-current="true"' in html and "No encontrados en la oferta <b>6</b>" in html
+    assert [f["clave"] for f in filtrada.context["filtros"] if f["act"]] == [
+        "no-encontrado", "evidencia-insuficiente", "falta-documento"]
+    propia = client.get(url_de(caso.procedure, "?filtro=no-encontrado"))
+    assert len(_filas(propia)) == len(esperadas)
 
 
 def test_los_otros_filtros_dejan_lo_suyo(client, caso_varios_en_curso):
@@ -88,7 +95,7 @@ def test_siguiente_avanza_en_el_orden_del_cuadro_y_conserva_el_filtro(client, ca
     entrar(client, caso.user)
     r = client.get(url_de(caso.procedure, "?filtro=a-decidir"))
     orden = [c for g in r.context["groups"] for row in g["rows"] for c in row["cells"]
-             if c["key"] == "nd"]
+             if c["key"] in SIN_DETERMINAR]
     vistos = []
     actual = orden[0]
     for _ in range(len(orden)):
@@ -131,7 +138,7 @@ def test_T361_C1_con_filtro_siguiente_no_sale_del_filtro(client, caso_varios_en_
     r = client.get(url_de(caso.procedure, "?filtro=a-decidir"))
     ultima = [c for g in r.context["groups"] for row in g["rows"] for c in row["cells"]][-1]
     celdas = [c for g in r.context["groups"] for row in g["rows"] for c in row["cells"]]
-    en_filtro = {c["id"] for c in celdas if c["key"] == "nd"}
+    en_filtro = {c["id"] for c in celdas if c["key"] in SIN_DETERMINAR}
     for c in celdas:
         if c["id"] in en_filtro:
             sig = client.get(c["url"].split("#")[0]).context["siguiente"]

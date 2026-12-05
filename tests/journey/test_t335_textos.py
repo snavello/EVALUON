@@ -27,15 +27,19 @@ def test_el_orden_economico_dice_oferta_ordenada_en_singular():
     assert mosaico(2).unit == "ofertas ordenadas" and mosaico(0).unit == "ofertas ordenadas"
 
 
-def test_no_cumple_y_no_determinado_dicen_punto_en_singular():
-    """REQ-126, REQ-187: «1 punto» y «2 puntos» en los dos mosaicos de cifras (la unidad es el
-    punto: un requisito mirado en una oferta)."""
-    uno = figures(ok=5, no=1, nd=1, pe=2)
+CAUSAS = ("noencontrado", "evidenciainsuficiente", "documentofalta")  # REQ-198
+
+
+def test_no_cumple_y_cada_causa_dicen_punto_en_singular():
+    """REQ-126, REQ-187, REQ-198: «1 punto» y «2 puntos» en los mosaicos de cifras (la unidad es el
+    punto: un requisito mirado en una oferta): «No cumple» y uno por cada causa de un punto sin
+    determinar."""
+    uno = figures(ok=5, no=1, ne=1, ei=1, df=1, pe=2)
     assert tile(uno, "nocumple").unit == "punto"
-    assert tile(uno, "nodeterminado").unit == "punto"
-    dos = figures(ok=3, no=2, nd=2, pe=2)
+    assert all(tile(uno, key).unit == "punto" for key in CAUSAS)
+    dos = figures(ok=3, no=2, ne=2, ei=2, df=2, pe=2)
     assert tile(dos, "nocumple").unit == "puntos"
-    assert tile(dos, "nodeterminado").unit == "puntos"
+    assert all(tile(dos, key).unit == "puntos" for key in CAUSAS)
     cero = figures(ok=9)
     assert tile(cero, "nocumple").unit == "puntos"
 
@@ -44,14 +48,16 @@ def test_la_categoria_pe_de_la_dona_se_llama_sin_resultado():
     """REQ-141: en la dona, «Pendiente» pasa a «Sin resultado» (no choca con la columna
     «Pendiente» de la tabla, que es «sin decidir por la Comisión»); se cuenta igual."""
     dona = charts.Donuts(uid="d", title="Resultado por oferta",
-                         items=[charts.DonutItem("Of. 1", ok=5, no=1, nd=1, pe=2)])
+                         items=[charts.DonutItem("Of. 1", ok=5, no=1, ne=1, pe=2)])
     nombres = [l["name"] for l in dona.legend]
-    assert nombres == ["Cumple", "No cumple", "No determinado", "Sin resultado"]
+    assert nombres == ["Cumple", "No cumple", "Sin resultado", "No encontrado en la oferta",
+                       "Evidencia insuficiente en la oferta",
+                       "Se resuelve con un documento que falta"]
     assert "2 sin resultado" in dona.description and "pendiente" not in dona.description
     assert dona.items[0].counts["pe"] == 2
 
 
 def test_el_mosaico_del_resultado_explica_sin_resultado():
     """REQ-141: el texto del mosaico dice qué es «Sin resultado» y no usa «Pendiente» para eso."""
-    sub = tile(figures(ok=5, no=1, nd=1, pe=2), "resultado").sub
+    sub = tile(figures(ok=5, no=1, ne=1, pe=2), "resultado").sub
     assert "Sin resultado" in sub and "Pendiente" not in sub

@@ -48,7 +48,8 @@ def test_the_conditions_are_read_from_the_result_facts():
     views = s4_propuesta.condition_views({"condiciones": CONDITIONS + [
         {"condicion": "Presenta la constancia", "dato": "constancia 0045", "resultado": "no_consta",
          "cita": {"tipo": "oferta", "documento": "Constancia", "pagina": 2, "texto": "x"}}]})
-    assert [v["name"] for v in views] == ["Cumple", "No determinado", "No consta"]
+    # Una condición «no determinada» sin cita se llama «No encontrado en la oferta» (REQ-198).
+    assert [v["name"] for v in views] == ["Cumple", "No encontrado en la oferta", "No consta"]
     assert views[0]["datum"] == "ARS" and views[0]["where"] == "dato del Portal de Compras"
     assert views[1]["datum"] == "" and views[1]["where"] == ""
     assert views[2]["where"] == "Constancia · página 2"
@@ -75,7 +76,7 @@ def test_the_tab_and_the_pair_page_list_each_condition_with_its_result(
         assert "La cotización incluye IVA" in html and "sin dato" in html
         # El orden de las condiciones, contado desde su lista (antes va el resultado de la caja).
         listed = html[html.index("Condiciones del requisito"):]
-        assert listed.index("<b>Cumple</b>") < listed.index("<b>No determinado</b>")
+        assert listed.index("<b>Cumple</b>") < listed.index("<b>No encontrado en la oferta</b>")
 
 
 def test_a_result_without_conditions_shows_no_list(client, procedure, offer, operator_user):

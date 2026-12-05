@@ -76,3 +76,14 @@ def grounds_of(result_ids, kinds=ALL_KINDS):
         by_kind[citation.kind][citation.result_id].append(citation)
     vision_citations.mark(citation for group in found.offer.values() for citation in group)
     return found
+
+
+def offer_quoted(result_ids):
+    """Los ids de `result_ids` que tienen al menos una cita de la oferta, en una consulta (ninguna si
+    no hay ids). Lo usan el nombre de un punto sin determinar (`por_hacer.cause`, REQ-198) y el
+    historial de un punto (T-380)."""
+    ids = list(result_ids)
+    if not ids:
+        return frozenset()
+    return frozenset(Citation.objects.filter(result_id__in=ids, kind=CitationKind.OFERTA)
+                     .values_list("result_id", flat=True).distinct())

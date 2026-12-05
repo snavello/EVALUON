@@ -273,7 +273,7 @@ def nota_de_puntos(cuentas):
         return ""
     hallados = cuentas.por_resultado
     reparto = ((por_hacer.OK, "cumple", "cumplen"), (por_hacer.NO, "no cumple", "no cumplen"),
-               (por_hacer.ND, "no determinado", "no determinados"),
+               *((clave, *por_hacer.EN_CUENTAS[clave]) for clave in por_hacer.SIN_DETERMINAR),
                (por_hacer.NA, "no aplica", "no aplican"),
                (por_hacer.ESP, "espera el informe técnico", "esperan el informe técnico"),
                (por_hacer.PE, "sin resultado", "sin resultado"))
@@ -292,8 +292,9 @@ def _nota_del_paso(paso, cuentas):
     if paso.numero == 6:
         if cuentas is None or not cuentas.por_decidir:
             return ""
-        partes = [f"{n} {texto}" for n, texto in (
-            (cuentas.no_determinados, "no determinados"),
+        partes = [por_hacer.cuenta(clave, n)
+                  for clave, n in cuentas.sin_determinar(sin_decidir=True).items() if n]
+        partes += [f"{n} {texto}" for n, texto in (
             (cuentas.no_cumple_sin_confirmar, "«no cumple» sin confirmar"),
             (cuentas.cumple_sin_confirmar, "«cumple» sin confirmar"),
             (cuentas.no_aplica_sin_confirmar, "«no aplica» sin confirmar")) if n]

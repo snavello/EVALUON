@@ -62,6 +62,9 @@ a.cu-cel:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .cu-cel.no::before { content: "\00D7"; }
 .cu-cel.nd { color: var(--nd-ink); background: var(--nd-bg); }
 .cu-cel.nd::before { content: "?"; }
+/* Los nombres de un punto sin determinar (REQ-198) ocupan dos o tres líneas en la celda angosta: se
+   cortan entre palabras y, solo si una palabra no entra, dentro de ella. */
+.cu-cel { overflow-wrap: break-word; hyphens: manual; }
 /* «Espera informe» y «Sin resultado»: estilo punteado neutro de la maqueta C (sin lila). */
 .cu-cel.esp, .cu-cel.sin { color: var(--ink-2); background: var(--bg); border-style: dashed; }
 .cu-cel.esp::before { content: "\2026"; }

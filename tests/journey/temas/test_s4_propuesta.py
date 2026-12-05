@@ -78,11 +78,12 @@ def test_the_tab_shows_each_requirement_by_offer_with_its_grounds(
         state__in=("quitado", "sugerido"))}
     for offer in evaluated:
         assert f"Oferta {offer.number}" in html and offer.bidder in html
-    # Los resultados con el nombre del Cuadro (feature 026, REQ-197): «no se encontró el documento»
-    # es «No cumple», con «falta el documento»; el motivo se dice en la opinión, en lenguaje llano.
-    for name in ("Cumple", "No cumple", "No determinado"):
+    # Los resultados con el nombre del Cuadro (feature 026, REQ-197, REQ-198): «no se encontró el
+    # documento» y la duda sin cita son «No encontrado en la oferta», con «falta el documento» el
+    # primero; el motivo se dice en la opinión, en lenguaje llano.
+    for name in ("Cumple", "No cumple", "No encontrado en la oferta"):
         assert f'aria-label="{name}"' in html
-    assert 'aria-label="No determinado: Duda"' not in html
+    assert not re.search(r"no determinad", html, re.I)
     assert "No se encontró el documento" not in html and "falta el documento" in html
     assert "Lo dice el texto." in html  # la explicación del sistema, en «Por qué»
     assert "Opinión del sistema" in html and "No es texto del pliego ni de la oferta" not in html
@@ -123,8 +124,9 @@ def test_the_filters_by_type_and_by_what_is_open(client, evaluated, procedure, o
     bad = page(client, procedure, "?ver=nocumple")
     bad_rows = re.findall(r'<tr class="fila-req" data-numero="(\d+)"', bad)
     declaration = requirement(procedure, "declaración jurada")
-    registry = requirement(procedure, "constancia de inscripción")
-    assert set(bad_rows) == {str(declaration.number), str(registry.number)}
+    # «No cumple» es solo el guardado: la constancia que no se encontró es «No encontrado en la
+    # oferta» (ADR-0083, punto 4) y no entra en este filtro.
+    assert set(bad_rows) == {str(declaration.number)}
     mask = lambda text: re.sub(r'value="[A-Za-z0-9]{64}"', "", text)  # noqa: E731  (el token)
     assert mask(page(client, procedure, "?ver=inventado")) == mask(page(client, procedure))
 
@@ -482,7 +484,7 @@ def test_open_questions_and_technical_ok_are_listed_and_counted_like_the_stage(
     section = sections_for(operator_user, procedure).get("evaluacion")
     assert stage.pending == 2  # 1 punto (con su pregunta) + 1 oferta con ok técnico pendiente
     assert section.pending == len(section.pending_items) == 2
-    texts = " | ".join(i.text for i in section.pending_items)
+    texts = " | ".join(str(i.text) for i in section.pending_items)
     assert "pregunta abierta" not in texts and "falta subir el informe técnico" in texts
     point = next(i for i in section.pending_items if i.kind == "par")
     assert point.url == (

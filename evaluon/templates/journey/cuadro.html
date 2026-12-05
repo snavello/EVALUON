@@ -22,7 +22,7 @@
   <div class="cu-dos{% if panel %} con-panel{% endif %}">
     <section class="cu-tabla" aria-label="Requisitos por oferta">
       <nav class="cu-filtros" aria-label="Filtrar el cuadro">
-        {% for f in filtros %}<a href="{{ f.url }}"{% if f.clave == filtro or not filtro and f.clave == 'todos' %} class="act" aria-current="true"{% endif %}>{{ f.texto }} <b>{{ f.n }}</b></a>{% endfor %}
+        {% for f in filtros %}<a href="{{ f.url }}"{% if f.act %} class="act" aria-current="true"{% endif %}>{{ f.texto }} <b>{{ f.n }}</b></a>{% endfor %}
       </nav>
       {% if columns|length > 3 %}<p class="cu-pista">Con tantas ofertas la tabla se desplaza hacia los costados; la columna del requisito queda fija.</p>{% endif %}
       {% if not groups %}<p class="cu-vacio">Ninguna fila cumple este filtro. <a href="?">Ver todos los requisitos</a>.</p>{% endif %}
@@ -52,11 +52,11 @@
           {% endfor %}
           <tfoot><tr>
             <th scope="row" class="cu-req">Cumple hasta ahora</th>
-            {% for col in columns %}<td class="cu-pie">{% if col.figures %}<b>{{ col.ok }} de {{ col.count }}</b><small>No cumple {{ col.no }} · No determinado {{ col.nd }} · Espera el informe técnico {{ col.waiting }}{% if col.without %} · Sin resultado {{ col.without }}{% endif %}</small>{% else %}<span class="cu-sin">Sin evaluar</span>{% endif %}</td>{% endfor %}
+            {% for col in columns %}<td class="cu-pie">{% if col.figures %}<b>{{ col.ok }} de {{ col.count }}</b><small>No cumple {{ col.no }}{% for nombre, n in col.sin_determinar %} · {{ nombre }} {{ n }}{% endfor %} · Espera el informe técnico {{ col.waiting }}{% if col.without %} · Sin resultado {{ col.without }}{% endif %}</small>{% else %}<span class="cu-sin">Sin evaluar</span>{% endif %}</td>{% endfor %}
           </tr></tfoot>
         </table>
       </div>
-      <p class="cu-ayuda">Cada celda abre el detalle del punto a la derecha. Un punto es un requisito en una oferta. «No aplica» no se cuenta en los totales; «sin confirmar» es una propuesta del sistema que nadie confirmó todavía y «por decidir», un punto que el sistema no pudo determinar y la Comisión todavía no decidió. Las filas técnicas se deciden con el ok del informe técnico: hasta entonces dicen «Espera el informe técnico» (la propuesta del sistema se ve en el panel), y no se cuentan en «Cumple» ni en «No determinado». Los números de los filtros cuentan <b>puntos</b> de las ofertas evaluadas, los mismos que las acciones («Decidir N puntos»); la tabla muestra las filas que tienen alguno.</p>
+      <p class="cu-ayuda">Cada celda abre el detalle del punto a la derecha. Un punto es un requisito en una oferta. «No aplica» no se cuenta en los totales; «sin confirmar» es una propuesta del sistema que nadie confirmó todavía y «por decidir», un punto en que el sistema no afirma que cumple ni que no cumple («No encontrado en la oferta», «Evidencia insuficiente en la oferta» o «Se resuelve con un documento que falta») y la Comisión todavía no decidió. Las filas técnicas se deciden con el ok del informe técnico: hasta entonces dicen «Espera el informe técnico» (la propuesta del sistema se ve en el panel), y no se cuentan en ningún otro resultado. Los números de los filtros cuentan <b>puntos</b> de las ofertas evaluadas, los mismos que las acciones («Decidir N puntos»); la tabla muestra las filas que tienen alguno.</p>
     </section>
 
     {% if panel %}

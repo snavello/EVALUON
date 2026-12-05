@@ -221,9 +221,10 @@ def _results(page):
         rows.append({
             "offer": status_.offer, "evaluated": True,
             "meets": counts[por_hacer.OK], "fails": counts[por_hacer.NO],
-            "undetermined": counts[por_hacer.ND],
+            # Los tres sin determinar, cada uno con su número (REQ-198).
+            "undetermined": [counts[clave] for clave in por_hacer.SIN_DETERMINAR],
             # Los requisitos que no aplican a la oferta (forma de garantía no elegida) no son
-            # «cumple» ni «no determinado»: se informan aparte (T-240).
+            # «cumple» ni ninguno de los sin determinar: se informan aparte (T-240).
             "not_applicable": counts[por_hacer.NA],
             "waiting": counts[por_hacer.ESP], "without": counts[por_hacer.PE],
             "pending": found.por_decidir_de.get(number, 0),
@@ -254,7 +255,7 @@ def _situation(units_of, undecided_points, row_note, observed=()):
 
 
 MISSING_OLD = "No se encontró el documento ("
-MISSING_NEW = "No cumple, falta el documento ("
+MISSING_NEW = "No encontrado en la oferta, falta el documento ("  # ADR-0083, punto 4
 
 
 def _same_name(text):
@@ -386,7 +387,10 @@ def context(user, procedure, request):
     empty = {"pid": procedure.pk, "evaluated": evaluated, "is_evaluator": is_evaluator,
              "requirements": len(page.requirements), "results": [], "rows": [],
              "to_decide": 0, "decided": 0, "totals": [], "lines": [], "columns": (),
-             "warnings": [], "price_sources": [], "aviso": aviso, "aviso_id": AVISO}
+             "warnings": [], "price_sources": [], "aviso": aviso, "aviso_id": AVISO,
+             # Las columnas de los tres sin determinar de «Resultado por oferta» (REQ-198).
+             "undetermined_names": [por_hacer.RESULTADOS[clave]
+                                    for clave in por_hacer.SIN_DETERMINAR]}
     if not evaluated:
         return empty
     found = service.units(page)

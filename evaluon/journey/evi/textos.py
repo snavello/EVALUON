@@ -87,17 +87,24 @@ PASOS = {
                "Si llega un documento nuevo, por ejemplo una subsanación, súbalo a su oferta.")),
     4: TextosPaso(
         que_es=("El sistema revisa cada oferta contra cada requisito de la matriz y propone un resultado: "
-                "cumple, no cumple o no determinado. Cada propuesta cita el texto del pliego y el de la oferta."),
+                "cumple o no cumple. Cuando no puede afirmar ninguno de los dos, dice por qué: «No encontrado "
+                "en la oferta», «Evidencia insuficiente en la oferta» o «Se resuelve con un documento que "
+                "falta». Cada propuesta cita el texto del pliego y el de la oferta."),
         sirve="Le ahorra buscar a mano en cada documento. Es una propuesta: todavía no decide nada.",
         hacer=("Pida evaluar las ofertas. Se evalúan todas juntas, con la matriz validada.",
                "Suba la hoja de compliance de cada oferta.",
                "Cargue el informe técnico del área para las filas técnicas.",
                "Cuando el informe técnico esté aprobado, dé el ok."),
         terminos=(
-            Termino("Qué es un punto «no determinado»",
-                    "Es un requisito en el que el sistema no pudo concluir si la oferta cumple. Cita lo que "
-                    "encontró en el pliego y en la oferta, y la Comisión decide: puede confirmar, corregir o "
-                    "rechazar lo que se propone."),
+            Termino("Qué quieren decir «No encontrado en la oferta», «Evidencia insuficiente en la oferta» "
+                    "y «Se resuelve con un documento que falta»",
+                    "Son los tres casos en que el sistema no afirma que la oferta cumple ni que no cumple. "
+                    "«No encontrado en la oferta»: el sistema leyó los archivos y no hay un texto ni un dato "
+                    "que responda al requisito. «Evidencia insuficiente en la oferta»: encontró un texto, pero "
+                    "no alcanza para afirmar que cumple ni que no cumple. «Se resuelve con un documento que "
+                    "falta»: no se verifica leyendo la oferta; falta cargar un documento (hoy, la hoja de "
+                    "compliance). En los tres, la Comisión decide: puede confirmar, corregir o rechazar lo "
+                    "que se propone."),
             Termino("Qué es una hoja de compliance",
                     "Es un documento que se sube una vez por oferta. Reúne los chequeos que la Comisión hace "
                     "en sistemas externos: registro de proveedores, sanciones, deudas y validez de la póliza. "
@@ -121,13 +128,15 @@ PASOS = {
                 "la propuesta, corregirla o rechazarla. Cada decisión queda registrada con quién la tomó y "
                 "cuándo."),
         sirve="Acá se resuelve lo que el sistema no puede decidir solo. La decisión es siempre de la Comisión.",
-        hacer=("Abra el cuadro de cumplimiento y empiece por los puntos «no determinados».",
+        hacer=("Abra el cuadro de cumplimiento y empiece por los puntos «No encontrado en la oferta», "
+               "«Evidencia insuficiente en la oferta» y «Se resuelve con un documento que falta».",
                "Revise los «no cumple» que propuso el sistema.",
                "Confirme los «cumple».",
                "Decida los puntos por decidir y resuelva las observaciones."),
         terminos=(Termino("Qué es una subsanación",
-                          "Si el pliego pide un documento y la oferta no lo trae, el resultado es «no se "
-                          "encontró el documento», no «no cumple». La Comisión puede pedir que se subsane. "
+                          "Si el pliego pide un documento y la oferta no lo trae, el resultado es «No "
+                          "encontrado en la oferta» (falta el documento), no «No cumple». La Comisión puede "
+                          "pedir que se subsane. "
                           "Cuando el oferente presenta el documento, se agrega a la oferta y ese requisito se "
                           "evalúa de nuevo."),)),
     7: TextosPaso(
@@ -147,7 +156,7 @@ PASOS = {
 # «Pregúntele a Evi» (REQ-171 a REQ-173; T-368, ADR-0082): lo que dice el bloque de preguntas.
 PREGUNTA_TITULO = "Pregúntele a Evi"
 PREGUNTA_ROTULO = "Experimental"
-PREGUNTA_EJEMPLOS = ("¿Qué es un punto no determinado?", "¿Qué hago primero en un procedimiento recién cargado?",
+PREGUNTA_EJEMPLOS = ("¿Qué quiere decir «Evidencia insuficiente en la oferta»?", "¿Qué hago primero en un procedimiento recién cargado?",
                      "¿Qué es una subsanación?")
 PREGUNTA_PENSANDO = "Evi está pensando…"
 PREGUNTA_AVISO = ("Respuesta generada por la IA local. Puede equivocarse: no reemplaza al pliego ni a la decisión "
