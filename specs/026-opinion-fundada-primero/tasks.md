@@ -19,7 +19,7 @@ Estados: pendiente · en curso · en verificación · terminada · bloqueada
 | ID | Tarea | Requisitos | Depende de | Estado |
 |---|---|---|---|---|
 | T-379 | El requisito se muestra con la oración completa del pliego y su número de punto en todas las pantallas | REQ-192 | — | terminada |
-| T-380 | Cada punto abre con la opinión del sistema (resultado, por qué, con qué evidencia), con los archivos nombrados, el aviso una vez, los motivos en lenguaje llano y el mismo nombre de resultado que el Cuadro | REQ-193, REQ-194, REQ-195, REQ-196, REQ-197 | T-379 | pendiente |
+| T-380 | Cada punto abre con la opinión del sistema (resultado, por qué, con qué evidencia), con los archivos nombrados, el aviso una vez, los motivos en lenguaje llano y el mismo nombre de resultado que el Cuadro | REQ-193, REQ-194, REQ-195, REQ-196, REQ-197 | T-379 | terminada |
 
 ### T-379 · El requisito entero
 
