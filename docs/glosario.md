@@ -35,7 +35,7 @@ Qué significa cada prefijo:
 | **P10** |  | Simplicidad |  |
 | **P11** |  | Compuertas humanas |  |
 
-## Features (24)
+## Features (25)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -55,6 +55,7 @@ Qué significa cada prefijo:
 | **022** | 022 | Los controles externos del Cuadro de la Comisión: La consulta de condenas por delitos dolosos queda como «Falta la hoja de compliance», y sanciones de ARCA y… |  |
 | **023** | 023 | Las preguntas a la Comisión, enteras a la vista: La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar hacia el costado… |  |
 | **024** | 024 | Pliego, oferta y sistema, separados a la vista: Cada pregunta a la Comisión y cada pedido de subsanación es una ficha que separa, con rótulo, ícono y forma… |  |
+| **025** | 025 | Por hacer: un solo nombre y un solo número: Lo que falta hacer en la evaluación se llama y se cuenta igual en todas las pantallas: «punto» en lugar de… |  |
 | **004** | 004 | Evaluación asistida de ofertas: Por cada oferta y cada requisito de la matriz, una propuesta de cumple, no cumple o no determinado con su… |  |
 | **005** | 005 | Hojas de compliance: La carga, por la Comisión, del documento de compliance de cada oferta: lo verificado en sistemas no… |  |
 | **009** | 009 | Validación continua con la Comisión: Un circuito único para que la Comisión responda y valide preguntas y respuestas del sistema, y registre sus… |  |
@@ -64,7 +65,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (383)
+## Tareas (385)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -451,6 +452,8 @@ Qué significa cada prefijo:
 | **T-373** | 024 | Las mismas tres marcas en el detalle de la propuesta y en el fundamento de los descartes | terminada |
 | **T-375** | 024 | El panel del par (Cuadro de cumplimiento y página del par) muestra la pregunta sola y separa pliego, oferta y sistema | terminada |
 | **T-376** | 024 | Lo que la pantalla llamaba «descarte» de una oferta o un renglón se llama «observación» | terminada |
+| **T-377** | 025 | Una sola definición de los nombres y las cuentas de la evaluación, usada por todas las pantallas | pendiente |
+| **T-378** | 025 | La lista «Por hacer» muestra cada punto por decidir con una sola ficha y absorbe el bloque de preguntas | pendiente |
 
 ## Requisitos (168)
 
