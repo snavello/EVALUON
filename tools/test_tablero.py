@@ -21,6 +21,9 @@ Duda [A ACLARAR: formato de origen].
 
 PLAN = "# Plan 001\n\nEstado: aprobado · Fecha: 2026-10-03\n"
 
+PLAN_CORTO = ("Plan: `specs/001-ingesta-normativa/spec.md`, sección «Plan corto» "
+              "(aprobado el 2026-12-05 por el responsable, «Sí, liviano»)")
+
 TASKS = """# Tareas 001
 
 Despliegue: pendiente
@@ -100,6 +103,72 @@ class TableroTest(unittest.TestCase):
         audits.mkdir(parents=True)
         (audits / "001-dictamen.md").write_text("**Resultado:** rechazado\n", encoding="utf-8")
         self.assertEqual(tablero.load_feature(folder, self.root)["stages_done"], 5)
+
+    def liviana(self, plan_line=PLAN_CORTO, verificadas=("T-001", "T-002", "T-003"), lote="", deploy=True, audit=True):
+        """Feature del carril liviano (ADR-0081): sin `plan.md` ni `informe-pruebas.md`."""
+        make_repo(self.root, plan=False)
+        folder = self.root / "specs" / "001-ingesta-normativa"
+        done = TASKS.replace("en curso", "terminada").replace("| pendiente |", "| terminada |")
+        if deploy:
+            done = done.replace("Despliegue: pendiente", "Despliegue: aprobado 2026-12-05 (responsable del proyecto)")
+        (folder / "tasks.md").write_text(done.replace("# Tareas 001\n", "# Tareas 001\n\n" + plan_line + "\n"), encoding="utf-8")
+        (folder / "verificacion").mkdir()
+        for task in verificadas:
+            (folder / "verificacion" / f"{task}.md").write_text("ok", encoding="utf-8")
+        if lote:
+            (folder / "verificacion" / "lote-2.md").write_text(lote, encoding="utf-8")
+        if audit:
+            audits = self.root / "docs" / "auditorias"
+            audits.mkdir(parents=True)
+            (audits / "001-dictamen.md").write_text("- **Resultado:** aprobado\n", encoding="utf-8")
+        return tablero.load_feature(folder, self.root)
+
+    def test_carril_liviano_desplegada_figura_terminada(self):
+        f = self.liviana()
+        self.assertEqual(f["stages_done"], 7)
+        self.assertEqual(tablero.stage_summary(f), "Terminada")
+
+    def test_plan_corto_sin_aprobar_queda_en_plan(self):
+        f = self.liviana(plan_line="Plan: `specs/001-ingesta-normativa/spec.md`, sección «Plan corto» (pendiente de aprobación)")
+        self.assertEqual(tablero.stage_summary(f), "2 de 7 · Plan")
+
+    def test_sin_plan_md_ni_plan_corto_queda_en_plan(self):
+        f = self.liviana(plan_line="Plan: `specs/001-ingesta-normativa/plan.md` (aprobado el 2026-10-03 por el responsable)")
+        self.assertEqual(tablero.stage_summary(f), "2 de 7 · Plan")
+
+    def test_plan_md_sin_aprobar_manda_sobre_la_linea_de_tareas(self):
+        f = self.liviana()
+        folder = self.root / "specs" / "001-ingesta-normativa"
+        (folder / "plan.md").write_text("# Plan 001\n\nEstado: borrador\n", encoding="utf-8")
+        self.assertEqual(tablero.stage_summary(tablero.load_feature(folder, self.root)), "2 de 7 · Plan")
+
+    def test_tarea_terminada_sin_registro_de_verificacion_queda_en_verificacion(self):
+        f = self.liviana(verificadas=("T-001", "T-002"))
+        self.assertEqual(tablero.stage_summary(f), "5 de 7 · Verificación")
+        self.assertIn("T-003", tablero.next_step(f))
+
+    def test_registro_de_lote_cuenta_solo_para_las_tareas_de_su_titulo(self):
+        lote = "# Verificación del lote 2 · T-002 y T-003\n\nDepende de T-001.\n"
+        self.assertEqual(self.liviana(verificadas=("T-001",), lote=lote)["stages_done"], 7)
+
+    def test_registro_de_lote_que_solo_menciona_la_tarea_no_la_verifica(self):
+        lote = "# Verificación del lote 2 · T-002\n\nSe apoya en T-003.\n"
+        f = self.liviana(verificadas=("T-001",), lote=lote)
+        self.assertEqual(tablero.stage_summary(f), "5 de 7 · Verificación")
+
+    def test_desplegada_sin_dictamen_queda_en_auditoria(self):
+        f = self.liviana(audit=False)
+        self.assertEqual(tablero.stage_summary(f), "6 de 7 · Auditoría")
+
+    def test_verificada_y_auditada_sin_despliegue_queda_en_despliegue(self):
+        f = self.liviana(deploy=False)
+        self.assertEqual(tablero.stage_summary(f), "7 de 7 · Despliegue")
+
+    def test_carril_completo_con_verificacion_por_tarea_sin_informe(self):
+        f = self.liviana(plan_line="Plan: `specs/001-ingesta-normativa/plan.md` (aprobado)")
+        folder = self.root / "specs" / "001-ingesta-normativa"
+        (folder / "plan.md").write_text(PLAN, encoding="utf-8")
+        self.assertEqual(tablero.load_feature(folder, self.root)["stages_done"], 7)
 
     def test_documento_generado(self):
         make_repo(self.root)

@@ -96,6 +96,26 @@ def task_commits(root: Path) -> dict[str, list[tuple[str, str, str]]]:
     return commits
 
 
+def short_plan_state(tasks_md: str) -> str:
+    """Estado del plan en el carril liviano (ADR-0081): no hay `plan.md`; el plan es el
+    «Plan corto» de la spec y su aprobación consta en la línea `Plan:` de `tasks.md`."""
+    match = re.search(r"^Plan:\**\s*(.+)$", tasks_md, re.M)
+    line = match.group(1).lower() if match else ""
+    approved = "plan corto" in line and re.search(r"\(aprobad[oa]\b", line)
+    return "aprobado (plan corto)" if approved else ""
+
+
+def unverified_tasks(folder: Path, task_ids: list[str]) -> list[str]:
+    """Tareas sin registro de verificación (ADR-0014): ni su `verificacion/T-NNN.md`
+    ni un registro de lote (`verificacion/lote*.md`) que la nombre en su título."""
+    records = folder / "verificacion"
+    verified = {path.stem for path in records.glob("T-*.md")}
+    for lot in sorted(records.glob("lote*.md")):
+        title = next((line for line in read(lot).splitlines() if line.strip()), "")
+        verified.update(re.findall(r"\bT-\d+\b", title))
+    return [task for task in task_ids if task not in verified]
+
+
 def load_feature(folder: Path, root: Path) -> dict:
     number, _, slug = folder.name.partition("-")
     spec = read(folder / "spec.md")
@@ -124,11 +144,12 @@ def load_feature(folder: Path, root: Path) -> dict:
         "title": title,
         "path": folder.relative_to(root).as_posix(),
         "spec_state": field(spec, "Estado") if spec else "",
-        "plan_state": field(plan, "Estado") if plan else "",
+        "plan_state": field(plan, "Estado") if plan else short_plan_state(tasks_md),
         "open_questions": spec.count("[A ACLARAR"),
         "reqs": [(r[0], r[1] if len(r) > 1 else "") for r in table_rows(spec, r"REQ-\d+")],
         "tasks": tasks,
         "report": (folder / "informe-pruebas.md").is_file(),
+        "unverified": unverified_tasks(folder, [t["id"] for t in tasks]),
         "audit": field(read(audits[-1]), "Resultado") if audits else "",
         "deploy": field(tasks_md, "Despliegue"),
     }
@@ -144,7 +165,7 @@ def stages_done(f: dict) -> int:
         f["plan_state"].startswith("aprobad"),
         bool(states),
         all(s in ("en verificación", "terminada") for s in states),
-        all(s == "terminada" for s in states) and f["report"],
+        all(s == "terminada" for s in states) and (f["report"] or not f["unverified"]),
         f["audit"].startswith("aprobado"),
         f["deploy"].startswith("aprobado"),
     ]
@@ -170,11 +191,12 @@ def next_step(f: dict) -> str:
         return text[0].upper() + text[1:]
     return [
         "",
-        "El planificador entrega `plan.md`; lo aprueba el responsable." if not f["plan_state"]
+        "El planificador entrega `plan.md` (en el carril liviano, el «Plan corto» de la spec); lo aprueba el responsable." if not f["plan_state"]
         else "Aprobar el plan (compuerta del responsable).",
         "El planificador desglosa el plan en `tasks.md`.",
         f"Desarrollar: {open_tasks} tarea{'s' if open_tasks != 1 else ''} sin terminar.",
-        "Verificar: el testeador evaluador cierra las tareas y entrega `informe-pruebas.md`.",
+        "Verificar: el testeador evaluador cierra las tareas y deja su registro en `verificacion/`"
+        + (f" (falta el de {', '.join(f['unverified'][:6])}{'…' if len(f['unverified']) > 6 else ''})." if not open_tasks and f["unverified"] else "."),
         "Auditoría: dictamen del auditor en `docs/auditorias/`.",
         "Despliegue: lo prepara el implementador y lo aprueba el responsable.",
     ][done]
