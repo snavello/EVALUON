@@ -446,7 +446,8 @@ def _add_context(fichas, user, procedure, page):
         ficha.sentences = points.limit(sentences.get(ficha.requirement.pk, []))
         # Una copia por ficha: dos fichas del mismo resultado (el punto y su pregunta ya respondida)
         # tienen cada una sus propias preguntas.
-        view = dataclasses.replace(opinions[result.pk], questions=_question_views(ficha.lines))
+        base = opinions[result.pk]
+        view = dataclasses.replace(base, questions=_question_views(ficha.lines, base.say))
         ficha.opinion = view
         ficha.citations = [q.citation for q in view.quotes]
         ficha.read = view.read
@@ -459,7 +460,7 @@ def _add_context(fichas, user, procedure, page):
                                                         ficha.requirement.pk)
 
 
-def _question_views(lines):
+def _question_views(lines, say=opinion.plain_fixed):
     """Las preguntas y la subsanación de la ficha, como las muestra la opinión del sistema («Qué le
     pregunta a la Comisión»): con su ancla, su número si hay más de una pregunta, su estado si ya no
     espera nada y lo registrado."""
@@ -470,8 +471,8 @@ def _question_views(lines):
         if line.kind == "pregunta" and len(asked) > 1:
             label = f"Pregunta {asked.index(line) + 1} de {len(asked)}"
         views.append(opinion.QuestionView(
-            anchor=line.anchor, title=opinion.plain_fixed(line.title),
-            note=opinion.plain_fixed(line.note or line.asks), kind=line.kind,
+            anchor=line.anchor, title=say(line.title), note=say(line.note or line.asks),
+            kind=line.kind,
             done=line.done, icon=line.icon if line.done else "",
             state=line.name if line.done else "", registered=list(line.registered),
             label=label))

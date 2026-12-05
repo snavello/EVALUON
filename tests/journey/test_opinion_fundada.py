@@ -785,3 +785,84 @@ def test_en_un_contenedor_angosto_las_filas_van_a_una_columna():
     assert re.search(r"\.op \{[^}]*container: opinion / inline-size", css)
     assert re.search(r"@container opinion \(max-width: \d+px\) \{\s*\.op \.op-fila \{ "
                      r"grid-template-columns: minmax\(0, 1fr\)", css)
+
+
+# --- Retoques finales: alias en las condiciones, nombres sin resolver y listas largas ---------------
+
+LONG = [f"OFERENTE_INVENTADO_{n}.pdf" for n in range(1, 11)]
+
+
+def test_un_alias_sin_resolver_no_borra_los_nombres_que_si_se_conocen():
+    """REQ-193 (hallazgo M1 de la verificación): en una lista con un alias que no se resuelve se
+    nombran los que sí y se dice «otro archivo de la oferta» por el resto."""
+    titles = {1: "Oferta.pdf", 2: "Anexo.pdf", 3: None}
+    assert opinion.name_files("Según los documentos D1, D2 y D3 hay firma.", titles) == (
+        "Según los archivos «Oferta.pdf», «Anexo.pdf» y otro archivo de la oferta hay firma.")
+    assert opinion.name_files("documentos D1, D2 y D3", titles).lower() == (
+        "los archivos «oferta.pdf», «anexo.pdf» y otro archivo de la oferta")
+
+
+def test_un_rango_de_alias_se_nombra_hasta_tres_y_si_no_se_cuenta():
+    """REQ-193: «[D2] a [D10]» es un rango: con más de 3 archivos se dice la cantidad; con 3 o menos,
+    sus nombres; y una cita entre paréntesis «([D3])» queda «(archivo «título»)»."""
+    titles = {n: f"archivo{n}.pdf" for n in range(1, 11)}
+    assert opinion.name_files("Los documentos [D2] a [D10] son archivos PDF.", titles) == (
+        "Los 9 archivos de la oferta son archivos PDF.")
+    assert opinion.name_files("Los documentos [D1] a [D3] traen firma.", titles) == (
+        "Los archivos «archivo1.pdf», «archivo2.pdf» y «archivo3.pdf» traen firma.")
+    assert opinion.name_files("Una Declaración Jurada ([D3]) y una Póliza ([D4]).", titles) == (
+        "Una Declaración Jurada (archivo «archivo3.pdf») y una Póliza (archivo «archivo4.pdf»).")
+
+
+def test_las_condiciones_dicen_el_archivo_y_no_el_alias(client, three, procedure, evaluator):
+    """REQ-193, REQ-196: el texto y el dato de cada condición pasan por el mismo reemplazo que el
+    porqué: ningún alias crudo en «Condiciones del requisito, una por una»."""
+    a = three[0]
+    title = a.documents.first().title
+    facts = {"condiciones": [
+        {"condicion": "La declaración está firmada", "resultado": "cumple",
+         "dato": "El documento [D1] presenta una 'Declaración Jurada de Habilidad' firmada."},
+        {"condicion": "Constan las firmas", "resultado": "no_consta",
+         "dato": "Los documentos en [D2] muestran firmas; los documentos [D1] a [D2] son PDF."}]}
+    result = point(procedure, evaluator, a, DECLARATION, Outcome.CUMPLE, quotes=1,
+                   documents=record(a), steps=both_read(a), facts=facts)
+    block = opinion_block(par_page(client, procedure, result))
+    conditions = block[block.index('class="lista-condiciones"'):block.index("</ul>",
+                                                                          block.index("lista-condiciones"))]
+    assert f"dato: El archivo «{title}» presenta una" in unescape(conditions)
+    assert "Los documentos en el archivo «anexo-inventado.pdf» muestran firmas" in unescape(conditions)
+    assert f"los archivos «{title}» y «anexo-inventado.pdf» son PDF" in unescape(conditions)
+    assert not ALIAS.search(visible(block)) and "[D" not in block
+
+
+def test_las_listas_largas_de_nombres_se_dicen_con_la_cantidad():
+    """REQ-193: en las frases fijas con la lista de archivos entre paréntesis, más de 3 nombres se
+    dicen con la cantidad; con 3 o menos quedan los nombres."""
+    from evaluon.assessment import criteria
+    names = ", ".join(f"«{t}»" for t in LONG)
+    option = (f"No aplica: la condición vale solo para quien usa la opción «subcontratación» y ni "
+              f"los documentos de la oferta ({names}) ni el Portal muestran que la use.")
+    assert opinion.why_of(option) == [
+        "No aplica: la condición vale solo para quien usa la opción «subcontratación» y ni los 10 "
+        "archivos de la oferta ni el Portal muestran que la use."]
+    assert opinion.why_of(criteria.absence_note(LONG)) == [
+        "Cumple por ausencia: se leyeron los 10 archivos de la oferta y ninguno lo contradice."]
+    short = criteria.absence_note(LONG[:3])
+    assert opinion.why_of(short) == [
+        "Cumple por ausencia: se leyeron todos los archivos de la oferta («OFERENTE_INVENTADO_1.pdf», "
+        "«OFERENTE_INVENTADO_2.pdf», «OFERENTE_INVENTADO_3.pdf») y ninguno lo contradice."]
+
+
+def test_cumple_por_ausencia_nombra_los_archivos_leidos_aunque_tenga_cita(
+        client, three, procedure, evaluator):
+    """P3: un «cumple por ausencia» nombra en la evidencia los archivos leídos («Ver los N archivos
+    leídos»), aunque el resultado tenga además una cita."""
+    from evaluon.assessment import absence
+    a = three[0]
+    result = point(procedure, evaluator, a, DECLARATION, Outcome.CUMPLE, quotes=1,
+                   documents=record(a), steps=both_read(a), facts={"regla": absence.RULE},
+                   explanation="Cumple por ausencia: se leyeron todos los documentos de la oferta "
+                               "y ninguno lo contradice.")
+    text = visible(opinion_block(par_page(client, procedure, result)))
+    assert "De la oferta : se leyeron 2 archivos y ninguno lo contradice." in text
+    assert "Ver los 2 archivos leídos" in text and "anexo-inventado.pdf" in text

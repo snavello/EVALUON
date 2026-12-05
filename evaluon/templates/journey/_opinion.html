@@ -15,6 +15,8 @@
     {% empty %}<li>{% if o.read_exact %}<b>De la oferta</b>: {{ o.read_line }}{% else %}{{ o.read_line }}{% endif %}
       {% if o.read and o.read.files and not o.external %}<details class="fte-mas"><summary>{{ o.read_summary }}</summary><ul>{% for title, where in o.read.files %}<li>{{ title }}{% if where %} <span class="suave">· {{ where }}</span>{% endif %}</li>{% endfor %}</ul></details>{% endif %}</li>
     {% endfor %}
+    {% if o.absence and o.quotes and o.read_exact %}<li><b>De la oferta</b>: {{ o.read_line }}
+      <details class="fte-mas"><summary>{{ o.read_summary }}</summary><ul>{% for title, where in o.read.files %}<li>{{ title }}{% if where %} <span class="suave">· {{ where }}</span>{% endif %}</li>{% endfor %}</ul></details></li>{% endif %}
     {% for group in o.portal %}<li><b>Del Portal de Compras</b>: {% for text in group.head %}{{ text }}{% if not forloop.last %}; {% endif %}{% endfor %}
       {% if group.rest %}<details class="fte-mas"><summary>Ver los {{ group.total }} datos</summary><ul>{% for text in group.rest %}<li>{{ text }}</li>{% endfor %}</ul></details>{% endif %}
       <span class="registro">({% if group.label %}{{ group.label }} · {% endif %}{% include "portal/_fuente_dato.html" with item=group.item %})</span></li>{% endfor %}

@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from django.utils import timezone
 
 from evaluon.assessment import combine, not_applicable
+from evaluon.assessment.absence import RULE as ABSENCE_RULE
 from evaluon.assessment.models import Doubt, Outcome, Result, Run
 from evaluon.assessment.services import external_stages
 from evaluon.journey import basis, points, por_hacer, reading_note
@@ -177,6 +178,21 @@ JARGON = re.compile(r"modelo|contraste|salida válida|corrida|pedido|\bgrupos?\b
                     r"documentos? de la oferta|verificador", re.I)
 
 
+# Las frases fijas que arman `options.py`, `criteria.py` y `presentation.py` con la lista de los
+# archivos leídos entre paréntesis (ya dichas con «archivos»): con más de 3 nombres se dice la
+# cantidad; la lista entera está en «Con qué evidencia».
+NAMED_LIST = re.compile(r"(?P<all>todos )?los archivos (?P<kind>de la oferta|leídos) "
+                        r"\((?P<names>«[^»]*»(?:, «[^»]*»)*)\)")
+LIST_MAX = 3
+
+
+def _count_names(match):
+    count = len(re.findall(r"«[^»]*»", match["names"]))
+    if count <= LIST_MAX:
+        return match.group(0)
+    return f"los {count} archivos {match['kind']}"
+
+
 def _sustained(match):
     said = SAID.get(match["said"], match["said"].replace("_", " "))
     return (f"La lectura concluyó «{said}», pero eso no coincide con el resultado de sus "
@@ -200,7 +216,7 @@ _BRACKET = r"\[D\d{1,3}\]"
 _BARE = (r"D\d{1,3}(?![\w\]])(?!\s*:\s*\d)"
          r"(?!\s*(?:UI|mg|mcg|µg|g|kg|ml|cc|l|%)(?![\w]))")
 _ITEM = rf"(?:{_BRACKET}|{_BARE})"
-_SEP = r"\s*(?:,|\by\b|\be\b|\bo\b)\s*"
+_SEP = r"\s*(?:,|\by\b|\be\b|\bo\b|\ba\b)\s*"  # «[D2] a [D10]» es un rango
 _PRE = r"(?P<pre>(?:[Ee]n el|[Dd]el|[Aa]l|[Ee]l|[Dd]e los|[Ee]n los|[Ll]os|[Uu]n)\s+)?"
 WITH_NOUN = re.compile(
     rf"(?<![\w\[]){_PRE}(?P<noun>[Dd]ocumentos?|[Aa]rchivos?|[Dd]oc\.)(?P<mid>\s+de la oferta)?"
@@ -224,23 +240,63 @@ def _keep_case(original, text):
     return text[:1].upper() + text[1:] if original[:1].isupper() else text
 
 
+def _numbers(listed):
+    """Los números de alias de una lista («[D1], [D2] y [D3]»), con los rangos («[D2] a [D10]»)
+    abiertos, sin repetir."""
+    parts = re.split(r"\s*(,|\by\b|\be\b|\bo\b|\ba\b)\s*", listed)
+    numbers, previous, ranged = [], None, False
+    for part in parts:
+        if part == "a":
+            ranged = True
+            continue
+        found = _NUMBER.search(part)
+        if not found:
+            continue
+        number = int(found.group(1))
+        if ranged and previous is not None and number > previous:
+            numbers.extend(range(previous + 1, number + 1))
+        else:
+            numbers.append(number)
+        previous, ranged = number, False
+    return list(dict.fromkeys(numbers))
+
+
+def _files_noun(names, unknown, tail):
+    """`(texto, plural)` de los archivos nombrados: hasta 3 se nombran; con más, su cantidad. Los que
+    no se resuelven se dicen «otro archivo de la oferta» (o «otros N…»)."""
+    total = len(names) + unknown
+    if total > 3:
+        return f"{total} archivos de la oferta", True
+    if not unknown:
+        quoted = _join(f"«{name}»" for name in names)
+        return (f"archivos {quoted}" if total > 1 else f"archivo {quoted}") + tail, total > 1
+    if not names:
+        return (UNKNOWN_FILES if total > 1 else UNKNOWN_FILE), total > 1
+    other = "otro archivo de la oferta" if unknown == 1 else f"otros {unknown} archivos de la oferta"
+    return "archivos " + _join([f"«{name}»" for name in names] + [other]), True
+
+
 def _alias_text(match, titles, parens=False):
-    """El reemplazo de un alias (o una lista de alias, con su sustantivo y su artículo) con el nombre
-    del archivo, o «un archivo de la oferta» si el alias no se resuelve sin ambigüedad."""
+    """El reemplazo de un alias (o una lista o un rango de alias, con su sustantivo y su artículo)
+    con el nombre de los archivos que se resuelven sin ambigüedad; el que no, «un archivo de la
+    oferta» (o «otro archivo de la oferta» junto a los que sí)."""
     groups = match.groupdict()
-    numbers = [int(n) for n in _NUMBER.findall(match["list"])]
-    names = [titles.get(n) for n in numbers]
+    numbers = _numbers(match["list"])
+    names = list(dict.fromkeys(titles[n] for n in numbers if titles.get(n)))
+    unknown = sum(1 for n in numbers if not titles.get(n))
     pre = (groups.get("pre") or "").strip()
     noun_word = groups.get("noun") or ""
     tail = " de la oferta" if groups.get("mid") else ""
     article = pre.lower()
-    many = len(numbers) > 1
-    if all(names):
-        quoted = _join(f"«{name}»" for name in dict.fromkeys(names))
-        many = len(set(names)) > 1
-        noun = (f"archivos {quoted}" if many else f"archivo {quoted}") + tail
-        if parens:
-            return noun
+    start, end = match.start(), match.end()
+    if (not pre and not noun_word and match.string[start - 1:start] == "("
+            and match.string[end:end + 1] == ")"):
+        parens = True  # «una Póliza ([D4])» → «una Póliza (archivo «t»)»
+    noun, many = _files_noun(names, unknown, tail)
+    definite = bool(names) and (not unknown or len(names) + unknown > 1) or len(names) + unknown > 3
+    if parens:
+        return noun
+    if definite:
         if article in ("del", "de los"):
             text = f"de los {noun}" if many else f"del {noun}"
         elif article == "al":
@@ -250,9 +306,6 @@ def _alias_text(match, titles, parens=False):
         else:
             text = f"los {noun}" if many else f"el {noun}"
     else:
-        noun = UNKNOWN_FILES if many else UNKNOWN_FILE
-        if parens:
-            return noun
         if article in ("del", "de los"):
             text = f"de {noun}"
         elif article == "al":
@@ -261,7 +314,6 @@ def _alias_text(match, titles, parens=False):
             text = f"en {noun}"
         else:
             text = noun
-    start = match.start()
     sentence_start = start == 0 or match.string[:start].rstrip().endswith((".", ":", "\n"))
     if pre:
         return _keep_case(pre, text)
@@ -286,6 +338,14 @@ def alias_titles(run, step_documents):
         title = record.get(next(iter(ids)), {}).get("title") if len(ids) == 1 else None
         titles[number] = title or None
     return titles
+
+
+def _stored_texts(result):
+    """La explicación y el texto y el dato de cada condición guardada, juntos."""
+    parts = [result.explanation or ""]
+    for item in (result.facts or {}).get("condiciones") or []:
+        parts += [str(item.get("condicion") or ""), str(item.get("dato") or "")]
+    return " ".join(parts)
 
 
 def _names_files(text):
@@ -313,7 +373,7 @@ def plain_fixed(text, files=None):
     text = NOT_SUSTAINED.sub(_sustained, text)
     for original, plain in FIXED:
         text = text.replace(original, plain)
-    return text
+    return NAMED_LIST.sub(_count_names, text)
 
 
 def why_of(explanation, titles=None, files=None):
@@ -539,6 +599,13 @@ class Opinion:
     questions: list = field(default_factory=list)  # `QuestionView`
     external_line: str = ""  # «Etapas fuera del equipo: …»
     version: object = None  # la versión de la matriz con que se evaluó
+    titles: dict = field(default_factory=dict)  # los alias de documento resueltos (`alias_titles`)
+    absence: bool = False  # «cumple por ausencia»: la evidencia nombra los archivos leídos (P3)
+
+    def say(self, text):
+        """Un texto guardado del resultado (la explicación, una condición, una pregunta) dicho sin
+        jerga ni alias de documento. Todo texto del resultado que muestra la opinión pasa por acá."""
+        return name_files(plain_fixed(text or "", self.read_count or None), self.titles)
 
     @property
     def read_count(self):
@@ -549,6 +616,10 @@ class Opinion:
         """Sin cita de la oferta: qué archivos se leyeron (REQ-193)."""
         if self.external:
             return "No se resuelve leyendo la oferta: se verifica con la hoja de compliance."
+        if self.absence and self.read is not None and self.read.files and self.read.exact:
+            count = self.read_count
+            return (f"se leyó 1 archivo y no lo contradice." if count == 1 else
+                    f"se leyeron {count} archivos y ninguno lo contradice.")
         if self.read is None or not self.read.files:
             return "No quedó registrado qué archivos se leyeron."
         count = self.read_count
@@ -620,7 +691,8 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
     # Los pedidos de lectura hacen falta para decir qué se leyó (sin cita de la oferta) y para
     # nombrar los archivos del porqué; si ningún resultado los necesita, no se consultan.
     steps = reading_note.steps_for([r for r in results if r.pk not in grounds.offer
-                                    or _names_files(r.explanation)])
+                                    or _names_files(_stored_texts(r))
+                                    or (r.facts or {}).get("regla") == ABSENCE_RULE])
     reads = reading_note.lists_for(results, steps)
     if sentences is None:
         sentences = points.sentences_of({r.requirement_id: r.requirement
@@ -634,17 +706,19 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
         icon, css = look_of(result)
         external = result.outcome == Outcome.NO_DETERMINADO and result.doubt == Doubt.EXTERNO
         concluded = result.outcome == Outcome.CUMPLE
-        found[result.pk] = Opinion(
+        titles = alias_titles(result.run, steps.get((result.run_id, result.requirement_id), []))
+        absence = (result.facts or {}).get("regla") == ABSENCE_RULE
+        found[result.pk] = view = Opinion(
             result=result, icon=icon, css=css, name=name_of(result),
             phrase=phrase_of(result, quoted=bool(offer_quotes), portal=bool(portal)),
-            why=why_of(result.explanation,
-                       alias_titles(result.run, steps.get((result.run_id, result.requirement_id), [])),
+            why=why_of(result.explanation, titles,
                        len(read.files) if read is not None and read.files else None),
-            conditions=conditions(result.facts) if conditions else [],
             # La oración va una sola vez, acá, con el tope de T-379 (`points.limit`).
             sentences=points.limit(sentences.get(result.requirement_id, [])),
             pliego_fallback=fallbacks.get(result.requirement_id, ""),
-            quotes=_quotes(offer_quotes), read=None if offer_quotes else read,
+            quotes=_quotes(offer_quotes),
+            read=read if (absence or not offer_quotes) else None, absence=absence,
+            titles=titles,
             external=external, portal=portal_groups(portal),
             norms=_quotes(grounds.norm.get(result.pk, [])),
             answers=_quotes(grounds.answer.get(result.pk, [])),
@@ -652,6 +726,9 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
                                missing=not concluded),
             external_line=external_stages.line([result.run]),
             version=getattr(result.run, "matrix_version", None))
+        view.conditions = [{**item, "text": view.say(item.get("text")),
+                            "datum": view.say(item.get("datum"))}
+                           for item in (conditions(result.facts) if conditions else [])]
     return found
 
 
