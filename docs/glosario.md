@@ -66,7 +66,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (387)
+## Tareas (388)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -457,6 +457,7 @@ Qué significa cada prefijo:
 | **T-378** | 025 | La lista «Por hacer» muestra cada punto por decidir con una sola ficha y absorbe el bloque de preguntas | terminada |
 | **T-379** | 026 | El requisito se muestra con la oración completa del pliego y su número de punto en todas las pantallas | terminada |
 | **T-380** | 026 | Cada punto abre con la opinión del sistema (resultado, por qué, con qué evidencia), con los archivos nombrados, el… | terminada |
+| **T-381** | 026 | Un punto sin determinar se llama por su causa (tres nombres en lugar de «No determinado») en todas las pantallas y en… | pendiente |
 
 ## Requisitos (168)
 
@@ -631,7 +632,7 @@ Qué significa cada prefijo:
 | **REQ-178** | 022 | Sanciones de ARCA (suspensión o inhabilitación) y REPSAL se reconocen como dos consultas distintas, cada una con su… |  |
 | **REQ-179** | 022 | Todo lo que hoy queda como «Falta la hoja de compliance» sigue quedando igual. |  |
 
-## Decisiones (ADR) (82)
+## Decisiones (ADR) (83)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -717,6 +718,7 @@ Qué significa cada prefijo:
 | **ADR-0080** |  | Mapa del proceso: tarjetas de HTML y conectores SVG con geometría constante | aceptado |
 | **ADR-0081** |  | Carril liviano o completo: lo decide el responsable al empezar cada desarrollo | aceptado |
 | **ADR-0082** |  | «Pregúntele a Evi» va por el carril liviano, como función experimental | aceptado |
+| **ADR-0083** |  | «No determinado» se nombra por su causa: tres nombres | aceptado |
 
 ## Decisiones y definiciones de las instrucciones (D-NN) (68)
 
