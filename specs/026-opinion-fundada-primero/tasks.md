@@ -2,7 +2,7 @@
 
 Plan: `specs/026-opinion-fundada-primero/spec.md`, sección «Plan corto» (aprobado el 2026-12-05 por el responsable, «Sí, liviano», sobre el prototipo en pantalla)
 
-Despliegue: pendiente
+Despliegue: aprobado 2026-12-05 (responsable del proyecto, «Sí, desplegá», a la pregunta «¿Despliego la 026 completa en el piloto y en las dos demos?») · T-379, T-380 y T-381 desplegadas el 2026-12-05 con main `ed76cd91`: raíz del piloto al día con main, estilos recolectados y aplicación y trabajadores reiniciados en el piloto y en las dos demos, sin migraciones y sin trabajos en curso al reiniciar · el Coordinador comprobó el procedimiento 9 del piloto con el código desplegado, solo leyendo (71 «No encontrado en la oferta», 22 «Evidencia insuficiente en la oferta», 8 «Se resuelve con un documento que falta», 0 «No cumple», 138 puntos por decidir; «No determinado» 0 veces en once pantallas) y recorrió la segunda demo entrando por el ingreso (portada y mapa, Cuadro de cumplimiento con dos celdas, «Evaluación y dictamen», «Pliego y matriz» y «Ofertas»), en los dos temas y sin desborde a 1280, con los números del caso 00 (17, 2, 11 y 0; 34 puntos por decidir), sin enviar ningún formulario
 
 > El tablero (`docs/tablero.md`) se genera de este archivo. Al aprobarse el despliegue, la línea de arriba pasa a `Despliegue: aprobado AAAA-MM-DD`.
 
