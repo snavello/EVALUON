@@ -7,7 +7,11 @@ qué evidencia, y qué le pregunta a la Comisión. Este módulo arma eso para mu
 del punto, la ficha de «Por hacer», el detalle de «Propuesta del sistema» y «Observaciones».
 
 - **El nombre del resultado** es el de `por_hacer.RESULTADOS`, el mismo de la celda del Cuadro.
-  «No se encontró el documento» no es un resultado aparte: es «No cumple», con la frase de qué pasó.
+  «No se encontró el documento» no es un resultado aparte: es «No encontrado en la oferta», con la
+  frase de qué pasó (ADR-0083, punto 4).
+  Un punto sin determinar se llama por su causa (REQ-198, ADR-0083): «No encontrado en la oferta»,
+  «Evidencia insuficiente en la oferta» o «Se resuelve con un documento que falta»
+  (`por_hacer.cause`), y la frase no repite la causa.
 - **La frase llana** dice qué pasó, sin el nombre interno del motivo (`Doubt`). «Lectura incompleta»
   no se muestra como motivo: la frase dice si no encontró o no pudo decidir, y la parte sin leer se
   nombra aparte, con su archivo y su página.
@@ -43,54 +47,63 @@ UNDECIDED = "Falta su decisión: confirmar, corregir o rechazar la propuesta."
 
 # --- El nombre del resultado (REQ-197) --------------------------------------------------------------
 
+# El «no determinado» no tiene un nombre fijo: se nombra por su causa (`name_of`, `outcome_name`).
 NAMES = {
     Outcome.CUMPLE: por_hacer.RESULTADOS[por_hacer.OK],
     Outcome.NO_CUMPLE: por_hacer.RESULTADOS[por_hacer.NO],
-    Outcome.SIN_DOCUMENTO: por_hacer.RESULTADOS[por_hacer.NO],
-    Outcome.NO_DETERMINADO: por_hacer.RESULTADOS[por_hacer.ND],
+    Outcome.SIN_DOCUMENTO: por_hacer.RESULTADOS[por_hacer.NE],
 }
 NOT_APPLICABLE = por_hacer.RESULTADOS[por_hacer.NA]
 WAITING = por_hacer.RESULTADOS[por_hacer.ESP]
 WITHOUT = por_hacer.RESULTADOS[por_hacer.PE]
-# Debajo de «No cumple» en la celda del Cuadro y en la lista de «Corregir».
+# Debajo de «No encontrado en la oferta» en la celda del Cuadro y en la lista de «Corregir», cuando
+# el resultado es «no se encontró el documento».
 MISSING_SHORT = "falta el documento"
 
 # Resultado -> (ícono, clase que tiñe la opinión).
 LOOK = {
     Outcome.CUMPLE: ("cumple", "r-cumple"),
     Outcome.NO_CUMPLE: ("nocumple", "r-nocumple"),
-    Outcome.SIN_DOCUMENTO: ("nocumple", "r-nocumple"),
+    Outcome.SIN_DOCUMENTO: ("nodet", "r-nodet"),  # un punto sin determinar (ADR-0083, punto 4)
     Outcome.NO_DETERMINADO: ("nodet", "r-nodet"),
 }
 NOT_APPLICABLE_LOOK = ("na", "r-nodet")
+# Un punto sin determinar (y «no se encontró el documento») lleva el tono de su causa
+# (`por_hacer.TONOS`, REQ-198): el ícono (el «?» de siempre, en ese color) y la clase que tiñe la caja.
+TONE_LOOK = {"nd": ("nodet", "r-nodet"), "mute": ("nodet-mute", "r-mute"),
+             "ext": ("nodet-ext", "r-ext")}
+
+
+def undetermined_look(clave):
+    """`(ícono, clase)` de una causa de `por_hacer.SIN_DETERMINAR`."""
+    return TONE_LOOK[por_hacer.TONOS[clave]]
 WAITING_LOOK = ("pend", "r-nodet")
 
-# --- La frase llana (REQ-196; spec 026, tabla «Los textos») -------------------------------------------
+# --- La frase llana (REQ-196; spec 026, tablas «Los textos» y de la enmienda, REQ-198) ----------------
 
-MISSING_DOCUMENT = "no se encontró en la oferta el documento que pide el pliego"
-# Motivo -> (con un texto de la oferta, sin texto de la oferta).
+MISSING_DOCUMENT = "falta el documento que pide el pliego"
+# Motivo -> (con un texto de la oferta, sin texto de la oferta). Las de un punto sin determinar son
+# las de la enmienda del 2026-12-05: el nombre ya dice la causa y la frase no la repite.
 DOUBT_PHRASES = {
-    Doubt.DUDA: ("leyó la oferta y no pudo decidir con lo que encontró",
-                 "no encontró en la oferta un texto que lo responda"),
-    Doubt.SIN_CORROBORAR: ("encontró un texto en la oferta, pero al revisarlo de nuevo no alcanza "
-                           "para afirmarlo",) * 2,
+    Doubt.DUDA: ("con lo que encontró no pudo decidir",
+                 "ningún archivo leído trae un texto que lo responda"),
+    Doubt.SIN_CORROBORAR: ("hay un texto, pero al revisarlo de nuevo no alcanza para afirmarlo",) * 2,
     Doubt.CONTRADICCION: ("dos archivos de la oferta dicen cosas opuestas",) * 2,
     Doubt.LECTURA_INCOMPLETA: (
-        "no pudo decidir con lo que encontró, y una parte de la oferta quedó sin leer",
-        "no lo encontró en lo que leyó, y una parte de la oferta quedó sin leer"),
+        "con lo que encontró no pudo decidir, y una parte de la oferta quedó sin leer",
+        "no está en lo que se leyó, y una parte de la oferta quedó sin leer"),
     Doubt.SIN_DATO: ("la oferta no trae el dato que pide el pliego",) * 2,
-    Doubt.SIN_CITA: ("la frase en que se apoyaba no se encontró tal cual en los archivos de la "
-                     "oferta",) * 2,
-    Doubt.EXTERNO: ("se verifica fuera de la oferta: falta cargar la hoja de compliance",) * 2,
+    Doubt.SIN_CITA: ("la frase en que se apoyaba no se encontró tal cual en los archivos",) * 2,
+    Doubt.EXTERNO: ("falta cargar la hoja de compliance",) * 2,
     Doubt.NO_SE_PUDO_LEER: ("no se pudo leer el archivo de la oferta",) * 2,
-    # Los que la tabla de la spec no detalla, con el mismo criterio: qué pasó, sin el nombre interno.
     Doubt.PENDIENTE_INFORME_TECNICO: ("se decide con el informe técnico del área, que todavía no "
                                       "tiene el ok de la Comisión",) * 2,
     Doubt.EN_PORTAL: ("el documento está en el Portal de Compras y falta confirmar si responde a lo "
                       "que pide el pliego",) * 2,
     Doubt.FALTA_COINCIDENCIA: ("el dato del Portal de Compras y la oferta no coinciden",) * 2,
 }
-UNDETERMINED = "no pudo decidir este requisito"
+# Sin motivo guardado: como la duda (tabla de la enmienda, «duda o sin motivo»).
+UNDETERMINED = DOUBT_PHRASES[Doubt.DUDA]
 # Un «no cumple» sin texto de la oferta (lo decidió una regla).
 NO_QUOTE_PORTAL = "según los datos del Portal de Compras"
 NO_QUOTE = "sin un texto de la oferta que lo muestre"
@@ -172,7 +185,7 @@ FIXED = (
 NOT_SUSTAINED = re.compile(r"El resultado que propuso el modelo \(«(?P<said>[^»]*)»\) no coincide con "
                            r"el de sus condiciones: el sistema no lo da por concluido\.")
 SAID = {"cumple": "cumple", "no_cumple": "no cumple", "no_consta": "no consta",
-        "no_determinado": "no determinado"}
+        "no_determinado": "no se puede afirmar"}  # REQ-198: «no determinado» no es un nombre
 # Las palabras que ninguna versión llana conserva (un test lo comprueba).
 JARGON = re.compile(r"modelo|contraste|salida válida|corrida|pedido|\bgrupos?\b|ancla|"
                     r"documentos? de la oferta|verificador", re.I)
@@ -404,21 +417,35 @@ def is_waiting_report(result):
     return result.outcome == Outcome.NO_DETERMINADO and result.doubt == Doubt.PENDIENTE_INFORME_TECNICO
 
 
-def name_of(result):
-    """El nombre del resultado que propuso el sistema, el de `por_hacer.RESULTADOS`."""
+def undetermined_name(result, quoted=False):
+    """El nombre de un «no determinado» de `result`: el de su causa (`por_hacer.cause_of`, REQ-198).
+    `quoted`: el resultado tiene una cita de la oferta."""
+    return por_hacer.RESULTADOS[por_hacer.cause_of(result, quoted)]
+
+
+def name_of(result, quoted=False):
+    """El nombre del resultado que propuso el sistema, el de `por_hacer.RESULTADOS`; el de un «no
+    determinado», el de su causa. `quoted`: el resultado tiene una cita de la oferta."""
     if not_applicable.shows_not_applicable(result):
         return NOT_APPLICABLE
     if is_waiting_report(result):
         return WAITING
+    if result.outcome == Outcome.NO_DETERMINADO:
+        return undetermined_name(result, quoted)
     return NAMES[result.outcome]
 
 
-def look_of(result):
-    """`(ícono, clase)` del resultado que propuso el sistema."""
+def look_of(result, quoted=False):
+    """`(ícono, clase)` del resultado que propuso el sistema; el de un sin determinar, el tono de su
+    causa. `quoted`: el resultado tiene una cita de la oferta."""
     if not_applicable.shows_not_applicable(result):
         return NOT_APPLICABLE_LOOK
     if is_waiting_report(result):
         return WAITING_LOOK
+    if result.outcome == Outcome.SIN_DOCUMENTO:
+        return undetermined_look(por_hacer.NE)
+    if result.outcome == Outcome.NO_DETERMINADO:
+        return undetermined_look(por_hacer.cause_of(result, quoted))
     return LOOK[result.outcome]
 
 
@@ -438,38 +465,43 @@ def phrase_of(result, quoted=False, portal=False):
         return NO_QUOTE_PORTAL if portal else NO_QUOTE
     if result.outcome == Outcome.SIN_DOCUMENTO:
         return MISSING_DOCUMENT
-    phrases = DOUBT_PHRASES.get(result.doubt)
-    if not phrases:
-        return UNDETERMINED
+    phrases = DOUBT_PHRASES.get(result.doubt) or UNDETERMINED
     return phrases[0] if quoted else phrases[1]
 
 
-def outcome_name(value):
+def outcome_name(value, result=None, quoted=False):
     """El nombre de un resultado guardado (`Outcome`) para la lista de «Corregir» y la línea de una
-    decisión: «No cumple — falta el documento» para `sin_documento`; si no, el de `RESULTADOS`."""
+    decisión: «No encontrado en la oferta — falta el documento» para `sin_documento` (ADR-0083,
+    punto 4); el «no determinado» de `result` con el nombre de su causa (el que tendría su celda:
+    REQ-197, REQ-198); si no, el de `RESULTADOS`. `quoted`: `result` tiene una cita de la oferta."""
     if value == Outcome.SIN_DOCUMENTO:
         return f"{NAMES[value]} — {MISSING_SHORT}"
+    if value == Outcome.NO_DETERMINADO:
+        return por_hacer.RESULTADOS[por_hacer.cause(
+            por_hacer.doubt_of(result) if result is not None else "", quoted)]
     return NAMES.get(value, "")
 
 
-def options(choices):
+def options(choices, result=None, quoted=False):
     """Las opciones de «Corregir» (`(valor, etiqueta)` de `Outcome`) con los nombres de arriba."""
-    return [(value, outcome_name(value)) for value, _ in choices]
+    return [(value, outcome_name(value, result, quoted)) for value, _ in choices]
 
 
-def corrected_options(result):
+def corrected_options(result, quoted=False):
     """Los resultados a los que se puede corregir: todos menos el propuesto."""
-    return options([(v, label) for v, label in Outcome.choices if v != result.outcome])
+    return options([(v, label) for v, label in Outcome.choices if v != result.outcome],
+                   result, quoted)
 
 
-def cell_name(cell, waiting=False):
-    """El nombre del resultado vigente de una celda de la matriz, el de la celda del Cuadro."""
-    return por_hacer.RESULTADOS[por_hacer.visible_state(cell, waiting)]
+def cell_name(cell, waiting=False, quoted=frozenset()):
+    """El nombre del resultado vigente de una celda de la matriz, el de la celda del Cuadro.
+    `quoted`: los ids de los resultados con una cita de la oferta (`por_hacer.PorHacer.citados`)."""
+    return por_hacer.RESULTADOS[por_hacer.visible_state(cell, waiting, quoted)]
 
 
 def cell_note(cell):
-    """Lo que va debajo de «No cumple» en la celda: «falta el documento» si el resultado vigente es
-    el propuesto «no se encontró el documento»."""
+    """Lo que va debajo de «No encontrado en la oferta» en la celda: «falta el documento» si el
+    resultado vigente es «no se encontró el documento» (ADR-0083, punto 4)."""
     if cell.result is not None and cell.effective_outcome == Outcome.SIN_DOCUMENTO:
         return MISSING_SHORT
     return ""
@@ -703,13 +735,13 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
         offer_quotes = grounds.offer.get(result.pk, [])
         portal = grounds.portal.get(result.pk, [])
         read = reads.get(result.pk)
-        icon, css = look_of(result)
+        icon, css = look_of(result, bool(offer_quotes))
         external = result.outcome == Outcome.NO_DETERMINADO and result.doubt == Doubt.EXTERNO
         concluded = result.outcome == Outcome.CUMPLE
         titles = alias_titles(result.run, steps.get((result.run_id, result.requirement_id), []))
         absence = (result.facts or {}).get("regla") == ABSENCE_RULE
         found[result.pk] = view = Opinion(
-            result=result, icon=icon, css=css, name=name_of(result),
+            result=result, icon=icon, css=css, name=name_of(result, quoted=bool(offer_quotes)),
             phrase=phrase_of(result, quoted=bool(offer_quotes), portal=bool(portal)),
             why=why_of(result.explanation, titles,
                        len(read.files) if read is not None and read.files else None),

@@ -2,7 +2,8 @@
 dictamen» (REQ-089, REQ-097; plan 014, T-207).
 
 Muestra «Evaluar todas las ofertas», el avance del pedido y la tabla de requisitos por ofertas con
-lo que el sistema propone (cumple, no cumple, no determinado) y su fundamento: cada fila se abre y
+lo que el sistema propone (cumple, no cumple o, sin determinar, el nombre de su causa: REQ-198) y su
+fundamento: cada fila se abre y
 dice, por oferta, el fundamento, el estado de la propuesta y, si la Comisión decidió, quién, cuándo
 y con qué motivo. El evaluador confirma, corrige o rechaza desde la fila o desde el detalle del par
 (que se abre dentro de la pestaña, con su historial); un operador ve el estado y no los botones.
@@ -28,11 +29,11 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from evaluon.accounts.models import CommissionRole
-from evaluon.assessment.models import Citation, CitationKind, Decision, Outcome, Result
+from evaluon.assessment.models import Decision, Outcome, Result
 from evaluon.assessment.services import evaluate, external_stages, review
 from evaluon.assessment.services import matrix as matrix_service
 from evaluon.audit.models import Channel
-from evaluon.journey import external, memo, opinion, points, por_hacer
+from evaluon.journey import basis, external, memo, opinion, points, por_hacer
 from evaluon.journey.renglones import lines_of, renglon_text, table_rows
 from evaluon.journey.sections.base import Item, TemaStatus
 from evaluon.journey.stages import base as stage_base
@@ -61,21 +62,30 @@ TYPE_OPTIONS = (("formal", "Formales"), ("economico", "Económicos"),
                 ("tecnico", "Técnicos por renglón"), (EXTERNAL, "Con información externa"))
 SHOW_OPTIONS = (("", "Todos los requisitos"),
                 ("sin-decidir", "Solo los puntos por decidir (los de «Por hacer»)"),
-                ("abiertas", "Solo lo abierto (sin decidir, no determinado o rechazado)"),
+                ("abiertas", "Solo lo abierto (sin decidir, rechazado o sin que el sistema afirme "
+                             "si cumple)"),
                 ("nocumple", "Solo los que no cumplen"))
 EXCERPT = 200
 
 # Resultado vigente (la clave de `por_hacer.RESULTADOS`) -> ícono. El nombre es el de la celda del
 # Cuadro (`opinion.cell_name`, REQ-197).
-STATE_ICONS = {por_hacer.OK: "cumple", por_hacer.NO: "nocumple", por_hacer.ND: "nodet",
-               por_hacer.NA: "na", por_hacer.ESP: "pend", por_hacer.PE: "pend"}
+STATE_ICONS = {por_hacer.OK: "cumple", por_hacer.NO: "nocumple", por_hacer.NA: "na",
+               por_hacer.ESP: "pend", por_hacer.PE: "pend",
+               **{clave: opinion.undetermined_look(clave)[0] for clave in por_hacer.SIN_DETERMINAR}}
+# La leyenda de la tabla: los tres sin determinar con su ícono y su nombre (REQ-198).
+UNDETERMINED_LEGEND = tuple((STATE_ICONS[clave], por_hacer.RESULTADOS[clave])
+                            for clave in por_hacer.SIN_DETERMINAR)
 # Resultado de cada condición del requisito -> (ícono, nombre) (T-237, REQ-104).
 CONDITION_ICONS = {
     "cumple": ("cumple", "Cumple"),
     "no_cumple": ("nocumple", "No cumple"),
     "no_consta": ("nodet", "No consta"),
-    "no_determinado": ("nodet", "No determinado"),
 }
+# Una condición «no determinada» se nombra como un punto sin determinar sin motivo (REQ-198, regla
+# del ADR-0083): «Evidencia insuficiente en la oferta» si trae una cita y, si no, «No encontrado en
+# la oferta».
+CONDITION_UNDETERMINED = {True: ("nodet", por_hacer.RESULTADOS[por_hacer.EI]),
+                          False: ("nodet", por_hacer.RESULTADOS[por_hacer.NE])}
 STATE_TEXT = {
     matrix_service.PENDING: "Propuesto, sin decidir",
     matrix_service.CONFIRMED: "Confirmado",
@@ -99,8 +109,9 @@ def condition_views(facts):
     resultado no las trae (lo decidió una regla, o es anterior a `evaluacion-v6`)."""
     views = []
     for item in (facts or {}).get("condiciones") or []:
-        icon, name = CONDITION_ICONS.get(item.get("resultado"), CONDITION_ICONS["no_determinado"])
         cite = item.get("cita") or {}
+        icon, name = CONDITION_ICONS.get(item.get("resultado")) or CONDITION_UNDETERMINED[
+            cite.get("tipo") in ("oferta", "portal")]
         if cite.get("tipo") == "oferta":
             where = f"{cite.get('documento', '')} · página {cite.get('pagina', '')}"
         elif cite.get("tipo") == "portal":
@@ -123,7 +134,7 @@ class CellView:
     cell: object
     icon: str = ""
     name: str = ""  # el resultado vigente, con el nombre de la celda del Cuadro (REQ-197)
-    note: str = ""  # debajo del nombre: «falta el documento»
+    note: str = ""  # debajo de «No encontrado en la oferta»: «falta el documento»
     state_text: str = ""
     decided: str = ""  # «Corregido por … el 07/10/2026 16:40 · motivo: …»
     # La opinión del sistema (feature 026, T-380): resultado propuesto, por qué, con qué evidencia
@@ -141,11 +152,11 @@ class CellView:
 
     @property
     def open(self):
-        """Algo que la Comisión debe mirar: sin decidir, no determinado o rechazado."""
+        """Algo que la Comisión debe mirar: sin decidir, sin determinar (REQ-198) o rechazado."""
         if self.cell.result is None:
             return False
         return (self.cell.state in (matrix_service.PENDING, matrix_service.REJECTED)
-                or self.cell.effective_outcome == Outcome.NO_DETERMINADO)
+                or self.cell.effective_outcome in (Outcome.NO_DETERMINADO, Outcome.SIN_DOCUMENTO))
 
 
 @dataclass
@@ -234,18 +245,34 @@ def _items(page, procedure):
     definición única de qué es un punto por decidir (REQ-189)."""
     base = _tab(procedure)
     point_map = points.points_of_page(page)
+    found = por_hacer.de(page)
+    offers = {offer.pk: offer for offer in page.offers}
     pending = []
-    for point in por_hacer.de(page).puntos:
-        requirement, offer, cell = point.requirement, point.offer, point.cell
-        pending.append(_with_why(
-            WHY_QUESTION if point.preguntas else WHY_PAIR,
-            text=(f"Oferta {offer.number} · requisito {requirement.number}: "
-                  f"{opinion.cell_name(cell).lower()} propuesto, sin decidir"),
-            url=f"{base}#punto-{offer.pk}-{requirement.pk}", count=1, action="Resolver",
-            kind="par", noun=NOUN_POINTS,
-            group_url=f"{base}#d-pendientes",
-            points=tuple(point_map.get(requirement.pk, ()))))
+    # Las claves por decidir, en el orden de la matriz. El nombre de un sin determinar pide saber si
+    # tiene cita: una consulta para todos (`PorHacer.citados`, REQ-198).
+    for requirement in page.requirements:
+        for offer in page.offers:
+            if (offer.pk, requirement.pk) not in found.claves_por_decidir:
+                continue
+            pending.append(_point_item(base, found, offers[offer.pk], requirement, point_map))
     return pending, []
+
+
+def _point_text(found, offer, requirement):
+    name = por_hacer.RESULTADOS[found.estado((offer.pk, requirement.pk))]
+    return (f"Oferta {offer.number} · requisito {requirement.number}: "
+            f"{name[:1].lower() + name[1:]} propuesto, sin decidir")
+
+
+def _point_item(base, found, offer, requirement, point_map):
+    """El renglón de «Por hacer» de un punto por decidir (ver `_items`)."""
+    key = (offer.pk, requirement.pk)
+    return _with_why(
+        WHY_QUESTION if found.questions.get(key) else WHY_PAIR,
+        text=_point_text(found, offer, requirement),
+        url=f"{base}#punto-{offer.pk}-{requirement.pk}", count=1, action="Resolver",
+        kind="par", noun=NOUN_POINTS, group_url=f"{base}#d-pendientes",
+        points=tuple(point_map.get(requirement.pk, ())))
 
 
 def status(user, procedure):
@@ -271,13 +298,15 @@ def _where(quote):
     return f"{document} › {segment.path}" if segment.path else document
 
 
-def decision_line(decision):
-    """«Corregido por X el 07/10/2026 16:40 · resultado: No cumple · motivo: …» (hora local)."""
+def decision_line(decision, result=None, quoted=False):
+    """«Corregido por X el 07/10/2026 16:40 · resultado: No cumple · motivo: …» (hora local). Un
+    «no determinado» se nombra por la causa del resultado decidido (`result`, que tiene una cita de
+    la oferta si `quoted`), como su celda (REQ-198)."""
     who = decision.user.username if decision.user_id else "—"
     verb = VERBS.get(decision.action, decision.get_action_display())
     line = f"{verb} por {who} el {when(decision.at)}"
     if decision.outcome_after:
-        line += f" · resultado: {opinion.outcome_name(decision.outcome_after)}"
+        line += f" · resultado: {opinion.outcome_name(decision.outcome_after, result, quoted)}"
     if decision.note:
         line += f" · motivo: {decision.note}"
     return line
@@ -297,7 +326,6 @@ def origin_class(result):
 def _cell_views(page, user, sentences=None):
     """Una `CellView` por par, con la opinión del sistema y la decisión, en pocas consultas."""
     technical = _technical_cells(page)
-    waiting = por_hacer.waiting_cells(page)
     por_hacer_now = por_hacer.de(page)  # qué puntos están por decidir: los de «Por hacer»
     results = [cell.result for cell in page.cells.values() if cell.result is not None]
     ids = [result.pk for result in results]
@@ -317,16 +345,17 @@ def _cell_views(page, user, sentences=None):
             continue
         result = cell.result
         view.state_text = STATE_TEXT[cell.state]
-        state = por_hacer.visible_state(cell, key in waiting)
+        state = por_hacer_now.estado(key)
         view.icon, view.name = STATE_ICONS[state], por_hacer.RESULTADOS[state]
-        view.note = opinion.cell_note(cell) if state == por_hacer.NO else ""
-        decision = last.get(result.pk)
-        view.decided = decision_line(decision) if decision else ""
+        view.note = opinion.cell_note(cell) if state == por_hacer.NE else ""
         view.opinion = opinions[result.pk]
+        quoted = bool(view.opinion.quotes)
+        decision = last.get(result.pk)
+        view.decided = decision_line(decision, result, quoted) if decision else ""
         view.technical = key in technical
         view.counted = key in por_hacer_now.claves_por_decidir
         view.can_decide = is_evaluator and not view.technical
-        view.options = opinion.corrected_options(result)
+        view.options = opinion.corrected_options(result, quoted)
         view.pair_url = acciones.pair_url(page.procedure, cell.offer.pk, cell.requirement.pk)
     return views
 
@@ -455,9 +484,10 @@ def _select(rows, query):
             continue
         if show == "abiertas" and not any(c.open for c in row.cells):
             continue
+        # «No cumple» es solo el «no cumple» guardado: «no se encontró el documento» es «No
+        # encontrado en la oferta» (ADR-0083, punto 4).
         if show == "nocumple" and not any(
-                c.cell.effective_outcome in (Outcome.NO_CUMPLE, Outcome.SIN_DOCUMENTO)
-                for c in row.cells):
+                c.cell.effective_outcome == Outcome.NO_CUMPLE for c in row.cells):
             continue
         chosen.append(row)
     return chosen, kind, show
@@ -535,6 +565,7 @@ def context(user, procedure, request):
         "pliego_url": reverse("expedientes:pliego", args=[procedure.pk]),
         "ofertas_url": reverse("expedientes:ofertas", args=[procedure.pk]),
         "is_evaluator": getattr(user, "commission_role", "") == CommissionRole.EVALUATOR,
+        "undetermined_legend": UNDETERMINED_LEGEND,
         "groups": [], "shown": 0, "total": 0, "kind": "", "show": "",
         # Las cifras del tablero salen de la misma matriz, una sola vez por pedido (T-327).
         "tablero": figures_of(page) if evaluated else None,
@@ -562,13 +593,16 @@ CLASS_LABELS = {RequirementClass.FORMAL: "Formales", RequirementClass.ECONOMICO:
 
 @dataclass(frozen=True)
 class OfferFigures:
-    """Cuántos requisitos de la oferta están en cada estado. `ok + no + nd + pe + na` es la
-    cantidad de requisitos de la matriz; `na` (no aplica) no entra en ningún total."""
+    """Cuántos requisitos de la oferta están en cada estado. `ok + no + ne + ei + df + pe + na` es la
+    cantidad de requisitos de la matriz; `na` (no aplica) no entra en ningún total. `ne`, `ei` y `df`
+    son los tres sin determinar (REQ-198): no hay una suma con un nombre propio."""
 
     number: int
     ok: int = 0
     no: int = 0
-    nd: int = 0
+    ne: int = 0
+    ei: int = 0
+    df: int = 0
     pe: int = 0
     na: int = 0
 
@@ -593,9 +627,9 @@ class Figures:
     def no(self):
         return sum(o.no for o in self.offers)
 
-    @property
-    def nd(self):
-        return sum(o.nd for o in self.offers)
+    def sin_determinar(self, clave):
+        """Cuántos puntos de una de las causas de `por_hacer.SIN_DETERMINAR` (REQ-198)."""
+        return sum(getattr(o, clave) for o in self.offers)
 
     @property
     def na(self):
@@ -603,7 +637,7 @@ class Figures:
 
 
 def _bucket(cell):
-    """En qué estado cuenta una celda: `ok`, `no`, `nd`, `pe` o `na` (ver `por_hacer.bucket`)."""
+    """En qué estado cuenta una celda (ver `por_hacer.bucket`)."""
     return por_hacer.bucket(cell)
 
 
@@ -615,7 +649,8 @@ def _offer_figures(number, counts):
     """La cuenta de una oferta desde `por_hacer` (la misma de todas las pantallas, REQ-189): lo que
     no tiene resultado vigente, o espera el informe técnico, es pendiente."""
     return OfferFigures(
-        number=number, ok=counts[por_hacer.OK], no=counts[por_hacer.NO], nd=counts[por_hacer.ND],
+        number=number, ok=counts[por_hacer.OK], no=counts[por_hacer.NO], ne=counts[por_hacer.NE],
+        ei=counts[por_hacer.EI], df=counts[por_hacer.DF],
         pe=counts[por_hacer.PE] + counts[por_hacer.ESP], na=counts[por_hacer.NA])
 
 
@@ -627,7 +662,6 @@ def figures_of(page):
     if not evaluated or not page.requirements:
         return None
     found = por_hacer.de(page)
-    waiting = por_hacer.waiting_cells(page)
     heat = []
     for category in TYPE_ORDER:
         mine = [r for r in page.requirements if r.category == category]
@@ -635,8 +669,7 @@ def figures_of(page):
             continue
         row = []
         for status in evaluated:
-            buckets = [por_hacer.visible_state(page.cells[(status.offer.pk, r.pk)],
-                                               (status.offer.pk, r.pk) in waiting) for r in mine]
+            buckets = [found.estado((status.offer.pk, r.pk)) for r in mine]
             applicable = [b for b in buckets if b != por_hacer.NA]
             row.append((applicable.count(por_hacer.OK), len(applicable)) if applicable else None)
         heat.append((category, tuple(row)))
@@ -652,9 +685,20 @@ def _plural(n, one, many):
     return f"{n} {one if n == 1 else many}"
 
 
+# Los mosaicos de los tres sin determinar (REQ-198): clave, resultado y línea de apoyo.
+UNDETERMINED_TILES = (
+    ("noencontrado", por_hacer.NE, "en que no hay en la oferta un texto ni un dato que responda al "
+                                   "requisito"),
+    ("evidenciainsuficiente", por_hacer.EI, "en que el texto encontrado no alcanza para afirmar que "
+                                            "cumple ni que no cumple"),
+    ("documentofalta", por_hacer.DF, "que no se verifican leyendo la oferta: falta cargar la hoja "
+                                     "de compliance"),
+)
+
+
 def tiles(user, procedure, ctx):
-    """Resultado por oferta, No cumple, No determinado y Cumplimiento por tipo; los cuatro abren
-    el detalle de la propuesta (con su fundamento y su cita). Sin evaluación cada uno dice
+    """Resultado por oferta, No cumple, los tres sin determinar (REQ-198) y Cumplimiento por tipo;
+    todos abren el detalle de la propuesta (con su fundamento y su cita). Sin evaluación cada uno dice
     «Pendiente» y no dibuja cifra ni gráfico. Reusa las cifras que calculó `context()`; solo si no
     vienen (otro llamador) las arma de la matriz."""
     if ctx is not None and "tablero" in ctx:
@@ -665,8 +709,9 @@ def tiles(user, procedure, ctx):
         return [Tile(key=key, title=title, detail=DETAIL, width=width, missing=MISSING)
                 for key, title, width in (
                     ("resultado", "Resultado por oferta", 2), ("nocumple", "No cumple", 1),
-                    ("nodeterminado", "No determinado", 1),
-                    ("tipo", "Cuadro de cumplimiento (resumen por tipo)", 2))]
+                    *((key, por_hacer.RESULTADOS[clave], 1)
+                      for key, clave, _ in UNDETERMINED_TILES),
+                    ("tipo", "Cuadro de cumplimiento (resumen por tipo)", 2))]  # sin tono: sin dato
     evaluated = len(fig.offers)
     sub = ("Puntos que cumple cada una, según el resultado vigente. «Sin resultado»: "
            "puntos sin resultado vigente o que esperan el informe técnico.")
@@ -679,7 +724,8 @@ def tiles(user, procedure, ctx):
     scope = f"en {_plural(evaluated, 'oferta evaluada', 'ofertas evaluadas')}"
     donuts = charts.Donuts(
         uid="s4-resultado", title="Resultado por oferta",
-        items=[charts.DonutItem(o.label, ok=o.ok, no=o.no, nd=o.nd, pe=o.pe) for o in fig.offers])
+        items=[charts.DonutItem(o.label, ok=o.ok, no=o.no, ne=o.ne, ei=o.ei, df=o.df, pe=o.pe)
+               for o in fig.offers])
     heat = charts.Heat(
         uid="s4-tipo", title="Cuadro de cumplimiento (resumen por tipo)",
         columns=[o.label for o in fig.offers],
@@ -694,10 +740,11 @@ def tiles(user, procedure, ctx):
         Tile(key="nocumple", title="No cumple", detail=DETAIL, big=fig.no,
              unit=points_word(fig.no),
              sub=f"Puntos que no cumplen {scope}", missing=MISSING),
-        Tile(key="nodeterminado", title="No determinado", detail=DETAIL, big=fig.nd,
-             unit=points_word(fig.nd),
-             sub=f"Puntos que el sistema no pudo concluir {scope}; los resuelve la Comisión",
-             missing=MISSING),
+        *(Tile(key=key, title=por_hacer.RESULTADOS[clave], detail=DETAIL,
+               accent=por_hacer.TONOS[clave],
+               big=fig.sin_determinar(clave), unit=points_word(fig.sin_determinar(clave)),
+               sub=f"Puntos {scope} {sub_text}; los resuelve la Comisión", missing=MISSING)
+          for key, clave, sub_text in UNDETERMINED_TILES),
         Tile(key="tipo", title="Cuadro de cumplimiento (resumen por tipo)", detail=DETAIL, width=2,
              big=fig.requirements, unit=requirements_word(fig.requirements),
              sub=f"Cumplen / total, por tipo y oferta · matriz versión {fig.version}",
@@ -761,6 +808,7 @@ def par_context(request, procedure, offer_id, requirement_id, *, desde="par", fi
                           fallbacks={page.requirement.pk: _excerpt(cited[0].text) if cited else ""},
                           conditions=condition_views)
     view = found[page.result.pk]
+    quoted = bool(view.quotes)
     if page.question:
         title, note = s4_preguntas.split_question(page.question.text)
         view.questions = [opinion.QuestionView(
@@ -775,12 +823,13 @@ def par_context(request, procedure, offer_id, requirement_id, *, desde="par", fi
         "sentences": points.limit(sentences), "requirement_fallback": fallback,
         "opinion": view, "offer_quotes": offer_quotes,
         "review": pair_review, "technical": technical, "waiting": waiting and technical,
-        "outcome_options": opinion.options(pair_review.outcomes),
-        "vigente": _vigente(pair_review),
+        "outcome_options": opinion.options(pair_review.outcomes, page.result, quoted),
+        "vigente": _vigente(pair_review, page.result, quoted),
         "can_decide": pair_review.can_decide and not technical,
         "aviso": acciones.unpack(request.GET.get("aviso")), "pid": procedure.pk,
         "tab_url": _tab(procedure), "built": when(page.run.built_at),
-        "decided": decision_line(pair_review.decision) if pair_review.decision else "",
+        "decided": (decision_line(pair_review.decision, page.result, quoted)
+                    if pair_review.decision else ""),
         "state_text": STATE_TEXT.get(pair_review.state, pair_review.state),
         "points": requirement_points,
         "external_line": external_stages.line([page.run]),
@@ -789,7 +838,7 @@ def par_context(request, procedure, offer_id, requirement_id, *, desde="par", fi
     }
 
 
-def _vigente(pair_review):
+def _vigente(pair_review, result=None, quoted=False):
     """Si la Comisión ya cambió lo que propuso el sistema, el resultado que rige, con el mismo nombre
     que la celda del Cuadro (REQ-197): «Sin resultado» si rechazó la propuesta; el resultado
     corregido si la corrigió. Vacío si rige lo propuesto."""
@@ -798,21 +847,21 @@ def _vigente(pair_review):
         return (f"Resultado vigente: {opinion.WITHOUT}. La Comisión rechazó la propuesta; queda sin "
                 "resultado hasta que se evalúe de nuevo.")
     if pair_review.state == matrix_service.CORRECTED and decision and decision.outcome_after:
-        return (f"Resultado vigente: {opinion.outcome_name(decision.outcome_after)} (la Comisión "
-                "corrigió la propuesta).")
+        name = opinion.outcome_name(decision.outcome_after, result, quoted)
+        return f"Resultado vigente: {name} (la Comisión corrigió la propuesta)."
     return ""
 
 
 def _label_stages(stages):
     """El historial del punto: cada propuesta con el nombre y la frase de la opinión (sin nombres
-    internos) y cada decisión en una línea. Una consulta para saber cuáles tenían cita."""
-    quoted = set(Citation.objects.filter(result__in=[s.result for s in stages],
-                                         kind=CitationKind.OFERTA)
-                 .values_list("result_id", flat=True)) if stages else set()
+    internos) y cada decisión en una línea. Una consulta para saber cuáles tenían cita (también da
+    el nombre de un sin determinar, REQ-198)."""
+    quoted = basis.offer_quoted(s.result.pk for s in stages)
     for stage in stages:
-        stage.lines = [decision_line(d) for d in stage.decisions]
-        phrase = opinion.phrase_of(stage.result, quoted=stage.result.pk in quoted)
-        stage.label = opinion.name_of(stage.result) + (f" — {phrase}" if phrase else "")
+        cited = stage.result.pk in quoted
+        stage.lines = [decision_line(d, stage.result, cited) for d in stage.decisions]
+        phrase = opinion.phrase_of(stage.result, quoted=cited)
+        stage.label = opinion.name_of(stage.result, cited) + (f" — {phrase}" if phrase else "")
 
 
 @require_GET

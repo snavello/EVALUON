@@ -15,10 +15,13 @@ Oferta 2 (B):  f0 no determinado confirmado con una pregunta abierta · f1 no de
                subsanación sin decidir · f3 «no se encontró el documento» sin confirmar (subsanable)
                · f4 no determinado confirmado · f5 cumple confirmado · 3 filas técnicas.
 
-Lo esperado: 18 puntos (9 × 2); 3 cumplen, 2 no cumplen, 6 no determinados, 1 no aplica, 6 esperan el
-informe técnico; 5 decididos de 12; 7 por decidir (3 no determinados, 2 con pregunta, 2 con
-subsanación, 1 «cumple», 2 «no cumple», 1 «no aplica»); 2 informes técnicos por cargar; 1
-observación por decidir; en total 10; 1 pregunta y 1 subsanación de puntos ya decididos.
+Lo esperado: 18 puntos (9 × 2); 3 cumplen, 1 no cumple, 4 no encontrados en la oferta (las dudas sin
+cita y el documento que no se encontró), 3 se resuelven con un documento que falta, 1 no aplica, 6
+esperan el informe técnico; 5 decididos de 12; 7 por decidir (2 no encontrados en la oferta, 2 se
+resuelven con un documento que falta, de esos 4: 2 con pregunta y 3 con subsanación; 1 «cumple», 1
+«no cumple», 1 «no aplica»); 2 informes técnicos por cargar; 1 observación por decidir; en total 10;
+1 pregunta y 1 subsanación de puntos ya decididos. (T-381, REQ-198: los sin determinar, por causa;
+«no se encontró el documento» es «No encontrado en la oferta».)
 """
 
 import re
@@ -120,25 +123,27 @@ def cuentas(caso):
 def test_req189_las_cuentas_del_modulo_son_las_del_procedimiento_inventado(cuentas):
     """REQ-189: total de puntos, puntos por resultado y decididos de los que no esperan el informe."""
     assert (cuentas.requisitos, cuentas.ofertas, cuentas.total_puntos) == (9, 2, 18)
-    assert dict(cuentas.por_resultado) == {"ok": 3, "no": 2, "nd": 6, "na": 1, "esp": 6}
+    assert dict(cuentas.por_resultado) == {"ok": 3, "no": 1, "ne": 4, "df": 3, "na": 1, "esp": 6}
     assert cuentas.por_resultado["pe"] == 0
     assert (cuentas.decididos, cuentas.de_los_que_no_esperan) == (5, 12)
-    assert dict(cuentas.por_oferta[1]) == {"ok": 2, "no": 1, "nd": 2, "na": 1, "esp": 3}
-    assert dict(cuentas.por_oferta[2]) == {"ok": 1, "no": 1, "nd": 4, "esp": 3}
+    assert dict(cuentas.por_oferta[1]) == {"ok": 2, "no": 1, "ne": 1, "df": 1, "na": 1, "esp": 3}
+    assert dict(cuentas.por_oferta[2]) == {"ok": 1, "ne": 3, "df": 2, "esp": 3}
 
 
 def test_req189_los_puntos_por_decidir_y_su_desglose(cuentas, caso):
     """REQ-189: 7 puntos por decidir, cada uno con su resultado propuesto; el desglose suma el total."""
     assert cuentas.por_decidir == 7
-    assert Counter(p.estado for p in cuentas.puntos) == {"nd": 3, "ok": 1, "no": 2, "na": 1}
+    assert Counter(p.estado for p in cuentas.puntos) == {"ne": 2, "df": 2, "ok": 1, "no": 1,
+                                                         "na": 1}
     # El orden es el de la matriz: por requisito y, dentro de cada uno, por oferta.
     assert [(p.requirement.number, p.offer.number) for p in cuentas.puntos] == sorted(
         (p.requirement.number, p.offer.number) for p in cuentas.puntos)
-    assert (cuentas.no_determinados, cuentas.no_determinados_con_pregunta,
-            cuentas.no_determinados_con_subsanacion) == (3, 2, 2)
+    assert (cuentas.sin_determinar_por_decidir, cuentas.sin_determinar_con_pregunta,
+            cuentas.sin_determinar_con_subsanacion) == (4, 2, 3)
+    assert cuentas.sin_determinar(sin_decidir=True) == {"ne": 2, "ei": 0, "df": 2}
     assert (cuentas.cumple_sin_confirmar, cuentas.no_cumple_sin_confirmar,
-            cuentas.no_aplica_sin_confirmar) == (1, 2, 1)
-    assert (cuentas.no_determinados + cuentas.cumple_sin_confirmar
+            cuentas.no_aplica_sin_confirmar) == (1, 1, 1)
+    assert (cuentas.sin_determinar_por_decidir + cuentas.cumple_sin_confirmar
             + cuentas.no_cumple_sin_confirmar + cuentas.no_aplica_sin_confirmar) == 7
 
 
@@ -229,11 +234,16 @@ def test_req189_la_pestana_evaluacion_da_en_todos_sus_lugares_los_numeros_del_mo
     assert "9 requisitos × 2 ofertas evaluadas = 18 puntos" in _texto(html)
     # Los mosaicos.
     assert mosaicos["pendientes"].startswith(f"Por hacer {cuentas.total}")
-    assert mosaicos["nocumple"].startswith(f"No cumple {cuentas.por_resultado['no']} puntos")
-    assert mosaicos["nodeterminado"].startswith(
-        f"No determinado {cuentas.por_resultado['nd']} puntos")
+    n = cuentas.por_resultado["no"]
+    assert mosaicos["nocumple"].startswith(f"No cumple {n} punto{'' if n == 1 else 's'}")
+    for clave, nombre in (("noencontrado", "No encontrado en la oferta"),
+                          ("evidenciainsuficiente", "Evidencia insuficiente en la oferta"),
+                          ("documentofalta", "Se resuelve con un documento que falta")):
+        n = cuentas.por_resultado[{"noencontrado": "ne", "evidenciainsuficiente": "ei",
+                                   "documentofalta": "df"}[clave]]
+        assert mosaicos[clave].startswith(f"{nombre} {n} punto{'' if n == 1 else 's'}"), clave
+    assert "nodeterminado" not in mosaicos
     assert "Puntos que no cumplen" in mosaicos["nocumple"]
-    assert "Puntos que el sistema no pudo concluir" in mosaicos["nodeterminado"]
     assert mosaicos["descartes"].startswith(f"Observaciones {cuentas.n_observaciones} por decidir")
     # El contador del menú.
     assert _contador_del_menu(html, "evaluacion") == cuentas.total
@@ -260,8 +270,9 @@ def test_req189_el_mosaico_de_preguntas_ya_no_existe_y_la_lista_da_sus_cuentas(
     html = _pagina(client, caso, "evaluacion")
     assert "preguntas" not in _mosaicos(html)
     lista = _texto(_detalle(html, "d-pendientes"))
-    assert (f"de ellos, {cuentas.no_determinados_con_pregunta} con una pregunta del sistema "
-            f"y {cuentas.no_determinados_con_subsanacion} con una subsanación por decidir") in lista
+    assert ("2 no encontrados en la oferta 2 se resuelven con un documento que falta de ellos, "
+            f"{cuentas.sin_determinar_con_pregunta} con una pregunta del sistema "
+            f"y {cuentas.sin_determinar_con_subsanacion} con una subsanación por decidir") in lista
     assert ("De puntos ya decididos: 1 pregunta y 1 subsanación a la vista") in lista
     assert "por resolver" not in lista
 
@@ -271,15 +282,18 @@ def test_req189_la_portada_y_el_mapa_dan_los_numeros_del_modulo(client, caso, cu
     html = _pagina(client, caso, "portada")
     texto = _texto(html)
     r = cuentas.por_resultado
-    assert (f"{r['ok']} cumplen · {r['no']} no cumple · {r['nd']} no determinados · "
+    assert (f"{r['ok']} cumplen · {r['no']} no cumple · {r['ne']} no encontrados en la oferta · "
+            f"{r['df']} se resuelven con un documento que falta · "
             f"{r['na']} no aplican · {r['esp']} esperan el informe técnico") in texto
     assert (f"{cuentas.decididos} de {cuentas.de_los_que_no_esperan} puntos decididos") in texto
     assert f"Decidir {cuentas.por_decidir} puntos" in texto
     assert "Contestar" not in texto and "puntos no determinados" not in texto
     assert "propuestas «cumple»" not in texto and "a decidir" not in texto
-    assert ("Los 7 puntos por decidir son 3 no determinados, 2 «no cumple» sin confirmar, "
-            "1 «cumple» sin confirmar y 1 «no aplica» sin confirmar.") in texto
-    assert "De 18 puntos (9 requisitos × 2 ofertas evaluadas): 3 cumplen, 2 no cumplen, " in texto
+    assert ("Los 7 puntos por decidir son 2 no encontrados en la oferta, 2 se resuelven con un "
+            "documento que falta, 1 «no cumple» sin confirmar, 1 «cumple» sin confirmar y 1 «no "
+            "aplica» sin confirmar.") in texto
+    assert ("De 18 puntos (9 requisitos × 2 ofertas evaluadas): 3 cumplen, 1 no cumple, 4 no "
+            "encontrados en la oferta, 3 se resuelven con un documento que falta, ") in texto
     assert _contador_del_menu(html, "evaluacion") == cuentas.total
 
 
@@ -292,23 +306,29 @@ def test_req189_la_lista_de_procedimientos_dice_lo_mismo(client, caso, cuentas):
 
 
 def test_req189_el_cuadro_da_los_numeros_del_modulo(client, caso, cuentas):
-    """REQ-189 (criterio 1): los números de los filtros y del pie del cuadro son los del módulo; la
-    celda sin determinar dice «No determinado» y «por decidir» debajo si nadie lo decidió."""
+    """REQ-189 (criterio 1), REQ-198: los números de los filtros y del pie del cuadro son los del
+    módulo; la celda sin determinar dice el nombre de su causa y «por decidir» debajo si nadie lo
+    decidió."""
     html = _pagina(client, caso, "cuadro")
     filtros = {a.group(1): int(a.group(2)) for a in re.finditer(
         r'<a href="[^"]*filtro=[^"]*"[^>]*>([^<]*?) <b>(\d+)</b>', html)}
     r = cuentas.por_resultado
     assert filtros == {"Todos": cuentas.total_puntos, "Con puntos por decidir": cuentas.por_decidir,
-                       "No determinados": r["nd"], "No cumple": r["no"],
+                       "No encontrados en la oferta": r["ne"],
+                       "Evidencia insuficiente en la oferta": r["ei"],
+                       "Se resuelven con un documento que falta": r["df"], "No cumple": r["no"],
                        "Esperan el informe técnico": r["esp"]}
     texto = _texto(html[html.index('<div class="cu-dos'):])
     assert "Con algo pendiente" not in texto and "A decidir" not in texto
     # El pie, por oferta.
     for numero, contados in cuentas.por_oferta.items():
-        assert (f"No cumple {contados['no']} · No determinado {contados['nd']} · "
+        assert (f"No cumple {contados['no']} · No encontrado en la oferta {contados['ne']} · "
+                f"Evidencia insuficiente en la oferta {contados['ei']} · Se resuelve con un "
+                f"documento que falta {contados['df']} · "
                 f"Espera el informe técnico {contados['esp']}") in texto
-    # La celda: «No determinado» y debajo «por decidir» para los tres por decidir.
-    assert html.count('<small class="cu-nota">por decidir</small>') == cuentas.no_determinados
+    # La celda: el nombre de la causa y debajo «por decidir» para los cuatro por decidir.
+    assert (html.count('<small class="cu-nota">por decidir</small>')
+            == cuentas.sin_determinar_por_decidir)
     assert html.count('<small class="cu-nota">sin confirmar</small>') == (
         cuentas.cumple_sin_confirmar + cuentas.no_cumple_sin_confirmar
         + cuentas.no_aplica_sin_confirmar)
@@ -317,8 +337,8 @@ def test_req189_el_cuadro_da_los_numeros_del_modulo(client, caso, cuentas):
 
 
 @pytest.mark.parametrize("filtro, esperado", [
-    ("pendiente", "por_decidir"), ("a-decidir", "nd"), ("no-cumple", "no"),
-    ("espera-informe", "esp")])
+    ("pendiente", "por_decidir"), ("a-decidir", "nd"), ("no-encontrado", "nd"),
+    ("falta-documento", "nd"), ("no-cumple", "no"), ("espera-informe", "esp")])
 def test_req189_cada_filtro_deja_las_filas_de_sus_puntos(client, caso, cuentas, filtro, esperado):
     """REQ-189: con un filtro, el cuadro muestra solo las filas que tienen puntos de esa cuenta."""
     entrar(client, caso.user)
@@ -391,10 +411,11 @@ def test_req187_el_panel_de_un_punto_y_la_fila_de_inicio_tampoco(client, caso):
     assert not re.search(r"\bpares?\b", fila, re.I)
 
 
-def test_req188_los_seis_resultados_tienen_un_solo_nombre():
-    """REQ-188: los nombres de los seis resultados."""
+def test_req188_los_ocho_resultados_tienen_un_solo_nombre():
+    """REQ-188, REQ-198: los nombres de los ocho resultados (el «no determinado», por su causa)."""
     assert list(por_hacer.RESULTADOS.values()) == [
-        "Cumple", "No cumple", "No determinado", "No aplica", "Espera el informe técnico",
+        "Cumple", "No cumple", "No encontrado en la oferta", "Evidencia insuficiente en la oferta",
+        "Se resuelve con un documento que falta", "No aplica", "Espera el informe técnico",
         "Sin resultado"]
     assert por_hacer.POR_HACER == "Por hacer"
     assert por_hacer.CLASES == ("Puntos por decidir", "Informes técnicos por cargar",
@@ -427,15 +448,17 @@ def test_req189_la_accion_lleva_al_cuadro_con_la_primera_celda_por_decidir(clien
 
 
 def test_req189_el_dato_del_paso_4_se_ve_entero_en_el_mapa_y_en_la_lista(client, caso):
-    """REQ-189: el dato del paso 4 no se corta con «…» en la tarjeta del mapa ni en la vista Lista,
-    ni siquiera con el reparto más largo (seis partes y cifras de tres dígitos)."""
+    """REQ-189, REQ-198: el dato del paso 4 no se corta con «…» en la tarjeta del mapa ni en la
+    vista Lista, ni siquiera con el reparto más largo (ocho partes y cifras de tres dígitos)."""
     from evaluon.journey.proceso import mapa
-    largo = ("100 cumplen · 100 no cumple · 100 no determinados · 100 no aplican · "
+    largo = ("100 cumplen · 100 no cumple · 100 no encontrados en la oferta · 100 con evidencia "
+             "insuficiente · 100 se resuelven con un documento que falta · 100 no aplican · "
              "100 esperan el informe técnico · 100 sin resultado")
     assert mapa.acortar(largo, mapa.LIMITE_DATO) == largo
     entrar(client, caso.user)
     base = reverse("expedientes:portada", args=[caso.procedure.pk])
-    dato = "3 cumplen · 2 no cumple · 6 no determinados · 1 no aplican · 6 esperan el informe técnico"
+    dato = ("3 cumplen · 1 no cumple · 4 no encontrados en la oferta · 3 se resuelven con un "
+            "documento que falta · 1 no aplican · 6 esperan el informe técnico")
     for vista in ("mapa", "lista"):
         html = client.get(base + f"?vista={vista}").content.decode()
         assert dato in _texto(html), vista
@@ -513,8 +536,8 @@ def caso_completo(matrix, evaluator_user, fake_ai):
     Oferta 2: f0 «cumple» sin confirmar · f1 a f5 sin resultado · 3 filas técnicas que esperan el
     informe, una con una pregunta abierta.  Oferta 3: sin evaluar.
 
-    Lo esperado: 18 puntos de las ofertas evaluadas (9 × 2): 7 cumplen, 1 no determinado, 3 esperan el
-    informe y 7 sin resultado; T = 8; 6 decididos y 2 por decidir."""
+    Lo esperado: 18 puntos de las ofertas evaluadas (9 × 2): 7 cumplen, 1 no encontrado en la oferta
+    (la duda sin cita), 3 esperan el informe y 7 sin resultado; T = 8; 6 decididos y 2 por decidir."""
     from evaluon.assessment.services import technical
     procedure = matrix.procedure
     f, t = _requirements(procedure)
@@ -568,9 +591,9 @@ def test_req189_las_tres_igualdades_cierran_con_ok_tecnico_rechazo_y_ofertas_sin
     c = _cuentas_de(caso_completo)
     _cierran(c)
     assert (c.requisitos, c.ofertas, c.total_puntos) == (9, 2, 18)
-    assert dict(c.por_resultado) == {"ok": 7, "nd": 1, "esp": 3, "pe": 7}
+    assert dict(c.por_resultado) == {"ok": 7, "ne": 1, "esp": 3, "pe": 7}
     assert (c.de_los_que_no_esperan, c.decididos, c.por_decidir) == (8, 6, 2)
-    assert dict(c.por_oferta[1]) == {"ok": 6, "nd": 1, "pe": 2}
+    assert dict(c.por_oferta[1]) == {"ok": 6, "ne": 1, "pe": 2}
     assert c.decididos_de == {1: 6} and c.por_decidir_de == {1: 1, 2: 1}
     assert 3 not in c.por_oferta  # la oferta sin evaluar no aporta puntos
 
@@ -581,7 +604,7 @@ def test_req190_un_punto_con_dos_preguntas_cuenta_una_vez(caso_completo):
     c = _cuentas_de(caso_completo)
     con_dos = [p for p in c.puntos if len(p.preguntas) == 2]
     assert len(con_dos) == 1 and c.por_decidir == 2
-    assert c.no_determinados_con_pregunta == 1 and c.preguntas == 2
+    assert c.sin_determinar_con_pregunta == 1 and c.preguntas == 2
     assert c.preguntas_de_decididos == 0 and c.subsanaciones_de_decididos == 0
     with memo.scope():
         resumen = sections_for(caso_completo.user, caso_completo.procedure).get("evaluacion")
@@ -601,7 +624,8 @@ def test_req189_las_pantallas_dan_lo_mismo_que_el_modulo_con_esas_clases(client,
              for n, fila in re.findall(r'<th scope="row">(\d+) · .*?</th>(.*?)</tr>', tabla, re.S)}
     for numero in (1, 2):
         cuenta = c.por_oferta[numero]
-        assert filas[numero] == [cuenta["ok"], cuenta["no"], cuenta["nd"], cuenta["na"],
+        assert filas[numero] == [cuenta["ok"], cuenta["no"], cuenta["ne"], cuenta["ei"],
+                                 cuenta["df"], cuenta["na"],
                                  cuenta["esp"], cuenta["pe"], c.por_decidir_de.get(numero, 0),
                                  c.decididos_de.get(numero, 0)]
     portada = _texto(_pagina(client, caso_completo, "portada"))

@@ -51,10 +51,10 @@ def test_la_celda_abierta_trae_pliego_oferta_ubicaciones_y_motivo(client, caso_v
     assert "Lo dice el texto." in panel
     assert re.search(rf'id="c-{offer.pk}-{req.pk}"[^>]*aria-current="true"', html)
     assert len(re.findall(r'<a class="cu-cel [^"]* sel"', html)) == 1  # solo una celda marcada
-    # La duda de otra celda: el motivo se dice con una frase llana (feature 026, REQ-196).
+    # La duda de otra celda: el nombre de su causa y una frase llana (feature 026, REQ-196, REQ-198).
     _, duda, offer, req = abrir(client, caso, 0, "declaración jurada")
-    assert ("No determinado</b> <span class=\"op-llano\">— no encontró en la oferta un texto que lo "
-            "responda</span>") in duda[duda.index('id="cu-panel"'):]
+    assert ("No encontrado en la oferta</b> <span class=\"op-llano\">— ningún archivo leído trae un "
+            "texto que lo responda</span>") in duda[duda.index('id="cu-panel"'):]
 
 
 def test_el_panel_lleva_desde_cuadro_y_el_filtro_en_los_tres_formularios(client, caso_varios_en_curso):

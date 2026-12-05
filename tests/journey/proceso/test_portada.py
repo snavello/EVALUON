@@ -91,8 +91,8 @@ def test_req144_cada_paso_en_curso_lista_lo_que_falta_con_su_boton(client, caso_
     html = html_de(client, caso_varios_en_curso)
     fila = html[html.index('data-paso="6"'):html.index('data-paso="7"')]
     assert "0 de 12 puntos decididos" in fila
-    assert ("Los 12 puntos por decidir son 6 no determinados, 1 «no cumple» sin confirmar y "
-            "5 «cumple» sin confirmar.") in fila
+    assert ("Los 12 puntos por decidir son 6 no encontrados en la oferta, 1 «no cumple» sin "
+            "confirmar y 5 «cumple» sin confirmar.") in fila
     assert fila.count('<li class="pr-accion') == 2 and "Lo que falta" in fila
     assert fila.count('class="btn primario chico"') == 2
     cuatro = html[html.index('data-paso="4"'):html.index('data-paso="5"')]

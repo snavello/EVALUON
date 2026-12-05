@@ -6,9 +6,9 @@ sistema con lo que pregunta o necesita, el texto del pliego y de la oferta y «D
 con todas sus acciones); lo que
 tenía el bloque de preguntas y no es de un punto por decidir sigue a la vista en dos grupos plegados.
 El bloque y el mosaico de preguntas ya no existen como lista aparte. Procedimiento INVENTADO de
-`test_por_hacer.py` (P4): 18 puntos, 7 por decidir (3 no determinados, 2 con pregunta, 3 con
-subsanación), 2 informes técnicos por cargar, 1 observación por decidir; 1 pregunta y 1 subsanación de
-puntos ya decididos.
+`test_por_hacer.py` (P4): 18 puntos, 7 por decidir (2 no encontrados en la oferta y 2 que se resuelven
+con un documento que falta, REQ-198; de ellos 2 con pregunta y 3 con subsanación), 2 informes técnicos
+por cargar, 1 observación por decidir; 1 pregunta y 1 subsanación de puntos ya decididos.
 """
 
 import re
@@ -117,13 +117,14 @@ def test_req191_una_linea_define_el_punto(client, caso, cuentas):
 
 
 def test_req191_los_puntos_por_decidir_se_desglosan_con_las_cuentas_del_modulo(client, caso):
-    """REQ-191: no determinados; de ellos, con pregunta y con subsanación; «cumple», «no cumple» y
-    «no aplica» sin confirmar, solo los que no son cero."""
+    """REQ-191, REQ-198: los sin determinar, por causa; de ellos, con pregunta y con subsanación;
+    «cumple», «no cumple» y «no aplica» sin confirmar, solo los que no son cero."""
     lista = lista_de(_pagina(client, caso, "evaluacion"))
     chips = [_texto(c) for c in re.findall(r'<span class="ph-chip">(.*?)</span>', lista, re.S)]
-    assert chips == ["3 no determinados", "de ellos, 2 con una pregunta del sistema",
-                     "y 2 con una subsanación por decidir", "1 «cumple» sin confirmar",
-                     "2 «no cumple» sin confirmar", "1 «no aplica» sin confirmar"]
+    assert chips == ["2 no encontrados en la oferta", "2 se resuelven con un documento que falta",
+                     "de ellos, 2 con una pregunta del sistema",
+                     "y 3 con una subsanación por decidir", "1 «cumple» sin confirmar",
+                     "1 «no cumple» sin confirmar", "1 «no aplica» sin confirmar"]
 
 
 def test_req191_los_puntos_por_decidir_traen_su_explicacion(client, caso):
@@ -207,7 +208,7 @@ def test_req191_la_caja_del_sistema_lleva_resultado_motivo_explicacion(client, c
     sistema = re.search(r'<section class="op [^"]*".*?</section>\s*<details class="op-puro"', mia,
                         re.S).group(0)
     assert "decide la Comisión" not in sistema.lower()
-    assert "<b>No determinado</b>" in sistema and 'class="est nodet"' in sistema
+    assert "<b>No encontrado en la oferta</b>" in sistema and 'class="est nodet"' in sistema
     assert "Lo dice el texto." in sistema and '<section class="op r-nodet"' in sistema
 
 
@@ -482,8 +483,8 @@ def test_req191_los_mosaicos_de_la_seccion_y_el_numero_de_por_hacer_no_cambian(
     assert _texto(mosaicos["pendientes"]).startswith(f"Por hacer {cuentas.total} ")
     assert "7 puntos por decidir · 1 observación por decidir · 2 informes técnicos por cargar" in (
         _texto(mosaicos["pendientes"]))
-    for clave in ("resultado", "nocumple", "nodeterminado", "tipo", "descartes", "informe",
-                  "dictamen"):
+    for clave in ("resultado", "nocumple", "noencontrado", "evidenciainsuficiente",
+                  "documentofalta", "tipo", "descartes", "informe", "dictamen"):
         assert clave in mosaicos, clave
 
 

@@ -449,6 +449,8 @@ def _add_context(fichas, user, procedure, page):
         base = opinions[result.pk]
         view = dataclasses.replace(base, questions=_question_views(ficha.lines, base.say))
         ficha.opinion = view
+        if ficha.outcomes:  # «Corregir»: el «no determinado», con el nombre de su causa (REQ-198)
+            ficha.outcomes = opinion.corrected_options(result, bool(view.quotes))
         ficha.citations = [q.citation for q in view.quotes]
         ficha.read = view.read
         ficha.portal_groups = view.portal
@@ -494,13 +496,14 @@ def _count(fichas):
 
 def _chips(found):
     """El desglose de los puntos por decidir: `(antes, cuenta, después)` de cada etiqueta, solo las
-    que no son cero. «De ellos» abre la primera de las dos que son de los no determinados."""
+    que no son cero. Los sin determinar van por causa, con su nombre (REQ-198); «De ellos» abre la
+    primera de las dos que son de esos puntos."""
     chips = []
-    n = found.no_determinados
-    if n:
-        chips.append(("", n, "no determinado" + ("" if n == 1 else "s")))
-    inside = [(found.no_determinados_con_pregunta, "con una pregunta del sistema"),
-              (found.no_determinados_con_subsanacion, "con una subsanación por decidir")]
+    for clave, n in found.sin_determinar(sin_decidir=True).items():
+        if n:
+            chips.append(("", n, por_hacer.EN_CUENTAS[clave][n != 1]))
+    inside = [(found.sin_determinar_con_pregunta, "con una pregunta del sistema"),
+              (found.sin_determinar_con_subsanacion, "con una subsanación por decidir")]
     first = True
     for count, text in inside:
         if count:

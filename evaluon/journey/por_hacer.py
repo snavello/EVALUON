@@ -1,16 +1,23 @@
 """Lo que hay por hacer en la evaluación de un procedimiento: la única definición de los nombres y
-de las cuentas (feature 025, T-377; REQ-187, REQ-188, REQ-189, REQ-190).
+de las cuentas (feature 025, T-377; REQ-187, REQ-188, REQ-189, REQ-190; feature 026, T-381,
+REQ-198).
 
 Un **punto** es un requisito mirado en una oferta. Todas las pantallas de las secciones (los
 mosaicos de «Evaluación y dictamen» y su lista «Por hacer», el contador del menú, la portada, el
 mapa del proceso, el Cuadro de cumplimiento y el resumen de la propuesta) toman de acá sus números
 y sus nombres; ninguna cuenta por su lado. Todo sale de la página de la matriz que ya se usa
-(`memo.matrix_page`): lo único que se suma son tres consultas por procedimiento para saber qué
-subsanaciones esperan una decisión (no una por punto). Solo lee: no decide nada (P3).
+(`memo.matrix_page`): lo único que se suma son dos consultas por procedimiento para saber qué
+subsanaciones esperan una decisión y, solo cuando una pantalla pide el reparto por resultado, una
+para saber qué propuestas tienen una cita de la oferta (no una por punto; el contador del menú no la
+paga). Solo lee: no decide nada (P3).
 
-**Resultado de un punto** (REQ-188), el que ven todas las pantallas (`RESULTADOS`): `ok` Cumple,
-`no` No cumple (incluye «no se encontró el documento»), `nd` No determinado, `na` No aplica, `esp`
-Espera el informe técnico y `pe` Sin resultado. Los puntos de una fila técnica cuya oferta no tiene
+**Resultado de un punto** (REQ-188, REQ-198), el que ven todas las pantallas (`RESULTADOS`): `ok`
+Cumple, `no` No cumple (solo el «no cumple» guardado), los tres del punto sin determinar
+(`SIN_DETERMINAR`: `ne` No encontrado en la oferta, `ei` Evidencia insuficiente en la oferta y `df`
+Se resuelve con un documento que falta), `na` No aplica, `esp` Espera el informe técnico y `pe` Sin
+resultado. Los tres sin determinar son el «no determinado» guardado (P3), nombrado por su causa con
+la regla del ADR-0083 (`cause`), y con ellos «no se encontró el documento», que es «No encontrado en
+la oferta» (ADR-0083, punto 4): el resultado guardado no cambia. Los puntos de una fila técnica cuya oferta no tiene
 todavía el ok del informe esperan ese informe, aunque el sistema ya tenga una propuesta para ellos:
 su decisión es el ok del informe, no la de la Comisión punto por punto.
 
@@ -20,8 +27,9 @@ fila técnica cuyo informe ya tiene el ok (lo decidió ese ok). Un punto que la 
 «Sin resultado» hasta una evaluación nueva: no está ni decidido ni por decidir.
 
 **Invariantes** (para cualquier procedimiento; los prueba `tests/journey/test_por_hacer.py`):
-1. total de puntos = cumple + no cumple + no determinado + no aplica + espera el informe técnico +
-   sin resultado;
+1. total de puntos = la suma de los ocho resultados: cumple + no cumple + no encontrado en la
+   oferta + evidencia insuficiente + se resuelve con un documento que falta + no aplica + espera el
+   informe técnico + sin resultado;
 2. T (`de_los_que_no_esperan`, los puntos que se deciden) = total − espera el informe técnico − sin
    resultado;
 3. decididos + por decidir = T.
@@ -35,23 +43,37 @@ punto (REQ-190). Las de un punto ya decidido no cuentan como por hacer, pero se 
 
 from collections import Counter
 from dataclasses import dataclass, field
+from functools import cached_property
 
 from evaluon.assessment import not_applicable
 from evaluon.assessment.models import Action, Doubt, Outcome
 from evaluon.assessment.services import discards as discards_service
 from evaluon.assessment.services import matrix as matrix_service
 from evaluon.assessment.services import remedy as remedy_service
-from evaluon.journey import memo
+from evaluon.journey import basis, memo
 
 # --- Los nombres (REQ-187, REQ-188) ---------------------------------------------------------------
 
 POR_HACER = "Por hacer"
 PUNTO, PUNTOS = "punto", "puntos"
 
-OK, NO, ND, NA, ESP, PE = "ok", "no", "nd", "na", "esp", "pe"
-# El orden en que se listan los seis resultados y el nombre de cada uno.
-RESULTADOS = {OK: "Cumple", NO: "No cumple", ND: "No determinado", NA: "No aplica",
-              ESP: "Espera el informe técnico", PE: "Sin resultado"}
+OK, NO, NE, EI, DF, NA, ESP, PE = "ok", "no", "ne", "ei", "df", "na", "esp", "pe"
+# El punto sin determinar (el «no determinado» guardado), nombrado por su causa (ADR-0083).
+SIN_DETERMINAR = (NE, EI, DF)
+# El orden en que se listan los ocho resultados y el nombre de cada uno.
+RESULTADOS = {OK: "Cumple", NO: "No cumple", NE: "No encontrado en la oferta",
+              EI: "Evidencia insuficiente en la oferta", DF: "Se resuelve con un documento que falta",
+              NA: "No aplica", ESP: "Espera el informe técnico", PE: "Sin resultado"}
+# El tono de cada sin determinar (REQ-198), definido una sola vez: el mismo en la celda del Cuadro,
+# el mosaico de su causa, la dona, la caja «Opinión del sistema» y el ícono. Son tonos que ya existen
+# en `diseno/tokens.css`: `nd` (--nd), `mute` (--s2, la serie neutra) y `ext` (--ext, lo externo).
+TONOS = {NE: "nd", EI: "mute", DF: "ext"}
+# En las cuentas, en singular y en plural: «1 no encontrado en la oferta», «3 con evidencia
+# insuficiente», «2 se resuelven con un documento que falta».
+EN_CUENTAS = {NE: ("no encontrado en la oferta", "no encontrados en la oferta"),
+              EI: ("con evidencia insuficiente", "con evidencia insuficiente"),
+              DF: ("se resuelve con un documento que falta",
+                   "se resuelven con un documento que falta")}
 
 # Las tres clases de lo que hay por hacer.
 CLASE_PUNTOS = "Puntos por decidir"
@@ -67,6 +89,54 @@ def plural(n, uno, varios):
 
 def puntos(n):
     return plural(n, PUNTO, PUNTOS)
+
+
+def cuenta(clave, n):
+    """«N no encontrados en la oferta», «N con evidencia insuficiente», «N se resuelven con un
+    documento que falta» (y su singular)."""
+    return plural(n, *EN_CUENTAS[clave])
+
+
+# --- La causa de un punto sin determinar (REQ-198, ADR-0083) ----------------------------------------
+
+# Por el motivo guardado (`Doubt`). Los que no están en ninguno de los tres (duda, lectura
+# incompleta, sin motivo) se nombran según tengan o no una cita de la oferta.
+NOT_FOUND_DOUBTS = frozenset({Doubt.SIN_DATO, Doubt.NO_SE_PUDO_LEER})
+INSUFFICIENT_DOUBTS = frozenset({Doubt.SIN_CORROBORAR, Doubt.SIN_CITA, Doubt.CONTRADICCION,
+                                 Doubt.EN_PORTAL, Doubt.FALTA_COINCIDENCIA})
+MISSING_DOCUMENT_DOUBTS = frozenset({Doubt.EXTERNO})
+
+
+def doubt_of(result):
+    """El motivo guardado de un resultado «no determinado» (vacío si el sistema propuso otra cosa: la
+    Comisión lo corrigió a «no determinado» sin motivo)."""
+    if result is None or result.outcome != Outcome.NO_DETERMINADO:
+        return ""
+    return result.doubt or ""
+
+
+def needs_quote(result):
+    """Si el nombre del «no determinado» de `result` depende de que tenga una cita de la oferta."""
+    doubt = doubt_of(result)
+    return doubt not in NOT_FOUND_DOUBTS | INSUFFICIENT_DOUBTS | MISSING_DOCUMENT_DOUBTS
+
+
+def cause(doubt, quoted):
+    """`NE`, `EI` o `DF` de un punto sin determinar, con la regla del ADR-0083: por el motivo
+    guardado y, para la duda, la lectura incompleta o sin motivo, según tenga (`quoted`) o no una
+    cita de la oferta."""
+    if doubt in MISSING_DOCUMENT_DOUBTS:
+        return DF
+    if doubt in NOT_FOUND_DOUBTS:
+        return NE
+    if doubt in INSUFFICIENT_DOUBTS:
+        return EI
+    return EI if quoted else NE
+
+
+def cause_of(result, quoted):
+    """`cause` de un resultado: `quoted` dice si tiene una cita de la oferta."""
+    return cause(doubt_of(result), quoted)
 
 
 # --- El resultado de cada punto -------------------------------------------------------------------
@@ -85,9 +155,12 @@ def waiting_cells(page):
             for status in page.statuses for row in status.technical if not row.approved}
 
 
-def bucket(cell):
-    """En qué estado cuenta una celda: `ok`, `no`, `nd`, `pe` o `na`. Sin resultado, rechazada o a
-    la espera del informe técnico es `pe`; un requisito que no aplica nunca es «cumple» (T-240)."""
+def bucket(cell, quoted=frozenset()):
+    """En qué estado cuenta una celda: `ok`, `no`, uno de `SIN_DETERMINAR`, `pe` o `na`. Sin
+    resultado, rechazada o a la espera del informe técnico es `pe`; un requisito que no aplica nunca
+    es «cumple» (T-240). `quoted` son los ids de los resultados con una cita de la oferta
+    (`PorHacer.citados`); sin él, un sin determinar que depende de la cita se toma como sin cita:
+    sirve solo para quien cuenta cumple, no cumple, no aplica o espera."""
     if cell.result is None or cell.effective_outcome is None:
         return PE
     if cell.effective_key == not_applicable.KEY:
@@ -96,17 +169,20 @@ def bucket(cell):
         return PE
     if cell.effective_outcome == Outcome.CUMPLE:
         return OK
-    if cell.effective_outcome in (Outcome.NO_CUMPLE, Outcome.SIN_DOCUMENTO):
+    if cell.effective_outcome == Outcome.NO_CUMPLE:
         return NO
-    return ND
+    if cell.effective_outcome == Outcome.SIN_DOCUMENTO:
+        # «No se encontró el documento» se llama «No encontrado en la oferta» (ADR-0083, punto 4).
+        return NE
+    return cause_of(cell.result, cell.result.pk in quoted)
 
 
-def visible_state(cell, waiting):
+def visible_state(cell, waiting, quoted=frozenset()):
     """La clave de `RESULTADOS` de un punto, la que ven todas las pantallas: `bucket` y `esp` para
     lo que espera el informe técnico. `waiting` es `True` si el punto es de una fila técnica sin el
-    ok del informe."""
-    found = bucket(cell)
-    if found in (OK, NO, ND) and cell.result is not None and waiting:
+    ok del informe; `quoted`, como en `bucket` (las pantallas usan `PorHacer.estados`)."""
+    found = bucket(cell, quoted)
+    if found in (OK, NO, *SIN_DETERMINAR) and cell.result is not None and waiting:
         return ESP
     if found == PE and cell.result is not None and cell.reason == Doubt.PENDIENTE_INFORME_TECNICO:
         return ESP
@@ -114,11 +190,18 @@ def visible_state(cell, waiting):
 
 
 def visible_counts(page):
-    """`{numero de oferta: Counter de resultados}` de las ofertas evaluadas."""
-    waiting = waiting_cells(page)
-    return {status.offer.number: Counter(
-        visible_state(page.cells[(status.offer.pk, r.pk)], (status.offer.pk, r.pk) in waiting)
-        for r in page.requirements) for status in page.statuses if status.evaluated}
+    """`{numero de oferta: Counter de resultados}` de las ofertas evaluadas (los de `de(page)`)."""
+    return de(page).por_oferta
+
+
+def quoted_of(page, cells=None):
+    """Los ids de los resultados de `page` que tienen una cita de la oferta, entre los que la
+    necesitan para nombrar su causa (`needs_quote`): una consulta para todos, ninguna si no hay."""
+    cells = page.cells.values() if cells is None else cells
+    ids = [cell.result.pk for cell in cells
+           if cell.result is not None and cell.effective_outcome == Outcome.NO_DETERMINADO
+           and needs_quote(cell.result)]
+    return basis.offer_quoted(ids)
 
 
 # --- La subsanación de un punto -------------------------------------------------------------------
@@ -159,7 +242,7 @@ class Punto:
     offer: object
     requirement: object
     cell: object
-    estado: str  # `ok`, `no`, `nd`, `na` o `pe`: nunca `esp`
+    estado: str  # `ok`, `no`, uno de `SIN_DETERMINAR` o `na`: nunca `esp` ni `pe`
     preguntas: tuple = ()  # las preguntas del sistema abiertas de este punto
     subsanacion: bool = False  # tiene una subsanación por decidir
 
@@ -178,27 +261,81 @@ class PorHacer:
 
     requisitos: int
     ofertas: int  # las evaluadas: el total de puntos es requisitos × ofertas
-    por_oferta: dict  # {número de oferta: Counter de resultados}, de las ofertas evaluadas
-    por_resultado: Counter
     decididos: int
     de_los_que_no_esperan: int  # T: los puntos decididos y los por decidir: «D de T»
     por_decidir_de: dict  # {número de oferta: cuántos puntos por decidir}
     decididos_de: dict  # {número de oferta: cuántos puntos decididos}
-    puntos: tuple  # los `Punto` por decidir, en el orden de la matriz (requisito y oferta)
     informes_por_cargar: tuple  # las ofertas con filas técnicas sin el ok y sin informe cargado
     informes_sin_ok: tuple  # las ofertas con el informe cargado y su ok pendiente
     observaciones: tuple  # las observaciones propuestas sin decidir
     preguntas_de_decididos: int = 0  # abiertas, de puntos YA DECIDIDOS (no cuentan en «Por hacer»)
     subsanaciones_de_decididos: int = 0
     claves_por_decidir: frozenset = field(default_factory=frozenset)
+    # Lo que hace falta para el reparto por resultado, que se arma recién cuando se pide (`_reparto`):
+    # la página, las ofertas evaluadas, las preguntas y las subsanaciones de cada punto.
+    page: object = field(default=None, repr=False, compare=False)
+    shown: frozenset = field(default_factory=frozenset, repr=False, compare=False)
+    questions: dict = field(default_factory=dict, repr=False, compare=False)
+    remedies: frozenset = field(default_factory=frozenset, repr=False, compare=False)
+
+    # --- El reparto por resultado: pide saber qué propuestas tienen cita (una consulta) ---------
+
+    @cached_property
+    def citados(self):
+        """Los ids de los resultados con una cita de la oferta, entre los que la necesitan para
+        nombrar su causa (`quoted_of`). Una consulta, la primera vez que se pide."""
+        return quoted_of(self.page)
+
+    @cached_property
+    def estados(self):
+        """`{(oferta, requisito): clave de RESULTADOS}` de todas las celdas de la página: la que ven
+        todas las pantallas (celda del Cuadro, tabla de la propuesta, fichas)."""
+        waiting = waiting_cells(self.page)
+        return {key: visible_state(cell, key in waiting, self.citados)
+                for key, cell in self.page.cells.items()}
+
+    def estado(self, key):
+        return self.estados.get(key, PE)
+
+    @cached_property
+    def _reparto(self):
+        estados = self.estados
+        por_oferta = {number: Counter() for number in sorted(self.shown)}
+        puntos_por_decidir = []
+        for requirement in self.page.requirements:
+            for offer in self.page.offers:
+                key = (offer.pk, requirement.pk)
+                state = estados[key]
+                if offer.number in self.shown:
+                    por_oferta[offer.number][state] += 1
+                if key in self.claves_por_decidir:
+                    puntos_por_decidir.append(Punto(
+                        offer=offer, requirement=requirement, cell=self.page.cells[key],
+                        estado=state, preguntas=tuple(self.questions.get(key, ())),
+                        subsanacion=key in self.remedies))
+        return por_oferta, tuple(puntos_por_decidir)
+
+    @property
+    def por_oferta(self):
+        """`{número de oferta: Counter de resultados}`, de las ofertas evaluadas."""
+        return self._reparto[0]
+
+    @cached_property
+    def por_resultado(self):
+        return sum(self.por_oferta.values(), Counter())
+
+    @property
+    def puntos(self):
+        """Los `Punto` por decidir, en el orden de la matriz (requisito y oferta)."""
+        return self._reparto[1]
 
     @property
     def total_puntos(self):
-        return sum(self.por_resultado.values())
+        return self.requisitos * self.ofertas
 
     @property
     def por_decidir(self):
-        return len(self.puntos)
+        return len(self.claves_por_decidir)
 
     def cuantos(self, estado, *, sin_decidir=False):
         """Cuántos puntos tienen ese resultado o, con `sin_decidir`, cuántos de ellos son por
@@ -207,18 +344,23 @@ class PorHacer:
             return sum(1 for p in self.puntos if p.estado == estado)
         return self.por_resultado.get(estado, 0)
 
-    @property
-    def no_determinados(self):
-        """Los no determinados que son por decidir."""
-        return self.cuantos(ND, sin_decidir=True)
+    def sin_determinar(self, *, sin_decidir=False):
+        """`{NE: n, EI: n, DF: n}`: cuántos puntos de cada causa o, con `sin_decidir`, cuántos de
+        ellos son por decidir."""
+        return {clave: self.cuantos(clave, sin_decidir=sin_decidir) for clave in SIN_DETERMINAR}
 
     @property
-    def no_determinados_con_pregunta(self):
-        return sum(1 for p in self.puntos if p.estado == ND and p.preguntas)
+    def sin_determinar_por_decidir(self):
+        """Los sin determinar (las tres causas) que son por decidir."""
+        return sum(self.sin_determinar(sin_decidir=True).values())
 
     @property
-    def no_determinados_con_subsanacion(self):
-        return sum(1 for p in self.puntos if p.estado == ND and p.subsanacion)
+    def sin_determinar_con_pregunta(self):
+        return sum(1 for p in self.puntos if p.estado in SIN_DETERMINAR and p.preguntas)
+
+    @property
+    def sin_determinar_con_subsanacion(self):
+        return sum(1 for p in self.puntos if p.estado in SIN_DETERMINAR and p.subsanacion)
 
     @property
     def cumple_sin_confirmar(self):
@@ -278,22 +420,21 @@ def _compute(page):
     technical = technical_cells(page)
     waiting = waiting_cells(page)
     evaluated = [s for s in page.statuses if s.evaluated]
-    por_oferta = {s.offer.number: Counter() for s in evaluated}
     shown = {s.offer.number for s in evaluated}
     remedies = _undecided_remedies(page)
     questions = {}
     for status in page.statuses:
         for question in status.open_questions:
             questions.setdefault((question.offer_id, question.requirement_id), []).append(question)
-    puntos_por_decidir, decididos, decididas = [], 0, set()
+    por_decidir, decididos, decididas = [], 0, set()
     por_decidir_de, decididos_de = {}, {}
     for requirement in page.requirements:
         for offer in page.offers:
             key = (offer.pk, requirement.pk)
             cell = page.cells[key]
+            # Sin las citas: alcanza para saber si espera o no tiene resultado (la causa de un sin
+            # determinar se nombra recién en el reparto, `PorHacer.estados`).
             state = visible_state(cell, key in waiting)
-            if offer.number in shown:
-                por_oferta[offer.number][state] += 1
             # Los puntos que se deciden («T») son los que no esperan el informe técnico y tienen
             # resultado: T = total − espera el informe técnico − sin resultado. Un punto rechazado
             # queda «Sin resultado» y no entra.
@@ -308,25 +449,23 @@ def _compute(page):
                 decididos_de[offer.number] = decididos_de.get(offer.number, 0) + 1
                 decididas.add(key)
             else:
-                puntos_por_decidir.append(Punto(
-                    offer=offer, requirement=requirement, cell=cell, estado=state,
-                    preguntas=tuple(questions.get(key, ())), subsanacion=key in remedies))
+                por_decidir.append(key)
                 por_decidir_de[offer.number] = por_decidir_de.get(offer.number, 0) + 1
-    claves = frozenset(p.key for p in puntos_por_decidir)
+    claves = frozenset(por_decidir)
     pending_offers = informes_pendientes(page)
     sin_informe = tuple(s.offer for s in pending_offers if not s.reports)
     con_informe = tuple(s.offer for s in pending_offers if s.reports)
     return PorHacer(
-        requisitos=len(page.requirements), ofertas=len(evaluated), por_oferta=por_oferta,
-        por_resultado=sum(por_oferta.values(), Counter()), decididos=decididos,
-        de_los_que_no_esperan=decididos + len(puntos_por_decidir),
+        requisitos=len(page.requirements), ofertas=len(evaluated), decididos=decididos,
+        de_los_que_no_esperan=decididos + len(por_decidir),
         por_decidir_de=por_decidir_de, decididos_de=decididos_de,
-        puntos=tuple(puntos_por_decidir), informes_por_cargar=sin_informe,
+        informes_por_cargar=sin_informe,
         informes_sin_ok=con_informe,
         observaciones=tuple(u for u in discards_service.units(page)
                             if u.state == discards_service.PROPOSED),
         preguntas_de_decididos=sum(len(qs) for k, qs in questions.items() if k in decididas),
-        subsanaciones_de_decididos=len(remedies & decididas), claves_por_decidir=claves)
+        subsanaciones_de_decididos=len(remedies & decididas), claves_por_decidir=claves,
+        page=page, shown=frozenset(shown), questions=questions, remedies=frozenset(remedies))
 
 
 def de(page):

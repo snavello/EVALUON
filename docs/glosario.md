@@ -457,7 +457,7 @@ Qué significa cada prefijo:
 | **T-378** | 025 | La lista «Por hacer» muestra cada punto por decidir con una sola ficha y absorbe el bloque de preguntas | terminada |
 | **T-379** | 026 | El requisito se muestra con la oración completa del pliego y su número de punto en todas las pantallas | terminada |
 | **T-380** | 026 | Cada punto abre con la opinión del sistema (resultado, por qué, con qué evidencia), con los archivos nombrados, el… | terminada |
-| **T-381** | 026 | Un punto sin determinar se llama por su causa (tres nombres en lugar de «No determinado») en todas las pantallas y en… | pendiente |
+| **T-381** | 026 | Un punto sin determinar se llama por su causa (tres nombres en lugar de «No determinado») en todas las pantallas y en… | terminada |
 
 ## Requisitos (168)
 

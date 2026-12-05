@@ -30,7 +30,7 @@ from django.views.decorators.http import require_POST
 from evaluon.accounts.models import CommissionRole
 from evaluon.assessment.services import compliance
 from evaluon.audit.models import Channel
-from evaluon.journey import external, memo
+from evaluon.journey import external, memo, por_hacer
 from evaluon.journey.sections.base import Missing, TemaStatus
 from evaluon.journey.tablero.tiles import Tile
 from evaluon.offers.models import DocumentKind, Offer
@@ -151,6 +151,10 @@ class OfferBlock:
     # Números de los requisitos externos que esperan la hoja de la oferta (T-228).
     externals: tuple = ()
 
+    # Cómo se llaman, mientras falte la hoja, los requisitos externos de la oferta (REQ-198): el
+    # nombre de `por_hacer`, el mismo del Cuadro.
+    waiting_name = por_hacer.RESULTADOS[por_hacer.DF]
+
     @property
     def has_sheet(self):
         return bool(self.sheets)
@@ -185,7 +189,8 @@ def context(user, procedure, request):
     """El bloque de cada oferta y el mensaje de lo hecho los muestra la tabla de ofertas
     (s3_ofertas, T-202). El parcial propio, el detalle de «Hojas de compliance», solo resume qué
     oferta tiene su hoja y cuál no (T-326)."""
-    return {"pid": procedure.pk, "rows": sheet_rows(procedure)}
+    return {"pid": procedure.pk, "rows": sheet_rows(procedure),
+            "waiting_name": OfferBlock.waiting_name}
 
 
 # --- Tablero (REQ-126, REQ-141; plan 017, T-326) ---------------------------------------------------

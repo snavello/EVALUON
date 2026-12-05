@@ -130,7 +130,7 @@ COLUMNA_TAREA = 218  # px de texto de una tarea: 234 − 12 del marcador − 4 d
 HOLGURA_LINEA = 2  # px que se le quitan a cada ancho útil
 HOLGURA_ALTO = 14  # una línea de tarea de holgura por tarjeta, por lo que ninguna tabla de anchos prevé
 LIMITE_TAREA = 110  # caracteres de una tarea en la tarjeta; lo que pasa se corta con «…» (completo en la lista)
-LIMITE_DATO = 140  # ídem para el dato del paso y para la fila «espera»; el dato más largo (seis partes con cifras de tres dígitos) mide ~120
+LIMITE_DATO = 220  # ídem para el dato del paso y para la fila «espera»; el dato más largo (ocho partes con cifras de tres dígitos, REQ-198) mide 210
 
 
 def _ancho(palabra, tabla):

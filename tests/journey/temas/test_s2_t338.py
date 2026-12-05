@@ -139,7 +139,9 @@ def test_sin_documentos_que_el_portal_liste_y_falten_el_hay_no_cambia(
 def counts_of(sub):
     """`{categoría: cantidad}` de la línea de apoyo del mosaico."""
     found = {}
-    for key, pattern in (("no", r"(\d+) no cumple"), ("nd", r"(\d+) no determinados?"),
+    for key, pattern in (("no", r"(\d+) no cumple"), ("ne", r"(\d+) no encontrados? en la oferta"),
+                         ("ei", r"(\d+) con evidencia insuficiente"),
+                         ("df", r"(\d+) se resuelven? con un documento que falta"),
                          ("pe", r"(\d+) sin resultado")):
         match = re.search(pattern, sub)
         found[key] = int(match.group(1)) if match else 0
@@ -149,18 +151,21 @@ def counts_of(sub):
 def test_el_cumplimiento_desglosa_todas_las_categorias_y_la_suma_cuadra(
         evaluated, procedure, matrix, operator_user, rf):
     """REQ-126, P3: la cifra grande son los que cumplen; la línea de apoyo dice cuántos no cumplen,
-    cuántos no están determinados y cuántos están sin resultado, con las mismas cuentas que la
-    sección Evaluación; la suma da el total."""
+    cuántos de cada causa sin determinar (REQ-198, con los plurales de `por_hacer`) y cuántos están
+    sin resultado, con las mismas cuentas que la sección Evaluación; la suma da el total y «no
+    determinado» no aparece."""
     tile = tiles_of(operator_user, procedure, rf)["cumplimiento"]
     with memo.scope():
         fig = s4_propuesta.figures_of(memo.matrix_page(operator_user, procedure.pk,
                                                        channel=Channel.SCREEN))
     ok = sum(o.ok for o in fig.offers)
-    no, nd = fig.no, fig.nd
+    no = fig.no
+    ne, ei, df = (fig.sin_determinar(clave) for clave in ("ne", "ei", "df"))
     pe = sum(o.pe for o in fig.offers)
-    total = ok + no + nd + pe
+    total = ok + no + ne + ei + df + pe
     assert tile.big == ok and tile.unit == "cumplen"
-    assert counts_of(tile.sub) == {"no": no, "nd": nd, "pe": pe}
+    assert counts_of(tile.sub) == {"no": no, "ne": ne, "ei": ei, "df": df, "pe": pe}
+    assert not re.search(r"no determinad", tile.sub, re.I)
     assert f"De {total}" in tile.sub
     assert "Propuesta del sistema; decide la Comisión" in tile.sub
     assert not re.search(r"\bde \d+ cumplen\b", f"{tile.unit} {tile.sub}")

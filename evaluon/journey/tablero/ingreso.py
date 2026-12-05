@@ -167,7 +167,8 @@ def evaluation(user, procedure):
             counts = found.por_oferta[status.offer.number]
             donuts.append(charts.DonutItem(
                 f"Oferta {status.offer.number}", ok=counts[por_hacer.OK], no=counts[por_hacer.NO],
-                nd=counts[por_hacer.ND], pe=counts[por_hacer.PE] + counts[por_hacer.ESP]))
+                ne=counts[por_hacer.NE], ei=counts[por_hacer.EI], df=counts[por_hacer.DF],
+                pe=counts[por_hacer.PE] + counts[por_hacer.ESP]))
         return Evaluation(evaluated=True, donuts=donuts, discards=found.n_observaciones)
     return memo.once(("s1", "evaluacion", getattr(user, "pk", None), procedure.pk), build)
 

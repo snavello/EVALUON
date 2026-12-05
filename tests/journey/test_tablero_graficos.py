@@ -29,8 +29,8 @@ def con_datos():
             charts.BarRow("Pliego", 75, "75 %"), charts.BarRow("Ofertas", 100, "100 %", "lime")],
             maximum=100),
         "donuts": charts.Donuts(uid="d", title="Resultado por oferta", items=[
-            charts.DonutItem("Oferta 1", ok=10, no=2, nd=1, pe=0),
-            charts.DonutItem("Oferta 2", ok=0, no=0, nd=0, pe=13)]),
+            charts.DonutItem("Oferta 1", ok=10, no=2, ne=1, pe=0),
+            charts.DonutItem("Oferta 2", ok=0, no=0, ne=0, pe=13)]),
         "lollipop": charts.Lollipop(uid="l", title="Orden económico", rows=[
             charts.LollipopRow("Oferta 2", Decimal("1000"), "$ 1.000,00", "la más baja", low=True),
             charts.LollipopRow("Oferta 1", Decimal("1100"), "$ 1.100,00", "+10 %"),

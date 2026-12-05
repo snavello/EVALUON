@@ -1,5 +1,5 @@
-"""Tablero de Evaluación, parte 1: resultado por oferta, no cumple, no determinado y cumplimiento
-por tipo (REQ-126, REQ-141; plan 017, «Evaluación y dictamen»; T-327).
+"""Tablero de Evaluación, parte 1: resultado por oferta, no cumple, los tres sin determinar por su
+causa (REQ-198) y cumplimiento por tipo (REQ-126, REQ-141; plan 017, «Evaluación y dictamen»; T-327).
 
 Las cifras salen solo de las celdas guardadas (P3): cada prueba calcula lo esperado leyendo los
 `Result` y las `Decision` de la base, sin pasar por el código del tema. Los resultados se guardan
@@ -31,7 +31,8 @@ from tests.journey.test_tablero_secciones import Pagina, revisar
 pytestmark = pytest.mark.django_db
 
 DETALLE = "d-s4-propuesta"
-CLAVES = ["resultado", "nocumple", "nodeterminado", "tipo"]
+CAUSAS = ["noencontrado", "evidenciainsuficiente", "documentofalta"]  # REQ-198
+CLAVES = ["resultado", "nocumple", *CAUSAS, "tipo"]
 
 
 def tema():
@@ -87,10 +88,23 @@ def esperado(offer, procedure):
             cuenta["pe"] += 1
         elif outcome == "cumple":
             cuenta["ok"] += 1
-        elif outcome in ("no_cumple", "sin_documento"):
+        elif outcome == "no_cumple":
             cuenta["no"] += 1
-        else:
-            cuenta["nd"] += 1
+        elif outcome == "sin_documento":  # «No encontrado en la oferta» (ADR-0083, punto 4)
+            cuenta["ne"] += 1
+        else:  # la regla del ADR-0083 (REQ-198), contada de nuevo acá
+            doubt = result.doubt if result.outcome == "no_determinado" else ""
+            if doubt == "externo":
+                cuenta["df"] += 1
+            elif doubt in ("sin_dato", "no_se_pudo_leer"):
+                cuenta["ne"] += 1
+            elif doubt in ("sin_corroborar", "sin_cita", "contradiccion", "en_portal",
+                           "falta_coincidencia"):
+                cuenta["ei"] += 1
+            elif result.citations.filter(kind=am.CitationKind.OFERTA).exists():
+                cuenta["ei"] += 1
+            else:
+                cuenta["ne"] += 1
     cuenta["pe"] += total - sum(cuenta.values())
     return cuenta, total
 
@@ -104,7 +118,7 @@ def donas(tile):
 
 def test_sin_evaluacion_cada_mosaico_dice_pendiente_y_no_muestra_valor(
         procedure, matrix, offer, tableros):
-    """REQ-141: con ofertas pero sin evaluación, los cuatro mosaicos dicen «Pendiente» y no
+    """REQ-141: con ofertas pero sin evaluación, los seis mosaicos dicen «Pendiente» y no
     traen cifra ni gráfico."""
     mosaicos = tableros()
     assert list(mosaicos) == CLAVES
@@ -120,7 +134,7 @@ def test_sin_evaluacion_la_pagina_no_dibuja_cifras_ni_graficos(client, procedure
     html = pagina(client, operator_user, procedure)
     partes = html.split('<a class="tile')[1:]
     mios = [p.split("</a>")[0] for p in partes if 'data-detail="d-s4-propuesta"' in p]
-    assert len(mios) == 4
+    assert len(mios) == len(CLAVES)
     for parte in mios:
         assert 'class="missing">Pendiente<' in parte
         assert 'class="big' not in parte and 'class="ch"' not in parte
@@ -135,21 +149,24 @@ def test_sin_ofertas_ni_matriz_tampoco_hay_cifras(client, procedure, operator_us
 
 
 def test_las_cifras_coinciden_con_las_celdas_guardadas(evaluated, procedure, tableros):
-    """REQ-126, P3: la dona de cada oferta, «No cumple» y «No determinado» salen de las celdas:
-    se comparan con el conteo directo de los resultados guardados."""
+    """REQ-126, P3, REQ-198: la dona de cada oferta, «No cumple» y los mosaicos de cada causa salen
+    de las celdas: se comparan con el conteo directo de los resultados guardados."""
     mosaicos = tableros()
     dona = donas(mosaicos["resultado"])
-    suma_no = suma_nd = 0
+    suma = Counter()
     for oferta in evaluated:
         cuenta, total = esperado(oferta, procedure)
         item = dona[f"Of. {oferta.number}"]
-        assert (item.ok, item.no, item.nd, item.pe) == (
-            cuenta["ok"], cuenta["no"], cuenta["nd"], cuenta["pe"]), oferta.number
+        assert (item.ok, item.no, item.ne, item.ei, item.df, item.pe) == (
+            cuenta["ok"], cuenta["no"], cuenta["ne"], cuenta["ei"], cuenta["df"],
+            cuenta["pe"]), oferta.number
         assert item.total + cuenta["na"] == total
-        suma_no += cuenta["no"]
-        suma_nd += cuenta["nd"]
-    assert mosaicos["nocumple"].big == suma_no == 2  # B no cumple una; C no encontró una
-    assert mosaicos["nodeterminado"].big == suma_nd == 1
+        suma.update(cuenta)
+    # B no cumple una; C no encontró un documento y tiene una duda sin cita: dos «no encontrado».
+    assert mosaicos["nocumple"].big == suma["no"] == 1
+    assert mosaicos["noencontrado"].big == suma["ne"] == 2
+    assert mosaicos["evidenciainsuficiente"].big == suma["ei"] == 0
+    assert mosaicos["documentofalta"].big == suma["df"] == 0
     assert mosaicos["resultado"].big == 3
     assert mosaicos["resultado"].unit.startswith("de 3")
 
@@ -166,7 +183,8 @@ def test_cero_es_un_dato(procedure, matrix, three, operator_user, tableros):
     add_run(operator_user, procedure, three[0], {declaracion: "cumple"})
     mosaicos = tableros()
     assert mosaicos["nocumple"].big == 0 and mosaicos["nocumple"].has_data
-    assert mosaicos["nodeterminado"].big == 0 and mosaicos["nodeterminado"].has_data
+    for clave in CAUSAS:
+        assert mosaicos[clave].big == 0 and mosaicos[clave].has_data
 
 
 def test_una_correccion_de_la_comision_cambia_la_cifra(evaluated, procedure, operator_user,
@@ -185,8 +203,8 @@ def test_una_correccion_de_la_comision_cambia_la_cifra(evaluated, procedure, ope
     for oferta in (b, c):
         cuenta, _ = esperado(oferta, procedure)
         item = dona[f"Of. {oferta.number}"]
-        assert (item.ok, item.no, item.nd, item.pe) == (
-            cuenta["ok"], cuenta["no"], cuenta["nd"], cuenta["pe"])
+        assert (item.ok, item.no, item.ne, item.ei, item.df, item.pe) == (
+            cuenta["ok"], cuenta["no"], cuenta["ne"], cuenta["ei"], cuenta["df"], cuenta["pe"])
     assert dona[f"Of. {b.number}"].no == 0
     assert mosaicos["nocumple"].big == 0  # B corregida; C rechazada: sin resultado hasta evaluar
 
@@ -199,8 +217,8 @@ def test_a_la_espera_del_informe_tecnico_es_pendiente_y_no_determinado_no(
         declaracion: ("no_determinado", "pendiente_informe_tecnico")})
     cuenta, total = esperado(three[0], procedure)
     item = donas(tableros()["resultado"])[f"Of. {three[0].number}"]
-    assert item.nd == cuenta["nd"] == 0 and item.pe == total
-    assert tableros()["nodeterminado"].big == 0
+    assert item.ne + item.ei + item.df == 0 and item.pe == total
+    assert all(tableros()[clave].big == 0 for clave in CAUSAS)
 
 
 def test_un_requisito_que_no_aplica_no_cuenta_como_cumple(procedure, matrix, three,
@@ -232,7 +250,7 @@ def test_un_requisito_que_no_aplica_no_cuenta_como_cumple(procedure, matrix, thr
 
 
 def test_cada_oferta_suma_todos_los_requisitos(evaluated, procedure, tableros):
-    """P3: cumple + no cumple + no determinado + pendiente (+ no aplica) = requisitos de la
+    """P3: cumple + no cumple + los tres sin determinar + pendiente (+ no aplica) = requisitos de la
     matriz: ninguna celda se pierde ni se cuenta dos veces."""
     version = procedure.matrix_versions.get(number=1)
     total = len(sheets.firm_requirements(version))
@@ -320,8 +338,8 @@ def test_la_pagina_muestra_las_cifras_de_las_celdas(client, evaluated, procedure
     html = pagina(client, operator_user, procedure)
     partes = {p.split('id="m-')[1].split('"')[0]: p.split("</a>")[0]
               for p in html.split('<a class="tile')[1:] if 'id="m-' in p}
-    assert 'class="big">2<small>' in partes["nocumple"]
-    assert 'class="big">1<small>' in partes["nodeterminado"]
+    assert 'class="big">1<small>' in partes["nocumple"]
+    assert 'class="big">2<small>' in partes["noencontrado"]
     assert 'class="big">3<small>de 3 ofertas evaluadas</small>' in partes["resultado"]
     assert "Of. 1" in partes["resultado"] and "<svg" in partes["resultado"]
     assert "<svg" in partes["tipo"]
@@ -366,7 +384,7 @@ def test_el_orden_de_la_seccion_arranca_con_los_mosaicos_de_la_propuesta(
     request = pedido(rf, operator_user)
     contexts = {t.KEY: t.context(operator_user, procedure, request) for t in section.temas}
     claves = [t.key for t in section.tiles(operator_user, procedure, contexts)]
-    assert claves[:4] == CLAVES
+    assert claves[:len(CLAVES)] == CLAVES
 
 
 def test_el_contexto_pesado_se_calcula_una_vez(evaluated, procedure, operator_user, rf,

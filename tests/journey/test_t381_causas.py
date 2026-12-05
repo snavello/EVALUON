@@ -1,0 +1,497 @@
+"""Un punto sin determinar se llama por su causa (feature 026, enmienda del 2026-12-05, T-381;
+REQ-198, ADR-0083).
+
+«No determinado» deja de ser un nombre: «No encontrado en la oferta», «Evidencia insuficiente en la
+oferta» o «Se resuelve con un documento que falta», según el motivo guardado y si el resultado tiene
+una cita de la oferta; «no se encontró el documento» también es «No encontrado en la oferta»
+(ampliación del mismo día). Las cuentas dan los tres números donde antes daban uno, y son los mismos
+en todas las pantallas. Resultados y citas guardados directo, sin el modelo; todo el material es
+inventado (P4)."""
+
+import re
+from collections import Counter
+from types import SimpleNamespace
+
+import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+
+from evaluon.assessment import not_applicable
+from evaluon.assessment import models as am
+from evaluon.assessment.models import Doubt, Outcome
+from evaluon.journey import memo, opinion, por_hacer
+from tests.assessment.test_matrix import decide, three  # noqa: F401  (fixture)
+from tests.journey.test_opinion_fundada import (  # noqa: F401  (fixture)
+    DECLARATION,
+    GUARANTEE,
+    REGISTRY,
+    cell_text,
+    cuadro,
+    evaluation,
+    evaluator,
+    opinion_block,
+    panel,
+    par_page,
+    point,
+    visible,
+)
+
+pytestmark = pytest.mark.django_db
+
+NE = "No encontrado en la oferta"
+EI = "Evidencia insuficiente en la oferta"
+DF = "Se resuelve con un documento que falta"
+OLD = re.compile(r"no determinad", re.I)  # «No determinado», «no determinados», «No determinada»
+OLD_MISSING = re.compile(r"No cumple\W+falta el documento", re.I)
+
+
+def fake(outcome, doubt="", pk=1, facts=None):
+    return SimpleNamespace(outcome=outcome, doubt=doubt, pk=pk, facts=facts or {})
+
+
+# --- La regla del ADR-0083, fila por fila ------------------------------------------------------------
+
+# (resultado, motivo, tiene cita de la oferta, nombre, frase): la tabla «Los textos» de la enmienda
+# de la spec 026, literal, más la fila de la ampliación («no se encontró el documento»).
+AMENDMENT_TABLE = [
+    (Outcome.NO_DETERMINADO, Doubt.DUDA, False, NE,
+     "ningún archivo leído trae un texto que lo responda"),
+    (Outcome.NO_DETERMINADO, "", False, NE, "ningún archivo leído trae un texto que lo responda"),
+    (Outcome.NO_DETERMINADO, Doubt.LECTURA_INCOMPLETA, False, NE,
+     "no está en lo que se leyó, y una parte de la oferta quedó sin leer"),
+    (Outcome.NO_DETERMINADO, Doubt.SIN_DATO, False, NE,
+     "la oferta no trae el dato que pide el pliego"),
+    (Outcome.NO_DETERMINADO, Doubt.SIN_DATO, True, NE,
+     "la oferta no trae el dato que pide el pliego"),
+    (Outcome.NO_DETERMINADO, Doubt.NO_SE_PUDO_LEER, False, NE,
+     "no se pudo leer el archivo de la oferta"),
+    (Outcome.SIN_DOCUMENTO, "", False, NE, "falta el documento que pide el pliego"),
+    (Outcome.NO_DETERMINADO, Doubt.SIN_CORROBORAR, True, EI,
+     "hay un texto, pero al revisarlo de nuevo no alcanza para afirmarlo"),
+    (Outcome.NO_DETERMINADO, Doubt.SIN_CITA, False, EI,
+     "la frase en que se apoyaba no se encontró tal cual en los archivos"),
+    (Outcome.NO_DETERMINADO, Doubt.CONTRADICCION, True, EI,
+     "dos archivos de la oferta dicen cosas opuestas"),
+    (Outcome.NO_DETERMINADO, Doubt.DUDA, True, EI, "con lo que encontró no pudo decidir"),
+    (Outcome.NO_DETERMINADO, "", True, EI, "con lo que encontró no pudo decidir"),
+    (Outcome.NO_DETERMINADO, Doubt.LECTURA_INCOMPLETA, True, EI,
+     "con lo que encontró no pudo decidir, y una parte de la oferta quedó sin leer"),
+    (Outcome.NO_DETERMINADO, Doubt.EN_PORTAL, False, EI,
+     "el documento está en el Portal de Compras y falta confirmar si responde a lo que pide el "
+     "pliego"),
+    (Outcome.NO_DETERMINADO, Doubt.FALTA_COINCIDENCIA, True, EI,
+     "el dato del Portal de Compras y la oferta no coinciden"),
+    (Outcome.NO_DETERMINADO, Doubt.EXTERNO, False, DF, "falta cargar la hoja de compliance"),
+]
+
+
+@pytest.mark.parametrize("outcome, doubt, quoted, name, phrase", AMENDMENT_TABLE)
+def test_por_hacer_nombra_cada_causa_con_la_regla_del_adr(outcome, doubt, quoted, name, phrase):
+    """REQ-198: la clave de cada fila de la regla del ADR-0083, en `por_hacer` (la celda del
+    Cuadro y todas las cuentas salen de acá)."""
+    result = fake(outcome, doubt)
+    cell = SimpleNamespace(result=result, effective_outcome=outcome, effective_key=outcome,
+                           reason=doubt)
+    found = por_hacer.bucket(cell, frozenset({1}) if quoted else frozenset())
+    assert por_hacer.RESULTADOS[found] == name
+    assert found in por_hacer.SIN_DETERMINAR
+
+
+@pytest.mark.parametrize("outcome, doubt, quoted, name, phrase", AMENDMENT_TABLE)
+def test_la_opinion_dice_el_nombre_de_la_causa_y_la_frase_de_la_enmienda(outcome, doubt, quoted,
+                                                                         name, phrase):
+    """REQ-198: el encabezado de la opinión, letra por letra, el de la tabla de la enmienda: el
+    nombre de la causa y una frase que no la repite."""
+    result = fake(outcome, doubt)
+    assert (f"{opinion.name_of(result, quoted)} — {opinion.phrase_of(result, quoted=quoted)}"
+            == f"{name} — {phrase}")
+
+
+def test_espera_el_informe_y_no_aplica_no_cambian_y_no_cumple_es_solo_el_guardado():
+    """REQ-198: «Espera el informe técnico» y «No aplica» siguen aparte; «No cumple» es solo el «no
+    cumple» guardado (ADR-0083, punto 4)."""
+    waiting = fake(Outcome.NO_DETERMINADO, Doubt.PENDIENTE_INFORME_TECNICO)
+    assert opinion.name_of(waiting) == "Espera el informe técnico"
+    na = fake(Outcome.CUMPLE, facts={"aplica": False, "regla": not_applicable.GUARANTEE_RULE})
+    assert opinion.name_of(na) == "No aplica"
+    assert opinion.name_of(fake(Outcome.NO_CUMPLE)) == "No cumple"
+    assert opinion.look_of(fake(Outcome.SIN_DOCUMENTO)) == ("nodet", "r-nodet")
+
+
+def test_ocho_resultados_y_sus_cuentas_en_plural():
+    """REQ-198: ocho resultados con nombre, una sola definición; las cuentas en plural."""
+    assert list(por_hacer.RESULTADOS.values()) == [
+        "Cumple", "No cumple", NE, EI, DF, "No aplica", "Espera el informe técnico",
+        "Sin resultado"]
+    assert por_hacer.SIN_DETERMINAR == (por_hacer.NE, por_hacer.EI, por_hacer.DF)
+    assert [por_hacer.cuenta(c, 1) for c in por_hacer.SIN_DETERMINAR] == [
+        "1 no encontrado en la oferta", "1 con evidencia insuficiente",
+        "1 se resuelve con un documento que falta"]
+    assert [por_hacer.cuenta(c, 3) for c in por_hacer.SIN_DETERMINAR] == [
+        "3 no encontrados en la oferta", "3 con evidencia insuficiente",
+        "3 se resuelven con un documento que falta"]
+
+
+def test_corregir_nombra_el_no_determinado_por_la_causa_que_tendria_su_celda():
+    """REQ-198: en «Corregir», la opción «no determinado» lleva el nombre de la causa que tendría la
+    celda (un resultado corregido no tiene motivo: según tenga cita); «no se encontró el documento»
+    se lee «No encontrado en la oferta — falta el documento»."""
+    met = fake(Outcome.CUMPLE)
+    assert dict(opinion.corrected_options(met, quoted=True))[Outcome.NO_DETERMINADO] == EI
+    assert dict(opinion.corrected_options(met, quoted=False))[Outcome.NO_DETERMINADO] == NE
+    assert dict(opinion.corrected_options(met))[Outcome.SIN_DOCUMENTO] == (
+        f"{NE} — falta el documento")
+    external = fake(Outcome.NO_DETERMINADO, Doubt.EXTERNO)
+    assert opinion.outcome_name(Outcome.NO_DETERMINADO, external) == DF
+
+
+# --- Un procedimiento con las tres causas a la vez ---------------------------------------------------
+
+
+@pytest.fixture
+def causas(three, procedure, evaluator):  # noqa: F811
+    """Las tres ofertas × los tres requisitos inventados, un resultado de cada clase:
+
+    A: declaración cumple · garantía duda sin cita (no encontrado) · constancia espera el informe
+    B: declaración no cumple · garantía duda con cita (evidencia insuficiente) · constancia externa
+       (se resuelve con un documento)
+    C: declaración no se encontró el documento (no encontrado) · garantía rechazada (sin resultado)
+       · constancia no aplica."""
+    a, b, c = three
+    rejected = point(procedure, evaluator, c, GUARANTEE, Outcome.NO_CUMPLE, quotes=1)
+    decide(evaluator, rejected, am.Action.RECHAZAR, note="Inventado.")
+    return SimpleNamespace(
+        cumple=point(procedure, evaluator, a, DECLARATION, Outcome.CUMPLE, quotes=1),
+        no_encontrado=point(procedure, evaluator, a, GUARANTEE, Outcome.NO_DETERMINADO,
+                            Doubt.DUDA),
+        espera=point(procedure, evaluator, a, REGISTRY, Outcome.NO_DETERMINADO,
+                     Doubt.PENDIENTE_INFORME_TECNICO),
+        no_cumple=point(procedure, evaluator, b, DECLARATION, Outcome.NO_CUMPLE, quotes=1),
+        insuficiente=point(procedure, evaluator, b, GUARANTEE, Outcome.NO_DETERMINADO, Doubt.DUDA,
+                           quotes=1),
+        documento=point(procedure, evaluator, b, REGISTRY, Outcome.NO_DETERMINADO,
+                        Doubt.EXTERNO),
+        falta=point(procedure, evaluator, c, DECLARATION, Outcome.SIN_DOCUMENTO),
+        rechazado=rejected,
+        no_aplica=point(procedure, evaluator, c, REGISTRY, Outcome.CUMPLE, facts={
+            "aplica": False, "regla": not_applicable.GUARANTEE_RULE}),
+    )
+
+
+EXPECTED = {NE: 2, EI: 1, DF: 1}
+PLURAL = {NE: ("no encontrado en la oferta", "no encontrados en la oferta"),
+          EI: ("con evidencia insuficiente", "con evidencia insuficiente"),
+          DF: ("se resuelve con un documento que falta", "se resuelven con un documento que falta")}
+
+
+def cuentas_de(user, procedure):
+    with memo.scope():
+        return por_hacer.de(memo.matrix_page(user, procedure.pk))
+
+
+def test_las_cuentas_del_procedimiento_inventado(procedure, causas, evaluator):
+    """REQ-198: dos «No encontrado en la oferta» (la duda sin cita y el documento que no se
+    encontró), una «Evidencia insuficiente» y una «Se resuelve con un documento que falta»; «No
+    cumple» es solo el guardado."""
+    found = cuentas_de(evaluator, procedure)
+    by_name = {por_hacer.RESULTADOS[k]: n for k, n in found.por_resultado.items()}
+    assert {name: by_name.get(name, 0) for name in EXPECTED} == EXPECTED
+    assert by_name.get("No cumple") == 1 and by_name.get("Cumple") == 1
+
+
+def _nav(html):
+    """La barra de filtros del Cuadro."""
+    start = html.index('class="cu-filtros"')
+    return html[start:html.index("</nav>", start)]
+
+
+def _name(text):
+    """El nombre de la celda, sin las notas de debajo."""
+    return text.split(" falta el documento")[0].split(" por decidir")[0].split(" sin confirmar")[0]
+
+
+def test_el_cuadro_celdas_filtros_y_pie_dan_los_tres_numeros(client, procedure, causas):
+    """REQ-198: la celda dice el nombre de la causa (con «por decidir» debajo); los filtros, uno por
+    causa con su número; el pie de cada oferta, los tres números."""
+    html = cuadro(client, procedure)
+    assert cell_text(html, causas.no_encontrado) == f"{NE} por decidir"
+    assert cell_text(html, causas.insuficiente) == f"{EI} por decidir"
+    assert cell_text(html, causas.documento) == f"{DF} por decidir"
+    assert cell_text(html, causas.falta) == f"{NE} falta el documento por decidir"
+    assert cell_text(html, causas.no_cumple) == "No cumple sin confirmar"
+    nav = _nav(html)
+    filters = {visible(m.group(1)).rsplit(" ", 1)[0]: int(visible(m.group(1)).rsplit(" ", 1)[1])
+               for m in re.finditer(r"<a [^>]*>(.*?)</a>", nav, re.S)}
+    assert filters["No encontrados en la oferta"] == EXPECTED[NE]
+    assert filters["Evidencia insuficiente en la oferta"] == EXPECTED[EI]
+    assert filters["Se resuelven con un documento que falta"] == EXPECTED[DF]
+    assert filters["No cumple"] == 1
+    foot = visible(html[html.index("<tfoot>"):html.index("</tfoot>")])
+    sums = Counter()
+    for name in EXPECTED:
+        for n in re.findall(rf"{name} (\d+)", foot):
+            sums[name] += int(n)
+    assert dict(sums) == EXPECTED
+    assert sum(int(n) for n in re.findall(r"No cumple (\d+)", foot)) == 1
+
+
+@pytest.mark.parametrize("clave, names", [
+    ("no-encontrado", {NE}), ("evidencia-insuficiente", {EI}), ("falta-documento", {DF}),
+    ("a-decidir", {NE, EI, DF})])
+def test_cada_filtro_deja_su_causa_y_la_clave_vieja_los_tres(client, procedure, causas, clave,
+                                                            names):
+    """REQ-198: el filtro de cada causa deja las filas que la tienen; la clave vieja `a-decidir`
+    (enlaces que ya circulan) sigue andando y muestra las tres juntas, con los tres marcados."""
+    response = client.get(reverse("expedientes:cuadro", args=[procedure.pk]) + f"?filtro={clave}")
+    assert response.status_code == 200
+    html = response.content.decode()
+    shown = {_name(cell_text(html, r))
+             for r in vars(causas).values() if f'id="c-{r.offer_id}-{r.requirement_id}"' in html}
+    assert names <= shown
+    nav = _nav(html)
+    marked = {visible(a).rsplit(" ", 1)[0] for a in re.findall(r'<a [^>]*class="act"[^>]*>(.*?)</a>',
+                                                                nav, re.S)}
+    wanted = {"No encontrados en la oferta": NE, "Evidencia insuficiente en la oferta": EI,
+              "Se resuelven con un documento que falta": DF}
+    assert {wanted[m] for m in marked} == names
+
+
+def test_la_clave_vieja_sigue_al_siguiente_sin_determinar(client, procedure, causas):
+    """REQ-198: «Siguiente a decidir» recorre los mismos puntos: sin filtro, primero los sin
+    determinar de las tres causas."""
+    html = cuadro(client, procedure, causas.cumple)
+    found = re.search(r'<a class="btn" href="([^"]+)">Siguiente a decidir', html)
+    assert found
+    cell = re.search(r"celda=(\d+)-(\d+)", found.group(1)).groups()
+    targets = {(str(r.offer_id), str(r.requirement_id)) for r in
+               (causas.no_encontrado, causas.insuficiente, causas.documento, causas.falta)}
+    assert cell in targets
+
+
+def _numbers_in(text, name):
+    """Las cuentas de `name` en `text`, en las dos formas: «Nombre N» y «N nombre en plural»."""
+    one, many = PLURAL[name]
+    found = [int(n) for n in re.findall(rf"\b(\d+) (?:{re.escape(one)}|{re.escape(many)})\b", text)]
+    return found
+
+
+def test_evaluacion_mosaicos_tabla_por_hacer_y_propuesta(client, procedure, causas):
+    """REQ-198: «Evaluación y dictamen» tiene un mosaico por causa con su número, la tabla
+    «Resultado por oferta» una columna por causa, la lista «Por hacer» el desglose por causa y la
+    leyenda de «Propuesta del sistema» los tres nombres; nada dice «No determinado»."""
+    html = evaluation(client, procedure)
+    text = visible(html)
+    assert not OLD.search(text), OLD.search(text)
+    assert not OLD_MISSING.search(text)
+    for key, name in (("noencontrado", NE), ("evidenciainsuficiente", EI), ("documentofalta", DF)):
+        tile = html[html.index(f'id="m-{key}"'):]
+        tile = visible(tile[tile.index(">") + 1:tile.index("</a>")])
+        n = EXPECTED[name]
+        assert tile.startswith(f"{name} {n} punto{'' if n == 1 else 's'}"), tile
+    table = html[html.index('id="s4-resultado"'):]
+    table = table[:table.index("</table>")]
+    head = [visible(th) for th in re.findall(r"<th scope=\"col\"[^>]*>(.*?)</th>", table, re.S)]
+    assert [NE, EI, DF] == head[3:6]
+    rows = [[visible(td) for td in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)]
+            for tr in re.findall(r"<tr><th scope=\"row\">.*?</tr>", table, re.S)]
+    assert [sum(int(r[2 + i]) for r in rows if len(r) > 5) for i in range(3)] == [
+        EXPECTED[NE], EXPECTED[EI], EXPECTED[DF]]
+    chips = visible(html[html.index('class="ph-chips"'):].split("</p>", 1)[0])
+    for name, n in EXPECTED.items():
+        assert _numbers_in(chips, name) == [n], (name, chips)
+    legend = html[html.index('<div class="leyenda">'):]
+    legend = legend[:legend.index("</div>")]
+    for name in EXPECTED:  # la leyenda de «Propuesta del sistema»
+        assert f'aria-label="{name}"' in legend, name
+
+
+def test_mapa_y_portada_dan_los_tres_numeros(client, procedure, causas):
+    """REQ-198: la línea del paso 4 y la nota de la portada dan los tres números, en plural."""
+    response = client.get(reverse("expedientes:portada", args=[procedure.pk]))
+    assert response.status_code == 200
+    text = visible(response.content.decode())
+    assert not OLD.search(text), OLD.search(text)
+    for name, n in EXPECTED.items():
+        found = _numbers_in(text, name)
+        assert found and set(found) == {n}, (name, found)
+
+
+@pytest.mark.parametrize("name", ["no_encontrado", "insuficiente", "documento", "falta"])
+def test_celda_panel_y_pagina_dicen_el_mismo_nombre(client, procedure, causas, name):
+    """REQ-197, REQ-198: para cada causa, la celda del Cuadro, el panel y la página del punto dicen
+    el mismo nombre, y ninguno dice «No determinado»."""
+    result = getattr(causas, name)
+    html = cuadro(client, procedure, result)
+    expected = _name(cell_text(html, result))
+    assert expected in (NE, EI, DF)
+    for detail in (panel(html), par_page(client, procedure, result)):
+        block = opinion_block(detail)
+        assert visible(block).startswith(f"Opinión del sistema {expected}"), expected
+        assert f"<b>{expected}</b>" in block
+        assert not OLD.search(visible(detail)), OLD.search(visible(detail))
+        assert not OLD_MISSING.search(visible(detail))
+    assert not OLD.search(visible(html))
+
+
+def test_el_primer_panel_tampoco_dice_no_determinado(client, procedure, causas):
+    """REQ-198: la sección del procedimiento (primer panel, con su dona por oferta)."""
+    response = client.get(reverse("expedientes:procedimiento", args=[procedure.pk]))
+    assert response.status_code == 200
+    text = visible(response.content.decode())
+    assert not OLD.search(text), OLD.search(text)
+    for name in EXPECTED:
+        assert name in text
+
+
+def test_las_cuentas_cierran_con_ocho_resultados(procedure, causas, evaluator):
+    """REQ-198 (invariantes de `por_hacer`): total = suma de los ocho; T = total − espera − sin
+    resultado; decididos + por decidir = T."""
+    found = cuentas_de(evaluator, procedure)
+    assert set(found.por_resultado) <= set(por_hacer.RESULTADOS)
+    assert found.total_puntos == sum(found.por_resultado.values())
+    assert found.de_los_que_no_esperan == (found.total_puntos - found.por_resultado[por_hacer.ESP]
+                                           - found.por_resultado[por_hacer.PE])
+    assert found.decididos + found.por_decidir == found.de_los_que_no_esperan
+    assert len(found.puntos) == found.por_decidir
+
+
+@pytest.mark.parametrize("name", ["barra", "cuadro", "evaluacion", "portada", "procedimiento"])
+def test_saber_que_propuestas_tienen_cita_es_una_sola_consulta_por_pantalla(client, procedure,
+                                                                           causas, name):
+    """REQ-198 (rendimiento): el nombre de un sin determinar pide saber qué propuestas tienen una cita
+    de la oferta; es UNA consulta por pantalla para todos los puntos (no una por punto), también en
+    la barra que se sondea (arma la lista «Por hacer», que nombra cada punto)."""
+    url = reverse(f"expedientes:{name}", args=[procedure.pk])
+    client.get(url)
+    with CaptureQueriesContext(connection) as queries:
+        assert client.get(url).status_code == 200
+    citations = [q["sql"] for q in queries.captured_queries
+                 if '"assessment_citation"' in q["sql"] and "DISTINCT" in q["sql"]]
+    assert len(citations) == 1, citations
+
+
+def test_la_pregunta_guardada_no_dice_no_determinado(client, procedure, causas, evaluator):
+    """REQ-198 (guarda): la pregunta que el sistema guarda para la Comisión
+    (`combine.compose_question`) trae el renglón «Conclusión del sistema: no determinado (duda): …»;
+    «Qué le pregunta a la Comisión» muestra solo la pregunta de cierre (`split_question`), así que
+    ese renglón no llega a la pantalla. El texto guardado no cambia."""
+    from evaluon.assessment import combine
+
+    result = causas.no_encontrado
+    text = combine.compose_question(
+        result.requirement.number, "La garantía de mantenimiento de la oferta.",
+        combine.Combined(outcome=Outcome.NO_DETERMINADO, doubt=Doubt.DUDA,
+                         explanation="Inventado sin cita."))
+    assert "no determinado (duda)" in text  # lo guardado sigue igual
+    am.Question.objects.create(procedure=procedure, requirement=result.requirement,
+                               offer=result.offer, result=result, text=text, reason="duda")
+    for html in (panel(cuadro(client, procedure, result)), par_page(client, procedure, result)):
+        shown = visible(html)
+        assert not OLD.search(shown), OLD.search(shown)
+        assert "Qué le pregunta a la Comisión" in shown
+
+
+# --- Ajustes de la revisión del Coordinador con el procedimiento 9 ----------------------------------
+
+ROOT = __import__("pathlib").Path(__file__).resolve().parents[2] / "evaluon"
+
+
+def _css(name):
+    text = (ROOT / "static" / "journey" / name).read_text(encoding="utf-8")
+    return re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+
+
+def test_los_encabezados_largos_se_parten_y_la_tabla_no_ensancha_la_pagina(client, procedure,
+                                                                          causas):
+    """REQ-198: en «Resultado por oferta» los nombres de las causas son encabezados que se parten en
+    dos o tres líneas (sin `nowrap`), y una tabla ancha se desplaza dentro de su caja: el detalle que
+    la contiene puede achicarse (`min-width: 0`), así la página no se ensancha."""
+    secciones = _css("secciones.css")
+    rule = re.search(r"\.matriz thead th\.partido \{([^}]*)\}", secciones)
+    assert rule and "white-space: normal" in rule.group(1) and "width: 8.5rem" in rule.group(1)
+    tablero = _css("tablero.css")
+    assert re.search(r"\.detalles \{[^}]*grid-template-columns: minmax\(0, 1fr\)", tablero)
+    assert re.search(r"\.inline-detail \{[^}]*min-width: 0", tablero)
+    assert re.search(r"\.inline-detail > div, \.inline-detail \.dt \{ min-width: 0; \}", tablero)
+    assert re.search(r"\.con-js \.inline-detail \{[^}]*grid-template-columns: minmax\(0, 1fr\)",
+                     tablero)
+    html = evaluation(client, procedure)
+    table = html[html.index('id="s4-resultado"'):]
+    table = table[:table.index("</thead>")]
+    for name in (NE, EI, DF, "Espera el informe técnico"):
+        assert f'<th scope="col" class="n partido">{name}</th>' in table, name
+
+
+def test_el_mosaico_de_pliego_y_matriz_da_los_tres_numeros(client, procedure, causas, evaluator):
+    """REQ-198: el mosaico de cumplimiento de «Pliego y matriz» da las tres causas con los plurales
+    de `por_hacer` y no dice «no determinado»."""
+    response = client.get(reverse("expedientes:pliego", args=[procedure.pk]))
+    assert response.status_code == 200
+    html = response.content.decode()
+    tile = html[html.index('id="m-cumplimiento"'):]
+    tile = visible(tile[tile.index(">") + 1:tile.index("</a>")])
+    assert not OLD.search(tile), tile
+    assert ("1 no cumple · 2 no encontrados en la oferta · 1 con evidencia insuficiente · "
+            "1 se resuelve con un documento que falta · ") in tile, tile
+
+
+def test_la_hoja_de_compliance_nombra_el_resultado_como_el_cuadro(client, procedure, causas):
+    """REQ-198: mientras falte la hoja de compliance, los requisitos externos quedan como «Se
+    resuelve con un documento que falta» (el nombre de `por_hacer`), en el detalle «Hojas de
+    compliance» y en el bloque de la oferta."""
+    response = client.get(reverse("expedientes:ofertas", args=[procedure.pk]))
+    assert response.status_code == 200
+    text = visible(response.content.decode())
+    assert f"quedan como «{DF}»" in text
+    assert not re.search(r"quedan «no determinado»", text, re.I)
+
+
+@pytest.mark.parametrize("name, tone, cell", [
+    ("no_encontrado", "nd", "nd"), ("insuficiente", "mute", "mute"), ("documento", "ext", "nd"),
+    ("falta", "nd", "nd")])
+def test_cada_causa_lleva_su_tono_en_la_celda_la_opinion_y_el_icono(client, procedure, causas,
+                                                                    name, tone, cell):
+    """REQ-198: un tono por causa, definido una vez (`por_hacer.TONOS`), en la celda del Cuadro, la
+    caja «Opinión del sistema» y el ícono de estado. En la celda del Cuadro, el lila de lo externo
+    no se usa (REQ-157): «Se resuelve con un documento que falta» queda con el tono de «No
+    encontrado en la oferta» (decisión del Coordinador del 2026-12-05)."""
+    icon, css = {"nd": ("nodet", "r-nodet"), "mute": ("nodet-mute", "r-mute"),
+                 "ext": ("nodet-ext", "r-ext")}[tone]
+    result = getattr(causas, name)
+    html = cuadro(client, procedure, result)
+    assert re.search(rf'<a class="cu-cel {cell}( sel)?" id="c-{result.offer_id}-'
+                     rf'{result.requirement_id}"', html)
+    block = opinion_block(panel(html))
+    assert block.startswith(f'<section class="op {css}"')
+    assert f'<span class="est {icon}"' in block and f'href="#i-{icon}"' in block
+
+
+def test_el_tono_se_define_una_vez_y_vale_en_todas_partes(client, procedure, causas):
+    """REQ-198: la dona, la celda y el mosaico toman el tono de `por_hacer.TONOS`; cada tono tiene su
+    regla en las hojas (celda, opinión, ícono, mosaico) solo con tokens que ya existen; la ayuda del
+    Cuadro muestra los tres nombres con su tono."""
+    from evaluon.journey.tablero import charts
+    from evaluon.journey.views import cuadro as vista
+    assert por_hacer.TONOS == {"ne": "nd", "ei": "mute", "df": "ext"}
+    for clave, tone in por_hacer.TONOS.items():
+        assert charts.DONUT_TONES[clave] == tone
+        assert vista.TEXTO_CELDA[clave][1] == vista.SIN_LILA.get(tone, tone)
+    cells, op, est, tiles = (_css("cuadro.css"), _css("opinion.css"), _css("secciones.css"),
+                             _css("tablero.css"))
+    assert ".cu-cel.mute::before" in cells and "--ext" not in cells  # REQ-157
+    for tone, token in (("mute", "--s2"), ("ext", "--ext")):
+        assert re.search(rf"\.op\.r-{tone} \{{[^}}]*outline-color: var\({token}\)", op)
+        assert re.search(rf"\.est\.nodet-{tone} \{{ color: var\({token}\); \}}", est)
+    for tone, token in (("nd", "--nd"), ("mute", "--s2"), ("ext", "--ext")):
+        assert re.search(rf"\.tile\.acento-{tone} \{{[^}}]*var\({token}\)", tiles)
+    for css in (cells, op, tiles):
+        assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(", css)
+    html = evaluation(client, procedure)
+    for key, tone in (("noencontrado", "nd"), ("evidenciainsuficiente", "mute"),
+                      ("documentofalta", "ext")):
+        assert re.search(rf'<a class="tile w1 acento-{tone}" id="m-{key}"', html), key
+    ayuda = cuadro(client, procedure)
+    ayuda = ayuda[ayuda.index('class="cu-ayuda"'):]
+    for name, tone in ((NE, "nd"), (EI, "mute"), (DF, "nd")):
+        assert f'<span class="cu-cel {tone} cu-muestra">{name}</span>' in ayuda

@@ -464,18 +464,25 @@ def test_m2_las_flechas_parten_del_paso_con_el_foco():
     assert 'foco = document.activeElement.closest(".evi-nodo")' in js and "n = foco ? +foco.dataset.n" in js
 
 
-def test_p6_la_guia_explica_no_determinado_y_los_cuatro_estados_una_sola_vez(client, caso_varios_en_curso):
-    """REQ-167 (mejoras de las diez preguntas): el recuadro del punto «no determinado» en el paso 4 y el de los
-    cuatro estados una sola vez, en el circuito general; ambos también en el contexto del modelo."""
+TRES_NOMBRES = ("Qué quieren decir «No encontrado en la oferta», «Evidencia insuficiente en la oferta» y "
+                "«Se resuelve con un documento que falta»")
+
+
+def test_p6_la_guia_explica_los_tres_sin_determinar_y_los_cuatro_estados_una_sola_vez(
+        client, caso_varios_en_curso):
+    """REQ-167 (mejoras de las diez preguntas), REQ-198: el recuadro de los tres nombres de un punto sin
+    determinar (antes «no determinado») en el paso 4 y el de los cuatro estados una sola vez, en el
+    circuito general; ambos también en el contexto del modelo."""
     entrar(client, caso_varios_en_curso.user)
     html = _panel_de(client, _url_de("portada", caso_varios_en_curso))
-    assert html.count("Qué es un punto «no determinado»") == 1
+    assert html.count(TRES_NOMBRES) == 1
+    assert not re.search(r"no determinad", html, re.I)
     assert html.count("Qué significa cada estado") == 1
     for nombre in ("Hecho", "En curso", "Todavía no", "Con error"):
         assert f"<b>{nombre}:</b>" in html
     assert "puede confirmar, corregir o rechazar" in html
     guia = preguntas.guia()
-    assert "Qué es un punto «no determinado»" in guia and "- Con error:" in guia
+    assert TRES_NOMBRES in guia and "- Con error:" in guia
 
 
 def test_p7_el_paso_7_dice_la_excepcion_del_mantenimiento():

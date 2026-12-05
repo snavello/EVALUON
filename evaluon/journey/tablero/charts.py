@@ -26,6 +26,8 @@ from decimal import Decimal
 from functools import cached_property
 from typing import ClassVar
 
+from evaluon.journey import por_hacer
+
 # Tonos de una marca: la clase es `g-<tono>`. `lime` pide su contorno `ink` (ver arriba).
 TONES = ("ok", "no", "nd", "pe", "ext", "lime", "ink", "mute", "s3")
 # Todas las clases `g-*` que usan las plantillas de gráficos. `tablero.css` declara de cada una
@@ -37,8 +39,16 @@ _SEQUENCE = itertools.count(1)
 
 STACK_ORDER = ("ink", "mute", "s3", "ext", "ok", "nd")
 TIMELINE_STATES = ("past", "now", "future", "pending")
-DONUT_STATES = (("ok", "Cumple"), ("no", "No cumple"), ("nd", "No determinado"),
+# Los estados de una dona y su nombre: los de `por_hacer` (REQ-198: los tres sin determinar, cada
+# uno con su nombre). La leyenda va en dos columnas: a la izquierda los tres primeros de
+# `DONUT_COLUMNS`, a la derecha los tres sin determinar.
+DONUT_STATES = (("ok", "Cumple"), ("no", "No cumple"),
+                *((clave, por_hacer.RESULTADOS[clave]) for clave in por_hacer.SIN_DETERMINAR),
                 ("pe", "Sin resultado"))
+DONUT_COLUMNS = (("ok", "no", "pe"), por_hacer.SIN_DETERMINAR)
+# El tono de cada estado, de los que ya existen (`TONES`); los sin determinar, el de su causa
+# (`por_hacer.TONOS`, el mismo de la celda del Cuadro, el mosaico y la opinión).
+DONUT_TONES = {"ok": "ok", "no": "no", **por_hacer.TONOS, "pe": "pe"}
 
 
 # --- Ayudas ------------------------------------------------------------------------------------
@@ -199,15 +209,17 @@ class Bars(Chart):
 
 @dataclass
 class DonutItem:
-    """Cumple, no cumple, no determinado y sin resultado (`pe`) de una oferta (cantidades de
-    requisitos). «Sin resultado» no es la columna «Pendiente» de la tabla de la propuesta (esa es
-    «sin decidir por la Comisión»): es el requisito sin resultado vigente o a la espera del informe
-    técnico."""
+    """Cumple, no cumple, los tres sin determinar (`ne`, `ei`, `df`; REQ-198) y sin resultado
+    (`pe`) de una oferta (cantidades de requisitos). «Sin resultado» no es la columna «Pendiente» de
+    la tabla de la propuesta (esa es «sin decidir por la Comisión»): es el requisito sin resultado
+    vigente o a la espera del informe técnico."""
 
     label: str
     ok: int = 0
     no: int = 0
-    nd: int = 0
+    ne: int = 0
+    ei: int = 0
+    df: int = 0
     pe: int = 0
 
     @property
@@ -221,7 +233,7 @@ class DonutItem:
 
 @dataclass(kw_only=True)
 class Donuts(Chart):
-    """Una dona por oferta con sus cuatro estados."""
+    """Una dona por oferta con sus seis estados."""
 
     items: list = field(default_factory=list)
 
@@ -243,9 +255,13 @@ class Donuts(Chart):
     def _width(self):
         return max(len(self._valid) * self.CELL, 4 * self.CELL)
 
+    LEGEND_ROW: ClassVar[int] = 14
+    LEGEND_COLUMN: ClassVar[int] = 130
+
     @property
     def view_box(self):
-        return f"0 0 {self._width} 124"
+        rows = max(len(column) for column in DONUT_COLUMNS)
+        return f"0 0 {self._width} {124 + (rows - 1) * self.LEGEND_ROW}"
 
     @cached_property
     def geometry(self):
@@ -260,7 +276,8 @@ class Donuts(Chart):
             for state, count in counts.items():
                 length = count / item.total * circumference
                 dash = max(length - gap, 0.5)
-                arcs.append({"tone": state, "dash": _n(dash), "rest": _n(circumference - dash),
+                arcs.append({"tone": DONUT_TONES[state], "dash": _n(dash),
+                             "rest": _n(circumference - dash),
                              "offset": _n(-done)})
                 done += length
             found.append({
@@ -273,16 +290,21 @@ class Donuts(Chart):
     @cached_property
     def legend(self):
         left = (self._width - 4 * self.CELL) / 2
-        return [{"tone": state, "name": name, "x": _n(left + k * self.CELL + 6),
-                 "tx": _n(left + k * self.CELL + 16)} for k, (state, name) in
-                enumerate(DONUT_STATES)]
+        names = dict(DONUT_STATES)
+        return [{"tone": DONUT_TONES[state], "name": names[state],
+                 "x": _n(left + c * self.LEGEND_COLUMN + 6),
+                 "tx": _n(left + c * self.LEGEND_COLUMN + 16),
+                 "cy": 115 + r * self.LEGEND_ROW, "ty": 119 + r * self.LEGEND_ROW}
+                for c, column in enumerate(DONUT_COLUMNS) for r, state in enumerate(column)]
 
     def _auto_desc(self):
         parts = []
         for item in self._valid:
             counts = item.counts
+            undetermined = ", ".join(por_hacer.cuenta(clave, counts[clave])
+                                     for clave in por_hacer.SIN_DETERMINAR)
             parts.append(f"{item.label}: {counts['ok']} cumplen, {counts['no']} no cumplen, "
-                         f"{counts['nd']} no determinados, {counts['pe']} sin resultado")
+                         f"{undetermined}, {counts['pe']} sin resultado")
         return "; ".join(parts) + "."
 
 

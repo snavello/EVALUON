@@ -236,13 +236,17 @@ def _paso4(c):
     if cifras is None:
         paso.dato = "Todavía sin evaluar"
     else:
-        # Las filas técnicas sin el ok del informe esperan el informe: no son «no determinadas» ni
-        # «cumplen» (la decisión de esas filas es el ok), igual que en el cuadro y el paso 6. Los
-        # nombres y las cuentas son los de `por_hacer`.
+        # Las filas técnicas sin el ok del informe esperan el informe: no son ninguno de los sin
+        # determinar ni «cumplen» (la decisión de esas filas es el ok), igual que en el cuadro y el
+        # paso 6. Los nombres y las cuentas son los de `por_hacer`; los sin determinar, por causa
+        # (REQ-198).
         vistos = c.cuentas.por_resultado
         partes = [f"{vistos[por_hacer.OK]} cumplen"]
+        if vistos[por_hacer.NO]:
+            partes.append(f"{vistos[por_hacer.NO]} no cumple")
+        partes += [por_hacer.cuenta(clave, vistos[clave]) for clave in por_hacer.SIN_DETERMINAR
+                   if vistos[clave]]
         partes += [f"{vistos[clave]} {texto}" for clave, texto in (
-            (por_hacer.NO, "no cumple"), (por_hacer.ND, "no determinados"),
             (por_hacer.NA, "no aplican"), (por_hacer.ESP, "esperan el informe técnico"),
             (por_hacer.PE, "sin resultado")) if vistos[clave]]
         paso.dato = " · ".join(partes)
