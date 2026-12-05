@@ -20,6 +20,7 @@ Estados: pendiente · en curso · en verificación · terminada · bloqueada
 |---|---|---|---|---|
 | T-379 | El requisito se muestra con la oración completa del pliego y su número de punto en todas las pantallas | REQ-192 | — | terminada |
 | T-380 | Cada punto abre con la opinión del sistema (resultado, por qué, con qué evidencia), con los archivos nombrados, el aviso una vez, los motivos en lenguaje llano y el mismo nombre de resultado que el Cuadro | REQ-193, REQ-194, REQ-195, REQ-196, REQ-197 | T-379 | terminada |
+| T-381 | Un punto sin determinar se llama por su causa (tres nombres en lugar de «No determinado») en todas las pantallas y en sus cuentas | REQ-198 | T-380 | pendiente |
 
 ### T-379 · El requisito entero
 
@@ -38,3 +39,13 @@ Estados: pendiente · en curso · en verificación · terminada · bloqueada
 - **Aviso de tareas anteriores:**
 - **Verificación:** tests por requisito (cada motivo con su frase; ninguna pantalla con el nombre interno; el aviso una vez; el orden de los bloques; celda y detalle con el mismo nombre para cada resultado; lo leído con archivos en sus tres casos); todas las acciones siguen funcionando; comprobación del Coordinador con el procedimiento 9 del piloto, solo leyendo, y en la segunda demo en los dos temas.
 - **No tocar:** `evaluon/assessment/` (qué resultado y qué motivo se asignan, las preguntas, los servicios), las rutas y los servicios de las acciones, el esquema, las instrucciones al modelo, `tasks.md`, el tablero, la spec.
+
+### T-381 · «No determinado» se nombra por su causa
+
+- **Requisitos:** REQ-198 (enmienda del 2026-12-05, ADR-0083).
+- **Nivel:** liviana.
+- **Qué hay que hacer:** la definición única de resultados y cuentas (`journey/por_hacer.py`) pasa de un «no determinado» a tres causas, con la regla del ADR-0083, y las usan `journey/opinion.py` (nombre y frase) y todas las pantallas que hoy nombran o cuentan «No determinado»: el Cuadro (celdas, filtros, pie y ayuda), los mosaicos y la lista «Por hacer», «Propuesta del sistema», el mapa del proceso, la portada, el primer panel, Evi y el historial del punto.
+- **Aviso de tareas anteriores:**
+- **Verificación:** tests por causa y de cada pantalla con un procedimiento inventado que tenga las tres; las invariantes de `por_hacer` con ocho resultados; comprobación del Coordinador con el procedimiento 9 del piloto (63, 22 y 8), solo leyendo, y en la segunda demo.
+- **No tocar:** `evaluon/assessment/` (el resultado y el motivo guardados), el esquema, las instrucciones al modelo, las rutas y los servicios de las acciones, los archivos que se exportan, `tasks.md`, el tablero, la spec.
+

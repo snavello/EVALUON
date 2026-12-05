@@ -1,6 +1,6 @@
 # Spec 026 · La opinión del sistema, fundada y primero
 
-Estado: aprobada · Fecha: 2026-12-05 · Aprobó: responsable del proyecto (2026-12-05, «Sí, liviano», a la pregunta «¿Desarrollo el prototipo así, por el carril liviano?», sobre el prototipo en pantalla) · Carril: liviano (ADR-0081, elegido por el responsable el 2026-12-05)
+Estado: aprobada · Fecha: 2026-12-05 · Aprobó: responsable del proyecto (2026-12-05, «Sí, liviano», a la pregunta «¿Desarrollo el prototipo así, por el carril liviano?», sobre el prototipo en pantalla) · Carril: liviano (ADR-0081, elegido por el responsable el 2026-12-05) · Enmienda: 2026-12-05, REQ-198, pedida por el responsable (ADR-0083)
 
 > La spec dice qué se necesita y por qué. Cada duda se marca `[A ACLARAR: pregunta concreta]`.
 
@@ -82,6 +82,47 @@ Dos tareas, una después de la otra. Sin cambios en la evaluación, el esquema n
 
 - **T-379** (REQ-192): el requisito entero, con su punto del pliego, en todas las pantallas.
 - **T-380** (REQ-193, REQ-194, REQ-195, REQ-196, REQ-197): la opinión fundada primero, lo leído con archivos, el aviso una vez, los motivos en lenguaje llano y un solo nombre para el resultado.
+
+## Enmienda del 2026-12-05 · «No determinado» se nombra por su causa
+
+Aprobada por el responsable el 2026-12-05 («Sí, liviano», a la pregunta «¿Reemplazo "No determinado" por esos tres nombres en todas las pantallas, por el carril liviano?»). Decisión registrada en el ADR-0083.
+
+Con la opinión fundada a la vista, el responsable preguntó: «que queremos decir con no determinado? que no se leyo? que no es suficientemente claro? que no se puede decir explicitamente que cumple?». Y después: «no me convence agrupar tanto en un concepto que sucede por distintas razones No encontrado en la oferta, evidencia insuficiente en la oferta, se resuelve en documento faltante.»
+
+- **REQ-198 · «No determinado» se nombra por su causa.** En todo lo que ve quien usa las secciones, un punto sin determinar se llama «No encontrado en la oferta», «Evidencia insuficiente en la oferta» o «Se resuelve con un documento que falta», según la regla del ADR-0083. «No determinado» deja de aparecer como nombre: en las celdas y los filtros del Cuadro, los mosaicos, la lista «Por hacer», el mapa del proceso, la portada, «Propuesta del sistema», la opinión de cada punto y su historial. Donde una pantalla contaba los no determinados, da los tres números. El resultado guardado no cambia.
+
+Los textos:
+
+| Nombre | Motivo guardado | Frase que lo acompaña en la opinión |
+|---|---|---|
+| No encontrado en la oferta | duda o sin motivo, sin texto citado | ningún archivo leído trae un texto que lo responda |
+| No encontrado en la oferta | lectura incompleta, sin texto citado | no está en lo que se leyó, y una parte de la oferta quedó sin leer |
+| No encontrado en la oferta | falta un dato | la oferta no trae el dato que pide el pliego |
+| No encontrado en la oferta | no se pudo leer | no se pudo leer el archivo de la oferta |
+| Evidencia insuficiente en la oferta | sin corroborar | hay un texto, pero al revisarlo de nuevo no alcanza para afirmarlo |
+| Evidencia insuficiente en la oferta | sin cita ubicada | la frase en que se apoyaba no se encontró tal cual en los archivos |
+| Evidencia insuficiente en la oferta | contradicción | dos archivos de la oferta dicen cosas opuestas |
+| Evidencia insuficiente en la oferta | duda o sin motivo, con texto citado | con lo que encontró no pudo decidir |
+| Evidencia insuficiente en la oferta | lectura incompleta, con texto citado | con lo que encontró no pudo decidir, y una parte de la oferta quedó sin leer |
+| Evidencia insuficiente en la oferta | el documento está en el Portal | el documento está en el Portal de Compras y falta confirmar si responde a lo que pide el pliego |
+| Evidencia insuficiente en la oferta | falta de coincidencia con el Portal | el dato del Portal de Compras y la oferta no coinciden |
+| Se resuelve con un documento que falta | se verifica fuera de la oferta | falta cargar la hoja de compliance |
+
+Estas frases reemplazan a las de la tabla «Los textos» para los motivos de un punto sin determinar (el nombre ya dice la causa; la frase no la repite).
+
+En las cuentas, en plural: «N no encontrados en la oferta», «N con evidencia insuficiente» y «N se resuelven con un documento que falta».
+
+Criterios de aceptación de la enmienda:
+
+10. En el procedimiento 9 del piloto, solo leyendo: 63 puntos «No encontrado en la oferta», 22 «Evidencia insuficiente en la oferta» y 8 «Se resuelve con un documento que falta» (93 en total, los que hoy dicen «No determinado»), y esos tres números son los mismos en el Cuadro (celdas, filtros y pie), los mosaicos, la lista «Por hacer», el mapa del proceso y la portada.
+11. «No determinado» aparece 0 veces en el texto visible de esas pantallas, del panel y de la página de un punto.
+12. La celda del Cuadro y el detalle del punto dicen el mismo nombre para cada causa (REQ-197).
+13. Las cuentas siguen cerrando: el total de puntos es la suma de los ocho resultados; los puntos por decidir no cambian.
+14. Sin migraciones; el resultado guardado y la evaluación no cambian. Un test por causa falla antes del cambio y pasa después.
+
+Fuera de alcance de la enmienda: los archivos que se exportan y las pantallas viejas, que siguen diciendo «No determinado».
+
+- **T-381** (REQ-198): los tres nombres en la definición única de resultados y cuentas, y en todas las pantallas que los muestran.
 
 ## Preguntas abiertas
 
