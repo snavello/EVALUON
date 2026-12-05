@@ -410,7 +410,7 @@ def test_the_pending_match_the_bar_one_by_one_or_grouped(
     pairs = [i for i in section.pending_items if i.text.endswith("puntos por decidir")]
     assert len(pairs) == 1 and pairs[0].count == 9
     assert pairs[0].text == "9 puntos por decidir"
-    assert pairs[0].url.endswith("?ver=sin-decidir#s4-propuesta")
+    assert pairs[0].url.endswith("#d-pendientes")  # el agrupado lleva a la lista «Por hacer»
     assert cifras[0] == 9 and lista.count('<article class="dec ph-ficha"') == 9
     # El filtro muestra exactamente los puntos contados.
     body = page(client, procedure, "?ver=sin-decidir")
@@ -482,7 +482,8 @@ def test_open_questions_and_technical_ok_are_listed_and_counted_like_the_stage(
     texts = " | ".join(i.text for i in section.pending_items)
     assert "pregunta abierta" not in texts and "falta subir el informe técnico" in texts
     point = next(i for i in section.pending_items if i.kind == "par")
-    assert point.url == f"{tab(procedure)}#ev-{declaration.number}" and point.count == 1
+    assert point.url == (
+        f"{tab(procedure)}#punto-{offer.pk}-{declaration.pk}") and point.count == 1
     assert "pide una respuesta de la Comisión" in point.why  # dice que el punto tiene una pregunta
     log_in(client, evaluator_user)
     html = page(client, procedure)

@@ -253,9 +253,9 @@ def _items(page, procedure):
             WHY_QUESTION if point.preguntas else WHY_PAIR,
             text=(f"Oferta {offer.number} · requisito {requirement.number}: "
                   f"{cell.effective_label.lower()} propuesto, sin decidir"),
-            url=f"{base}#ev-{requirement.number}", count=1, action="Resolver",
+            url=f"{base}#punto-{offer.pk}-{requirement.pk}", count=1, action="Resolver",
             kind="par", noun=NOUN_POINTS,
-            group_url=f"{base}?ver=sin-decidir#s4-propuesta",
+            group_url=f"{base}#d-pendientes",
             points=tuple(point_map.get(requirement.pk, ()))))
     return pending, []
 

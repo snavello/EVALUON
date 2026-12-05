@@ -63,7 +63,7 @@ def test_section_groups_and_count_matches_the_bar(monkeypatch, procedure, evalua
     assert sum(i.count for i in after.pending_items) == sum(i.count for i in before.pending_items)
     assert len(after.pending_items) < len(before.pending_items)
     urls = {i.url for i in after.pending_items}
-    assert any("ver=sin-decidir" in u for u in urls)  # los puntos por decidir, agrupados
+    assert any(u.endswith("#d-pendientes") for u in urls)  # los puntos por decidir, a la lista
 
 
 def test_old_questions_filter_opens_the_list_and_hides_nothing(client, procedure, asked,
@@ -112,8 +112,8 @@ def test_pairs_filter_shows_exactly_the_counted_pairs(client, procedure, evaluat
     """REQ-098: `?ver=sin-decidir` muestra los puntos de «Por hacer»; `?ver=abiertas` sigue aparte."""
     log_in(client, evaluator_user)
     stage_pending = sections_for(evaluator_user, procedure).get("evaluacion")
-    counted = sum(i.count for i in stage_pending.pending_items if "ev-" in (i.url or "")
-                  or "ver=sin-decidir" in (i.url or ""))
+    counted = sum(i.count for i in stage_pending.pending_items if "#punto-" in (i.url or "")
+                  or (i.url or "").endswith("#d-pendientes"))
     html = client.get(tab(procedure) + "?ver=sin-decidir").content.decode()
     body = html[html.index("<tbody>", html.index('id="t-eval"')):html.index("</tbody>", html.index('id="t-eval"'))]
     assert body.count("<small>") == counted > 0
