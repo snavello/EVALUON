@@ -32,6 +32,7 @@ flowchart LR
   F022["▶ 022 · Los controles externos del Cu…"]:::active
   F023["▶ 023 · Las preguntas a la Comisión,…"]:::active
   F024["▶ 024 · Pliego, oferta y sistema, sep…"]:::active
+  F025["▶ 025 · Por hacer: un solo nombre y u…"]:::active
   F001 --> F002
   F003 --> F002
   F001 --> F003
@@ -66,6 +67,7 @@ flowchart LR
   F004 --> F022
   F014 --> F023
   F014 --> F024
+  F024 --> F025
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -99,6 +101,7 @@ flowchart LR
 | [022 · Los controles externos del Cuadro de la Comisión](#022) | La consulta de condenas por delitos dolosos queda como «Falta la hoja de compliance», y sanciones de ARCA y REPSAL se reconocen como dos consultas con su rótulo (Cuadro de cumplimiento de la Comisión del 2026-11-19; decisión del responsable del 2026-11-27, carril liviano) | 2 de 7 · Plan | 2/2 | ██████████ 100% |
 | [023 · Las preguntas a la Comisión, enteras a la vista](#023) | La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar hacia el costado (falla vista al preparar la demo del caso 00; decisión del responsable del 2026-11-28, carril liviano) | 2 de 7 · Plan | 1/1 | ██████████ 100% |
 | [024 · Pliego, oferta y sistema, separados a la vista](#024) | Cada pregunta a la Comisión y cada pedido de subsanación es una ficha que separa, con rótulo, ícono y forma propios, lo que pide el pliego, lo que dice la oferta y lo que propone el sistema; las mismas marcas en la propuesta y en los descartes (pedido del responsable del 2026-12-03, carril liviano) | 2 de 7 · Plan | 4/4 | ██████████ 100% |
+| [025 · Por hacer: un solo nombre y un solo número](#025) | Lo que falta hacer en la evaluación se llama y se cuenta igual en todas las pantallas: «punto» en lugar de «par», una sola lista «Por hacer» con puntos por decidir, informes técnicos por cargar y observaciones por decidir, y una sola ficha por punto, que incluye su pregunta o su subsanación (pedido del responsable del 2026-12-04, carril liviano) | 2 de 7 · Plan | 0/2 | ░░░░░░░░░░ 0% |
 
 <a id="001"></a>
 
@@ -2293,6 +2296,46 @@ flowchart TD
   T372 --> T373
   T372 --> T375
   T373 --> T376
+  classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
+  classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
+  classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
+  classDef blocked fill:#cf222e,stroke:#a40e26,color:#ffffff
+  classDef todo fill:#eaeef2,stroke:#8c959f,color:#24292f
+```
+
+<a id="025"></a>
+
+## 025 · Por hacer: un solo nombre y un solo número
+
+**Etapa actual:** 2 de 7 · Plan (1 dudas abiertas) · [carpeta](../specs/025-por-hacer-un-solo-nombre)
+
+```mermaid
+flowchart LR
+  E0["✓ 1. Spec"]:::done --> E1["▶ 2. Plan"]:::active --> E2["○ 3. Tareas"]:::todo --> E3["○ 4. Desarrollo"]:::todo --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
+  classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
+  classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
+  classDef blocked fill:#cf222e,stroke:#a40e26,color:#ffffff
+  classDef todo fill:#eaeef2,stroke:#8c959f,color:#24292f
+```
+
+### Qué falta
+
+- **Próximo paso:** El planificador entrega `plan.md`; lo aprueba el responsable.
+- ○ T-377 · Una sola definición de los nombres y las cuentas de la evaluación, usada por todas las pantallas (pendiente)
+- ○ T-378 · La lista «Por hacer» muestra cada punto por decidir con una sola ficha y absorbe el bloque de preguntas (pendiente)
+
+### Qué se hizo
+
+- Etapas completas: Spec.
+
+### Mapa de tareas
+
+```mermaid
+flowchart TD
+  T377["○ T-377 · Una sola definición de los nombres y las cu…"]:::todo
+  T378["○ T-378 · La lista «Por hacer» muestra cada punto por…"]:::todo
+  T377 --> T378
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
