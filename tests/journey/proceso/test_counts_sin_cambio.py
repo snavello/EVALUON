@@ -1,5 +1,6 @@
-"""`matriz_evaluacion.counts` es público y `compute` da el mismo estado y los mismos textos
-(REQ-145; T-342). Caso chico inventado (P4)."""
+"""`matriz_evaluacion.counts` es público y `compute` da el mismo estado y los textos de «Por hacer»
+(REQ-145; T-342; feature 025, T-377: las cuentas son las de `por_hacer`, con «punto» como unidad y
+sin las preguntas como pendiente aparte, REQ-190). Caso chico inventado (P4)."""
 
 import pytest
 
@@ -14,7 +15,7 @@ pytestmark = pytest.mark.django_db
 def test_counts_sin_evaluacion(procedure, two_offers, operator_user):
     """REQ-145: sin evaluación todas las cuentas son cero."""
     page = memo.matrix_page(operator_user, procedure.pk)
-    assert tuple(matriz_evaluacion.counts(page)) == (0, 0, 0, 0)
+    assert tuple(matriz_evaluacion.counts(page)) == (0, 0, 0)
 
 
 def test_counts_y_compute_coinciden(procedure, offer, operator_user, evaluator_user):
@@ -24,16 +25,16 @@ def test_counts_y_compute_coinciden(procedure, offer, operator_user, evaluator_u
     saved = add_run(operator_user, procedure, offer,
                     {declaration: "cumple", registry: "cumple"})
     found = matriz_evaluacion.counts(memo.matrix_page(operator_user, procedure.pk))
-    assert found.pairs == 2 and found.pending == 2
+    assert found.points == 2 and found.pending == 2
     stage = matriz_evaluacion.compute(operator_user, procedure)
     assert stage.state == base.A_DECIDIR and stage.pending == found.pending
-    assert stage.detail == "Falta decidir: 2 pares por decidir."
+    assert stage.detail == "Por hacer: 2 puntos por decidir."
 
     decide(evaluator_user, saved[declaration.pk], am.Action.CONFIRMAR)
     found = matriz_evaluacion.counts(memo.matrix_page(operator_user, procedure.pk))
     stage = matriz_evaluacion.compute(operator_user, procedure)
     assert found.pending == stage.pending == 1
-    assert stage.detail == "Falta decidir: 1 par por decidir."
+    assert stage.detail == "Por hacer: 1 punto por decidir."
 
 
 # --- Los otros tres tipos de cuenta (hallazgo 2 del testeador) -------------------------------
@@ -57,16 +58,17 @@ def _page(user, procedure):
 
 
 def test_preguntas_abiertas(procedure, offer, operator_user, evaluator_user, declaration):  # noqa: F811
-    """REQ-145: una pregunta sin respuesta suma a `questions` y a `pending`."""
+    """REQ-190: una pregunta abierta de un punto ya decidido NO suma a `pending`: la etapa queda
+    lista (la pregunta se sigue viendo en su punto, pero no es un pendiente aparte)."""
     saved = add_run(operator_user, procedure, offer, {declaration: "cumple"})
     result = saved[declaration.pk]
     decide(evaluator_user, result, am.Action.CONFIRMAR)
     ask(procedure, offer, declaration, result)
     found = matriz_evaluacion.counts(_page(operator_user, procedure))
-    assert tuple(found) == (0, 1, 0, 0) and found.pending == 1
+    assert tuple(found) == (0, 0, 0) and found.pending == 0
     stage = matriz_evaluacion.compute(operator_user, procedure)
-    assert (stage.state, stage.pending) == (base.A_DECIDIR, 1)
-    assert stage.detail == "Falta decidir: 1 pregunta abierta."
+    assert (stage.state, stage.pending) == (base.LISTA, 0)
+    assert stage.detail == "No queda nada por hacer."
 
 
 def test_ok_tecnico_pendiente(procedure, technical_offer, declaration,  # noqa: F811
@@ -75,14 +77,14 @@ def test_ok_tecnico_pendiente(procedure, technical_offer, declaration,  # noqa: 
     _, saved = technical_offer
     decide(evaluator_user, saved[declaration.pk], am.Action.CONFIRMAR)
     found = matriz_evaluacion.counts(_page(operator_user, procedure))
-    assert tuple(found) == (0, 0, 1, 0) and found.pending == 1
+    assert tuple(found) == (0, 1, 0) and found.pending == 1
     stage = matriz_evaluacion.compute(operator_user, procedure)
     assert (stage.state, stage.pending) == (base.A_DECIDIR, 1)
-    assert stage.detail == "Falta decidir: 1 oferta sin informe técnico."
+    assert stage.detail == "Por hacer: 1 informe técnico por cargar."
 
 
 def test_descarte_propuesto(procedure, offer, operator_user, declaration):  # noqa: F811
-    """REQ-145: un descarte propuesto sin decidir suma a `discards`, junto con su par."""
+    """REQ-145: un descarte propuesto sin decidir suma a `discards`, junto con su punto."""
     open_matrix()
     m.Consequence.objects.create(
         requirement=declaration, consequence_type="desestimacion", grounds=[],
@@ -90,17 +92,18 @@ def test_descarte_propuesto(procedure, offer, operator_user, declaration):  # no
         chosen_note="El pliego desestima sin subsanar.")
     add_run(operator_user, procedure, offer, {declaration: "no_cumple"})
     found = matriz_evaluacion.counts(_page(operator_user, procedure))
-    assert tuple(found) == (1, 0, 0, 1) and found.pending == 2
+    assert tuple(found) == (1, 0, 1) and found.pending == 2
     stage = matriz_evaluacion.compute(operator_user, procedure)
     assert (stage.state, stage.pending) == (base.A_DECIDIR, 2)
-    assert stage.detail == "Falta decidir: 1 par por decidir; 1 observación propuesta."
+    assert stage.detail == "Por hacer: 1 punto por decidir; 1 observación por decidir."
 
 
-def test_los_cuatro_tipos_juntos(procedure, technical_offer, offer, declaration,  # noqa: F811
-                                 operator_user, evaluator_user):
-    """REQ-145: la suma de `pending` es la de las cuatro cuentas."""
+def test_los_tipos_juntos(procedure, technical_offer, offer, declaration,  # noqa: F811
+                          operator_user, evaluator_user):
+    """REQ-145, REQ-190: la suma de `pending` es la de las tres cuentas; la pregunta abierta de un
+    punto por decidir no suma aparte (el punto cuenta una vez)."""
     other = add_run(operator_user, procedure, offer, {declaration: "cumple"})
     ask(procedure, offer, declaration, other[declaration.pk])
     found = matriz_evaluacion.counts(_page(evaluator_user, procedure))
-    assert tuple(found) == (2, 1, 1, 0) and found.pending == 4
-    assert matriz_evaluacion.compute(evaluator_user, procedure).pending == 4
+    assert tuple(found) == (2, 1, 0) and found.pending == 3
+    assert matriz_evaluacion.compute(evaluator_user, procedure).pending == 3

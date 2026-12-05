@@ -158,12 +158,12 @@ def reevaluate_answered(request, procedure_id):
     rest = len(pairs) - count
     offers, requirements = len(done.request.offers), len(done.request.requirements or [])
     text = (
-        f"Se pidió evaluar de nuevo {count} {'par respondido' if count == 1 else 'pares respondidos'}"
+        f"Se pidió evaluar de nuevo {count} {'punto respondido' if count == 1 else 'puntos respondidos'}"
         f" ({offers} {'oferta' if offers == 1 else 'ofertas'}, {requirements} "
         f"{'requisito' if requirements == 1 else 'requisitos'}). El avance se ve acá; le avisamos "
         "cuando termine.")
     if rest:
-        text += (f" Quedan {rest} {'par respondido' if rest == 1 else 'pares respondidos'} que "
+        text += (f" Quedan {rest} {'punto respondido' if rest == 1 else 'puntos respondidos'} que "
                  "se piden después: el sistema evalúa un pedido por vez.")
     return _back(procedure, text)
 

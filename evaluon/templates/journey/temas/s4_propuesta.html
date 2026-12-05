@@ -73,10 +73,11 @@
   {% else %}
   <div class="resumen" id="e-resumen">
     <span>Requisitos <b>{{ t.total }}</b></span>
-    <span>Ofertas <b>{{ t.offers|length }}</b></span>
-    <span>Pares abiertos <b>{{ t.open_pairs }}</b></span>
-    <span>No determinados <b>{{ t.undetermined }}</b></span>
+    <span>Ofertas <b>{{ t.por_hacer.ofertas }}</b></span>
+    <span>Puntos <b>{{ t.por_hacer.total_puntos }}</b></span>
+    <span>Por decidir <b>{{ t.por_hacer.por_decidir }}</b></span>
   </div>
+  <p class="linea-portal" id="e-resumen-punto">Un punto es un requisito mirado en una oferta: {{ t.total }} requisito{{ t.total|pluralize }} × {{ t.por_hacer.ofertas }} oferta{{ t.por_hacer.ofertas|pluralize }} evaluada{{ t.por_hacer.ofertas|pluralize }} = {{ t.por_hacer.total_puntos }} punto{{ t.por_hacer.total_puntos|pluralize }}.</p>
   <p class="linea-portal">Haga clic en una fila para ver el fundamento de cada oferta. El sistema propone; decide la Comisión.</p>
 
   <form method="get" id="f-eval" action="#s4-propuesta">
@@ -207,7 +208,7 @@
     <span class="item">{% include "journey/_icono.html" with icon="cumple" name="Cumple" %} Cumple</span>
     <span class="item">{% include "journey/_icono.html" with icon="nocumple" name="No cumple" %} No cumple</span>
     <span class="item">{% include "journey/_icono.html" with icon="nodet" name="No determinado" %} No determinado</span>
-    <span class="item">{% include "journey/_icono.html" with icon="pend" name="Pendiente del informe técnico o rechazada" %} Pendiente o rechazada</span>
+    <span class="item">{% include "journey/_icono.html" with icon="pend" name="Espera el informe técnico o sin resultado" %} Espera el informe técnico o sin resultado</span>
   </div>
   {% if not t.is_evaluator %}<div class="bloque-pie"><span class="suave">Confirmar, corregir o rechazar lo propuesto lo decide un evaluador.</span></div>{% endif %}
   {% endif %}

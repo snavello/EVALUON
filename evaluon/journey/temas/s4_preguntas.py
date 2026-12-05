@@ -40,7 +40,7 @@ from evaluon.assessment.models import (
 from evaluon.assessment.services import questions as questions_service
 from evaluon.assessment.services import remedy as remedy_service
 from evaluon.audit.models import Channel
-from evaluon.journey import basis, memo, points, reading_note
+from evaluon.journey import basis, memo, points, por_hacer, reading_note
 from evaluon.journey.sections.base import TemaStatus
 from evaluon.journey.tablero.tiles import Tile, detail_id
 from evaluon.journey.temas import s4_preguntas_acciones as acciones
@@ -175,11 +175,9 @@ def _question_lines(user, procedure, is_evaluator):
 
 
 def _is_remediable(result, effective):
-    """`remedy_service.is_remediable(result)` con el resultado que rige ya conocido."""
-    if effective == Outcome.SIN_DOCUMENTO:
-        return True
-    return (effective == Outcome.NO_DETERMINADO == result.outcome
-            and result.doubt == Doubt.EXTERNO)
+    """`remedy_service.is_remediable(result)` con el resultado que rige ya conocido (la definición
+    es de `por_hacer`, que también cuenta qué subsanaciones esperan una decisión)."""
+    return por_hacer.is_remediable(result, effective)
 
 
 def _remedy_lines(user, procedure, is_evaluator):
@@ -352,15 +350,17 @@ def context(user, procedure, request):
     _add_context(lines, user, procedure)
     total = len(lines)
     to_decide = sum(1 for line in lines if line.icon == "nodet")
+    answered_n = sum(1 for line in lines if line.kind == "pregunta" and line.icon == ANSWERED[0])
     only_open = request is not None and request.GET.get("preg") == "abiertas"
     if only_open:  # filtro simple por dirección: solo lo que espera una respuesta o decisión
-        # exactamente las que cuenta el panel: abiertas de la matriz vigente, sin subsanaciones
+        # solo las preguntas abiertas de la matriz vigente (las de `status.open_questions`), sin
+        # subsanaciones; no es la cuenta de «Por hacer» (esa es de `por_hacer`)
         counted = {q.pk for status in memo.matrix_page(
             user, procedure.pk, channel=Channel.SCREEN).statuses
             for q in status.open_questions}
         lines = [line for line in lines
                  if line.kind == "pregunta" and line.question_id in counted]
-    # T-231 (E-3): los pares respondidos que se pueden evaluar de nuevo, de una vez.
+    # T-231 (E-3): los puntos respondidos que se pueden evaluar de nuevo, de una vez.
     answered = questions_service.answered_pairs(procedure)
     blocked = questions_service.blocked_notice(procedure, answered) if len(answered) else ""
     first = len(answered.groups[0]) if len(answered) else 0
@@ -369,6 +369,8 @@ def context(user, procedure, request):
     return {
         "aviso": aviso, "aviso_id": acciones.AVISO,
         "evaluated": any(s.evaluated for s in page.statuses),
+        "por_hacer": por_hacer.de(page),  # las cuentas de «Por hacer»: las usan el mosaico y la cabecera
+        "answered": answered_n,
         "only_open": only_open,
         # El botón solo si el pedido no se va a rechazar; si no, el aviso dice qué hacer (D-2).
         "reevaluate_count": 0 if blocked else first, "reevaluate_blocked": blocked,
@@ -380,20 +382,30 @@ def context(user, procedure, request):
 
 
 def tiles(user, procedure, ctx):
-    """El mosaico «Preguntas a la Comisión» (plan 017, T-328): lo que espera una respuesta o una
-    decisión de la Comisión (preguntas abiertas y subsanaciones por decidir) y cuántas ya se
-    resolvieron. Sin evaluación no hay preguntas y dice «Pendiente»: un «0» sería un dato
+    """El mosaico «Preguntas a la Comisión» (plan 017, T-328; feature 025, T-377): cuántas
+    preguntas abiertas y subsanaciones por decidir son de puntos por decidir, los mismos números de
+    `por_hacer` que cuentan en «Por hacer» (la pregunta y la subsanación son parte de su punto,
+    REQ-190), y cuántas son de puntos ya decididos: esas no cuentan, pero se siguen viendo y se
+    pueden atender. Sin evaluación no hay preguntas y dice «Pendiente»: un «0» sería un dato
     inventado (REQ-141). Responder o decidir se hace en el detalle (P6)."""
     ctx = ctx if ctx is not None else context(user, procedure, None)
     detail = detail_id(KEY)
     if not ctx["evaluated"]:
         return [Tile(key="preguntas", title="Preguntas a la Comisión", detail=detail,
                      sub="Todavía no hay una evaluación", missing="Pendiente")]
-    resolved = ctx["resolved"]
+    found = ctx["por_hacer"]
+    sub = (f"{por_hacer.plural(found.preguntas, 'pregunta abierta', 'preguntas abiertas')} y "
+           f"{por_hacer.plural(found.subsanaciones, 'subsanación por decidir', 'subsanaciones por decidir')}")
+    aparte = []
+    if found.preguntas_de_decididos:
+        aparte.append(por_hacer.plural(found.preguntas_de_decididos, "pregunta", "preguntas"))
+    if found.subsanaciones_de_decididos:
+        aparte.append(por_hacer.plural(found.subsanaciones_de_decididos, "subsanación",
+                                       "subsanaciones"))
+    if aparte:
+        sub += f" · de puntos ya decididos, a la vista y sin contar: {' y '.join(aparte)}"
     return [Tile(key="preguntas", title="Preguntas a la Comisión", detail=detail,
-                 big=ctx["to_decide"], unit="por resolver",
-                 sub=f"{resolved} {'resuelta' if resolved == 1 else 'resueltas'} · preguntas y "
-                     "pedidos de subsanación")]
+                 big=found.preguntas + found.subsanaciones, unit="de puntos por decidir", sub=sub)]
 
 
 def opens(request):

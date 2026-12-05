@@ -72,19 +72,17 @@ def test_req147_recien_cargado_lista_literal(caso_recien_cargado):
 
 
 def test_req147_varios_en_curso_lista_literal(caso_varios_en_curso):
-    """REQ-147: en «varios en curso» la suma de cuentas es el contador (19) y el paso 6 se parte
-    en 6 no determinados, 1 «no cumple» y 5 «cumple» propuestos (las 6 filas técnicas esperan
-    el informe y cuentan en el paso 4)."""
+    """REQ-147: en «varios en curso» la suma de cuentas es el contador (15) y el paso 6 es una sola
+    acción, «Decidir 12 puntos» (6 no determinados, 1 «no cumple» y 5 «cumple» propuestos; las 6
+    filas técnicas esperan el informe y cuentan en el paso 4). Las 4 preguntas abiertas son de
+    puntos no determinados por decidir: son parte de su punto y no suman (feature 025, REQ-190)."""
     overview, lista = _armar(caso_varios_en_curso)
-    assert overview.pending == 19
-    assert sum(a.cuenta for a in _pendientes(lista)) == _pendientes_de_hoy(overview) == 19
+    assert overview.pending == 15
+    assert sum(a.cuenta for a in _pendientes(lista)) == _pendientes_de_hoy(overview) == 15
     assert [(a.paso, a.tipo, a.texto, a.cuenta) for a in lista] == [
         (4, "pendiente", "Cargar el informe técnico del área (falta en 2 ofertas)", 2),
         (6, "pendiente", "Resolver 1 observación propuesta", 1),
-        (6, "pendiente", "Contestar 4 preguntas", 4),
-        (6, "pendiente", "Decidir 6 puntos no determinados", 6),
-        (6, "pendiente", "Revisar 1 «no cumple»", 1),
-        (6, "pendiente", "Confirmar 5 propuestas «cumple»", 5),
+        (6, "pendiente", "Decidir 12 puntos", 12),
         (4, "cierre", "Evaluar las ofertas", 0),
         (1, "faltante", "Tomar del Portal lo que falta de los datos (2)", 0),
         (3, "faltante", "Subir la hoja de compliance (2 ofertas)", 0)]
@@ -100,17 +98,16 @@ def test_req147_todo_hecho_solo_faltantes(caso_todo_hecho):
         (3, "faltante", "Subir la hoja de compliance (2 ofertas)")]
 
 
-def test_el_par_se_parte_igual_que_las_cuentas_de_la_etapa(caso_varios_en_curso):
-    """REQ-147: los tres renglones del paso 6 suman los pares que cuenta la etapa de la matriz de
-    evaluación (sin los de las filas técnicas)."""
+def test_la_accion_de_decidir_suma_los_puntos_que_cuenta_la_etapa(caso_varios_en_curso):
+    """REQ-147: la acción del paso 6 suma los puntos por decidir que cuenta la etapa de la matriz de
+    evaluación (sin los de las filas técnicas): son los de `por_hacer`."""
     from evaluon.journey import memo
     from evaluon.journey.stages import matriz_evaluacion
 
     _, lista = _armar(caso_varios_en_curso)
-    pares = sum(a.cuenta for a in lista if a.paso == 6 and a.kind in
-                (acciones.K_DECIDIR, acciones.K_NO_CUMPLE, acciones.K_CUMPLE))
+    puntos = sum(a.cuenta for a in lista if a.paso == 6 and a.kind == acciones.K_DECIDIR)
     page = memo.matrix_page(caso_varios_en_curso.user, caso_varios_en_curso.procedure.pk)
-    assert pares == matriz_evaluacion.counts(page).pairs == 12
+    assert puntos == matriz_evaluacion.counts(page).points == 12
 
 
 @pytest.mark.parametrize("nombre", LOS_TRES)
@@ -560,7 +557,7 @@ def test_todo_kind_agrupable_de_los_temas_esta_en_nombres_de_tipo():
                     continue
                 assert acciones.NOMBRES_DE_TIPO.get(noun.value) == kind.value, (
                     ruta.name, kind.value)
-    assert visto >= 8
+    assert visto >= 7  # sin el renglón de «pregunta abierta» (feature 025, REQ-190)
 
 
 def test_todo_origen_de_los_temas_y_etapas_tiene_paso():

@@ -117,7 +117,7 @@ def test_pending_items_and_stage_say_observaciones(
         client, observed, procedure, operator_user):
     """REQ-186: los pendientes, la etapa, el mosaico y el mapa del proceso hablan de observaciones."""
     stage = matriz_evaluacion.compute(operator_user, procedure)
-    assert "3 observaciones propuestas" in stage.detail and "descart" not in stage.detail.lower()
+    assert "3 observaciones por decidir" in stage.detail and "descart" not in stage.detail.lower()
     section = sections_for(operator_user, procedure).get("evaluacion")
     items = [i for i in section.pending_items if "Observación propuesta" in i.text]
     assert len(items) == 3 and all(i.action == "Resolver" for i in items)

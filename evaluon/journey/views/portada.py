@@ -17,7 +17,7 @@ from django.views.decorators.http import require_GET
 from evaluon.accounts.models import CommissionRole
 from evaluon.accounts.permissions import require_commission_role, viewing
 from evaluon.audit.models import Channel
-from evaluon.journey import memo
+from evaluon.journey import memo, por_hacer
 from evaluon.journey.proceso import acciones, calculo, lote, mapa, pasos, vencimientos
 from evaluon.journey.sections import sections_for
 from evaluon.journey.stages import base as stage_base
@@ -257,49 +257,54 @@ def _enumerar(partes):
 
 
 def _cifras_de_la_nota(page):
-    """Las ofertas de la nota del paso 4 con la MISMA cuenta que el dato del paso y el pie del cuadro
-    (`s4_propuesta.visible_counts`): las filas técnicas sin el ok del informe esperan el informe.
-    `None` si no hay evaluación (T-361)."""
+    """Las cuentas de la nota del paso 4 y del paso 6: las de `por_hacer`, las mismas que el dato
+    del paso, el pie del cuadro y los mosaicos. `None` si no hay evaluación (T-361)."""
     if s4_propuesta.figures_of(page) is None:
         return None
-    from types import SimpleNamespace
-    return SimpleNamespace(offers=[
-        SimpleNamespace(ok=c["ok"], no=c["no"], nd=c["nd"], pe=c["pe"] + c["esp"], na=c["na"])
-        for c in s4_propuesta.visible_counts(page).values()])
+    return por_hacer.de(page)
 
 
-def nota_de_cruces(cifras):
-    """La nota del paso 4: de cuántos cruces requisito–oferta habla el dato y dónde cae cada uno.
-    Sale de la misma cuenta que el dato del paso y el pie del cuadro (`visible_counts`), sin cálculo paralelo: los números de la
-    frase suman el total que la encabeza. Vacía sin evaluación."""
-    if cifras is None:
+def nota_de_puntos(cuentas):
+    """La nota del paso 4: de cuántos puntos habla el dato (requisitos × ofertas evaluadas) y
+    dónde cae cada uno. Sale de la misma cuenta que el dato del paso y el pie del cuadro
+    (`por_hacer`), sin cálculo paralelo: los números de la frase suman el total que la encabeza.
+    Cada parte aparece solo si no es cero, salvo «cumplen». Vacía sin evaluación."""
+    if cuentas is None or not cuentas.evaluada:
         return ""
-    ofertas = cifras.offers
-    cuentas = [(sum(o.ok for o in ofertas), "cumple", "cumplen"),
-               (sum(o.no for o in ofertas), "no cumple", "no cumplen"),
-               (sum(o.nd for o in ofertas), "a decidir", "a decidir"),
-               (sum(o.pe for o in ofertas), "espera el resultado o el informe técnico",
-                "esperan el resultado o el informe técnico"),
-               (sum(o.na for o in ofertas), "no aplica", "no aplican")]
-    total = sum(n for n, _, _ in cuentas)
-    partes = [f"{n} {uno if n == 1 else varios}" for n, uno, varios in cuentas
-              if n or uno != "no aplica"]
-    return (f"De {total} cruce{'' if total == 1 else 's'} requisito–oferta: "
+    hallados = cuentas.por_resultado
+    reparto = ((por_hacer.OK, "cumple", "cumplen"), (por_hacer.NO, "no cumple", "no cumplen"),
+               (por_hacer.ND, "no determinado", "no determinados"),
+               (por_hacer.NA, "no aplica", "no aplican"),
+               (por_hacer.ESP, "espera el informe técnico", "esperan el informe técnico"),
+               (por_hacer.PE, "sin resultado", "sin resultado"))
+    partes = [f"{hallados[clave]} {uno if hallados[clave] == 1 else varios}"
+              for clave, uno, varios in reparto if hallados[clave] or clave == por_hacer.OK]
+    return (f"De {por_hacer.puntos(cuentas.total_puntos)} ({cuentas.requisitos} "
+            f"requisito{'' if cuentas.requisitos == 1 else 's'} × {cuentas.ofertas} "
+            f"oferta{'' if cuentas.ofertas == 1 else 's'} evaluada{'' if cuentas.ofertas == 1 else 's'}): "
             f"{_enumerar(partes)}.")
 
 
-def _nota_del_paso(paso, cifras):
+def _nota_del_paso(paso, cuentas):
     """El desglose que explica el dato de un paso (avisos de T-345/T-346). El «D de T puntos
-    decididos» del paso 6 cuenta como pendientes los «cumple» y «no cumple» que nadie confirmó; el
-    dato del paso 4 es de otra cuenta, los cruces requisito–oferta."""
+    decididos» del paso 6 se completa con qué son los puntos por decidir; el dato del paso 4 es
+    de otra cuenta, los puntos por resultado."""
     if paso.numero == 6:
-        cuentas = {t.kind: t.cuenta for t in paso.tareas}
-        partes = [formato.format(cuentas[kind]) for kind, formato in (
-            (acciones.K_DECIDIR, "{} sin determinar"), (acciones.K_NO_CUMPLE, "{} «no cumple»"),
-            (acciones.K_CUMPLE, "{} «cumple» sin confirmar")) if cuentas.get(kind)]
-        return f"Los puntos sin decidir son {_enumerar(partes)}." if partes else ""
+        if cuentas is None or not cuentas.por_decidir:
+            return ""
+        partes = [f"{n} {texto}" for n, texto in (
+            (cuentas.no_determinados, "no determinados"),
+            (cuentas.no_cumple_sin_confirmar, "«no cumple» sin confirmar"),
+            (cuentas.cumple_sin_confirmar, "«cumple» sin confirmar"),
+            (cuentas.no_aplica_sin_confirmar, "«no aplica» sin confirmar")) if n]
+        if not partes:
+            return ""
+        if cuentas.por_decidir == 1:
+            return f"El punto por decidir es {partes[0]}."
+        return (f"Los {por_hacer.puntos(cuentas.por_decidir)} por decidir son "
+                f"{_enumerar(partes)}.")
     if paso.numero == 4 and "cumplen" in paso.dato:
-        return nota_de_cruces(cifras)
+        return nota_de_puntos(cuentas)
     return ""
 
 

@@ -1,5 +1,5 @@
 """Los cuadros de indicadores arriba y el detalle debajo, en todas las secciones (T-337; REQ-126,
-REQ-129, REQ-132, REQ-141; plan 017). «Qué hay y qué falta», «Pendientes de decidir» y
+REQ-129, REQ-132, REQ-141; plan 017). «Qué hay y qué falta», «Por hacer» y
 «Sugerencias del sistema» son los tres primeros mosaicos del tablero de cada sección y del primer
 panel; al hacer clic se despliega debajo el detalle. Todo el material es inventado (P4)."""
 
@@ -36,7 +36,7 @@ def filas(*items):
     return [(SimpleNamespace(label="Ofertas", url="/x/"), item) for item in items]
 
 
-AGRUPADO = (Item("12 pares por decidir", "/p/", 12, "Revisar"), Item("Uno", "/a/", 1),
+AGRUPADO = (Item("12 puntos por decidir", "/p/", 12, "Revisar"), Item("Uno", "/a/", 1),
             Item("Dos", "/b/", 1), Item("Tres", "/c/", 1))
 
 
@@ -46,8 +46,8 @@ AGRUPADO = (Item("12 pares por decidir", "/p/", 12, "Revisar"), Item("Uno", "/a/
 def test_el_cuadro_de_pendientes_dice_la_cifra_total_y_cuantos_grupos_son():
     """REQ-129: 15 pendientes en 4 filas: la cifra es 15 y la línea de apoyo explica la agrupación."""
     tile = resumen.pending_tile(15, filas(*AGRUPADO))
-    assert tile.title == "Pendientes de decidir" and tile.big == 15
-    assert tile.sub == "en 4 grupos"
+    assert tile.title == "Por hacer" and tile.big == 15
+    assert tile.sub == "12 puntos por decidir · Uno · Dos y 1 más"
     assert tile.detail == "d-pendientes"
 
 
@@ -58,7 +58,7 @@ def test_sin_agrupar_la_linea_de_apoyo_no_inventa_grupos():
 
 
 def test_cero_pendientes_es_un_dato():
-    """REQ-141: «Pendientes de decidir: 0» es un dato y el cuadro lo dice."""
+    """REQ-141: «Por hacer: 0» es un dato y el cuadro lo dice."""
     tile = resumen.pending_tile(0, [])
     assert tile.has_data and tile.big == 0 and tile.sub
 

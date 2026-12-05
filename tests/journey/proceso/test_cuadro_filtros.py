@@ -19,7 +19,9 @@ def _filas(response):
 
 
 def test_a_decidir_deja_solo_las_filas_con_una_celda_a_decidir(client, caso_varios_en_curso):
-    """REQ-153: con 6 celdas a decidir, el filtro deja las filas que tienen alguna."""
+    """REQ-153, REQ-189: con 6 puntos no determinados, el filtro «No determinados» deja las filas que
+    tienen alguno y su número cuenta puntos (6), no filas; «Todos» cuenta los 18 puntos de las
+    ofertas evaluadas (9 requisitos × 2 ofertas)."""
     caso = caso_varios_en_curso
     entrar(client, caso.user)
     todas = client.get(url_de(caso.procedure))
@@ -28,10 +30,11 @@ def test_a_decidir_deja_solo_las_filas_con_una_celda_a_decidir(client, caso_vari
     assert esperadas and len(_filas(filtrada)) == len(esperadas) < len(_filas(todas))
     assert all(any(c["key"] == "nd" for c in r["cells"]) for r in _filas(filtrada))
     cantidades = {f["clave"]: f["n"] for f in filtrada.context["filtros"]}
-    assert cantidades["a-decidir"] == len(esperadas)
-    assert cantidades["todos"] == len(_filas(todas))
+    assert cantidades["a-decidir"] == sum(1 for r in _filas(todas) for c in r["cells"]
+                                          if c["key"] == "nd") == 6
+    assert cantidades["todos"] == 18 and len(_filas(todas)) == 9
     html = filtrada.content.decode()
-    assert 'aria-current="true"' in html and "A decidir <b>" in html
+    assert 'aria-current="true"' in html and "No determinados <b>6</b>" in html
 
 
 def test_los_otros_filtros_dejan_lo_suyo(client, caso_varios_en_curso):
@@ -46,14 +49,17 @@ def test_los_otros_filtros_dejan_lo_suyo(client, caso_varios_en_curso):
 
 
 def test_la_cuenta_del_paso_6_y_las_celdas_del_filtro_coinciden(client, caso_varios_en_curso):
-    """REQ-153: «Decidir N puntos» cuenta las celdas que el filtro «A decidir» deja visibles."""
+    """REQ-153, REQ-189: «Decidir N puntos» cuenta las celdas por decidir que deja visibles el
+    filtro «Con puntos por decidir» y el número de ese filtro."""
     caso = caso_varios_en_curso
     entrar(client, caso.user)
-    from evaluon.journey.proceso import acciones
-    r = client.get(url_de(caso.procedure, "?filtro=a-decidir"))
-    celdas = sum(1 for row in _filas(r) for c in row["cells"]
-                 if c["key"] in ("nd", "pe", "na") and c["pendiente"])
-    assert acciones._pares_por_estado(caso.user, caso.procedure)[acciones.K_DECIDIR][0] == celdas == 6
+    from evaluon.journey import memo, por_hacer
+    r = client.get(url_de(caso.procedure, "?filtro=pendiente"))
+    celdas = sum(1 for row in _filas(r) for c in row["cells"] if c["pendiente"])
+    cantidades = {f["clave"]: f["n"] for f in r.context["filtros"]}
+    with memo.scope():
+        cuentas = por_hacer.de(memo.matrix_page(caso.user, caso.procedure.pk))
+    assert cuentas.por_decidir == celdas == cantidades["pendiente"] == 12
 
 
 def test_un_grupo_todo_cumple_sale_en_una_linea(client, caso_todo_hecho):

@@ -21,7 +21,7 @@ pytestmark = pytest.mark.django_db
 
 def pairs(n):
     return [Item(f"Oferta {i} · requisito 1: cumple propuesto, sin decidir", f"/x#ev-{i}", 1,
-                 "Resolver", kind="par", noun="pares por decidir", group_url="/x?ver=abiertas")
+                 "Resolver", kind="par", noun="puntos por decidir", group_url="/x?ver=abiertas")
             for i in range(n)]
 
 
@@ -39,7 +39,7 @@ def test_many_items_become_one_line_with_count_and_filtered_access():
     grouped = group_items(items)
     assert len(grouped) == 2 and other in grouped
     line = grouped[0]
-    assert line.text == "138 pares por decidir" and line.url == "/x?ver=abiertas"
+    assert line.text == "138 puntos por decidir" and line.url == "/x?ver=abiertas"
     assert line.action == "Revisar"
     assert sum(i.count for i in grouped) == sum(i.count for i in items)
 
@@ -63,7 +63,7 @@ def test_section_groups_and_count_matches_the_bar(monkeypatch, procedure, evalua
     assert sum(i.count for i in after.pending_items) == sum(i.count for i in before.pending_items)
     assert len(after.pending_items) < len(before.pending_items)
     urls = {i.url for i in after.pending_items}
-    assert any("preg=abiertas" in u for u in urls)
+    assert any("ver=sin-decidir" in u for u in urls)  # los puntos por decidir, agrupados
 
 
 def test_questions_block_filters_to_what_is_open(client, procedure, asked, evaluator_user):
@@ -107,7 +107,7 @@ def test_grouped_count_is_the_sum_of_count_not_the_number_of_lines():
 
 def test_pairs_filter_shows_exactly_the_counted_pairs(client, procedure, evaluated,
                                                       evaluator_user):
-    """REQ-098: `?ver=sin-decidir` muestra los pares del panel; `?ver=abiertas` sigue aparte."""
+    """REQ-098: `?ver=sin-decidir` muestra los puntos de «Por hacer»; `?ver=abiertas` sigue aparte."""
     log_in(client, evaluator_user)
     stage_pending = sections_for(evaluator_user, procedure).get("evaluacion")
     counted = sum(i.count for i in stage_pending.pending_items if "ev-" in (i.url or "")
@@ -115,7 +115,7 @@ def test_pairs_filter_shows_exactly_the_counted_pairs(client, procedure, evaluat
     html = client.get(tab(procedure) + "?ver=sin-decidir").content.decode()
     body = html[html.index("<tbody>", html.index('id="t-eval"')):html.index("</tbody>", html.index('id="t-eval"'))]
     assert body.count("<small>") == counted > 0
-    assert "Solo los pares por decidir" in html
+    assert "Solo los puntos por decidir" in html
 
 
 def test_questions_filter_shows_only_the_counted_ones(client, procedure, asked, evaluator_user):

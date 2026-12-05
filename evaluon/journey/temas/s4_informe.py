@@ -151,7 +151,7 @@ def status(user, procedure):
         else:  # sin informe, lo primero es subirlo: va al formulario de esa oferta
             pending.append(Item(f"Oferta {offer.number}: falta subir el informe técnico",
                                 f"{base}#informe-oferta-{offer.number}", 1, "Resolver",
-                                kind="informe_falta", limit=3, noun="ofertas sin informe técnico",
+                                kind="informe_falta", limit=3, noun="informes técnicos por cargar",
                                 why=WHY_UPLOAD,
                                 group_url=f"{base}{ANCHOR}", group_action="Subir"))
     # Mismas ofertas que los pendientes «falta subir el informe»: con filas técnicas ya

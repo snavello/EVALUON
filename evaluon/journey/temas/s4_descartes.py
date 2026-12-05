@@ -38,7 +38,7 @@ from evaluon.assessment.models import DiscardAction, Outcome
 from evaluon.assessment.services import discards as service
 from evaluon.assessment.services import matrix as matrix_service
 from evaluon.audit.models import Channel
-from evaluon.journey import basis, memo
+from evaluon.journey import basis, memo, por_hacer
 from evaluon.journey.sections.base import Item, TemaStatus
 from evaluon.journey.tablero.tiles import Tile, detail_id
 from evaluon.journey.temas import s1_datos
@@ -209,29 +209,33 @@ def status(user, procedure):
 
 
 def _results(page):
+    """El resultado por oferta, con las cuentas de `por_hacer` (las mismas del mapa, el cuadro y los
+    mosaicos, REQ-189): un punto es un requisito en una oferta, y las filas técnicas sin el ok del
+    informe esperan el informe técnico."""
+    found = por_hacer.de(page)
     rows = []
     for status_ in page.statuses:
         if not status_.evaluated:
             rows.append({"offer": status_.offer, "evaluated": False})
             continue
-        outcomes = status_.by_outcome
+        number = status_.offer.number
+        counts = found.por_oferta[number]
         rows.append({
             "offer": status_.offer, "evaluated": True,
-            "meets": outcomes.get(Outcome.CUMPLE, 0),
-            "fails": outcomes.get(Outcome.NO_CUMPLE, 0) + outcomes.get(Outcome.SIN_DOCUMENTO, 0),
-            "undetermined": outcomes.get(Outcome.NO_DETERMINADO, 0),
+            "meets": counts[por_hacer.OK], "fails": counts[por_hacer.NO],
+            "undetermined": counts[por_hacer.ND],
             # Los requisitos que no aplican a la oferta (forma de garantía no elegida) no son
             # «cumple» ni «no determinado»: se informan aparte (T-240).
-            "not_applicable": outcomes.get(not_applicable.KEY, 0),
-            "pending": status_.by_state.get(matrix_service.PENDING, 0),
-            "confirmed": (status_.by_state.get(matrix_service.CONFIRMED, 0)
-                          + status_.by_state.get(matrix_service.CORRECTED, 0)),
+            "not_applicable": counts[por_hacer.NA],
+            "waiting": counts[por_hacer.ESP], "without": counts[por_hacer.PE],
+            "pending": found.por_decidir_de.get(number, 0),
+            "confirmed": found.decididos_de.get(number, 0),
         })
     return rows
 
 
-def _situation(units_of, questions, row_note, observed=()):
-    """Qué pasa con una oferta que sigue en el orden: sus descartes y sus preguntas abiertas."""
+def _situation(units_of, undecided_points, row_note, observed=()):
+    """Qué pasa con una oferta que sigue en el orden: sus descartes y sus puntos por decidir."""
     parts = []
     for unit in units_of:
         if unit.is_whole:
@@ -244,8 +248,8 @@ def _situation(units_of, questions, row_note, observed=()):
         elif unit.state == service.PROPOSED:
             parts.append(f"Observación propuesta del renglón {unit.line}, sin decidir")
     parts.extend(observed)  # sin evaluar, no se encontró el documento, subsanación (T-231, E-9)
-    if questions:
-        parts.append(_plural(questions, "pregunta abierta", "preguntas abiertas"))
+    if undecided_points:
+        parts.append(_plural(undecided_points, "punto por decidir", "puntos por decidir"))
     if row_note:
         parts.append(row_note)
     return " · ".join(parts) if parts else "Sin observaciones"
@@ -259,7 +263,8 @@ def _economic(page, found):
     by_offer = {}
     for unit in found:
         by_offer.setdefault(unit.offer.pk, []).append(unit)
-    questions = {s.offer.pk: len(s.open_questions) for s in page.statuses}
+    # Los puntos por decidir de cada oferta, los de `por_hacer` (la pregunta es parte de su punto).
+    undecided = por_hacer.de(page).por_decidir_de
     observed = situation.observations(page)
     # Con el ítem de origen y su página (el enlace y la fecha del Portal), sin la página bajada.
     data = {d.offer_id: d for d in (PortalOfferData.objects.filter(offer__in=page.offers)
@@ -286,7 +291,7 @@ def _economic(page, found):
             position=str(row.position) if row.position is not None else "—",
             label=f"{row.offer.number} · {row.offer.bidder}", lines=lines_text(row.offer),
             total=_money(row.amount, row.currency),
-            situation=_situation(mine, questions.get(row.offer.pk, 0), note,
+            situation=_situation(mine, undecided.get(row.offer.number, 0), note,
                                  observed.get(row.offer.pk, ())), struck=struck))
     for offer in page.offers:
         whole = next((u for u in by_offer.get(offer.pk, [])

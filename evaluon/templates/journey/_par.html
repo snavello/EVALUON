@@ -1,4 +1,4 @@
-{% comment %}Cuerpo del par oferta × requisito (T-351, REQ-154): lo usan la página del par (desde="par", por omisión) y el panel del cuadro de cumplimiento (desde="cuadro"). Los formularios envían a la misma ruta de decisión; `desde` (y `filtro`, si viene) solo dicen adónde se vuelve.  `sin_original` (el panel del cuadro para quien no tiene rol de la Comisión, T-362): la cita dice el documento y la página sin enlace al archivo original, que esa persona no puede abrir; por omisión no está y la página del par queda igual.{% endcomment %}  {% if desde != "cuadro" %}<p class="volver"><a href="{{ tab_url }}#ev-{{ page.requirement.number }}">← Volver a Evaluación</a></p>{% endif %}
+{% comment %}Cuerpo del punto (oferta × requisito; T-351, REQ-154): lo usan la página del punto (desde="par", por omisión) y el panel del cuadro de cumplimiento (desde="cuadro"). Los formularios envían a la misma ruta de decisión; `desde` (y `filtro`, si viene) solo dicen adónde se vuelve.  `sin_original` (el panel del cuadro para quien no tiene rol de la Comisión, T-362): la cita dice el documento y la página sin enlace al archivo original, que esa persona no puede abrir; por omisión no está y la página del par queda igual.{% endcomment %}  {% if desde != "cuadro" %}<p class="volver"><a href="{{ tab_url }}#ev-{{ page.requirement.number }}">← Volver a Evaluación</a></p>{% endif %}
   <div class="encab-parte">
     <h2{% if desde != "cuadro" %} id="seccion-titulo"{% endif %}>Oferta {{ page.offer.number }} × requisito {{ page.requirement.number }}</h2>
   </div>
@@ -8,7 +8,7 @@
 
   <div class="bloque">
     <div class="bloque-cab"><h3>Estado</h3></div>
-    <p>{% if review.state == "propuesto" and desde == "cuadro" and technical %}{% include "journey/_icono.html" with icon="nodet" name="Espera informe" %} Espera el informe técnico del área: esta fila se resuelve con el ok de ese informe. <a href="{% url 'expedientes:evaluacion' pid %}#s4-informe">Cargar el informe técnico</a>.{% elif review.state == "propuesto" %}{% include "journey/_icono.html" with icon="nodet" name="A decidir" %} Falta su decisión: confirmar, corregir o rechazar la propuesta.{% else %}{% include "journey/_icono.html" with icon="cumple" name="Decidido" %} {{ decided }}{% endif %}</p>
+    <p>{% if review.state == "propuesto" and desde == "cuadro" and technical %}{% include "journey/_icono.html" with icon="nodet" name="Espera el informe técnico" %} Espera el informe técnico del área: esta fila se resuelve con el ok de ese informe. <a href="{% url 'expedientes:evaluacion' pid %}#s4-informe">Cargar el informe técnico</a>.{% elif review.state == "propuesto" %}{% include "journey/_icono.html" with icon="nodet" name="Por decidir" %} Falta su decisión: confirmar, corregir o rechazar la propuesta.{% else %}{% include "journey/_icono.html" with icon="cumple" name="Decidido" %} {{ decided }}{% endif %}</p>
     {% if page.newer_version %}<p class="aviso aviso-error">Hay una versión más nueva de la matriz ({{ page.newer_version.number }}): esta propuesta se hizo con la {{ page.run.matrix_version.number }}.</p>{% endif %}
     <p class="ayuda">{{ external_line }}</p>
   </div>
@@ -76,7 +76,7 @@
   {% endif %}
 
   <div class="bloque" id="par-historial">
-    <div class="bloque-cab"><h3>Historial del par <span class="cta">{{ stages|length }} evaluación{{ stages|length|pluralize:",es" }}</span></h3><span class="linea-portal">Cada propuesta queda como se generó; las decisiones se agregan aparte.</span></div>
+    <div class="bloque-cab"><h3>Historial del punto <span class="cta">{{ stages|length }} evaluación{{ stages|length|pluralize:",es" }}</span></h3><span class="linea-portal">Cada propuesta queda como se generó; las decisiones se agregan aparte.</span></div>
     <ol class="historial">
       {% for stage in stages %}
       <li><b>Evaluación {{ stage.run.number }}{% if stage.is_current %} (vigente){% endif %}</b> · matriz versión {{ stage.run.matrix_version.number }}<br>

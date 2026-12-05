@@ -1,5 +1,5 @@
 """Errores gruesos de la revisión C en Evaluación y dictamen (REQ-090, REQ-089, REQ-097; plan 014,
-T-231): evaluar de nuevo los pares respondidos desde la pestaña, con aviso claro si ya hay un
+T-231): evaluar de nuevo los puntos respondidos desde la pestaña, con aviso claro si ya hay un
 pedido, y la situación del orden económico. Material inventado (P4); sin el modelo."""
 
 import html as htmllib
@@ -64,22 +64,22 @@ def test_the_tab_offers_to_evaluate_again_the_answered_pairs(client, answered, p
     respondidos» (un solo pedido) al evaluador; el operador no ve el botón."""
     log_in(client, evaluator_user)
     html = client.get(tab(procedure)).content.decode()
-    assert "Evaluar de nuevo los 3 pares respondidos" in html
+    assert "Evaluar de nuevo los 3 puntos respondidos" in html
     assert evaluate_again_url(procedure) in html
     client.logout()
     log_in(client, operator_user)
-    assert "pares respondidos" not in client.get(tab(procedure)).content.decode()
+    assert "puntos respondidos" not in client.get(tab(procedure)).content.decode()
 
 
 def test_the_button_makes_one_request_with_the_answer_as_origin(client, answered, procedure,
                                                                 evaluator_user):
-    """REQ-090, REQ-056, E-3: un solo pedido para todos los pares respondidos, con la causa
+    """REQ-090, REQ-056, E-3: un solo pedido para todos los puntos respondidos, con la causa
     «respuesta» y la respuesta de origen; el aviso dice cuántos."""
     (a, b, c), declaration, given = answered
     log_in(client, evaluator_user)
     before = am.Request.objects.count()
     ok, text = notice(client, client.post(evaluate_again_url(procedure)))
-    assert ok and "3 pares respondidos" in text
+    assert ok and "3 puntos respondidos" in text
     assert am.Request.objects.count() == before + 1
     request = am.Request.objects.latest("pk")
     assert request.cause == am.Cause.RESPUESTA and request.answer_id == given.pk
@@ -97,29 +97,29 @@ def test_a_second_request_while_one_is_waiting_gives_a_clear_notice_not_a_422(
     before = am.Request.objects.count()
     ok, text = notice(client, client.post(evaluate_again_url(procedure)))
     assert not ok
-    assert "Ya hay una evaluación en espera; los pares respondidos se suman cuando termine" in text
+    assert "Ya hay una evaluación en espera; los puntos respondidos se suman cuando termine" in text
     assert am.Request.objects.count() == before
     # D-2: con el pedido en espera no se ofrece el botón; el texto remite al avance de la pestaña.
     html = client.get(tab(procedure)).content.decode()
-    assert "pares respondidos</button>" not in html and evaluate_again_url(procedure) not in html
+    assert "puntos respondidos</button>" not in html and evaluate_again_url(procedure) not in html
     assert 'id="preg-reevaluar-motivo"' in html and 'href="#s4-avance"' in html
     assert 'id="s4-avance"' in html  # el enlace existe en la pestaña
 
 
 def test_with_a_request_running_the_notice_says_to_evaluate_again_when_it_ends(
         client, answered, procedure, evaluator_user, simulate):
-    """REQ-090, E-3: con el pedido en curso los pares respondidos no se pueden sumar: el aviso
+    """REQ-090, E-3: con el pedido en curso los puntos respondidos no se pueden sumar: el aviso
     dice que se evalúe de nuevo cuando termine."""
     offers, _, _ = answered
     simulate(list(offers), JobStatus.RUNNING, done=1)
     log_in(client, evaluator_user)
     ok, text = notice(client, client.post(evaluate_again_url(procedure)))
-    assert not ok and "evaluá de nuevo los pares respondidos cuando termine" in text
+    assert not ok and "evaluá de nuevo los puntos respondidos cuando termine" in text
 
 
 def test_once_evaluated_again_the_pair_is_no_longer_offered(answered, procedure, operator_user):
     """REQ-090, E-3: un par con una evaluación posterior a la respuesta ya no figura entre los
-    pares respondidos por evaluar de nuevo."""
+    puntos respondidos por evaluar de nuevo."""
     (a, b, c), declaration, _ = answered
     assert len(questions.answered_pairs(procedure)) == 3
     add_run(operator_user, procedure, a, {declaration: "cumple"})
@@ -174,14 +174,17 @@ def situation_of(client, procedure, offer):
 def test_an_offer_with_a_missing_document_and_no_decision_is_not_without_observations(
         client, ordered, procedure, operator_user):
     """REQ-091, E-9: la oferta C no encontró la constancia de inscripción y la subsanación está
-    por decidir: la situación lo dice, no «Sin observaciones»; A y B, sin nada, sí."""
+    por decidir: la situación lo dice, no «Sin observaciones». A, sin observaciones ni subsanación,
+    solo dice cuántos puntos tiene por decidir (los de `por_hacer`, no las preguntas abiertas)."""
     a, b, c = ordered
     log_in(client, operator_user)
     text = situation_of(client, procedure, c)
     assert "Sin observaciones" not in text
     assert "No se encontró el documento (requisito" in text
     assert "Subsanación por decidir" in text
-    assert "Sin observaciones" in situation_of(client, procedure, a)
+    text_a = situation_of(client, procedure, a)
+    assert "puntos por decidir" in text_a and "Observación" not in text_a
+    assert "pregunta" not in text_a and "Subsanación" not in text_a
 
 
 def test_a_requested_remedy_is_in_the_situation(client, ordered, procedure, evaluator_user):
@@ -242,16 +245,16 @@ def answered_with_a_decided_pair(answered, procedure, evaluator_user):
 def test_the_request_never_includes_a_decided_pair_and_the_button_says_what_it_asks(
         client, answered_with_a_decided_pair, procedure, evaluator_user):
     """REQ-090, D-2: con un par decidido entre los respondidos, el botón ofrece el grupo que se
-    puede pedir sin un par de más (los 2 pares sin decidir de la declaración) y avisa lo que
+    puede pedir sin un punto de más (los 2 puntos sin decidir de la declaración) y avisa lo que
     queda; al apretarlo, el pedido se hace y no se rechaza."""
     (a, b, c), declaration, guarantee = answered_with_a_decided_pair
     log_in(client, evaluator_user)
     html = client.get(tab(procedure)).content.decode()
-    assert "Evaluar de nuevo los 2 pares respondidos" in html
-    assert "Quedan 1 par respondido que se piden después" in html
+    assert "Evaluar de nuevo los 2 puntos respondidos" in html
+    assert "Quedan 1 punto respondido que se piden después" in html
     before = am.Request.objects.count()
     ok, text = notice(client, client.post(evaluate_again_url(procedure)))
-    assert ok and "2 pares respondidos" in text and "Quedan 1 par respondido" in text
+    assert ok and "2 puntos respondidos" in text and "Quedan 1 punto respondido" in text
     assert am.Request.objects.count() == before + 1
     request = am.Request.objects.latest("pk")
     assert sorted(request.offers) == sorted([b.pk, c.pk])

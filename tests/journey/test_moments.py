@@ -98,7 +98,7 @@ def test_the_total_of_each_moment_is_the_sum_of_the_sections(client, case, opera
         html = client.get(reverse("expedientes:procedimiento", args=[case.procedure.pk])
                           ).content.decode()
         assert html.index('id="pendientes"') < html.index('id="sugerencias"'), moment
-        assert "Pendientes de decidir" in html and "Sugerencias del sistema" in html, moment
+        assert "Por hacer" in html and "Sugerencias del sistema" in html, moment
 
 
 def test_any_section_opens_at_any_moment_without_passing_through_the_others(

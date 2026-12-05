@@ -130,7 +130,7 @@ def test_las_sugerencias_siguen_en_su_bloque_aparte():
     html = _dibujar([(SECCION, Item("Falta algo", "/x/"))],
                     [(SECCION, Item("Sugiere algo", "/y/"))])
     assert html.index('id="pendientes"') < html.index('id="sugerencias"')
-    assert "Pendientes de decidir" in html and "Sugerencias del sistema" in html
+    assert "Por hacer" in html and "Sugerencias del sistema" in html
     assert "no frenan nada" in bloque(html, "sugerencias")
     assert "Sugiere algo" not in bloque(html, "pendientes")
     assert '<span class="cta">1</span>' in bloque(html, "pendientes")
@@ -138,7 +138,7 @@ def test_las_sugerencias_siguen_en_su_bloque_aparte():
 
 def test_sin_pendientes_lo_dice():
     html = _dibujar([], total=0)
-    assert "No hay nada pendiente de decidir." in html
+    assert "No hay nada por hacer." in html
 
 
 def test_la_hoja_de_estilos_no_usa_opacidad_ni_ink3_ni_estilos_en_linea():

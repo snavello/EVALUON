@@ -308,12 +308,14 @@ def test_sin_evaluacion_las_preguntas_estan_pendientes(three, mosaicos):
 
 def test_las_preguntas_cuentan_lo_que_espera_una_respuesta_o_una_decision(
         asked, procedure, operator_user, mosaicos):
-    """REQ-126: una abierta y una subsanación por decidir esperan a la Comisión, y una está
-    respondida: el mosaico dice 2 y «1 resuelta»."""
+    """REQ-126, REQ-190: una pregunta abierta y una subsanación por decidir, las dos de puntos por
+    decidir, esperan a la Comisión: el mosaico dice 2 («de puntos por decidir») y la desglosa; la
+    respondida ya no figura como «resuelta» y «por resolver» no suma preguntas y subsanaciones."""
     tile = mosaicos()["preguntas"]
     assert tile.has_data and tile.big == 2
-    assert "1 resuelta" in tile.sub
-    assert "por resolver" in tile.unit
+    assert tile.unit == "de puntos por decidir"
+    assert "1 pregunta abierta y 1 subsanación por decidir" in tile.sub
+    assert "por resolver" not in tile.unit + tile.sub
 
 
 def test_las_preguntas_no_tienen_pendientes_propios(asked, procedure, operator_user):

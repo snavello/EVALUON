@@ -39,7 +39,7 @@ def test_the_pair_page_still_shows_its_body_and_forms(
     req = requirement(procedure, "declaración jurada")
     log_in(client, evaluator_user)
     html = client.get(par_url(procedure, b, req)).content.decode()
-    assert "← Volver a Evaluación" in html and "Historial del par" in html
+    assert "← Volver a Evaluación" in html and "Historial del punto" in html
     assert html.count('name="desde" value="par"') == 3 and 'name="filtro"' not in html
     for text in ("Confirmar", "Corregir", "Rechazar", "El sistema propone"):
         assert text in html
@@ -169,13 +169,13 @@ def test_a_refused_decision_from_the_cuadro_returns_to_it_with_the_filter(
 def test_the_par_body_keeps_its_blocks_and_three_submit_buttons(
         client, evaluated, procedure, evaluator_user):
     """REQ-154: `_par.html` conserva Estado, los rótulos «El pliego pide» y «El sistema propone» e
-    «Historial del par», y cada uno de los tres formularios de decisión tiene su botón de envío."""
+    «Historial del punto», y cada uno de los tres formularios de decisión tiene su botón de envío."""
     b = evaluated[1]
     req = requirement(procedure, "declaración jurada")
     log_in(client, evaluator_user)
     html = client.get(par_url(procedure, b, req)).content.decode()
     for heading in ("<h3>Estado</h3>", "</svg>El pliego pide</span>",
-                    "</svg>El sistema propone</span>", "<h3>Historial del par"):
+                    "</svg>El sistema propone</span>", "<h3>Historial del punto"):
         assert heading in html
     forms = re.findall(r'<form[^>]*action="[^"]*decidir/"[^>]*>(.*?)</form>', html, re.S)
     assert len(forms) == 3

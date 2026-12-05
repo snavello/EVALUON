@@ -395,6 +395,6 @@ def test_an_offer_without_report_says_to_upload_it_and_the_summary_counts_them_a
     html = page(client, procedure)
     assert f'id="informe-oferta-{b.number}"' in html
     stage = matriz_evaluacion.compute(operator_user, procedure)
-    assert "1 oferta sin informe técnico" in stage.detail
+    assert "1 informe técnico por cargar" in stage.detail
     assert "1 oferta con el ok del informe técnico pendiente" in stage.detail
     assert section.pending == len(section.pending_items) == stage.pending

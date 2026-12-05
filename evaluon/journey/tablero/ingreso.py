@@ -31,9 +31,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from evaluon.accounts import photos
-from evaluon.assessment.services import discards as discard_service
 from evaluon.audit.models import Channel
-from evaluon.journey import memo
+from evaluon.journey import memo, por_hacer
 from evaluon.journey.stages import base as stage_base
 from evaluon.journey.tablero import charts, economico
 from evaluon.journey.tablero.tiles import Detail, Tile
@@ -137,8 +136,7 @@ def numbers(offers, overview, avance, extra_before=(), extra_after=()):
         found.append(Number("avance", f"de {avance.total} secciones listas", str(avance.done)))
     found += list(extra_after)
     if overview is not None:
-        found.append(Number("pendientes", _plural(overview.pending, "pendiente", "pendientes"),
-                            str(overview.pending), highlight=True))
+        found.append(Number("pendientes", "por hacer", str(overview.pending), highlight=True))
     return found
 
 
@@ -147,8 +145,9 @@ def numbers(offers, overview, avance, extra_before=(), extra_after=()):
 
 @dataclass
 class Evaluation:
-    """Lo que la evaluación ya tiene para el primer panel: resultado por oferta, descartes
-    propuestos sin decidir y preguntas abiertas. `evaluated` es falso si ninguna oferta se evaluó."""
+    """Lo que la evaluación ya tiene para el primer panel: resultado por oferta, observaciones por
+    decidir y preguntas abiertas de puntos por decidir (las cuentas de `por_hacer`, las mismas de
+    todas las pantallas, REQ-189). `evaluated` es falso si ninguna oferta se evaluó."""
 
     evaluated: bool = False
     donuts: list = field(default_factory=list)
@@ -163,20 +162,15 @@ def evaluation(user, procedure):
         done = [s for s in page.statuses if s.evaluated]
         if not done:
             return Evaluation()
-        total = len(page.requirements)
+        found = por_hacer.de(page)
         donuts = []
         for status in done:
-            outcomes = status.by_outcome
-            ok = outcomes.get("cumple", 0)
-            no = outcomes.get("no_cumple", 0) + outcomes.get("sin_documento", 0)
-            nd = outcomes.get("no_determinado", 0)
+            counts = found.por_oferta[status.offer.number]
             donuts.append(charts.DonutItem(
-                f"Oferta {status.offer.number}", ok=ok, no=no, nd=nd,
-                pe=max(total - ok - no - nd - outcomes.get("no_aplica", 0), 0)))
-        proposed = sum(1 for unit in discard_service.units(page)
-                       if unit.state == discard_service.PROPOSED)
-        return Evaluation(evaluated=True, donuts=donuts, discards=proposed,
-                          questions=sum(len(s.open_questions) for s in page.statuses))
+                f"Oferta {status.offer.number}", ok=counts[por_hacer.OK], no=counts[por_hacer.NO],
+                nd=counts[por_hacer.ND], pe=counts[por_hacer.PE] + counts[por_hacer.ESP]))
+        return Evaluation(evaluated=True, donuts=donuts, discards=found.n_observaciones,
+                          questions=found.preguntas)
     return memo.once(("s1", "evaluacion", getattr(user, "pk", None), procedure.pk), build)
 
 
@@ -195,7 +189,7 @@ def evaluation_tiles(user, procedure):
         href=_evaluation_url(procedure, "d-s4-propuesta"),
         big=len(found.donuts) if found.evaluated and chart.has_data else None,
         unit=_plural(len(found.donuts), "oferta evaluada", "ofertas evaluadas"),
-        sub="Requisitos que cumple cada una, según la propuesta del sistema",
+        sub="Puntos que cumple cada una, según la propuesta del sistema",
         chart=chart if chart.has_data else None, missing="Pendiente")
     descartes = Tile(
         key="descartes", title="Observaciones",
@@ -205,7 +199,8 @@ def evaluation_tiles(user, procedure):
     preguntas = Tile(
         key="preguntas", title="Preguntas a la Comisión",
         href=_evaluation_url(procedure, "d-s4-preguntas"),
-        big=found.questions if found.evaluated else None, sub="Sin responder", missing="Pendiente")
+        big=found.questions if found.evaluated else None,
+        sub="Abiertas, de puntos por decidir", missing="Pendiente")
     return [resultado, descartes, preguntas]
 
 
@@ -548,8 +543,7 @@ def tiles(section, user, procedure, contexts):
         found.append(Tile(
             key="avance", title="Avance por sección", detail=DETAIL_AVANCE, width=2,
             big=avance.done, unit=f"de {avance.total} secciones listas",
-            sub=f"{avance.pending} {_plural(avance.pending, 'pendiente', 'pendientes')} "
-                "de decidir en total"))
+            sub=f"{avance.pending} por hacer en total"))
     return found + evaluation_tiles(user, procedure)
 
 

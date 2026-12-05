@@ -149,17 +149,19 @@ def primera_celda_del_cuadro(client, caso, texto):
 
 def test_req154_decidir_lleva_en_un_clic_al_panel_de_la_primera_celda_a_decidir(
         client, caso_varios_en_curso):
-    """REQ-154, criterio de 2 clics o menos: en la portada, «Decidir N puntos no determinados» es
-    un enlace al cuadro con `filtro=a-decidir` y la PRIMERA celda «A decidir» (en el orden del
-    cuadro) abierta. Un clic y ya están el texto del pliego y el de la oferta lado a lado."""
+    """REQ-154, criterio de 2 clics o menos: en la portada, «Decidir N puntos» es un enlace al
+    cuadro con `filtro=pendiente` («Con puntos por decidir») y la PRIMERA celda por decidir (en el
+    orden del cuadro) abierta. Un clic y ya están el texto del pliego y el de la oferta lado a
+    lado."""
     caso = caso_varios_en_curso
     portada = html_de(client, caso)  # la portada, clic cero
     accion = accion_de(calculo.proceso_de(caso.user, caso.procedure), "6-pendiente-decidir")
-    # De los 12 no determinados del caso, 6 son filas técnicas (esperan el informe): quedan 6.
-    assert accion.texto == "Decidir 6 puntos no determinados"
-    oferta, req = primera_celda_del_cuadro(client, caso, "A decidir")
+    # De los 18 puntos del caso, 6 son filas técnicas (esperan el informe): quedan 12 por decidir
+    # (6 no determinados, 1 «no cumple» y 5 «cumple»).
+    assert accion.texto == "Decidir 12 puntos"
+    oferta, req = primera_celda_del_cuadro(client, caso, "No determinado")
     assert accion.url == (f"/expedientes/{caso.procedure.pk}/cuadro/"
-                          f"?filtro=a-decidir&celda={oferta}-{req}#c-{oferta}-{req}")
+                          f"?filtro=pendiente&celda={oferta}-{req}#c-{oferta}-{req}")
     # El enlace está en la portada (la acción y, dentro del mapa, la tarea del paso 6).
     assert f'href="{htmllib.escape(accion.url)}"' in portada
     clics = 1  # el único: el clic en ese enlace
@@ -171,28 +173,27 @@ def test_req154_decidir_lleva_en_un_clic_al_panel_de_la_primera_celda_a_decidir(
     assert re.search(rf'id="c-{oferta}-{req}"[^>]*aria-current="true"', cuerpo)
 
 
-def test_req154_las_tres_lineas_del_paso_6_llevan_al_cuadro_con_su_filtro_y_su_celda(
+def test_req154_la_linea_del_paso_6_lleva_al_cuadro_con_su_filtro_y_su_celda(
         client, caso_varios_en_curso):
-    """REQ-154: «Decidir», «Revisar “no cumple”» y «Confirmar “cumple”» llevan al cuadro, cada una
-    con su filtro y la primera celda de su grupo abierta (200 y la celda existe en el HTML)."""
+    """REQ-154, REQ-189: «Decidir N puntos» (una sola línea, antes tres) lleva al cuadro con el
+    filtro «Con puntos por decidir» y la primera celda por decidir abierta (200 y la celda existe en
+    el HTML); la celda elegida es una de las que cuenta la acción."""
     caso = caso_varios_en_curso
     entrar(client, caso.user)
     proceso = calculo.proceso_de(caso.user, caso.procedure)
-    filtros = {"6-pendiente-decidir": ("a-decidir", "A decidir"),
-               "6-pendiente-no_cumple": ("no-cumple", "No cumple"),
-               "6-pendiente-cumple": ("pendiente", "Cumple")}
-    for id_, (filtro, texto) in filtros.items():
-        accion = accion_de(proceso, id_)
-        partes = urlsplit(accion.url)
-        assert partes.path == reverse("expedientes:cuadro", args=[caso.procedure.pk])
-        assert f"filtro={filtro}" in partes.query and "celda=" in partes.query
-        cuerpo = comprobar_destino(client, accion.url)
-        celda = re.search(r"celda=(\d+)-(\d+)", partes.query)
-        assert partes.fragment == f"c-{celda.group(1)}-{celda.group(2)}"
-        assert 'id="cu-panel"' in cuerpo  # el panel de la celda abierta
-        # La celda elegida es una de ese grupo.
-        visto = re.search(rf'id="{partes.fragment}"[^>]*>(.*?)</(?:a|span)>\s*</td>', cuerpo, re.S)
-        assert texto in " ".join(re.sub(r"<[^>]+>", " ", visto.group(1)).split()), id_
+    assert {a.id for a in proceso.acciones if a.paso == 6} >= {"6-pendiente-decidir"}
+    assert not {a.id for a in proceso.acciones} & {"6-pendiente-no_cumple", "6-pendiente-cumple",
+                                                   "6-pendiente-pregunta"}
+    accion = accion_de(proceso, "6-pendiente-decidir")
+    partes = urlsplit(accion.url)
+    assert partes.path == reverse("expedientes:cuadro", args=[caso.procedure.pk])
+    assert "filtro=pendiente" in partes.query and "celda=" in partes.query
+    cuerpo = comprobar_destino(client, accion.url)
+    celda = re.search(r"celda=(\d+)-(\d+)", partes.query)
+    assert partes.fragment == f"c-{celda.group(1)}-{celda.group(2)}"
+    assert 'id="cu-panel"' in cuerpo  # el panel de la celda abierta
+    visto = re.search(rf'id="{partes.fragment}"[^>]*>(.*?)</(?:a|span)>\s*</td>', cuerpo, re.S)
+    assert "por decidir" in " ".join(re.sub(r"<[^>]+>", " ", visto.group(1)).split())
 
 
 def test_req154_el_paso_6_y_el_4_enlazan_al_cuadro_desde_la_portada(client, caso_varios_en_curso):

@@ -155,27 +155,28 @@ def test_the_pair_page_shows_the_whole_point_too(client, evaluated, procedure, o
 # --- Punto 1 y 2: pendientes -------------------------------------------------------------------
 
 
-def test_every_pending_pair_and_open_question_carries_its_point(
+def test_every_pending_point_carries_the_point_of_the_pliego(
         evaluated, procedure, evaluator_user):
-    """REQ-098: cada pendiente individual (par por decidir, pregunta abierta) trae el punto
-    completo de su requisito."""
+    """REQ-098, REQ-190: cada pendiente individual (punto por decidir; el que tiene una pregunta
+    abierta cuenta una vez, con ella) trae el punto completo del pliego de su requisito."""
     declaration = requirement(procedure, "declaración jurada")
     guarantee = requirement(procedure, "garantía de mantenimiento")
     a, b, c = evaluated
     result = am.Result.objects.get(offer=c, requirement=guarantee)
     am.Question.objects.create(procedure=procedure, requirement=guarantee, offer=c,
                                result=result, text="¿Está vigente?")
-    # Se deciden algunos pares para que los que quedan no se agrupen en una sola línea.
+    # Se deciden algunos puntos para que los que quedan no se agrupen en una sola línea.
     for result_ in am.Result.objects.exclude(requirement=declaration).exclude(
             offer=c, requirement=guarantee)[:6]:
         decide(evaluator_user, result_, "confirmar")
     items = sections_for(evaluator_user, procedure).get("evaluacion").pending_items
-    individual = [i for i in items if i.kind in ("par", "pregunta")]
-    assert len(individual) >= 3 and any(i.kind == "pregunta" for i in individual)
+    individual = [i for i in items if i.kind == "par"]
+    assert len(individual) >= 3 and not [i for i in items if i.kind == "pregunta"]
     for item in individual:
         assert item.points, item.text
         assert item.points[0].text, item.text
-    mine = next(i for i in individual if i.kind == "pregunta")
+    mine = next(i for i in individual
+                if i.text.startswith(f"Oferta {c.number} · requisito {guarantee.number}:"))
     assert mine.points[0].text == first_quote(guarantee).segment.text
 
 
