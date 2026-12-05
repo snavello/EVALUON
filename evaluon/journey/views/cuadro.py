@@ -1,20 +1,21 @@
 """El cuadro de cumplimiento con el panel lado a lado (feature 018, REQ-152 a REQ-154; T-352).
 
 `expedientes/<id>/cuadro/`: los requisitos del pliego en filas (agrupados por tipo), las ofertas en
-columnas y, en cada celda, el estado del par con su nombre escrito. Es una lectura de la misma
+columnas y, en cada celda, el resultado del punto con su nombre escrito. Es una lectura de la misma
 matriz que usan el mosaico «Resultado por oferta» y la tabla de la propuesta (`memo.matrix_page`):
-el estado de cada celda lo da `s4_propuesta._bucket` y los totales del pie son los de
-`s4_propuesta.figures_of`, así que los números coinciden con el mosaico (REQ-152).
+el resultado de cada celda, los totales del pie, los números de los filtros y qué puntos están por
+decidir son los de `journey/por_hacer.py`, la definición única, así que los números coinciden con
+los mosaicos, el mapa y la lista «Por hacer» (REQ-152, REQ-189).
 
-Con `?celda=<oferta>-<requisito>` la página dibuja a la derecha el panel del par: el cuerpo de la
-página del par (`journey/_par.html`, `desde="cuadro"`), con el texto del pliego, el de la oferta, el
+Con `?celda=<oferta>-<requisito>` la página dibuja a la derecha el panel del punto: el cuerpo de la
+página del punto (`journey/_par.html`, `desde="cuadro"`), con el texto del pliego, el de la oferta, el
 motivo y los mismos formularios. Esos formularios envían a la ruta de siempre (`review.decide`);
 esta vista no decide ni escribe nada (P3, P6). El rol de lectura ve el panel sin botones.
 
 El filtro (`?filtro=`, T-355) deja las filas que tienen al menos una celda de ese tipo y se conserva
-para el regreso de una decisión. «A decidir» deja las filas con una celda que el sistema no pudo
-concluir y las que siguen sin resultado o sin aplicar a la espera de decisión: son las mismas
-celdas que cuenta «Decidir N puntos no determinados» del paso 6. Un grupo donde todas las ofertas
+para el regreso de una decisión. Los números de los filtros cuentan puntos (no filas): «Con puntos
+por decidir» son los de la acción «Decidir N puntos» y «No determinados» los que el sistema no pudo
+concluir (T-377). Un grupo donde todas las ofertas
 cumplen todo (y está confirmado) sale resumido en una línea. «Siguiente a decidir» sigue el orden del
 cuadro (tipo, fila, oferta). Sin JavaScript (ADR-0076).
 """
@@ -28,9 +29,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
-from evaluon.assessment.services import matrix as matrix_service
-from evaluon.assessment.services import review
-from evaluon.journey import memo, points
+from evaluon.journey import memo, points, por_hacer
 from evaluon.journey.proceso import pasos
 from evaluon.journey.temas import s4_propuesta
 from evaluon.journey.temas import s4_propuesta_acciones as acciones
@@ -45,10 +44,9 @@ RESUMEN_MAX = 110
 
 # El texto de cada celda (decisión del responsable: seis textos) y su clase de color. El color
 # solo acompaña: el texto va siempre escrito (REQ-156).
-TEXTO_CELDA = {
-    "ok": ("Cumple", "ok"), "no": ("No cumple", "no"), "nd": ("A decidir", "nd"),
-    "esp": ("Espera informe", "esp"), "pe": ("Sin resultado", "sin"), "na": ("No aplica", "na"),
-}
+TEXTO_CELDA = {clave: (por_hacer.RESULTADOS[clave], css) for clave, css in (
+    (por_hacer.OK, "ok"), (por_hacer.NO, "no"), (por_hacer.ND, "nd"), (por_hacer.ESP, "esp"),
+    (por_hacer.PE, "sin"), (por_hacer.NA, "na"))}
 TIPOS = (RequirementClass.FORMAL, RequirementClass.ECONOMICO, RequirementClass.TECNICO)
 TIPO_TEXTO = {RequirementClass.FORMAL: "Formales", RequirementClass.ECONOMICO: "Económicos",
               RequirementClass.TECNICO: "Técnicos"}
@@ -56,23 +54,26 @@ TIPO_TEXTO = {RequirementClass.FORMAL: "Formales", RequirementClass.ECONOMICO: "
 
 def estado_de(cell, waiting=False):
     """La clave de `TEXTO_CELDA` de una celda: `_bucket` (la única definición) y «esp» para lo que
-    espera el informe técnico. `waiting`: el par es de una fila técnica de una oferta sin el ok del
-    informe; la decisión de esas filas es ese ok, así que se ven «Espera informe» aunque el sistema
-    ya tenga una propuesta (que se sigue viendo en el panel). Ver `s4_propuesta.visible_state`."""
-    return s4_propuesta.visible_state(cell, waiting)
+    espera el informe técnico. `waiting`: el punto es de una fila técnica de una oferta sin el ok del
+    informe; la decisión de esas filas es ese ok, así que se ven «Espera el informe técnico» aunque
+    el sistema ya tenga una propuesta (que se sigue viendo en el panel). Ver
+    `por_hacer.visible_state`."""
+    return por_hacer.visible_state(cell, waiting)
 
 
-FILTROS = (("todos", "Todos"), ("pendiente", "Con algo pendiente"), ("a-decidir", "A decidir"),
-           ("no-cumple", "No cumple"), ("espera-informe", "Esperan informe técnico"))
+FILTROS = (("todos", "Todos"), ("pendiente", "Con puntos por decidir"),
+           ("a-decidir", "No determinados"), ("no-cumple", "No cumple"),
+           ("espera-informe", "Esperan el informe técnico"))
 
 
 def _coincide(filtro, celda):
-    """Si una celda (`key`, `pendiente`) cuenta para ese filtro. «A decidir» suma lo no determinado
-    y lo que sigue sin resultado o sin aplicar a la espera de decisión (como la cuenta del paso 6)."""
+    """Si una celda (`key`, `pendiente`) cuenta para ese filtro. «Con puntos por decidir» son los
+    de `por_hacer` (con resultado, sin decidir por la Comisión y sin esperar el informe); «No
+    determinados», los que el sistema no pudo concluir, estén decididos o no."""
     if filtro == "pendiente":
         return celda["pendiente"]
     if filtro == "a-decidir":
-        return celda["key"] == "nd" or (celda["key"] in ("pe", "na") and celda["pendiente"])
+        return celda["key"] == "nd"
     if filtro == "no-cumple":
         return celda["key"] == "no"
     if filtro == "espera-informe":
@@ -107,19 +108,16 @@ def _celda_pedida(request, procedure, page):
 
 
 def _columnas(page, figures):
-    """Las ofertas en columnas: número, oferente, total del acta y lo cumplido hasta ahora, contado
-    de las mismas celdas que se dibujan (las mismas cuentas del paso 4). Difiere del mosaico
-    «Resultado por oferta» solo en las filas técnicas sin el ok del informe: ahí el mosaico cuenta
-    la propuesta del sistema y el cuadro «Espera informe»."""
+    """Las ofertas en columnas: número, oferente, total del acta y lo cumplido hasta ahora, de las
+    cuentas de `por_hacer` (las mismas del paso 4 y del mosaico «Resultado por oferta»)."""
     data = {d.offer_id: d for d in PortalOfferData.objects.filter(offer__in=page.offers)}
     by_number = {o.number: o for o in figures.offers} if figures else {}
-    waiting = s4_propuesta.waiting_cells(page)
+    found = por_hacer.de(page).por_oferta
     columns = []
     for offer in page.offers:
         info = data.get(offer.pk)
         mine = by_number.get(offer.number)
-        seen = Counter(estado_de(page.cells[(offer.pk, r.pk)], (offer.pk, r.pk) in waiting)
-                       for r in page.requirements)
+        seen = found.get(offer.number, Counter())
         columns.append({
             "number": offer.number, "bidder": offer.bidder, "figures": mine,
             "total": _money(info.total, info.currency) if info and info.total is not None else "",
@@ -132,7 +130,9 @@ def _columnas(page, figures):
 def _grupos(page, base_url, selected, filtro):
     """Las filas por tipo de requisito, cada celda con su texto, su clase y su enlace."""
     texts = points.texts_of_page(page)
-    waiting = s4_propuesta.waiting_cells(page)
+    waiting = por_hacer.waiting_cells(page)
+    found = por_hacer.de(page)
+    shown = {status.offer.pk for status in page.statuses if status.evaluated}
     groups = []
     for kind in TIPOS:
         rows = []
@@ -152,13 +152,19 @@ def _grupos(page, base_url, selected, filtro):
                 text, css = TEXTO_CELDA[key]
                 anchor = f"c-{offer.pk}-{requirement.pk}"
                 query = f"celda={offer.pk}-{requirement.pk}" + (f"&filtro={filtro}" if filtro else "")
+                undecided = (offer.pk, requirement.pk) in found.claves_por_decidir
                 cells.append({
                     "key": key, "text": text, "css": css, "id": anchor,
-                    "unconfirmed": key in ("ok", "no") and cell.state == review.PROPOSED,
+                    # Un punto por decidir lleva su nota debajo: «por decidir» si no se determinó
+                    # y «sin confirmar» si el sistema propone un resultado (T-377).
+                    "unconfirmed": undecided,
+                    "nota": ("" if not undecided
+                             else "por decidir" if key == por_hacer.ND else "sin confirmar"),
+                    "evaluada": offer.pk in shown,
                     "label": f"Oferta {offer.number}, requisito {requirement.number}",
                     "url": f"{base_url}?{query}#{anchor}" if cell.result is not None else "",
                     "selected": selected == (offer.pk, requirement.pk),
-                    "pendiente": cell.state == matrix_service.PENDING})
+                    "pendiente": undecided})
             rows.append({"number": requirement.number, "title": title, "cells": cells})
         if rows:
             groups.append({"kind": kind, "label": TIPO_TEXTO[kind], "rows": rows})
@@ -166,10 +172,11 @@ def _grupos(page, base_url, selected, filtro):
 
 
 def _filtrar(groups, filtro):
-    """`(grupos, cantidades)`: las filas que dejan los filtros y cuántas deja cada uno. Con filtro,
+    """`(grupos, cantidades)`: las filas que dejan los filtros y cuántos puntos cuenta cada uno (los
+    de las ofertas evaluadas, como `por_hacer`). Con filtro,
     los grupos sin filas desaparecen; sin filtro, el que cumple todo se marca `resumido`."""
-    counts = {clave: sum(1 for g in groups for r in g["rows"]
-                         if any(_coincide(clave, c) for c in r["cells"])) for clave, _ in FILTROS}
+    counts = {clave: sum(1 for g in groups for r in g["rows"] for c in r["cells"]
+                         if c["evaluada"] and _coincide(clave, c)) for clave, _ in FILTROS}
     shown = []
     for group in groups:
         rows = group["rows"]
@@ -203,7 +210,7 @@ def _siguiente(groups, filtro, selected, base_url):
 
 
 def _panel(request, procedure, selected, filtro):
-    """`(HTML, con_acciones)` del panel de la celda elegida: `("", False)` si no hay celda o su par ya
+    """`(HTML, con_acciones)` del panel de la celda elegida: `("", False)` si no hay celda o su punto ya
     no existe (por ejemplo tras una evaluación nueva), y entonces se muestra el cuadro sin panel.
     `con_acciones`: el panel trae los botones de decidir (para ofrecer «Ir a decidir», T-361)."""
     if selected is None:

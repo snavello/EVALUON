@@ -24,9 +24,10 @@ Pasos 4 a 7 (T-346):
 - 5 Comparación: todas las ofertas tienen su total (`PortalOfferData`, nunca `len(order.totals)`:
   un «no cumple» formal saca la oferta del orden) y el paso 4 está «Hecho». Sin ofertas, «Todavía
   no». Nunca «Con error».
-- 6 Evaluación Comisión: alguna oferta evaluada y ningún par, pregunta ni descarte por resolver
-  (`matriz_evaluacion.counts`; lo que espera el informe técnico cuenta en el paso 4). Nunca «Con
-  error».
+- 6 Evaluación Comisión: alguna oferta evaluada y ningún punto por decidir ni observación por
+  resolver (`por_hacer`, la definición única de las cuentas; lo que espera el informe técnico
+  cuenta en el paso 4). Las preguntas del sistema son parte de su punto y no se cuentan aparte
+  (feature 025, T-377). Nunca «Con error».
 - 7 Dictamen: `dictamen_cargado`. «En curso» si hay un dictamen del Portal sin aprobar o si la
   acción «Cargar el dictamen» está disponible (pasos 4 y 6 hechos, o el mantenimiento vence hoy o
   ya venció: REQ-157). «Con error» si el dictamen del Portal quedó `fallido`.
@@ -40,16 +41,12 @@ falta y la acción todavía no estaba, se vuelve a llamar con `pasos_4_y_6_hecho
 sus advertencias y su marca de vencimiento.
 """
 
-from collections import Counter
-
 from evaluon.accounts import permissions
-from evaluon.assessment.services import matrix as matrix_service
 from evaluon.audit.models import Channel
-from evaluon.journey import memo
+from evaluon.journey import memo, por_hacer
 from evaluon.journey.proceso import acciones, pasos, vencimientos
 from evaluon.journey.sections import sections_for
 from evaluon.journey.stages import base as stage_base
-from evaluon.journey.stages import matriz_evaluacion
 from evaluon.journey.tablero import ingreso
 from evaluon.journey.temas import s2_documentos, s2_matriz, s3_circulares, s4_dictamen
 from evaluon.journey.temas import s4_propuesta
@@ -86,9 +83,9 @@ class _Contexto:
 
     @property
     def cuentas(self):
-        """`matriz_evaluacion.Counts` de la página (pares, preguntas, informes y descartes)."""
+        """Las cuentas de `por_hacer` de la página (puntos por decidir, informes y observaciones)."""
         if self._cuentas is None:
-            self._cuentas = matriz_evaluacion.counts(self.pagina)
+            self._cuentas = por_hacer.de(self.pagina)
         return self._cuentas
 
     def tareas(self, numero):
@@ -228,9 +225,8 @@ def _paso3(c):
 def _informes_pendientes(c):
     """`(sin informe, con informe esperando el ok)`: ofertas con una fila técnica evaluada y sin
     ok vigente, partidas por si tienen o no un informe técnico cargado."""
-    estados = matriz_evaluacion._technical_pending_offer_statuses(c.pagina)
-    sin = sum(1 for e in estados if not e.reports)
-    return sin, len(estados) - sin
+    cuentas = c.cuentas
+    return cuentas.n_informes_por_cargar, cuentas.n_informes_sin_ok
 
 
 def _paso4(c):
@@ -240,11 +236,16 @@ def _paso4(c):
     if cifras is None:
         paso.dato = "Todavía sin evaluar"
     else:
-        # Las filas técnicas sin el ok del informe esperan el informe: no son «a decidir» ni
-        # «cumplen» (la decisión de esas filas es el ok), igual que en el cuadro y el paso 6.
-        vistos = sum(s4_propuesta.visible_counts(c.pagina).values(), Counter())
-        paso.dato = (f"{vistos['ok']} cumplen · {vistos['no']} no · {vistos['nd']} a decidir"
-                     + (f" · {vistos['esp']} esperan informe" if vistos["esp"] else ""))
+        # Las filas técnicas sin el ok del informe esperan el informe: no son «no determinadas» ni
+        # «cumplen» (la decisión de esas filas es el ok), igual que en el cuadro y el paso 6. Los
+        # nombres y las cuentas son los de `por_hacer`.
+        vistos = c.cuentas.por_resultado
+        partes = [f"{vistos[por_hacer.OK]} cumplen"]
+        partes += [f"{vistos[clave]} {texto}" for clave, texto in (
+            (por_hacer.NO, "no cumple"), (por_hacer.ND, "no determinados"),
+            (por_hacer.NA, "no aplican"), (por_hacer.ESP, "esperan el informe técnico"),
+            (por_hacer.PE, "sin resultado")) if vistos[clave]]
+        paso.dato = " · ".join(partes)
     if _con_error(paso, etapa):
         return paso
     abiertas = c.abiertas(4)
@@ -320,13 +321,10 @@ def _paso5(c, cuatro):
 
 
 def _decididos(c):
-    """`(decididos, total)` de los puntos no técnicos con resultado: «D de T puntos decididos».
-    Los pares de las filas técnicas se deciden con el ok del informe (paso 4)."""
-    tecnicas = s4_propuesta._technical_cells(c.pagina)
-    decididos = sum(1 for clave, celda in c.pagina.cells.items()
-                    if clave not in tecnicas and celda.state not in
-                    (matrix_service.UNEVALUATED, matrix_service.PENDING))
-    return decididos, decididos + c.cuentas.pairs
+    """`(decididos, total)` de los puntos que no esperan el informe técnico: «D de T puntos
+    decididos». Los puntos de las filas técnicas se deciden con el ok del informe (paso 4). Son las
+    cuentas de `por_hacer`."""
+    return c.cuentas.decididos, c.cuentas.de_los_que_no_esperan
 
 
 def _paso6(c):
@@ -339,20 +337,17 @@ def _paso6(c):
     if not evaluada:
         paso.espera = "depende de que se evalúe alguna oferta (paso 4)"
         paso.resumen = f"Todavía no: {paso.espera}."
-    elif not (cuentas.pairs or cuentas.questions or cuentas.discards or abiertas):
+    elif not (cuentas.por_decidir or cuentas.n_observaciones or abiertas):
         paso.estado = E.HECHO
-        paso.resumen = ("No quedan puntos por decidir, preguntas sin contestar ni observaciones "
-                        "por resolver.")
+        paso.resumen = "No quedan puntos por decidir ni observaciones por decidir."
     else:
         paso.estado = E.EN_CURSO
         partes = []
-        if cuentas.pairs:
-            partes.append(_plural(cuentas.pairs, "punto sin confirmar", "puntos sin confirmar"))
-        if cuentas.questions:
-            partes.append(_plural(cuentas.questions, "pregunta abierta", "preguntas abiertas"))
-        if cuentas.discards:
-            partes.append(_plural(cuentas.discards, "observación por resolver",
-                                  "observaciones por resolver"))
+        if cuentas.por_decidir:
+            partes.append(_plural(cuentas.por_decidir, "punto por decidir", "puntos por decidir"))
+        if cuentas.n_observaciones:
+            partes.append(_plural(cuentas.n_observaciones, "observación por decidir",
+                                  "observaciones por decidir"))
         paso.resumen = ("Falta: " + "; ".join(partes) + ".") if partes else "Hay decisiones por tomar."
     return paso
 

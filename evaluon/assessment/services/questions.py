@@ -346,9 +346,9 @@ def blocked_notice(procedure, pairs=None):
     if job is None:
         return ""
     if all(_waiting_covers(job, group) for group in pairs.groups):
-        return ("Ya hay una evaluación en espera; los pares respondidos se suman cuando "
+        return ("Ya hay una evaluación en espera; los puntos respondidos se suman cuando "
                 "termine.")
-    return ("Ya hay una evaluación en curso; evaluá de nuevo los pares respondidos cuando "
+    return ("Ya hay una evaluación en curso; evaluá de nuevo los puntos respondidos cuando "
             "termine.")
 
 

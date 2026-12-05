@@ -1,6 +1,6 @@
 {% extends "journey/seccion_base.html" %}
 {% load static %}
-{% comment %}Cuadro de cumplimiento con el panel lado a lado (018, T-352; REQ-152 a REQ-154, REQ-156): los requisitos del pliego en filas, las ofertas en columnas, el estado de cada celda escrito con todas sus letras y, con ?celda=, el panel del par a la derecha (debajo bajo 1000 px). El estado sale de `_bucket`; los nombres de los pasos, de pasos.py. Sin JavaScript.{% endcomment %}
+{% comment %}Cuadro de cumplimiento con el panel lado a lado (018, T-352; REQ-152 a REQ-154, REQ-156): los requisitos del pliego en filas, las ofertas en columnas, el estado de cada celda escrito con todas sus letras y, con ?celda=, el panel del punto a la derecha (debajo bajo 1000 px). El resultado, los totales y los números de los filtros salen de `journey/por_hacer.py` (feature 025); los nombres de los pasos, de pasos.py. Sin JavaScript.{% endcomment %}
 
 {% block title %}Cuadro de cumplimiento · {{ procedure.number }} · EVALUON{% endblock %}
 {% block section_css %}<link rel="stylesheet" href="{% static section.css %}"><link rel="stylesheet" href="{% static 'journey/fuentes.css' %}"><link rel="stylesheet" href="{% static 'journey/s4_propuesta.css' %}"><link rel="stylesheet" href="{% static 'journey/punto.css' %}"><link rel="stylesheet" href="{% static 'journey/cuadro.css' %}">{% endblock %}
@@ -42,7 +42,7 @@
             <tr>
               <th scope="row" class="cu-req"><span class="cu-num">{{ row.number }}.</span> {{ row.title }}</th>
               {% for cell in row.cells %}
-              <td class="cu-c">{% if cell.url %}<a class="cu-cel {{ cell.css }}{% if cell.selected %} sel{% endif %}" id="{{ cell.id }}" href="{{ cell.url }}"{% if cell.selected %} aria-current="true"{% endif %}><span class="cu-sr">{{ cell.label }}: </span>{{ cell.text }}{% if cell.unconfirmed %}<small class="cu-nota">sin confirmar</small>{% endif %}</a>{% else %}<span class="cu-cel {{ cell.css }}" id="{{ cell.id }}"><span class="cu-sr">{{ cell.label }}: </span>{{ cell.text }}</span>{% endif %}</td>
+              <td class="cu-c">{% if cell.url %}<a class="cu-cel {{ cell.css }}{% if cell.selected %} sel{% endif %}" id="{{ cell.id }}" href="{{ cell.url }}"{% if cell.selected %} aria-current="true"{% endif %}><span class="cu-sr">{{ cell.label }}: </span>{{ cell.text }}{% if cell.nota %}<small class="cu-nota">{{ cell.nota }}</small>{% endif %}</a>{% else %}<span class="cu-cel {{ cell.css }}" id="{{ cell.id }}"><span class="cu-sr">{{ cell.label }}: </span>{{ cell.text }}</span>{% endif %}</td>
               {% endfor %}
             </tr>
             {% endfor %}
@@ -51,11 +51,11 @@
           {% endfor %}
           <tfoot><tr>
             <th scope="row" class="cu-req">Cumple hasta ahora</th>
-            {% for col in columns %}<td class="cu-pie">{% if col.figures %}<b>{{ col.ok }} de {{ col.count }}</b><small>No cumple {{ col.no }} · A decidir {{ col.nd }} · Espera informe {{ col.waiting }}{% if col.without %} · Sin resultado {{ col.without }}{% endif %}</small>{% else %}<span class="cu-sin">Sin evaluar</span>{% endif %}</td>{% endfor %}
+            {% for col in columns %}<td class="cu-pie">{% if col.figures %}<b>{{ col.ok }} de {{ col.count }}</b><small>No cumple {{ col.no }} · No determinado {{ col.nd }} · Espera el informe técnico {{ col.waiting }}{% if col.without %} · Sin resultado {{ col.without }}{% endif %}</small>{% else %}<span class="cu-sin">Sin evaluar</span>{% endif %}</td>{% endfor %}
           </tr></tfoot>
         </table>
       </div>
-      <p class="cu-ayuda">Cada celda abre el detalle del par a la derecha. «No aplica» no se cuenta en los totales; «sin confirmar» es una propuesta del sistema que nadie confirmó todavía. Las filas técnicas se deciden con el ok del informe técnico: hasta entonces dicen «Espera informe» (la propuesta del sistema se ve en el panel), y no se cuentan en «Cumple» ni «A decidir»; el mosaico «Resultado por oferta» de la pestaña sí cuenta esa propuesta. Los filtros cuentan <b>filas</b>; las acciones («Decidir N puntos») cuentan <b>puntos</b>, una fila por oferta.</p>
+      <p class="cu-ayuda">Cada celda abre el detalle del punto a la derecha. Un punto es un requisito en una oferta. «No aplica» no se cuenta en los totales; «sin confirmar» es una propuesta del sistema que nadie confirmó todavía y «por decidir», un punto que el sistema no pudo determinar y la Comisión todavía no decidió. Las filas técnicas se deciden con el ok del informe técnico: hasta entonces dicen «Espera el informe técnico» (la propuesta del sistema se ve en el panel), y no se cuentan en «Cumple» ni en «No determinado». Los números de los filtros cuentan <b>puntos</b> de las ofertas evaluadas, los mismos que las acciones («Decidir N puntos»); la tabla muestra las filas que tienen alguno.</p>
     </section>
 
     {% if panel %}

@@ -54,17 +54,20 @@ def test_req144_el_paso_4_dice_que_falta_el_informe_tecnico(proceso):
     las dos con la matriz vigente (hay cifras)."""
     cuatro = proceso.pasos[3]
     assert "Falta el informe técnico del área en 2 ofertas." in cuatro.resumen
-    assert cuatro.dato == "5 cumplen · 1 no · 6 a decidir · 6 esperan informe"
+    assert cuatro.dato == ("5 cumplen · 1 no cumple · 6 no determinados · "
+                           "6 esperan el informe técnico")
     assert "4-pendiente-informe_falta" in [t.id for t in cuatro.tareas]
 
 
 def test_req144_el_paso_6_cuenta_los_puntos_decididos(proceso):
     """REQ-144 (paso 6): «D de T puntos decididos» desde las celdas no técnicas: ninguno decidido
-    de 12 (6 no determinados, 1 «no cumple», 5 «cumple» propuestos); las 4 preguntas y el
-    descarte salen en el resumen."""
+    de 12 (6 no determinados, 1 «no cumple», 5 «cumple» propuestos); el resumen dice los 12 puntos
+    por decidir y el descarte. Las 4 preguntas abiertas son de puntos por decidir: son parte de su
+    punto y no se cuentan aparte (REQ-190)."""
     seis = proceso.pasos[5]
     assert seis.dato == "0 de 12 puntos decididos"
-    assert "12 puntos sin confirmar" in seis.resumen and "4 preguntas abiertas" in seis.resumen
+    assert "12 puntos por decidir" in seis.resumen and "1 observación por decidir" in seis.resumen
+    assert "pregunta" not in seis.resumen
 
 
 def test_req144_el_paso_7_espera_a_4_y_6(proceso):

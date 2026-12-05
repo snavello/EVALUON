@@ -361,7 +361,7 @@ def test_the_pair_opens_inside_the_tab_with_its_history(
     assert response.status_code == 200
     html = response.content.decode()
     assert "← Volver a Evaluación" in html and f'href="{tab(procedure)}#ev-' in html
-    assert "Historial del par" in html and "Evaluación 1 (vigente)" in html
+    assert "Historial del punto" in html and "Evaluación 1 (vigente)" in html
     assert f"Rechazado por {evaluator_user.username}" in html and "Primero se rechaza." in html
     assert 'class="tab' in html or "pestaña" in html.lower() or "Evaluación y dictamen" in html
     # Corregir desde el detalle vuelve al detalle, con el aviso.
@@ -388,7 +388,7 @@ def test_the_pair_of_an_unevaluated_requirement_is_not_found(
 
 def test_the_pending_match_the_bar_one_by_one_or_grouped(
         client, evaluated, procedure, operator_user):
-    """REQ-097/REQ-098: cada par por decidir es un pendiente con «Resolver» al ancla de su fila;
+    """REQ-097/REQ-098: cada punto por decidir es un pendiente con «Resolver» al ancla de su fila;
     la cuenta de la sección es la de la etapa y los renglones suman lo mismo. Las sugerencias
     (descartes propuestos) también."""
     log_in(client, operator_user)
@@ -397,18 +397,18 @@ def test_the_pending_match_the_bar_one_by_one_or_grouped(
     # El descarte propuesto es decisión de la Comisión: lo lista `s4_descartes` (T-210) como
     # pendiente y no como sugerencia.
     assert stage.pending > 0 and section.pending == stage.pending and stage.suggestions == 0
-    # Con más de 8 pares se agrupan en una línea (T-222); la suma de cuentas no cambia.
+    # Con más de 8 puntos se agrupan en una línea (T-222); la suma de cuentas no cambia.
     assert sum(i.count for i in section.pending_items) == section.pending
     assert section.suggestions == 0 == len(section.suggestion_items)
     html = page(client, procedure)
     panel = re.search(r'<section class="panel" id="pendientes".*?</section>', html, re.S).group(0)
     assert f'<span class="cta">{section.pending}</span>' in panel
-    pairs = [i for i in section.pending_items if i.text.endswith("pares por decidir")]
+    pairs = [i for i in section.pending_items if i.text.endswith("puntos por decidir")]
     assert len(pairs) == 1 and pairs[0].count == 9
-    assert pairs[0].text == "9 pares por decidir"
+    assert pairs[0].text == "9 puntos por decidir"
     assert pairs[0].url.endswith("?ver=sin-decidir#s4-propuesta")
     assert 'href="' + pairs[0].url + '"' in panel
-    # El filtro muestra exactamente los pares contados.
+    # El filtro muestra exactamente los puntos contados.
     body = page(client, procedure, "?ver=sin-decidir")
     body = body[body.index("<tbody>", body.index('id="t-eval"')):body.index("</tbody>", body.index('id="t-eval"'))]
     assert body.count("<small>") == 9
@@ -419,7 +419,7 @@ def test_the_pending_match_the_bar_one_by_one_or_grouped(
 
 def test_few_pending_are_listed_one_by_one(client, evaluated, procedure, operator_user,
                                            monkeypatch):
-    """REQ-098: con 8 o menos del mismo tipo, cada par por decidir va con su «Resolver» al
+    """REQ-098: con 8 o menos del mismo tipo, cada punto por decidir va con su «Resolver» al
     ancla de su fila."""
     import functools
 
@@ -457,8 +457,9 @@ def test_a_decided_pair_stops_being_pending(client, evaluated, procedure, evalua
 
 def test_open_questions_and_technical_ok_are_listed_and_counted_like_the_stage(
         client, procedure, offer, operator_user, evaluator_user):
-    """REQ-097: una pregunta abierta y un ok técnico pendiente son pendientes de la pestaña,
-    sin duplicar los pares de las filas técnicas, y la suma es la de la etapa."""
+    """REQ-097, REQ-190: una pregunta abierta y un ok técnico pendiente: la pregunta es parte de su
+    punto (que cuenta una sola vez) y el ok técnico es un pendiente de la pestaña, sin duplicar los
+    puntos de las filas técnicas; la suma es la de la etapa."""
     declaration = requirement(procedure, "declaración jurada")
     rows = {i: requirement(procedure, item=i) for i in (1, 2, 3)}
     saved = add_run(operator_user, procedure, offer,
@@ -468,13 +469,13 @@ def test_open_questions_and_technical_ok_are_listed_and_counted_like_the_stage(
         text="¿Está vigente?", reason="externo")
     stage = matriz_evaluacion.compute(operator_user, procedure)
     section = sections_for(operator_user, procedure).get("evaluacion")
-    assert stage.pending == 3  # 1 par + 1 pregunta + 1 oferta con ok técnico pendiente
-    assert section.pending == len(section.pending_items) == 3
+    assert stage.pending == 2  # 1 punto (con su pregunta) + 1 oferta con ok técnico pendiente
+    assert section.pending == len(section.pending_items) == 2
     texts = " | ".join(i.text for i in section.pending_items)
-    assert "pregunta abierta" in texts and "falta subir el informe técnico" in texts
-    question = am.Question.objects.get()
-    link = next(i.url for i in section.pending_items if "pregunta abierta" in i.text)
-    assert link == f"{tab(procedure)}#preg-{question.pk}"  # el ancla del bloque de preguntas
+    assert "pregunta abierta" not in texts and "falta subir el informe técnico" in texts
+    point = next(i for i in section.pending_items if i.kind == "par")
+    assert point.url == f"{tab(procedure)}#ev-{declaration.number}" and point.count == 1
+    assert "pide una respuesta de la Comisión" in point.why  # dice que el punto tiene una pregunta
     log_in(client, evaluator_user)
     html = page(client, procedure)
     first = rows[1]

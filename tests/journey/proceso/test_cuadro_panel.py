@@ -129,14 +129,14 @@ def test_operador_y_lectura_ven_el_panel_sin_botones(client, caso_varios_en_curs
     response, html, _, _ = abrir(client, caso, 1, "declaración jurada")
     assert response.status_code == 200
     panel = html[html.index('id="cu-panel"'):]
-    assert "El pliego pide" in panel and "Historial del par" in panel
+    assert "El pliego pide" in panel and "Historial del punto" in panel
     assert "/decidir/" not in panel and 'name="desde"' not in panel
     if quien == "operator_user":
         assert "lo decide un evaluador" in panel
 
 
 def test_una_fila_tecnica_dice_que_se_decide_con_el_informe(client, caso_varios_en_curso):
-    """REQ-154: una celda técnica «Espera informe» abre su panel sin botones y lo dice."""
+    """REQ-154: una celda técnica «Espera el informe técnico» abre su panel sin botones y lo dice."""
     caso = caso_varios_en_curso
     entrar(client, caso.user)
     tecnico = caso.procedure.matrix_versions.get(number=1).requirements.get(
@@ -178,9 +178,14 @@ def test_los_enlaces_de_las_celdas_no_arrastran_un_filtro_desconocido(client, ca
     mala = client.get(url_de(caso.procedure, base + "&filtro=inventado")).content.decode()
     enlaces = re.findall(r'<a class="cu-cel [^"]*"[^>]*href="([^"]+)"', mala)
     assert len(enlaces) == 18 and not any("filtro" in e for e in enlaces)
-    buena = client.get(url_de(caso.procedure, base + "&filtro=pendiente")).content.decode()
+    buena = client.get(url_de(caso.procedure, base + "&filtro=todos")).content.decode()
     enlaces = re.findall(r'<a class="cu-cel [^"]*"[^>]*href="([^"]+)"', buena)
-    assert len(enlaces) == 18 and all("&amp;filtro=pendiente#c-" in e for e in enlaces)
+    assert len(enlaces) == 18 and all("&amp;filtro=todos#c-" in e for e in enlaces)
+    # Con «Con puntos por decidir» la tabla deja solo las filas que tienen alguno (las 6 filas
+    # técnicas esperan el informe y no son puntos por decidir): 12 celdas, todas con el filtro.
+    pendiente = client.get(url_de(caso.procedure, base + "&filtro=pendiente")).content.decode()
+    enlaces = re.findall(r'<a class="cu-cel [^"]*"[^>]*href="([^"]+)"', pendiente)
+    assert len(enlaces) == 12 and all("&amp;filtro=pendiente#c-" in e for e in enlaces)
 
 
 def test_el_lector_no_recibe_el_enlace_al_archivo_original(client, caso_varios_en_curso, lector,
@@ -248,7 +253,7 @@ def test_T361_H4_el_panel_ofrece_ir_a_decidir_junto_a_siguiente(client, caso_var
 
 
 def test_T361_el_panel_de_una_celda_tecnica_en_espera_dice_lo_que_pasa(client, caso_varios_en_curso):
-    """REQ-154 (T-361): desde el cuadro, la celda técnica «Espera informe» dice que espera el informe
+    """REQ-154 (T-361): desde el cuadro, la celda técnica «Espera el informe técnico» dice que espera el informe
     del área, con el enlace a donde se carga; la página del par conserva su texto de siempre."""
     caso = caso_varios_en_curso
     entrar(client, caso.user)

@@ -4,6 +4,7 @@ qué depende una vez; el paso 3 en curso muestra lo que falta con su enlace; com
 botón de cada línea dice su verbo. Material inventado (P4)."""
 
 import re
+from collections import Counter
 from types import SimpleNamespace
 
 import pytest
@@ -53,36 +54,40 @@ def test_req146_un_solo_calculo_por_pedido_contado_en_los_dos_modulos(
     assert cuenta == {"vista": 1, "calculo": 0, "proceso_de": 1}
 
 
-def test_req146_la_nota_del_paso_4_cuenta_todos_los_cruces_y_suma(client, caso_varios_en_curso):
-    """REQ-146 (H1): «De 18 cruces…»: 5 + 1 + 6 + 6 = 18 pares (2 ofertas × 9 requisitos), de las
-    mismas cifras que el cuadro (`figures_of`)."""
+def test_req146_la_nota_del_paso_4_cuenta_todos_los_puntos_y_suma(client, caso_varios_en_curso):
+    """REQ-146 (H1), REQ-187: «De 18 puntos…»: 5 + 1 + 6 + 6 = 18 puntos (2 ofertas × 9 requisitos),
+    de las mismas cifras que el cuadro (`figures_of`) y con los nombres de `por_hacer`."""
     caso = caso_varios_en_curso
     cuatro = fila_de(html_de(client, caso), 4)
-    nota = re.search(r'<p class="pr-nota">(De \d+ cruces[^<]*)</p>', cuatro).group(1)
-    assert nota == ("De 18 cruces requisito–oferta: 5 cumplen, 1 no cumple, 6 a decidir y "
-                    "6 esperan el resultado o el informe técnico.")
+    nota = re.search(r'<p class="pr-nota">(De \d+ puntos[^<]*)</p>', cuatro).group(1)
+    assert nota == ("De 18 puntos (9 requisitos × 2 ofertas evaluadas): 5 cumplen, 1 no cumple, "
+                    "6 no determinados y 6 esperan el informe técnico.")
     total = int(re.match(r"De (\d+)", nota).group(1))
-    partes = [int(n) for n in re.findall(r"(\d+) (?:cumplen|no cumple|a decidir|esperan)", nota)]
+    partes = [int(n) for n in re.findall(
+        r"(\d+) (?:cumplen|no cumple|no determinados|esperan)", nota)]
     assert sum(partes) == total
     with viewing(caso.user):
         cifras = s4_propuesta.figures_of(memo.matrix_page(caso.user, caso.procedure.pk))
     assert total == cifras.requirements * len(cifras.offers)
 
 
-def test_req146_la_nota_de_cruces_suma_con_cualquier_reparto():
-    """REQ-146 (H1): los números de la frase suman el total que la encabeza; «no aplica» solo si hay."""
-    def oferta(ok, no, nd, pe, na):
-        return SimpleNamespace(ok=ok, no=no, nd=nd, pe=pe, na=na)
+def test_req146_la_nota_de_puntos_suma_con_cualquier_reparto():
+    """REQ-146 (H1), REQ-187: los números de la frase suman el total que la encabeza; cada parte
+    aparece solo si no es cero (salvo «cumplen»)."""
+    def cuentas(ok, no, nd, na, esp, pe):
+        resultado = Counter(ok=ok, no=no, nd=nd, na=na, esp=esp, pe=pe)
+        return SimpleNamespace(evaluada=True, por_resultado=resultado, requisitos=1, ofertas=1,
+                               total_puntos=sum(resultado.values()))
 
-    for ofertas in ([oferta(3, 1, 2, 3, 0)], [oferta(1, 0, 0, 0, 0)],
-                    [oferta(0, 0, 0, 7, 2), oferta(4, 1, 1, 1, 1)]):
-        nota = vista.nota_de_cruces(SimpleNamespace(offers=ofertas))
+    for dado in (cuentas(3, 1, 2, 0, 3, 0), cuentas(1, 0, 0, 0, 0, 0), cuentas(0, 0, 0, 2, 7, 0),
+                 cuentas(4, 1, 1, 1, 1, 2)):
+        nota = vista.nota_de_puntos(dado)
         total = int(re.match(r"De (\d+)", nota).group(1))
-        patron = r"(\d+) (?:cumple|no cumple|a decidir|espera|no aplica)"
-        assert sum(int(n) for n in re.findall(patron, nota)) == total
-        assert total == sum(o.ok + o.no + o.nd + o.pe + o.na for o in ofertas)
-    assert "no aplica" not in vista.nota_de_cruces(SimpleNamespace(offers=[oferta(1, 1, 1, 1, 0)]))
-    assert vista.nota_de_cruces(None) == ""
+        patron = (r"(\d+) (?:cumple|cumplen|no cumple|no cumplen|no determinado|no determinados"
+                  r"|no aplica|no aplican|espera|esperan|sin resultado)")
+        assert sum(int(n) for n in re.findall(patron, nota)) == total == dado.total_puntos
+    assert "no aplica" not in vista.nota_de_puntos(cuentas(1, 1, 1, 0, 1, 0))
+    assert vista.nota_de_puntos(None) == ""
 
 
 def test_req146_el_paso_5_dice_de_que_depende_una_sola_vez(client, caso_varios_en_curso):
@@ -117,7 +122,8 @@ def test_h5_comillas_angulares_en_toda_la_pantalla(client, caso_varios_en_curso)
     html = html_de(client, caso_varios_en_curso)
     cuerpo = html[html.index('id="portada-titulo"'):]
     assert "“" not in cuerpo and "”" not in cuerpo
-    assert "Revisar 1 «no cumple»" in cuerpo and "Confirmar 5 propuestas «cumple»" in cuerpo
+    assert "Decidir 12 puntos" in cuerpo and "Los 12 puntos por decidir son" in cuerpo
+    assert "«no cumple» sin confirmar" in cuerpo and "«cumple» sin confirmar" in cuerpo
 
 
 def test_h7_cada_boton_dice_el_verbo_de_su_linea(client, caso_varios_en_curso):
@@ -127,9 +133,7 @@ def test_h7_cada_boton_dice_el_verbo_de_su_linea(client, caso_varios_en_curso):
     patron = r'data-accion="([^"]+)".*?class="btn primario chico"[^>]*>([^<]+)<'
     por_id = dict(re.findall(patron, bloque, re.S))
     assert por_id["6-pendiente-decidir"] == "Decidir"
-    assert por_id["6-pendiente-no_cumple"] == "Revisar"
-    assert por_id["6-pendiente-cumple"] == "Confirmar"
-    assert por_id["6-pendiente-pregunta"] == "Contestar"
+    assert not {"6-pendiente-no_cumple", "6-pendiente-cumple", "6-pendiente-pregunta"} & set(por_id)
     assert por_id["4-pendiente-informe_falta"] == "Subir"
     assert list(por_id.values()).count("Resolver") <= 1
 

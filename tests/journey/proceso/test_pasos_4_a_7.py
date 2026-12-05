@@ -167,8 +167,9 @@ def test_req144_todo_hecho_tiene_todos_los_puntos_decididos(caso_todo_hecho):
     assert seis.dato == "12 de 12 puntos decididos" and seis.estado is HECHO
 
 
-def test_req144_una_pregunta_abierta_reabre_el_paso_6(caso_todo_hecho):
-    """REQ-145: una pregunta abierta nueva vuelve el paso 6 a «En curso» y lo dice."""
+def test_req144_una_pregunta_de_un_punto_decidido_no_reabre_el_paso_6(caso_todo_hecho):
+    """REQ-190: una pregunta abierta de un punto que la Comisión ya decidió no cuenta como por hacer:
+    el paso 6 sigue «Hecho» (antes la pregunta lo volvía a «En curso»)."""
     caso = caso_todo_hecho
     resultado = am.Result.objects.filter(offer=caso.offers[0]).exclude(
         requirement__category="tecnico").first()
@@ -176,7 +177,7 @@ def test_req144_una_pregunta_abierta_reabre_el_paso_6(caso_todo_hecho):
         procedure=caso.procedure, requirement=resultado.requirement, offer=caso.offers[0],
         result=resultado, text="¿El documento presentado está vigente?", reason="externo")
     seis = _paso(_proceso(caso), 6)
-    assert seis.estado is EN_CURSO and "1 pregunta abierta" in seis.resumen
+    assert seis.estado is HECHO and seis.dato == "12 de 12 puntos decididos"
 
 
 def test_req144_sin_evaluacion_el_paso_6_todavia_no(caso_recien_cargado):

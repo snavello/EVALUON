@@ -69,7 +69,7 @@ def test_the_general_page_exists_without_a_procedure_with_the_mockup_header(clie
     assert "Subir una norma" in html and 'id="s5-normas"' in html
     assert f'action="{general("s5_subir")}"' in html
     assert "Consulta de normativa" in html and reverse("queries:screen") in html
-    assert "Pendientes de decidir" in html
+    assert "Por hacer" in html
 
 
 def test_the_general_page_needs_a_commission_role(client, read_write_user):

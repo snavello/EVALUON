@@ -22,7 +22,7 @@ from django.utils import timezone
 
 from evaluon.accounts.models import CommissionRole
 from evaluon.audit.models import AuditEvent, Channel, EventType
-from evaluon.journey import memo
+from evaluon.journey import memo, por_hacer
 from evaluon.journey.renglones import lines_of, renglon_text, table_rows
 from evaluon.journey.sections.base import Item, TemaStatus
 from evaluon.journey.tablero import charts
@@ -569,6 +569,7 @@ def _heat(user, procedure):
     if figures is None:
         return None
     evaluated = [status.evaluated for status in page.statuses]
+    waiting_cells = por_hacer.waiting_cells(page)
     rows = []
     for category, label in HEAT_TYPES:
         mine = [r for r in page.requirements if r.category == category]
@@ -577,18 +578,17 @@ def _heat(user, procedure):
             if not done or not mine:
                 cells.append(None)
                 continue
-            found = [page.cells[(offer.pk, r.pk)].effective_key for r in mine]
-            total = sum(1 for key in found if key != "no_aplica")
-            value = sum(1 for key in found if key == "cumple")
+            found = [por_hacer.visible_state(page.cells[(offer.pk, r.pk)],
+                                             (offer.pk, r.pk) in waiting_cells) for r in mine]
+            total = sum(1 for key in found if key != por_hacer.NA)
+            value = sum(1 for key in found if key == por_hacer.OK)
             cells.append(charts.HeatCell(value, total))
         rows.append(charts.HeatRow(label, cells))
     heat = charts.Heat(uid="s2-cumplimiento", title="Cuadro de cumplimiento (resumen por tipo)",
                        columns=[f"Of. {offer.number}" for offer in page.offers], rows=rows)
     if not heat.has_data:
         return None
-    waiting = sum(1 for status in page.statuses if status.evaluated
-                  for r in page.requirements if r.category == RequirementClass.TECNICO
-                  if s4_propuesta.bucket(page.cells[(status.offer.pk, r.pk)]) == "pe")
+    waiting = por_hacer.de(page).por_resultado[por_hacer.ESP]
     counts = Compliance(
         ok=sum(o.ok for o in figures.offers), no=figures.no, nd=figures.nd,
         pe=sum(o.pe for o in figures.offers), na=figures.na, waiting=waiting,

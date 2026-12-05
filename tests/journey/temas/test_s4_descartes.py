@@ -114,7 +114,8 @@ def test_the_economic_order_has_the_total_and_one_row_per_line(
     assert "Renglón 1" in per_line and "Renglón 2" in per_line
     assert f"Of. {b.number} · $ 5" in per_line
     assert "(con observación confirmada)" not in per_line
-    assert "Resultado propuesto por oferta" in resultado and "Confirmados" in resultado
+    assert "Resultado propuesto por oferta" in resultado and "Decididos" in resultado
+    assert "Espera el informe técnico" in resultado and "Por decidir" in resultado
 
 
 def test_an_evaluator_sees_the_buttons_and_an_operator_only_the_state(
@@ -246,7 +247,7 @@ def test_undecided_discards_are_pending_with_resolve_and_not_suggestions(
     stage = matriz_evaluacion.compute(operator_user, procedure)
     section = sections_for(operator_user, procedure).get("evaluacion")
     assert section.pending == stage.pending and stage.suggestions == 0
-    assert "2 observaciones propuestas" in stage.detail and "Sugerencias" not in stage.detail
+    assert "2 observaciones por decidir" in stage.detail and "Sugerencias" not in stage.detail
     assert section.suggestions == 0 and section.suggestion_items == ()
     items = [i for i in section.pending_items if "Observación propuesta" in i.text]
     assert len(items) == 2 and all(i.action == "Resolver" for i in items)

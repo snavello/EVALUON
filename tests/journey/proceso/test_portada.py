@@ -85,17 +85,18 @@ def test_req144_los_pasos_en_curso_traen_su_enlace_y_su_estado_escrito(
 
 
 def test_req144_cada_paso_en_curso_lista_lo_que_falta_con_su_boton(client, caso_varios_en_curso):
-    """REQ-146: el paso 6 en curso muestra sus cinco líneas (descarte, preguntas y tres de puntos)
-    con botón, y una nota que explica por qué «0 de 12 puntos decididos» y las líneas dicen 6, 1 y
-    5 (aviso de T-346)."""
+    """REQ-146: el paso 6 en curso muestra sus dos líneas (observación y «Decidir 12 puntos») con
+    botón, y una nota que explica qué son esos 12 puntos por decidir (aviso de T-346; feature 025:
+    las preguntas son parte de su punto y ya no son una línea aparte)."""
     html = html_de(client, caso_varios_en_curso)
     fila = html[html.index('data-paso="6"'):html.index('data-paso="7"')]
     assert "0 de 12 puntos decididos" in fila
-    assert "Los puntos sin decidir son 6 sin determinar, 1 «no cumple» y 5 «cumple» sin confirmar." in fila
-    assert fila.count('<li class="pr-accion') == 5 and "Lo que falta" in fila
-    assert fila.count('class="btn primario chico"') == 5
+    assert ("Los 12 puntos por decidir son 6 no determinados, 1 «no cumple» sin confirmar y "
+            "5 «cumple» sin confirmar.") in fila
+    assert fila.count('<li class="pr-accion') == 2 and "Lo que falta" in fila
+    assert fila.count('class="btn primario chico"') == 2
     cuatro = html[html.index('data-paso="4"'):html.index('data-paso="5"')]
-    assert "De 18 cruces requisito–oferta" in cuatro
+    assert "De 18 puntos (9 requisitos × 2 ofertas evaluadas)" in cuatro
 
 
 def test_req146_el_paso_7_con_error_muestra_el_motivo_aunque_no_tenga_accion(

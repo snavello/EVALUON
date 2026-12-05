@@ -69,7 +69,7 @@ def general(request):
     # lista de pendientes, se despliega debajo.
     details = [
         ("d-hay-falta", "Qué hay y qué falta", "journey/_normativas_hay_falta.html", {}),
-        (resumen.DETAIL_PENDING, "Pendientes de decidir", "journey/_detalle_pendientes.html",
+        (resumen.DETAIL_PENDING, "Por hacer", "journey/_detalle_pendientes.html",
          {"suggestion_total": 0, "suggestion_rows": None, "show_section": False}),
         ("d-s5-normas", "Normas cargadas", s5_normas.PARTIAL, {"t": normas})]
     context["details"] = [{"id": id_, "title": title, "html": render_to_string(

@@ -4,7 +4,7 @@ abren con un clic en un detalle debajo de su fila (`Tile` y `Detail` de `tiles.p
 
 - **Qué hay y qué falta**: «Hay: …» y «Falta: …» en corto; el detalle lleva el resumen completo y
   cada faltante con su acción (`_hay_falta.html`).
-- **Pendientes de decidir**: la cifra total y, si las filas agrupan varios pendientes, cuántos
+- **Por hacer**: la cifra total y, si las filas agrupan varios pendientes, cuántos
   grupos son; el detalle lista las filas, cada una con cuántos pendientes suma.
 - **Sugerencias del sistema**: su cifra; el detalle, la lista.
 
@@ -111,9 +111,9 @@ def _groups_sub(total, rows, quiet):
 
 
 def pending_tile(total, rows):
-    """El cuadro «Pendientes de decidir»: la cifra total y, si hay filas que agrupan, en cuántos
+    """El cuadro «Por hacer»: la cifra total y, si hay filas que agrupan, en cuántos
     grupos. Cero es un dato."""
-    return Tile(key=KEY_PENDING, title="Pendientes de decidir", detail=DETAIL_PENDING, big=total,
+    return Tile(key=KEY_PENDING, title="Por hacer", detail=DETAIL_PENDING, big=total,
                 sub=_groups_sub(total, rows, "Nada espera una decisión"))
 
 
@@ -155,6 +155,6 @@ def details(section, contexts=None):
     found = _source(section, contexts)
     return [
         Detail(DETAIL_HAY_FALTA, "Qué hay y qué falta", "journey/_hay_falta.html"),
-        Detail(DETAIL_PENDING, "Pendientes de decidir", "journey/_detalle_pendientes.html", found),
+        Detail(DETAIL_PENDING, "Por hacer", "journey/_detalle_pendientes.html", found),
         Detail(DETAIL_SUGGESTIONS, "Sugerencias del sistema", "journey/_detalle_sugerencias.html",
                found)]

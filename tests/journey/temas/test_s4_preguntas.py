@@ -86,21 +86,25 @@ def answer_url(procedure, question):
 # --- Qué se ve ---------------------------------------------------------------------------------
 
 
-def test_an_open_question_is_among_the_pending_with_its_access_to_answer(
+def test_an_open_question_is_part_of_its_point_in_the_pending_with_its_access_to_answer(
         client, asked, procedure, evaluator_user):
-    """REQ-090: la pregunta abierta figura entre los pendientes de la sección con su acceso
-    «Resolver», que lleva a esta pestaña, y el evaluador tiene ahí el formulario para
-    responderla."""
+    """REQ-090, REQ-190: la pregunta abierta es parte de su punto por decidir: figura entre los
+    pendientes de la sección UNA vez, como ese punto (con su acceso «Resolver», que lleva a esta
+    pestaña, y el aviso de que pide una respuesta), y el evaluador tiene en el bloque el formulario
+    para responderla."""
     open_, _, _ = asked
     status = s4_propuesta.status(evaluator_user, procedure)
-    items = [i for i in status.pending_items if "pregunta abierta" in i.text]
-    assert len(items) == 1 and items[0].action == "Resolver"
+    items = [i for i in status.pending_items
+             if f"Oferta {open_.offer.number} · requisito {open_.requirement.number}:" in i.text]
+    assert len(items) == 1 and items[0].action == "Resolver" and items[0].count == 1
     assert items[0].url.startswith(tab(procedure))
-    assert f"requisito {open_.requirement.number}" in items[0].text
+    assert "pide una respuesta de la Comisión" in items[0].why
+    assert not [i for i in status.pending_items if "pregunta abierta" in i.text]
     # La cuenta de la sección la suma s4_propuesta; este tema no duplica pendientes.
     assert s4_preguntas.status(evaluator_user, procedure).pending_items == ()
     section = sections_for(evaluator_user, procedure).get("evaluacion")
-    assert sum(1 for i in section.pending_items if "pregunta abierta" in i.text) == 1
+    # La pregunta no suma un pendiente más: las filas de la sección suman su cuenta.
+    assert section.pending == sum(i.count for i in section.pending_items)
     log_in(client, evaluator_user)
     html = block(client, procedure)
     assert f'id="preg-{open_.pk}"' in html

@@ -98,7 +98,7 @@ def test_cantidad_de_ofertas_pendientes_y_avance(client, procedure, matrix, tres
     listas = sum(1 for s in resumen.sections if s.state == stage_base.LISTA)
     assert numero(html, "ofertas").startswith("3 ofertas")
     assert numero(html, "avance") == f"{listas} de 5 secciones listas"
-    assert numero(html, "pendientes") == f"{resumen.pending} pendientes"
+    assert numero(html, "pendientes") == f"{resumen.pending} por hacer"
     assert re.search(r'class="hl"[^>]*>\s*%d\s*<' % resumen.pending, heroe(html))
 
 
@@ -133,7 +133,7 @@ def test_el_pendiente_general_junta_las_cinco_secciones(client, procedure, matri
     # Desde T-337 el pendiente general es el detalle de su cuadro, dentro del tablero.
     panel = html.split('id="ingreso"')[1]
     assert 'id="pendientes"' in panel and 'id="sugerencias"' in panel
-    assert re.search(r'Pendientes de decidir <span class="cta">%d<' % resumen.pending, panel)
+    assert re.search(r'Por hacer <span class="cta">%d<' % resumen.pending, panel)
     assert re.search(r'Sugerencias del sistema <span class="cta">%d<' % resumen.suggestions, panel)
     con_renglones = {s.label for s in resumen.sections
                      if s.pending_items or s.suggestion_items}

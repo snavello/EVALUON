@@ -27,16 +27,17 @@ def test_el_orden_economico_dice_oferta_ordenada_en_singular():
     assert mosaico(2).unit == "ofertas ordenadas" and mosaico(0).unit == "ofertas ordenadas"
 
 
-def test_no_cumple_y_no_determinado_dicen_requisito_en_singular():
-    """REQ-126: «1 requisito» y «2 requisitos» en los dos mosaicos de cifras."""
+def test_no_cumple_y_no_determinado_dicen_punto_en_singular():
+    """REQ-126, REQ-187: «1 punto» y «2 puntos» en los dos mosaicos de cifras (la unidad es el
+    punto: un requisito mirado en una oferta)."""
     uno = figures(ok=5, no=1, nd=1, pe=2)
-    assert tile(uno, "nocumple").unit == "requisito"
-    assert tile(uno, "nodeterminado").unit == "requisito"
+    assert tile(uno, "nocumple").unit == "punto"
+    assert tile(uno, "nodeterminado").unit == "punto"
     dos = figures(ok=3, no=2, nd=2, pe=2)
-    assert tile(dos, "nocumple").unit == "requisitos"
-    assert tile(dos, "nodeterminado").unit == "requisitos"
+    assert tile(dos, "nocumple").unit == "puntos"
+    assert tile(dos, "nodeterminado").unit == "puntos"
     cero = figures(ok=9)
-    assert tile(cero, "nocumple").unit == "requisitos"
+    assert tile(cero, "nocumple").unit == "puntos"
 
 
 def test_la_categoria_pe_de_la_dona_se_llama_sin_resultado():

@@ -6,10 +6,11 @@ escriben y no deciden estados (P3). Tres familias, todas con un `Accion` (`pasos
 
 - **Pendientes** (`tipo = pendiente`): los renglones de `pending_items`, repartidos en un paso por
   su `origen` (`PASO_DE_ORIGEN`) y agrupados por `(paso, kind)` con la cuenta sumada. La suma de
-  sus cuentas es `Overview.pending` menos las de Normativas. El `par` de la evaluación (paso 6)
-  se parte con `s4_propuesta.bucket`, la definición única del estado de una celda, en «Decidir N
-  puntos no determinados», «Revisar N «no cumple»» y «Confirmar N propuestas «cumple»»; cada
-  una lleva al cuadro de cumplimiento con su filtro y la primera celda abierta (T-353).
+  sus cuentas es `Overview.pending` menos las de Normativas. Los puntos por decidir de la
+  evaluación (paso 6; `kind = par`) son una sola acción, «Decidir N puntos», con la cuenta de
+  `journey/por_hacer.py` (feature 025, T-377: antes se partía en tres según el resultado y las
+  preguntas se contaban aparte); lleva al cuadro de cumplimiento con el filtro «Con puntos por
+  decidir» y la primera celda por decidir (T-353).
 - **Cierres** (`tipo = cierre`, cuenta 0): siete acciones, cada una con su disparador.
 - **Faltantes** (`tipo = faltante`, cuenta 0): los `Missing` de `Section.tema_missing` que ninguna
   línea de pendiente o de cierre cubre. No cambian el estado del paso: cada uno es además una
@@ -30,9 +31,8 @@ from django.urls import reverse
 
 from evaluon.accounts import permissions
 from evaluon.assessment.models import Run
-from evaluon.assessment.services import matrix as matrix_service
 from evaluon.audit.models import Channel
-from evaluon.journey import memo
+from evaluon.journey import memo, por_hacer
 from evaluon.journey.proceso import pasos, vencimientos
 from evaluon.journey.stages import base as stage_base
 from evaluon.journey.tablero import ingreso
@@ -68,10 +68,9 @@ PASO_DE_ETAPA = {"portal": 1, "pliego": 1, "matriz": 2, "ofertas": 3, "evaluacio
 
 # Sustantivo (lo que sigue a la cuenta en el texto de un renglón agrupado) -> `kind`.
 NOMBRES_DE_TIPO = {
-    "pares por decidir": "par",
-    "preguntas abiertas": "pregunta",
+    "puntos por decidir": "par",
     "ofertas sin el ok del informe técnico": "informe_ok",
-    "ofertas sin informe técnico": "informe_falta",
+    "informes técnicos por cargar": "informe_falta",
     "observaciones por decidir": "descarte",
     "ofertas con filas de la ficha por confirmar": "ficha",
     "ofertas subidas con nombre y CUIT para aprobar": "oferta_borrador",
@@ -88,9 +87,6 @@ K_FICHA = "ficha"
 K_INFORME_FALTA = "informe_falta"
 K_INFORME_OK = "informe_ok"
 K_DECIDIR = "decidir"
-K_NO_CUMPLE = "no_cumple"
-K_CUMPLE = "cumple"
-K_PREGUNTA = "pregunta"
 K_DESCARTE = "descarte"
 K_ETAPA = "etapa"
 K_PROPONER = "proponer_matriz"
@@ -149,55 +145,24 @@ def _url_celda(procedure, oferta, requisito, filtro):
             + f"?filtro={filtro}&celda={oferta}-{requisito}#{ancla}")
 
 
-def _pares_por_estado(user, procedure):
-    """`{decidir, no_cumple, cumple}`: `(cuenta, url)` de los pares `propuesto` de las filas no
-    técnicas, partidos por `s4_propuesta.bucket`. Los de las filas técnicas se deciden con el ok
-    del informe. La `url` lleva al cuadro, con el filtro de la línea y la PRIMERA celda de su
-    grupo, en el orden del cuadro (tipo de requisito, fila, oferta): el panel abre solo (REQ-154).
-    En «Decidir» se prefiere la primera celda «no determinada» (filtro `a-decidir`); si lo único
-    que hay es «sin resultado» o «no aplica», el filtro es `pendiente`, que sí las muestra."""
+def _primer_punto(user, procedure):
+    """La `url` del cuadro con el filtro «Con puntos por decidir» y la PRIMERA celda por decidir,
+    en el orden del cuadro (tipo de requisito, fila, oferta): el panel abre solo (REQ-154). Vacía
+    si no hay ninguno. Los puntos por decidir son los de `por_hacer` (los de las filas técnicas se
+    deciden con el ok del informe y no están)."""
     with permissions.viewing(user):
         page = memo.matrix_page(user, procedure.pk, channel=Channel.SCREEN)
-    tecnicas = s4_propuesta._technical_cells(page)
-    cuentas = {K_DECIDIR: 0, K_NO_CUMPLE: 0, K_CUMPLE: 0}
-    primeras = {}  # (kind, balde) -> (oferta, requisito), la primera en el orden del cuadro
+    claves = por_hacer.de(page).claves_por_decidir
     for tipo in (RequirementClass.FORMAL, RequirementClass.ECONOMICO, RequirementClass.TECNICO):
         for requisito in (r for r in page.requirements if r.category == tipo):
             for oferta in page.offers:
-                clave = (oferta.pk, requisito.pk)
-                celda = page.cells[clave]
-                if celda.state != matrix_service.PENDING or clave in tecnicas:
-                    continue
-                balde = s4_propuesta.bucket(celda)
-                kind = {"ok": K_CUMPLE, "no": K_NO_CUMPLE}.get(balde, K_DECIDIR)
-                cuentas[kind] += 1
-                if celda.result is not None:
-                    primeras.setdefault((kind, balde), clave)
-    resultado = {}
-    for kind, n in cuentas.items():
-        if kind == K_DECIDIR:
-            nd = primeras.get((kind, "nd"))
-            otra = next((v for (k, _), v in primeras.items() if k == kind), None)
-            url = (_url_celda(procedure, *nd, "a-decidir") if nd
-                   else _url_celda(procedure, *otra, "pendiente") if otra else "")
-        else:
-            primera = next((v for (k, _), v in primeras.items() if k == kind), None)
-            filtro = "no-cumple" if kind == K_NO_CUMPLE else "pendiente"
-            url = _url_celda(procedure, *primera, filtro) if primera else ""
-        resultado[kind] = (n, url)
-    return resultado
+                if (oferta.pk, requisito.pk) in claves:
+                    return _url_celda(procedure, oferta.pk, requisito.pk, "pendiente")
+    return ""
 
 
-# El rótulo del botón es el verbo de su línea (los cuatro «Resolver» seguidos no se distinguían).
-BOTON_DE_PAR = {K_DECIDIR: "Decidir", K_NO_CUMPLE: "Revisar", K_CUMPLE: "Confirmar"}
-
-
-def _texto_pares(kind, n):
-    if kind == K_DECIDIR:
-        return f"Decidir {_plural(n, 'punto no determinado', 'puntos no determinados')}"
-    if kind == K_NO_CUMPLE:
-        return f"Revisar {_plural(n, '«no cumple»', '«no cumple»')}"
-    return f"Confirmar {_plural(n, 'propuesta «cumple»', 'propuestas «cumple»')}"
+def _texto_decidir(n):
+    return f"Decidir {por_hacer.puntos(n)}"
 
 
 def _agrupar(overview):
@@ -254,8 +219,6 @@ def _linea_pendiente(paso, kind, grupo, procedure):
     elif kind == K_INFORME_OK:
         texto = f"Dar el ok al informe técnico ({_plural(n, 'oferta', 'ofertas')})"
         url, boton = f"{ev}{s4_informe.ANCHOR}", "Dar el ok"
-    elif kind == "pregunta":
-        texto, url, boton = f"Contestar {_plural(n, 'pregunta', 'preguntas')}", f"{ev}?preg=abiertas#s4-preguntas", "Contestar"
     elif kind == "descarte":
         texto, boton = f"Resolver {_plural(n, 'observación propuesta', 'observaciones propuestas')}", "Resolver"
     elif kind == pasos.KIND_DICTAMEN:
@@ -271,16 +234,17 @@ def _pendientes(user, procedure, overview):
     grupos = _agrupar(overview)
     for (paso, kind), grupo in sorted(grupos.items(), key=lambda kv: (kv[0][0], kv[0][1])):
         if kind == "par":
-            continue  # se parte por estado de la celda
+            continue  # una sola acción: «Decidir N puntos»
         texto, boton, url, post = _linea_pendiente(paso, kind, grupo, procedure)
         acciones.append(pasos.Accion(paso, pasos.PENDIENTE, kind, texto, grupo["cuenta"], boton,
                                      url, post))
     if (6, "par") in grupos:
         base = grupos[(6, "par")]["primero"]
-        for kind, (n, url) in _pares_por_estado(user, procedure).items():
-            if n:
-                acciones.append(pasos.Accion(6, pasos.PENDIENTE, kind, _texto_pares(kind, n), n,
-                                             BOTON_DE_PAR[kind], url or base.group_url or base.url or ""))
+        n = grupos[(6, "par")]["cuenta"]
+        if n:
+            acciones.append(pasos.Accion(6, pasos.PENDIENTE, K_DECIDIR, _texto_decidir(n), n,
+                                         "Decidir", _primer_punto(user, procedure)
+                                         or base.group_url or base.url or ""))
     return acciones
 
 

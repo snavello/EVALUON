@@ -7,8 +7,8 @@
   {% include "journey/temas/_s4_aviso.html" with aviso=t.aviso ident=t.aviso_id %}
   {% if t.is_evaluator and t.reevaluate_count %}
   <form class="en-linea" id="preg-reevaluar" method="post" action="{% url 'expedientes:s4_evaluar_respondidas' t.pid %}">{% csrf_token %}
-    <button class="btn primario chico" type="submit">Evaluar de nuevo {% if t.reevaluate_count == 1 %}el par respondido{% else %}los {{ t.reevaluate_count }} pares respondidos{% endif %}</button>
-    <span class="suave">Un solo pedido. La evaluación nueva lee la respuesta de la Comisión como fundamento; no la toma como decisión.{% if t.reevaluate_rest %} Quedan {{ t.reevaluate_rest }} {% if t.reevaluate_rest == 1 %}par respondido{% else %}pares respondidos{% endif %} que se piden después, de a un pedido por vez.{% endif %}</span>
+    <button class="btn primario chico" type="submit">Evaluar de nuevo {% if t.reevaluate_count == 1 %}el punto respondido{% else %}los {{ t.reevaluate_count }} puntos respondidos{% endif %}</button>
+    <span class="suave">Un solo pedido. La evaluación nueva lee la respuesta de la Comisión como fundamento; no la toma como decisión.{% if t.reevaluate_rest %} Quedan {{ t.reevaluate_rest }} {% if t.reevaluate_rest == 1 %}punto respondido{% else %}puntos respondidos{% endif %} que se piden después, de a un pedido por vez.{% endif %}</span>
   </form>
   {% elif t.is_evaluator and t.reevaluate_blocked %}
   <p class="ayuda" id="preg-reevaluar-motivo">{{ t.reevaluate_blocked }} <a href="#s4-avance">Ver el avance de la evaluación</a>.</p>
