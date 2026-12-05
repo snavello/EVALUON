@@ -9,7 +9,7 @@ import pytest
 from evaluon.journey import points
 
 
-def punto(text, marked, label="7.1."):
+def punto(text, marked, label="7.1.", path=""):
     """Un `Point` inventado con `marked` (lista de fragmentos) marcado dentro de `text`."""
     cuts, cursor = [], 0
     for fragment in marked:
@@ -19,7 +19,7 @@ def punto(text, marked, label="7.1."):
     cuts.append((text[cursor:], False))
     parts = tuple((t, m) for t, m in cuts if t)
     return points.Point(label=label, where="Pliego", parts=parts, head=parts, long=False,
-                        chars=len(text), segment_id=1)
+                        chars=len(text), segment_id=1, path=path)
 
 
 def vista(sentence):
@@ -166,6 +166,100 @@ def test_un_punto_sin_marca_no_da_oraciones():
     assert points.sentences_of_point(punto("7.1. Un texto cualquiera.", [])) == []
 
 
+@pytest.mark.parametrize("comienzo", [
+    "Deberá elegir la que le corresponda", "Los mismos deberán ser cargados", "En tal caso, deberá consignar",
+    "La misma deberá ser efectuada", "Las mismas se deberán cargar", "Dicho plazo se contará",
+    "A tal efecto se presentará", "Se deberán cargar", "Será evaluado", "Debiendo constar"])
+def test_una_oracion_sin_sujeto_lleva_antepuesta_la_oracion_anterior(comienzo):
+    """REQ-192: «Los mismos…», «Deberá…», «En tal caso…» no dicen de qué hablan: va antes la
+    oración anterior del punto, sin marcar."""
+    texto = f"7.5. Se presentarán los anexos técnicos. {comienzo} hoy mismo."
+    found = points.sentences_of_point(punto(texto, [comienzo], label="7.5."))
+    assert [(s.label, vista(s)) for s in found] == [
+        ("7.5", f"Se presentarán los anexos técnicos. [{comienzo}] hoy mismo.")]
+
+
+def test_una_oracion_con_sujeto_no_lleva_la_anterior():
+    """REQ-192: «Adicionalmente, el oferente deberá…» tiene sujeto: sola alcanza."""
+    found = points.sentences_of_point(punto(
+        "7.1. Se presentarán anexos. Adicionalmente, el oferente deberá firmar.",
+        ["deberá firmar"]))
+    assert [vista(s) for s in found] == ["Adicionalmente, el oferente [deberá firmar]."]
+
+
+def test_la_oracion_anterior_larga_se_muestra_por_su_final_y_sin_anterior_queda_como_esta():
+    """REQ-192: pasados 180 caracteres se muestra el final de la anterior con «…» adelante; si no
+    hay anterior en el punto, la oración queda sola."""
+    largo = " ".join(f"palabra{n}" for n in range(60))
+    found = points.sentences_of_point(punto(f"7.5. {largo}. Los mismos se firmarán.",
+                                            ["se firmarán"], label="7.5."))
+    texto = found[0].text
+    assert texto.startswith("… palabra") and texto.endswith("Los mismos se firmarán.")
+    assert len(texto.split(". Los mismos")[0]) <= points.LEAD_MAX + 3
+    solo = points.sentences_of_point(punto("7.5. Los mismos se firmarán.", ["se firmarán"],
+                                           label="7.5."))
+    assert [vista(s) for s in solo] == ["Los mismos [se firmarán]."]
+
+
+def test_lo_marcado_que_es_toda_la_oracion_no_se_marca():
+    """REQ-192: el resaltado distingue una parte; si el fragmento es toda la oración, sin marca."""
+    todo = points.sentences_of_points([punto("7.1. Resma de papel A4.", ["Resma de papel A4."])])
+    assert [(s.label, vista(s)) for s in todo] == [("7.1", "Resma de papel A4.")]
+    parte = points.sentences_of_points([punto("7.1. Resma de papel A4.", ["papel"])])
+    assert [vista(s) for s in parte] == ["Resma de [papel] A4."]
+    guardada = points.sentences_of_points([punto("7.1. Resma de papel A4.", ["Resma de papel A4."])],
+                                          keep_marks=True)
+    assert [vista(s) for s in guardada] == ["[Resma de papel A4.]"]
+
+
+RUTA = ("Pliego de Bases y Condiciones Particulares › Sección I › 17. Criterios de adjudicación "
+        "› 17.1 › tabla 1")
+
+
+def test_un_requisito_de_una_tabla_usa_el_punto_de_la_ruta_y_el_titulo_del_antecesor():
+    """REQ-192: label «tabla 1»: pastilla «punto 17.1» y el título «Criterios de adjudicación:»
+    (sin su número) delante del texto."""
+    found = points.sentences_of_point(punto(
+        "Total Por Renglón X Por grupo de Renglones", ["Por Renglón X"], label="tabla 1",
+        path=RUTA))
+    assert [(s.label, vista(s)) for s in found] == [
+        ("17.1", "Criterios de adjudicación: Total [Por Renglón X] Por grupo de Renglones")]
+
+
+def test_un_tramo_con_titulo_toma_el_punto_de_la_ruta_sin_anteponer_titulo():
+    """REQ-192: label que no es número ni tabla: la pastilla sale de la ruta; el texto queda."""
+    found = points.sentences_of_point(punto(
+        "OBJETO se firmará hoy.", ["se firmará"], label="OBJETO",
+        path="Pliego › 3. Objeto › 3.2 › OBJETO"))
+    assert [(s.label, vista(s)) for s in found] == [("3.2", "OBJETO [se firmará] hoy.")]
+
+
+def test_el_tope_de_una_fila_corta_por_palabras_con_puntos_suspensivos():
+    """REQ-192: el texto total de una fila no pasa de ~340 caracteres; lo demás se corta por
+    palabras con «…»."""
+    largo = " ".join(f"palabra{n}" for n in range(200))
+    uno = points.sentences_of_points([punto(f"7.1. Previa corta. {largo}.", [largo])])
+    dos = points.limit(points.sentences_of_points([punto(
+        f"7.1. Se firma. {largo}. Otra cosa que se sella hoy.", ["Se firma", "Otra cosa"])]))
+    cortado = points.limit(uno)
+    assert len(cortado[0].text) <= points.ROW_CHARS + 2 and cortado[0].text.endswith(" …")
+    cuerpo = cortado[0].text.removeprefix("… ")[:-2]
+    assert all(re.fullmatch(r"palabra\d+", w) for w in cuerpo.split())
+    assert sum(len(s.text) for s in dos) <= points.ROW_CHARS + 4
+    corta = points.sentences_of_points([punto("7.1. Una cosa breve.", ["breve"])])
+    assert points.limit(corta) == corta
+
+
+def test_una_fila_tecnica_empieza_por_su_renglon_sin_repetirlo():
+    """REQ-192: «1. RENGLÓN N° 1 - ALIMENTO…» pasa a «Renglón 1 · ALIMENTO…»."""
+    linea = "1. RENGLÓN N° 1 - ALIMENTO BALANCEADO PARA CANES - MARCA X - MAXI ADULT."
+    found = points.sentences_of_points([punto(linea, [linea], label="")])
+    lead = points.technical_lead(found, [1])
+    assert lead[0].text == "Renglón 1 · ALIMENTO BALANCEADO PARA CANES - MARCA X - MAXI ADULT."
+    otro = points.sentences_of_points([punto("Entrega en depósito central.", ["Entrega"], label="")])
+    assert points.technical_lead(otro, [2])[0].text.startswith("Renglón 2 · Entrega")
+
+
 # --- Las pantallas ---------------------------------------------------------------------------------
 
 PUNTO = ('7.1. Los plazos corren en días hábiles. La documentación que se solicite en el presente '
@@ -175,7 +269,7 @@ FRAGMENTO = "se deberá adjuntar electrónicamente en el sistema"
 ORACION_ENTERA = ('La documentación que se solicite en el presente punto')
 
 
-def fragmentar(requisito, texto=PUNTO, fragmento=FRAGMENTO, label="7.1."):
+def fragmentar(requisito, texto=PUNTO, fragmento=FRAGMENTO, label="7.1.", path=None):
     """Deja la única cita de `requisito` como un fragmento sin sujeto de un punto inventado del
     pliego (un tramo nuevo, copia del de la cita: los tramos no se modifican)."""
     from django.db import connection
@@ -190,6 +284,8 @@ def fragmentar(requisito, texto=PUNTO, fragmento=FRAGMENTO, label="7.1."):
     ultimo = m.Segment.objects.filter(reading=tramo.reading).order_by("-order").first().order
     tramo.pk = None
     tramo.order, tramo.key, tramo.label, tramo.text = ultimo + 1, f"t379-{ultimo + 1}", label, texto
+    if path is not None:
+        tramo.path = path
     tramo.char_end = tramo.char_start + len(texto)
     tramo.save()
     desde = tramo.char_start + texto.index(fragmento)

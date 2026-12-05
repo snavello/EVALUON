@@ -55,6 +55,7 @@ class Point:
     chars: int
     segment_id: int
     changes: tuple = ()
+    path: str = ""  # la ruta del tramo en el pliego («… › 17. Criterios › 17.1 › tabla 1»)
 
     @property
     def text(self):
@@ -193,7 +194,8 @@ def build(segment, quote_texts):
         head = head + [(" …", False)]
     return Point(label=_label(segment), where=_where(segment),
                  parts=tuple(_slice(text, ranges, 0, len(text))), head=tuple(head), long=long,
-                 chars=len(text), segment_id=segment.pk, changes=tuple(changes))
+                 chars=len(text), segment_id=segment.pk, changes=tuple(changes),
+                 path=segment.path or "")
 
 
 # T-231 (E-11): la lectura del documento trae el texto canónico y las páginas enteras del pliego
@@ -290,6 +292,57 @@ ABBREVIATIONS = frozenset({
 _BREAK = re.compile(r"[.;](?=\s+[A-ZÁÉÍÓÚÑÜ" + re.escape(OPENERS) + r"])")
 _NUMBERED = re.compile(r"\d+(\.\d+)*")
 NUMBER_LABEL = re.compile(r"(\d+(\.\d+)*[a-z]?|[A-Za-z])\)?")
+# Una oración que empieza con una referencia a lo anterior, o con un verbo sin sujeto, no dice de
+# qué habla: se le antepone la oración anterior del punto.
+ANAPHORA = re.compile(
+    r"(?:(?:el|la|los|las)\s+mism[oa]s?|dich[oa]s?|en\s+(?:tal|ese|dicho)\s+caso|este|estos|esta|estas"
+    r"|ello|a\s+tal\s+(?:efecto|fin)|(?:se\s+)?deber[áa]n?|debe|deben|ser[áa]n?|podr[áa]n?"
+    r"|debiendo)\b", re.IGNORECASE)
+LEAD_MAX = 180  # largo de la oración anterior antes de mostrar solo su final
+ROW_CHARS = 340  # tope del texto de un requisito en una fila del Cuadro, el panel y la ficha
+_PATH_NUMBER = re.compile(r"(\d+(?:\.\d+)*)\.?(?:\s|$)")
+_PATH_TITLE = re.compile(r"\d+(?:\.\d+)*\.?\s+(\S.*)")
+_TABLE_LABEL = re.compile(r"(?:tabla|cuadro|planilla)\b", re.IGNORECASE)
+
+
+def _path_parts(path):
+    return [p.strip() for p in re.split(r"[›>]", path or "") if p.strip()]
+
+
+def _path_number(path):
+    """El último número de punto de la ruta («… › 17.1 › tabla 1» da «17.1»), o `""`."""
+    for part in reversed(_path_parts(path)):
+        found = _PATH_NUMBER.match(part)
+        if found:
+            return found.group(1)
+    return ""
+
+
+def _path_title(path, own):
+    """El título del antecesor titulado más cercano, sin su número («17. Criterios de adjudicación»
+    da «Criterios de adjudicación»); `""` si no hay. No cuenta el documento ni el propio tramo."""
+    parts = _path_parts(path)
+    if parts and parts[-1] == own:
+        parts = parts[:-1]
+    for part in reversed(parts[1:]):
+        found = _PATH_TITLE.fullmatch(part)
+        if found:
+            return found.group(1).strip()
+    return ""
+
+
+def _lead_of(text, spans, first, bare):
+    """La oración anterior a `first` como texto para anteponer: sin su encabezado y, si es larga,
+    solo su final con «…» adelante; `""` si no hay."""
+    a, b = spans[first - 1]
+    before = text[a:b]
+    head = re.match(re.escape(bare) + r"\.?(?=\s|$)", before) if bare else None
+    before = " ".join((before[head.end():] if head else before).split())
+    if len(before) > LEAD_MAX:
+        tail = before[-LEAD_MAX:]
+        cut = tail.find(" ")
+        before = "… " + (tail[cut + 1:] if cut >= 0 else tail)
+    return before
 
 
 @dataclass(frozen=True)
@@ -339,8 +392,14 @@ def _sentence_of(point, ranges, spans, first, last):
     text = point.text
     start, end = spans[first][0], spans[last][1]
     # Solo un número de punto («7.1», «9.2.1», «a)») va a la pastilla; un título («OBJETO») no.
-    bare = point.label.strip().rstrip(".").strip()
-    bare = bare if NUMBER_LABEL.fullmatch(bare) else ""
+    raw = point.label.strip()
+    bare = raw.rstrip(".").strip()
+    own = bare if NUMBER_LABEL.fullmatch(bare) else ""
+    bare = own
+    # Un tramo sin número propio (una tabla) usa el número del punto que lo contiene y, delante, el
+    # título de ese punto: «Criterios de adjudicación: …».
+    number = own or _path_number(point.path)
+    title = _path_title(point.path, raw) if not own and (not raw or _TABLE_LABEL.match(raw)) else ""
     # El encabezado («7.1.») va en la pastilla: no se repite al comienzo de la oración.
     head = re.match(re.escape(bare) + r"\.?(?=\s|$)", text[start:end]) if bare else None
     if head:
@@ -375,7 +434,13 @@ def _sentence_of(point, ranges, spans, first, last):
         parts.insert(0, ("… ", False))
     if cut_after:
         parts.append((" …", False))
-    return Sentence(label=bare, parts=tuple(parts),
+    if first > 0 and ANAPHORA.match(text[spans[first][0]:spans[first][1]].lstrip()):
+        lead = _lead_of(text, spans, first, own)
+        if lead:
+            parts.insert(0, (lead + " ", False))
+    if title:
+        parts.insert(0, (f"{title}: ", False))
+    return Sentence(label=number, parts=tuple(parts),
                     trimmed=cut_before or cut_after)
 
 
@@ -407,9 +472,84 @@ def sentences_of_point(point):
     return [_sentence_of(point, ranges, spans, first, last) for first, last in groups]
 
 
-def sentences_of_points(point_list):
-    """Las oraciones de un requisito: las de cada uno de sus puntos (una por tramo, como mínimo)."""
-    return [s for point in point_list for s in sentences_of_point(point)]
+def _plain(sentence):
+    """La misma oración sin resaltar nada."""
+    return Sentence(label=sentence.label, parts=((sentence.text, False),), trimmed=sentence.trimmed)
+
+
+def _all_marked(sentence):
+    """Si lo marcado es toda la oración (lo demás es solo espacio o «…»)."""
+    return all(marked or text.strip() in ("", "…") for text, marked in sentence.parts)
+
+
+def sentences_of_points(point_list, keep_marks=False):
+    """Las oraciones de un requisito: las de cada uno de sus puntos (una por tramo, como mínimo).
+    El resaltado sirve para distinguir una parte: si lo marcado es toda la oración (o todas las
+    mostradas) no se marca nada, salvo con `keep_marks` (la matriz, donde lo marcado es la cita que
+    se valida)."""
+    found = [s for point in point_list for s in sentences_of_point(point)]
+    if not keep_marks and found and all(_all_marked(s) for s in found):
+        found = [_plain(s) for s in found]
+    return found
+
+
+def _cut(parts, room):
+    """Las `parts` hasta `room` caracteres, cortadas por palabras, con « …» al final."""
+    out, used = [], 0
+    for text, marked in parts:
+        if used + len(text) <= room:
+            out.append((text, marked))
+            used += len(text)
+            continue
+        piece = text[:max(0, room - used)]
+        if text[len(piece):len(piece) + 1].strip() and " " in piece:  # no cortar una palabra
+            piece = piece[:piece.rfind(" ")]
+        if piece.strip():
+            out.append((piece.rstrip(), marked))
+        break
+    out.append((" …", False))
+    return out
+
+
+def limit(sentences, chars=ROW_CHARS):
+    """Las oraciones en orden hasta `chars` caracteres en total; lo que pasa se corta por palabras
+    con «…» (acá sí puede cortarse un fragmento largo: el texto entero está a un clic)."""
+    out, used = [], 0
+    for sentence in sentences:
+        size = len(sentence.text)
+        if used + size <= chars:
+            out.append(sentence)
+            used += size
+            continue
+        room = chars - used
+        if room >= 40 or not out:
+            out.append(Sentence(label=sentence.label, parts=tuple(_cut(sentence.parts, room)),
+                                trimmed=True))
+        elif not out[-1].text.endswith("…"):
+            last = out[-1]
+            out[-1] = Sentence(label=last.label, parts=last.parts + ((" …", False),), trimmed=True)
+        break
+    return out
+
+
+RENGLON = re.compile(r"\s*\d+\.\s*RENGL[ÓO]N(?:ES)?\s*N[°º.]*\s*(\d+)\s*[-–—]\s*(\S.*)", re.IGNORECASE | re.DOTALL)
+
+
+def technical_lead(sentences, items):
+    """Para una fila técnica, la primera línea es el renglón: «Renglón 1 · ALIMENTO…», sin repetir
+    «1. RENGLÓN N° 1 -» si la cita ya lo trae. Sin esa forma se antepone «Renglón N · » al texto."""
+    if not sentences:
+        return sentences
+    first = sentences[0]
+    found = RENGLON.fullmatch(first.text)
+    if found:
+        line = f"Renglón {found.group(1)} · {' '.join(found.group(2).split())}"
+        return [Sentence(label="", parts=((line, False),), trimmed=first.trimmed)] + list(sentences[1:])
+    number = ", ".join(str(i) for i in items)
+    if not number:
+        return sentences
+    return [Sentence(label=first.label, parts=(("Renglón " + number + " · ", False),) + first.parts,
+                     trimmed=first.trimmed)] + list(sentences[1:])
 
 
 def sentences_of_page(page):
@@ -420,6 +560,7 @@ def sentences_of_page(page):
                                    for pk, found in points_of_page(page).items()})
 
 
-def sentences_of(requirements):
+def sentences_of(requirements, keep_marks=False):
     """`{id del requisito: [Sentence]}` para requisitos sueltos."""
-    return {pk: sentences_of_points(found) for pk, found in points_of(requirements).items()}
+    return {pk: sentences_of_points(found, keep_marks)
+            for pk, found in points_of(requirements).items()}

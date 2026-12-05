@@ -22,7 +22,7 @@ from django.utils import timezone
 
 from evaluon.accounts.models import CommissionRole
 from evaluon.audit.models import AuditEvent, Channel, EventType
-from evaluon.journey import memo, por_hacer
+from evaluon.journey import memo, points, por_hacer
 from evaluon.journey.renglones import lines_of, renglon_text, table_rows
 from evaluon.journey.sections.base import Item, TemaStatus
 from evaluon.journey.tablero import charts
@@ -81,6 +81,7 @@ class Row:
     lead: str = ""  # de un renglón técnico: el comienzo de su primera cita (T-338)
     quote_views: list = field(default_factory=list)  # las citas que se ven al abrir la fila
     commons_count: int = 0  # cuántas cláusulas comunes tiene (se ven una vez, en el grupo)
+    sentences: list = field(default_factory=list)  # su oración del pliego con el punto (T-379)
 
 
 @dataclass
@@ -488,8 +489,14 @@ def context(user, procedure, request):
     common = technical_views(rows, procedure.pk)
     motives = _motives([r.page_row.requirement.pk for r in rows]
                        + [r.requirement.pk for r in page.removed])
+    # La oración del pliego de cada requisito (T-379, REQ-192): una carga para todos. Se deja el
+    # resaltado aunque sea toda la oración: lo marcado es la cita que se valida. Las filas técnicas
+    # conservan su texto de renglón.
+    found = points.sentences_of([r.page_row.requirement for r in rows], keep_marks=True)
     for row in rows:
         row.motives = motives.get(row.page_row.requirement.pk, [])
+        if not row.technical:
+            row.sentences = points.limit(found.get(row.page_row.requirement.pk, []))
     removed_motives = {r.requirement.pk: motives.get(r.requirement.pk, [])
                        for r in page.removed}
     chosen, kind, state, text = _select(rows, request.GET)

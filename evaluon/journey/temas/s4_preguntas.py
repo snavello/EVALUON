@@ -462,7 +462,7 @@ def _add_context(fichas, user, procedure, page):
     for ficha in fichas:
         result = ficha.result
         ficha.points = point_map.get(ficha.requirement.pk, [])
-        ficha.sentences = points.sentences_of_points(ficha.points)
+        ficha.sentences = points.limit(points.sentences_of_points(ficha.points))
         ficha.citations = cited.get(result.pk, [])
         ficha.portal_groups = _portal_groups(portal.get(result.pk, []))
         ficha.read = reads.get(result.pk)
