@@ -143,7 +143,7 @@ def test_the_list_has_the_approved_titles_and_none_of_the_mockup_samples_or_old_
     log_in(client, evaluator_user)
     html = block(client, procedure)
     for text in ("Puntos por decidir", "El sistema pregunta", "El pliego pide", "La oferta dice",
-                 "El sistema propone", "Decide la Comisión", "Respondidas y cerradas: 1"):
+                 "El sistema propone", "Decide la Comisión", "Respondidas y cerradas: 1 pregunta y 0 subsanaciones"):
         assert text in html
     assert "De puntos ya decididos: 0 preguntas y 0 subsanaciones a la vista" in " ".join(
         html.split())
@@ -358,6 +358,6 @@ def test_the_groups_count_answered_in_singular_and_plural(client, asked, procedu
     log_in(client, evaluator_user)
     text = " ".join(block(client, procedure).split())
     assert "De puntos ya decididos: 0 preguntas y 0 subsanaciones a la vista" in text
-    assert "Respondidas y cerradas: 1<" in text
+    assert "Respondidas y cerradas: 1 pregunta y 0 subsanaciones<" in text
     client.post(answer_url(procedure, open_), {"text": "Vigente."})
-    assert "Respondidas y cerradas: 2<" in " ".join(block(client, procedure).split())
+    assert "Respondidas y cerradas: 2 preguntas y 0 subsanaciones<" in " ".join(block(client, procedure).split())

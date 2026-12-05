@@ -18,7 +18,10 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
 from evaluon.assessment import models as am
+from evaluon.assessment.services import remedy
 from evaluon.journey import por_hacer
+from tests.assessment.test_matrix import decide
+from tests.journey.proceso.conftest import _pregunta
 from tests.journey.proceso.test_portada import entrar
 from tests.journey.test_por_hacer import (  # noqa: F401  (fixtures y ayudas)
     _detalle,
@@ -319,7 +322,7 @@ def test_req191_responder_desde_la_ficha_guarda_la_respuesta_con_su_alcance_y_la
                          lista_de(html), re.S).group(0)
     assert f'id="preg-{pregunta.pk}"' in cerradas and "Vigente hasta 2027." in cerradas
     assert f'id="preg-{pregunta.pk}"' not in "".join(fichas_de(html))
-    assert len(fichas_de(html)) == 7 and "Respondidas y cerradas: 1" in _texto(cerradas)
+    assert len(fichas_de(html)) == 7 and "Respondidas y cerradas: 1 pregunta y 0 subsanaciones" in _texto(cerradas)
     # El botón de evaluar de nuevo lo respondido aparece al comienzo de la lista, antes de las clases.
     lista = lista_de(html)
     boton = lista.index('id="preg-reevaluar"')
@@ -407,7 +410,7 @@ def test_req191_los_grupos_plegados_traen_su_cuenta_y_sus_fichas(client, caso, c
                         lista, re.S)
     assert [(i, _texto(t)) for i, t in grupos] == [
         ("ph-decididos", "De puntos ya decididos: 1 pregunta y 1 subsanación a la vista"),
-        ("ph-cerradas", "Respondidas y cerradas: 0")]
+        ("ph-cerradas", "Respondidas y cerradas: 0 preguntas y 0 subsanaciones")]
     assert " open" not in re.findall(r'<details class="ph-plegado"[^>]*>', lista)[0]
     decididos = grupo(lista, "ph-decididos")
     pregunta = caso.preguntas["b_f0"]  # de un punto ya confirmado
@@ -433,7 +436,7 @@ def test_req191_las_cuentas_de_los_grupos_son_las_del_modulo_con_otras_clases(
     lista = lista_de(_pagina(client, caso_completo, "evaluacion"))
     assert "De puntos ya decididos: 0 preguntas y 0 subsanaciones a la vista" in _texto(lista)
     otros = grupo(lista, "ph-otros")
-    assert "De puntos que esperan el informe técnico o una evaluación nueva: 1" in _texto(otros)
+    assert "Abiertas de otros puntos: 1 pregunta y 0 subsanaciones" in _texto(otros)
     assert "Espera el informe técnico" in _texto(otros) and otros.count("<article") == 1
 
 
@@ -500,6 +503,133 @@ def test_req191_el_enlace_del_punto_responde_en_por_hacer(client, caso):
     assert f'#preg-{pregunta.pk}">Responder en Por hacer</a>' in html
     assert "Responder en Preguntas a la Comisión" not in html
     assert f'id="preg-{pregunta.pk}"' in lista_de(client.get(tab(caso)).content.decode())
+
+
+# --- Los grupos plegados dicen lo que contienen (REQ-190, REQ-191) ------------------------------------
+
+
+@pytest.fixture
+def caso_grupos(caso):
+    """El procedimiento inventado más completo: además de lo de `caso`, un punto decidido con una
+    subsanación pedida que espera el documento (B f3, «no se encontró el documento», confirmado), un
+    punto decidido con el documento ya agregado (B f2), una subsanación que se decidió no pedir (A f1,
+    confirmado) y una pregunta abierta de un punto rechazado (A f5)."""
+    user, pid = caso.user, caso.procedure.pk
+    por_a, por_b = caso.offers
+    b3, b2, a1, a5 = (resultado_de(caso, 1, 3), resultado_de(caso, 1, 2), resultado_de(caso, 0, 1),
+                      resultado_de(caso, 0, 5))
+    decide(user, b3, am.Action.CONFIRMAR)  # ahora está decidido
+    decide(user, a1, am.Action.CONFIRMAR)
+    remedy.request_remedy(user, b3.pk, "Se pide la constancia.")
+    remedy.request_remedy(user, b2.pk, "Se pide la hoja.")
+    remedy.add_document(user, b2.pk, data=(DATA / "poliza-caucion.pdf").read_bytes(),
+                        file_name="hoja.pdf", note="Llegó.")
+    remedy.decline_remedy(user, a1.pk, "No es esencial.")
+    decide(user, a5, am.Action.RECHAZAR, note="No es ese documento.")
+    caso.rechazada = _pregunta(caso.procedure, por_a, caso.formal[5], a5)
+    caso.b3, caso.b2, caso.a1, caso.a5 = b3, b2, a1, a5
+    return caso
+
+
+def _grupos(html):
+    lista = lista_de(html)
+    nombres = ("ph-decididos", "ph-cerradas", "ph-otros")
+    return {n: grupo(lista, n) if f'id="{n}"' in lista else "" for n in nombres}, lista
+
+
+def _resumen(bloque):
+    return _texto(re.search(r"<summary>(.*?)</summary>", bloque, re.S).group(1))
+
+
+def _por_clase(bloque):
+    """`(preguntas, subsanaciones)` de las fichas que un grupo muestra."""
+    return (len(re.findall(r'<div class="ph-pide[^"]*" id="preg-', bloque)),
+            len(re.findall(r'<div class="ph-pide[^"]*" id="sub-', bloque)))
+
+
+def test_req191_cada_caso_cae_en_el_grupo_que_le_corresponde(client, caso_grupos):
+    """REQ-190, REQ-191: la subsanación pedida y la con documento agregado, de puntos decididos, van
+    con lo que sigue en curso; la que no se pide y la pregunta respondida, a lo cerrado; la pregunta
+    abierta de un punto rechazado, a «de otros puntos», con el estado de su punto."""
+    c = caso_grupos
+    grupos, lista = _grupos(_pagina(client, c, "evaluacion"))
+    en_curso = grupos["ph-decididos"]
+    for resultado in (c.b3, c.b2):
+        assert f'id="sub-{resultado.pk}"' in en_curso
+        assert f'id="sub-{resultado.pk}"' not in grupos["ph-cerradas"]
+    assert "Pedida, falta el documento" in _texto(ficha_en(en_curso, f"sub-{c.b3.pk}"))
+    assert "Documento agregado" in _texto(ficha_en(en_curso, f"sub-{c.b2.pk}"))
+    assert f'id="sub-{c.a1.pk}"' in grupos["ph-cerradas"]
+    assert "No se pide" in _texto(ficha_en(grupos["ph-cerradas"], f"sub-{c.a1.pk}"))
+    otros = grupos["ph-otros"]
+    assert f'id="preg-{c.rechazada.pk}"' in otros
+    assert "Sin resultado" in _texto(ficha_en(otros, f"preg-{c.rechazada.pk}"))
+    assert f'id="preg-{c.rechazada.pk}"' not in en_curso + grupos["ph-cerradas"]
+
+
+def test_req191_cada_resumen_cuenta_las_fichas_de_su_grupo_por_clase(client, caso_grupos):
+    """REQ-191: el resumen de cada grupo es «N preguntas y N subsanaciones» de las fichas que ese grupo
+    muestra; los números del módulo (abiertas y por decidir de puntos decididos) coinciden con esas
+    fichas."""
+    c = caso_grupos
+    html = _pagina(client, c, "evaluacion")
+    grupos, _ = _grupos(html)
+    for nombre, antes in (("ph-decididos", "De puntos ya decididos: "),
+                          ("ph-cerradas", "Respondidas y cerradas: "),
+                          ("ph-otros", "Abiertas de otros puntos: ")):
+        preguntas, subsanaciones = _por_clase(grupos[nombre])
+        assert grupos[nombre].count("<article") == preguntas + subsanaciones
+        esperado = (f"{antes}{preguntas} pregunta{'' if preguntas == 1 else 's'} y "
+                    f"{subsanaciones} subsanaci{'ón' if subsanaciones == 1 else 'ones'}")
+        assert _resumen(grupos[nombre]).startswith(esperado), nombre
+    with __import__("evaluon.journey.memo", fromlist=["x"]).scope():
+        from evaluon.journey import memo
+        modulo = por_hacer.de(memo.matrix_page(c.user, c.procedure.pk))
+    en_curso = grupos["ph-decididos"]
+    abiertas = len(re.findall(r'<div class="ph-pide" id="preg-', en_curso))
+    por_decidir = len(re.findall(r'<div class="ph-pide ph-sub" id="sub-', en_curso))
+    assert (abiertas, por_decidir) == (modulo.preguntas_de_decididos,
+                                       modulo.subsanaciones_de_decididos) == (1, 0)
+    # Lo pedido y lo con documento están en la misma lista, pero ya no son «por decidir»: el módulo no
+    # los cuenta y no hay subsanación por decidir en un punto decidido (el caso base trae la que sí).
+    assert _por_clase(en_curso) == (1, 2)
+
+
+def test_req190_ninguno_de_esos_casos_suma_en_por_hacer(client, caso_grupos):
+    """REQ-190: las subsanaciones en curso, la que no se pide y la pregunta de un punto rechazado no
+    suman a «Por hacer»: el total es el del módulo y no hay fichas de ellos entre los puntos por decidir."""
+    c = caso_grupos
+    html = _pagina(client, c, "evaluacion")
+    with __import__("evaluon.journey.memo", fromlist=["x"]).scope():
+        from evaluon.journey import memo
+        modulo = por_hacer.de(memo.matrix_page(c.user, c.procedure.pk))
+    cifras = [int(n) for n in re.findall(r'<span class="ph-n[^"]*">(\d+)</span>', lista_de(html))]
+    assert cifras[:3] == [modulo.por_decidir, modulo.n_informes_por_cargar, modulo.n_observaciones]
+    por_decidir = "".join(fichas_de(html))
+    for ancla in (f"sub-{c.b3.pk}", f"sub-{c.b2.pk}", f"sub-{c.a1.pk}", f"preg-{c.rechazada.pk}"):
+        assert f'id="{ancla}"' not in por_decidir
+    assert _texto(_mosaicos(html)["pendientes"]).startswith(f"Por hacer {modulo.total} ")
+
+
+def test_req191_las_acciones_siguen_ofrecidas_en_cada_grupo(client, caso_grupos):
+    """REQ-191: agregar el documento, evaluar de nuevo y responder siguen ofrecidas donde están."""
+    c, pid = caso_grupos, caso_grupos.procedure.pk
+    grupos, _ = _grupos(_pagina(client, c, "evaluacion"))
+    pedida = ficha_en(grupos["ph-decididos"], f"sub-{c.b3.pk}")
+    assert reverse("expedientes:s4_agregar_documento", args=[pid, c.b3.pk]) in pedida
+    agregada = ficha_en(grupos["ph-decididos"], f"sub-{c.b2.pk}")
+    assert reverse("expedientes:s4_evaluar_subsanacion", args=[pid, c.b2.pk]) in agregada
+    assert "Evaluar de nuevo este requisito" in agregada and "Agregar otro documento" in agregada
+    rechazada = ficha_en(grupos["ph-otros"], f"preg-{c.rechazada.pk}")
+    assert reverse("expedientes:s4_responder", args=[pid, c.rechazada.pk]) in rechazada
+    no_pide = ficha_en(grupos["ph-cerradas"], f"sub-{c.a1.pk}")
+    assert reverse("expedientes:s4_revertir_no_pedir", args=[pid, c.a1.pk]) in no_pide
+
+
+def ficha_en(bloque, ancla):
+    """La ficha de `bloque` que contiene el elemento con ese id."""
+    en = bloque.index(f'id="{ancla}"')
+    return bloque[bloque.rindex("<article", 0, en):bloque.index("</article>", en)]
 
 
 # --- El primer panel -------------------------------------------------------------------------------

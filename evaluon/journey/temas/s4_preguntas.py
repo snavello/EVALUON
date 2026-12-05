@@ -137,6 +137,7 @@ class Line:
     note: str = ""  # lo que sigue a la pregunta en su último renglón
     asks: str = ""  # la decisión que se pide, si la subsanación está por decidir
     done: bool = False  # ya no espera nada de la Comisión (respondida, cerrada o decidida)
+    in_course: bool = False  # subsanación pedida que espera el documento o su evaluación nueva
     requirement: object = None
     offer: object = None
     result: object = None
@@ -317,6 +318,8 @@ def _remedy_lines(user, procedure, is_evaluator):
             undecided = state.requested is None and state.declined is None
             line.asks = ASK_REMEDY if undecided else ""
             line.done = not undecided
+            # Pedida (con o sin documento agregado): sigue en curso, no está cerrada.
+            line.in_course = state.requested is not None
             line.can_ask = is_evaluator and undecided
             line.can_decline = is_evaluator and undecided
             line.can_revert = (is_evaluator and state.declined is not None
@@ -427,10 +430,10 @@ def _group(page, found, question_lines, remedy_lines, is_evaluator):
         if id(line) in used:
             continue
         key = (line.offer.pk, line.requirement.pk)
-        if line.done:
-            bucket = groups.closed
+        if line.done and not line.in_course:
+            bucket = groups.closed  # respondida, «no se pide» o ya evaluada de nuevo
         elif key in decided and (line.kind == "subsanacion" or line.question_id in counted):
-            bucket = groups.decided
+            bucket = groups.decided  # abierta, por decidir o en curso, de un punto decidido
         else:
             bucket = groups.other
         bucket.append(_ficha(line.anchor, line.offer, line.requirement, line.result,
@@ -504,6 +507,11 @@ def status(user, procedure):
     return TemaStatus()
 
 
+def _count(fichas):
+    """`(preguntas, subsanaciones)` de las fichas de un grupo."""
+    return (sum(len(f.questions) for f in fichas), sum(1 for f in fichas if f.remedy))
+
+
 def _chips(found):
     """El desglose de los puntos por decidir: `(antes, cuenta, después)` de cada etiqueta, solo las
     que no son cero. «De ellos» abre la primera de las dos que son de los no determinados."""
@@ -561,8 +569,9 @@ def context(user, procedure, request):
         "n_reports": found.n_informes_por_cargar + found.n_informes_sin_ok,
         "waiting": found.por_resultado.get(por_hacer.ESP, 0),
         "decided": groups.decided, "closed": groups.closed, "other": groups.other,
-        "decided_questions": found.preguntas_de_decididos,
-        "decided_remedies": found.subsanaciones_de_decididos,
+        # Cada resumen cuenta las fichas que su grupo muestra, por clase.
+        "decided_count": _count(groups.decided), "closed_count": _count(groups.closed),
+        "other_count": _count(groups.other),
         "scopes": AnswerScope.choices, "default_scope": AnswerScope.REQUISITO,
     }
 

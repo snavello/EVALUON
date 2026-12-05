@@ -57,21 +57,21 @@
   {% if t.evaluated %}
 
   <details class="ph-plegado" id="ph-decididos">
-    <summary>De puntos ya decididos: {{ t.decided_questions }} pregunta{{ t.decided_questions|pluralize }} y {{ t.decided_remedies }} subsanaci{{ t.decided_remedies|pluralize:"ón,ones" }} a la vista</summary>
-    <p class="ph-que">No cuentan en «Por hacer», porque la Comisión ya decidió esos puntos. Se pueden seguir respondiendo o decidiendo desde acá.</p>
+    <summary>De puntos ya decididos: {% include "journey/temas/_s4_cuentas.html" with n=t.decided_count %} a la vista</summary>
+    <p class="ph-que">No cuentan en «Por hacer», porque la Comisión ya decidió esos puntos. Están las preguntas abiertas, las subsanaciones por decidir y las ya pedidas que esperan el documento o su evaluación nueva; se pueden seguir respondiendo o decidiendo desde acá.</p>
     {% for f in t.decided %}{% include "journey/_ph_ficha.html" %}{% empty %}<p class="ayuda">No hay ninguna.</p>{% endfor %}
   </details>
 
   <details class="ph-plegado" id="ph-cerradas">
-    <summary>Respondidas y cerradas: {{ t.closed|length }}</summary>
-    <p class="ph-que">El historial: las preguntas con su respuesta registrada (quién, cuándo y a qué se aplica) y las subsanaciones ya pedidas, decididas o cerradas.</p>
+    <summary>Respondidas y cerradas: {% include "journey/temas/_s4_cuentas.html" with n=t.closed_count %}</summary>
+    <p class="ph-que">El historial de lo que terminó: las preguntas con su respuesta registrada (quién, cuándo y a qué se aplica), las subsanaciones que se decidió no pedir y las ya evaluadas de nuevo o de un resultado anterior.</p>
     {% for f in t.closed %}{% include "journey/_ph_ficha.html" %}{% empty %}<p class="ayuda">No hay ninguna.</p>{% endfor %}
   </details>
 
   {% if t.other %}
   <details class="ph-plegado" id="ph-otros">
-    <summary>De puntos que esperan el informe técnico o una evaluación nueva: {{ t.other|length }}</summary>
-    <p class="ph-que">No son puntos por decidir ni decididos, pero la pregunta o la subsanación sigue abierta.</p>
+    <summary>Abiertas de otros puntos: {% include "journey/temas/_s4_cuentas.html" with n=t.other_count %}</summary>
+    <p class="ph-que">Preguntas o subsanaciones que siguen abiertas en puntos que no son por decidir ni decididos: esperan el informe técnico, quedaron sin resultado (por ejemplo, la propuesta se rechazó) o son de una evaluación anterior. No cuentan en «Por hacer». Cada ficha dice el estado de su punto.</p>
     {% for f in t.other %}{% include "journey/_ph_ficha.html" %}{% endfor %}
   </details>
   {% endif %}

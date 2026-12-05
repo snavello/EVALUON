@@ -457,7 +457,7 @@ def test_req189_los_grupos_de_la_lista_usan_los_numeros_del_modulo(client, caso,
     assert resumenes == [
         f"De puntos ya decididos: {cuentas.preguntas_de_decididos} pregunta y "
         f"{cuentas.subsanaciones_de_decididos} subsanación a la vista",
-        "Respondidas y cerradas: 0"]
+        "Respondidas y cerradas: 0 preguntas y 0 subsanaciones"]
 
 
 def test_req189_el_mosaico_por_hacer_nombra_lo_que_hay_por_hacer(client, caso):
