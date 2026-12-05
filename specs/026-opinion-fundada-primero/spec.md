@@ -99,6 +99,7 @@ Los textos:
 | No encontrado en la oferta | lectura incompleta, sin texto citado | no está en lo que se leyó, y una parte de la oferta quedó sin leer |
 | No encontrado en la oferta | falta un dato | la oferta no trae el dato que pide el pliego |
 | No encontrado en la oferta | no se pudo leer | no se pudo leer el archivo de la oferta |
+| No encontrado en la oferta | (resultado guardado «no se encontró el documento») | falta el documento que pide el pliego |
 | Evidencia insuficiente en la oferta | sin corroborar | hay un texto, pero al revisarlo de nuevo no alcanza para afirmarlo |
 | Evidencia insuficiente en la oferta | sin cita ubicada | la frase en que se apoyaba no se encontró tal cual en los archivos |
 | Evidencia insuficiente en la oferta | contradicción | dos archivos de la oferta dicen cosas opuestas |
@@ -114,11 +115,13 @@ En las cuentas, en plural: «N no encontrados en la oferta», «N con evidencia 
 
 Criterios de aceptación de la enmienda:
 
-10. En el procedimiento 9 del piloto, solo leyendo: 63 puntos «No encontrado en la oferta», 22 «Evidencia insuficiente en la oferta» y 8 «Se resuelve con un documento que falta» (93 en total, los que hoy dicen «No determinado»), y esos tres números son los mismos en el Cuadro (celdas, filtros y pie), los mosaicos, la lista «Por hacer», el mapa del proceso y la portada.
+10. En el procedimiento 9 del piloto, solo leyendo: 71 puntos «No encontrado en la oferta» (los 63 que decían «No determinado» por esa causa y los 8 que decían «No cumple / falta el documento»), 22 «Evidencia insuficiente en la oferta», 8 «Se resuelve con un documento que falta» y 0 «No cumple»; y esos números son los mismos en el Cuadro (celdas, filtros y pie), los mosaicos, la lista «Por hacer», el mapa del proceso y la portada.
 11. «No determinado» aparece 0 veces en el texto visible de esas pantallas, del panel y de la página de un punto.
 12. La celda del Cuadro y el detalle del punto dicen el mismo nombre para cada causa (REQ-197).
 13. Las cuentas siguen cerrando: el total de puntos es la suma de los ocho resultados; los puntos por decidir no cambian.
 14. Sin migraciones; el resultado guardado y la evaluación no cambian. Un test por causa falla antes del cambio y pasa después.
+
+Ampliación del mismo día (decisión del responsable, «Sí, No encontrado», ADR-0083 punto 4): «no se encontró el documento» deja de llamarse «No cumple» y pasa a «No encontrado en la oferta — falta el documento que pide el pliego». Modifica REQ-197: la celda del Cuadro dice «No encontrado en la oferta» con «falta el documento» debajo, y el detalle dice lo mismo; «No cumple» queda solo para cuando hay evidencia de incumplimiento. La opción de «Corregir» se lee «No encontrado en la oferta — falta el documento». El pedido de subsanación no cambia.
 
 Fuera de alcance de la enmienda: los archivos que se exportan y las pantallas viejas, que siguen diciendo «No determinado».
 
