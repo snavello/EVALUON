@@ -46,10 +46,9 @@ DONUT_STATES = (("ok", "Cumple"), ("no", "No cumple"),
                 *((clave, por_hacer.RESULTADOS[clave]) for clave in por_hacer.SIN_DETERMINAR),
                 ("pe", "Sin resultado"))
 DONUT_COLUMNS = (("ok", "no", "pe"), por_hacer.SIN_DETERMINAR)
-# El tono de cada estado, de los que ya existen (`TONES`): los sin determinar, el de siempre, uno
-# gris y el de lo externo (la hoja de compliance).
-DONUT_TONES = {"ok": "ok", "no": "no", por_hacer.NE: "nd", por_hacer.EI: "mute",
-               por_hacer.DF: "ext", "pe": "pe"}
+# El tono de cada estado, de los que ya existen (`TONES`); los sin determinar, el de su causa
+# (`por_hacer.TONOS`, el mismo de la celda del Cuadro, el mosaico y la opinión).
+DONUT_TONES = {"ok": "ok", "no": "no", **por_hacer.TONOS, "pe": "pe"}
 
 
 # --- Ayudas ------------------------------------------------------------------------------------

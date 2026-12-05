@@ -205,9 +205,8 @@
   <div class="leyenda">
     <span class="item">{% include "journey/_icono.html" with icon="cumple" name="Cumple" %} Cumple</span>
     <span class="item">{% include "journey/_icono.html" with icon="nocumple" name="No cumple" %} No cumple</span>
-    <span class="item">{% include "journey/_icono.html" with icon="nodet" name="No encontrado en la oferta" %} No encontrado en la oferta</span>
-    <span class="item">{% include "journey/_icono.html" with icon="nodet" name="Evidencia insuficiente en la oferta" %} Evidencia insuficiente en la oferta</span>
-    <span class="item">{% include "journey/_icono.html" with icon="nodet" name="Se resuelve con un documento que falta" %} Se resuelve con un documento que falta</span>
+    {% for icon, name in t.undetermined_legend %}<span class="item">{% include "journey/_icono.html" with icon=icon name=name %} {{ name }}</span>
+    {% endfor %}
     <span class="item">{% include "journey/_icono.html" with icon="pend" name="Espera el informe técnico o sin resultado" %} Espera el informe técnico o sin resultado</span>
   </div>
   {% if not t.is_evaluator %}<div class="bloque-pie"><span class="suave">Confirmar, corregir o rechazar lo propuesto lo decide un evaluador.</span></div>{% endif %}

@@ -15,6 +15,9 @@ from dataclasses import dataclass, field
 
 WIDTHS = (1, 2, 4)
 TONES = ("", "dark")
+# El acento de un mosaico: el tono de lo que cuenta (REQ-198, `por_hacer.TONOS`), una franja a la
+# izquierda con un token que ya existe (`tablero.css`, `.tile.acento-*`).
+ACCENTS = ("", "nd", "mute", "ext")
 
 
 def detail_id(tema_key):
@@ -36,6 +39,7 @@ class Tile:
       detalle de esta.
     - `lines`: pares (rótulo, texto) de un cuadro de texto (T-337, «Qué hay y qué falta»); se
       dibujan en lugar de la cifra.
+    - `accent`: el tono de lo que cuenta (uno de `ACCENTS`; REQ-198).
     """
 
     key: str
@@ -50,12 +54,15 @@ class Tile:
     missing: str = "Pendiente"
     href: str = ""
     lines: tuple = ()  # pares (rótulo, texto) para un cuadro de texto, p. ej. «Hay» y «Falta»
+    accent: str = ""
 
     def __post_init__(self):
         if self.width not in WIDTHS:
             raise ValueError(f"Ancho de mosaico inválido: {self.width!r} (válidos: {WIDTHS}).")
         if self.tone not in TONES:
             raise ValueError(f"Tono de mosaico inválido: {self.tone!r} (válidos: {TONES}).")
+        if self.accent not in ACCENTS:
+            raise ValueError(f"Acento de mosaico inválido: {self.accent!r} (válidos: {ACCENTS}).")
         if not self.detail and not self.href:
             raise ValueError(f"El mosaico {self.key!r} no abre ningún detalle ni enlaza a nada.")
 
@@ -66,7 +73,8 @@ class Tile:
 
     @property
     def classes(self):
-        return f"tile w{self.width}" + (f" {self.tone}" if self.tone else "")
+        return (f"tile w{self.width}" + (f" {self.tone}" if self.tone else "")
+                + (f" acento-{self.accent}" if self.accent else ""))
 
 
 @dataclass(frozen=True)

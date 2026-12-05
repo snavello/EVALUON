@@ -567,7 +567,8 @@ def _missing_matrix(procedure):
 def _heat(user, procedure):
     """La tabla de calor y las cuentas: por tipo de requisito y oferta, cuántos requisitos cumple la
     propuesta vigente. Una oferta sin evaluar queda con las celdas vacías. Las cuentas (cumple, no
-    cumple, no determinado, sin resultado) son las de la sección Evaluación (`figures_of`), para
+    cumple, los tres sin determinar por su causa, sin resultado) son las de la sección Evaluación
+    (`figures_of`, que sale de `por_hacer`; REQ-198), para
     que las dos pantallas digan lo mismo. `None` si ninguna oferta fue evaluada (la sección
     Evaluación es la dueña de esos resultados, P3)."""
     from evaluon.journey.temas import s4_propuesta
@@ -597,7 +598,9 @@ def _heat(user, procedure):
         return None
     waiting = por_hacer.de(page).por_resultado[por_hacer.ESP]
     counts = Compliance(
-        ok=sum(o.ok for o in figures.offers), no=figures.no, nd=figures.nd,
+        ok=sum(o.ok for o in figures.offers), no=figures.no,
+        sin_determinar=tuple((clave, figures.sin_determinar(clave))
+                             for clave in por_hacer.SIN_DETERMINAR),
         pe=sum(o.pe for o in figures.offers), na=figures.na, waiting=waiting,
         requirements=figures.requirements, offers=len(figures.offers))
     return heat, counts
@@ -606,12 +609,14 @@ def _heat(user, procedure):
 @dataclass(frozen=True)
 class Compliance:
     """Las cuentas del mosaico de cumplimiento: pares requisito-oferta por categoría, las de la
-    sección Evaluación. `ok + no + nd + pe` es el total; `na` (no aplica) no se cuenta. `waiting`
-    son los sin resultado que son técnicos y esperan el informe técnico del área."""
+    sección Evaluación. `ok + no + los tres sin determinar + pe` es el total; `na` (no aplica) no se
+    cuenta. `sin_determinar` son `(clave, cantidad)` de las tres causas de `por_hacer` (REQ-198),
+    cada una con su nombre. `waiting` son los sin resultado que son técnicos y esperan el informe
+    técnico del área."""
 
     ok: int
     no: int
-    nd: int
+    sin_determinar: tuple
     pe: int
     na: int
     waiting: int
@@ -620,7 +625,7 @@ class Compliance:
 
     @property
     def total(self):
-        return self.ok + self.no + self.nd + self.pe
+        return self.ok + self.no + sum(n for _, n in self.sin_determinar) + self.pe
 
     def line(self):
         """La línea de apoyo: de cuántos se habla y cuántos hay en cada categoría."""
@@ -628,7 +633,8 @@ class Compliance:
         if not self.na:
             base += (f" ({self.requirements} {'requisito' if self.requirements == 1 else 'requisitos'}"
                      f" × {self.offers} {'oferta' if self.offers == 1 else 'ofertas'})")
-        parts = [f"{self.no} no cumple", f"{self.nd} no {'determinado' if self.nd == 1 else 'determinados'}",
+        parts = [f"{self.no} no cumple",
+                 *(por_hacer.cuenta(clave, n) for clave, n in self.sin_determinar),
                  f"{self.pe} sin resultado"]
         if self.pe and self.waiting:
             parts[-1] += (" (técnicos: esperan el informe técnico del área)"

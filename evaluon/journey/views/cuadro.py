@@ -45,10 +45,19 @@ CELDA = re.compile(r"(\d{1,9})-(\d{1,9})")
 RESUMEN_MAX = 110
 
 # El texto de cada celda (los ocho resultados de `por_hacer`; REQ-198) y su clase de color. El color
-# solo acompaña: el texto va siempre escrito (REQ-156). Los tres sin determinar, con el color de hoy.
+# solo acompaña: el texto va siempre escrito (REQ-156). Los tres sin determinar, con el tono de su
+# causa (`por_hacer.TONOS`: el mismo del mosaico, la dona y la opinión), salvo el lila de lo externo:
+# el Cuadro no lo usa (REQ-157, `test_lila_exclusivo.py`: no confundirlo con «Vence hoy»), así que
+# «Se resuelve con un documento que falta» queda acá con el tono de «No encontrado en la oferta».
+# Pendiente de decisión (T-381).
+SIN_LILA = {"ext": "nd"}
 TEXTO_CELDA = {clave: (por_hacer.RESULTADOS[clave], css) for clave, css in (
-    (por_hacer.OK, "ok"), (por_hacer.NO, "no"), (por_hacer.NE, "nd"), (por_hacer.EI, "nd"),
-    (por_hacer.DF, "nd"), (por_hacer.ESP, "esp"), (por_hacer.PE, "sin"), (por_hacer.NA, "na"))}
+    (por_hacer.OK, "ok"), (por_hacer.NO, "no"),
+    *((clave, SIN_LILA.get(por_hacer.TONOS[clave], por_hacer.TONOS[clave]))
+      for clave in por_hacer.SIN_DETERMINAR),
+    (por_hacer.ESP, "esp"), (por_hacer.PE, "sin"), (por_hacer.NA, "na"))}
+# La leyenda de abajo: cada sin determinar con su nombre y su tono (REQ-198).
+LEYENDA = tuple(TEXTO_CELDA[clave] for clave in por_hacer.SIN_DETERMINAR)
 TIPOS = (RequirementClass.FORMAL, RequirementClass.ECONOMICO, RequirementClass.TECNICO)
 TIPO_TEXTO = {RequirementClass.FORMAL: "Formales", RequirementClass.ECONOMICO: "Económicos",
               RequirementClass.TECNICO: "Técnicos"}
@@ -283,6 +292,6 @@ def cuadro(request, procedure_id):
                      "act": c == filtro or (not filtro and c == "todos")
                      or (filtro == SIN_DETERMINAR and c in POR_CAUSA)}
                     for c, t in FILTROS], "pasos": pasos.PASOS, "pasos_aqui": (4, 6),
-        "tab_url": acciones.tab_url(procedure),
+        "tab_url": acciones.tab_url(procedure), "leyenda": LEYENDA,
     })
     return render(request, "journey/cuadro.html", context)

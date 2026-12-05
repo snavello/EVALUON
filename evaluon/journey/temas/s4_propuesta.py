@@ -69,9 +69,12 @@ EXCERPT = 200
 
 # Resultado vigente (la clave de `por_hacer.RESULTADOS`) -> ícono. El nombre es el de la celda del
 # Cuadro (`opinion.cell_name`, REQ-197).
-STATE_ICONS = {por_hacer.OK: "cumple", por_hacer.NO: "nocumple", por_hacer.NE: "nodet",
-               por_hacer.EI: "nodet", por_hacer.DF: "nodet", por_hacer.NA: "na",
-               por_hacer.ESP: "pend", por_hacer.PE: "pend"}
+STATE_ICONS = {por_hacer.OK: "cumple", por_hacer.NO: "nocumple", por_hacer.NA: "na",
+               por_hacer.ESP: "pend", por_hacer.PE: "pend",
+               **{clave: opinion.undetermined_look(clave)[0] for clave in por_hacer.SIN_DETERMINAR}}
+# La leyenda de la tabla: los tres sin determinar con su ícono y su nombre (REQ-198).
+UNDETERMINED_LEGEND = tuple((STATE_ICONS[clave], por_hacer.RESULTADOS[clave])
+                            for clave in por_hacer.SIN_DETERMINAR)
 # Resultado de cada condición del requisito -> (ícono, nombre) (T-237, REQ-104).
 CONDITION_ICONS = {
     "cumple": ("cumple", "Cumple"),
@@ -562,6 +565,7 @@ def context(user, procedure, request):
         "pliego_url": reverse("expedientes:pliego", args=[procedure.pk]),
         "ofertas_url": reverse("expedientes:ofertas", args=[procedure.pk]),
         "is_evaluator": getattr(user, "commission_role", "") == CommissionRole.EVALUATOR,
+        "undetermined_legend": UNDETERMINED_LEGEND,
         "groups": [], "shown": 0, "total": 0, "kind": "", "show": "",
         # Las cifras del tablero salen de la misma matriz, una sola vez por pedido (T-327).
         "tablero": figures_of(page) if evaluated else None,
@@ -591,7 +595,7 @@ CLASS_LABELS = {RequirementClass.FORMAL: "Formales", RequirementClass.ECONOMICO:
 class OfferFigures:
     """Cuántos requisitos de la oferta están en cada estado. `ok + no + ne + ei + df + pe + na` es la
     cantidad de requisitos de la matriz; `na` (no aplica) no entra en ningún total. `ne`, `ei` y `df`
-    son los tres sin determinar (REQ-198); `nd`, su suma, solo para quien no los distingue."""
+    son los tres sin determinar (REQ-198): no hay una suma con un nombre propio."""
 
     number: int
     ok: int = 0
@@ -601,10 +605,6 @@ class OfferFigures:
     df: int = 0
     pe: int = 0
     na: int = 0
-
-    @property
-    def nd(self):
-        return self.ne + self.ei + self.df
 
     @property
     def label(self):
@@ -626,11 +626,6 @@ class Figures:
     @property
     def no(self):
         return sum(o.no for o in self.offers)
-
-    @property
-    def nd(self):
-        """Los tres sin determinar juntos (para quien no los distingue)."""
-        return sum(o.nd for o in self.offers)
 
     def sin_determinar(self, clave):
         """Cuántos puntos de una de las causas de `por_hacer.SIN_DETERMINAR` (REQ-198)."""
@@ -716,7 +711,7 @@ def tiles(user, procedure, ctx):
                     ("resultado", "Resultado por oferta", 2), ("nocumple", "No cumple", 1),
                     *((key, por_hacer.RESULTADOS[clave], 1)
                       for key, clave, _ in UNDETERMINED_TILES),
-                    ("tipo", "Cuadro de cumplimiento (resumen por tipo)", 2))]
+                    ("tipo", "Cuadro de cumplimiento (resumen por tipo)", 2))]  # sin tono: sin dato
     evaluated = len(fig.offers)
     sub = ("Puntos que cumple cada una, según el resultado vigente. «Sin resultado»: "
            "puntos sin resultado vigente o que esperan el informe técnico.")
@@ -746,6 +741,7 @@ def tiles(user, procedure, ctx):
              unit=points_word(fig.no),
              sub=f"Puntos que no cumplen {scope}", missing=MISSING),
         *(Tile(key=key, title=por_hacer.RESULTADOS[clave], detail=DETAIL,
+               accent=por_hacer.TONOS[clave],
                big=fig.sin_determinar(clave), unit=points_word(fig.sin_determinar(clave)),
                sub=f"Puntos {scope} {sub_text}; los resuelve la Comisión", missing=MISSING)
           for key, clave, sub_text in UNDETERMINED_TILES),

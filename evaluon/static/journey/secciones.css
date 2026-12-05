@@ -169,6 +169,9 @@ body.app a.btn.secundario, .btn.secundario { background: var(--tile); color: var
 .est.cumple { color: var(--ev-icono-cumple); }
 .est.nocumple { color: var(--ev-icono-nocumple); }
 .est.nodet { color: var(--ev-icono-nodeterminado); }
+/* El «?» de un sin determinar, en el tono de su causa (REQ-198, `por_hacer.TONOS`). */
+.est.nodet-mute { color: var(--s2); }
+.est.nodet-ext { color: var(--ext); }
 .est.pend { color: var(--ev-icono-pendiente); }
 .est.na { color: var(--ev-icono-pendiente); }
 .est::after {
@@ -235,6 +238,9 @@ table.matriz { border-collapse: collapse; width: 100%; font-size: var(--ev-t-sm)
 .matriz tbody tr:hover { background: var(--tile-h); }
 .matriz tbody th { font-weight: 600; }
 .matriz td.n, .matriz th.n { text-align: right; font-family: var(--ev-fuente-num); }
+/* Un encabezado con el nombre largo de un resultado («Evidencia insuficiente en la oferta», REQ-198)
+   se parte en dos o tres líneas en lugar de ensanchar la tabla. */
+.matriz thead th.partido { white-space: normal; width: 8.5rem; min-width: 6rem; }
 .matriz td.e, .matriz th.e { text-align: center; }
 .matriz.lectura th, .matriz.lectura td { padding: var(--ev-celda-tabla); }
 .matriz .num { white-space: nowrap; }

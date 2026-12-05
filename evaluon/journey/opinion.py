@@ -68,6 +68,15 @@ LOOK = {
     Outcome.NO_DETERMINADO: ("nodet", "r-nodet"),
 }
 NOT_APPLICABLE_LOOK = ("na", "r-nodet")
+# Un punto sin determinar (y «no se encontró el documento») lleva el tono de su causa
+# (`por_hacer.TONOS`, REQ-198): el ícono (el «?» de siempre, en ese color) y la clase que tiñe la caja.
+TONE_LOOK = {"nd": ("nodet", "r-nodet"), "mute": ("nodet-mute", "r-mute"),
+             "ext": ("nodet-ext", "r-ext")}
+
+
+def undetermined_look(clave):
+    """`(ícono, clase)` de una causa de `por_hacer.SIN_DETERMINAR`."""
+    return TONE_LOOK[por_hacer.TONOS[clave]]
 WAITING_LOOK = ("pend", "r-nodet")
 
 # --- La frase llana (REQ-196; spec 026, tablas «Los textos» y de la enmienda, REQ-198) ----------------
@@ -426,12 +435,17 @@ def name_of(result, quoted=False):
     return NAMES[result.outcome]
 
 
-def look_of(result):
-    """`(ícono, clase)` del resultado que propuso el sistema."""
+def look_of(result, quoted=False):
+    """`(ícono, clase)` del resultado que propuso el sistema; el de un sin determinar, el tono de su
+    causa. `quoted`: el resultado tiene una cita de la oferta."""
     if not_applicable.shows_not_applicable(result):
         return NOT_APPLICABLE_LOOK
     if is_waiting_report(result):
         return WAITING_LOOK
+    if result.outcome == Outcome.SIN_DOCUMENTO:
+        return undetermined_look(por_hacer.NE)
+    if result.outcome == Outcome.NO_DETERMINADO:
+        return undetermined_look(por_hacer.cause_of(result, quoted))
     return LOOK[result.outcome]
 
 
@@ -721,7 +735,7 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
         offer_quotes = grounds.offer.get(result.pk, [])
         portal = grounds.portal.get(result.pk, [])
         read = reads.get(result.pk)
-        icon, css = look_of(result)
+        icon, css = look_of(result, bool(offer_quotes))
         external = result.outcome == Outcome.NO_DETERMINADO and result.doubt == Doubt.EXTERNO
         concluded = result.outcome == Outcome.CUMPLE
         titles = alias_titles(result.run, steps.get((result.run_id, result.requirement_id), []))

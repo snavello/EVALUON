@@ -390,3 +390,108 @@ def test_la_pregunta_guardada_no_dice_no_determinado(client, procedure, causas, 
         shown = visible(html)
         assert not OLD.search(shown), OLD.search(shown)
         assert "Qué le pregunta a la Comisión" in shown
+
+
+# --- Ajustes de la revisión del Coordinador con el procedimiento 9 ----------------------------------
+
+ROOT = __import__("pathlib").Path(__file__).resolve().parents[2] / "evaluon"
+
+
+def _css(name):
+    text = (ROOT / "static" / "journey" / name).read_text(encoding="utf-8")
+    return re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+
+
+def test_los_encabezados_largos_se_parten_y_la_tabla_no_ensancha_la_pagina(client, procedure,
+                                                                          causas):
+    """REQ-198: en «Resultado por oferta» los nombres de las causas son encabezados que se parten en
+    dos o tres líneas (sin `nowrap`), y una tabla ancha se desplaza dentro de su caja: el detalle que
+    la contiene puede achicarse (`min-width: 0`), así la página no se ensancha."""
+    secciones = _css("secciones.css")
+    rule = re.search(r"\.matriz thead th\.partido \{([^}]*)\}", secciones)
+    assert rule and "white-space: normal" in rule.group(1) and "width: 8.5rem" in rule.group(1)
+    tablero = _css("tablero.css")
+    assert re.search(r"\.detalles \{[^}]*grid-template-columns: minmax\(0, 1fr\)", tablero)
+    assert re.search(r"\.inline-detail \{[^}]*min-width: 0", tablero)
+    assert re.search(r"\.inline-detail > div, \.inline-detail \.dt \{ min-width: 0; \}", tablero)
+    assert re.search(r"\.con-js \.inline-detail \{[^}]*grid-template-columns: minmax\(0, 1fr\)",
+                     tablero)
+    html = evaluation(client, procedure)
+    table = html[html.index('id="s4-resultado"'):]
+    table = table[:table.index("</thead>")]
+    for name in (NE, EI, DF, "Espera el informe técnico"):
+        assert f'<th scope="col" class="n partido">{name}</th>' in table, name
+
+
+def test_el_mosaico_de_pliego_y_matriz_da_los_tres_numeros(client, procedure, causas, evaluator):
+    """REQ-198: el mosaico de cumplimiento de «Pliego y matriz» da las tres causas con los plurales
+    de `por_hacer` y no dice «no determinado»."""
+    response = client.get(reverse("expedientes:pliego", args=[procedure.pk]))
+    assert response.status_code == 200
+    html = response.content.decode()
+    tile = html[html.index('id="m-cumplimiento"'):]
+    tile = visible(tile[tile.index(">") + 1:tile.index("</a>")])
+    assert not OLD.search(tile), tile
+    assert ("1 no cumple · 2 no encontrados en la oferta · 1 con evidencia insuficiente · "
+            "1 se resuelve con un documento que falta · ") in tile, tile
+
+
+def test_la_hoja_de_compliance_nombra_el_resultado_como_el_cuadro(client, procedure, causas):
+    """REQ-198: mientras falte la hoja de compliance, los requisitos externos quedan como «Se
+    resuelve con un documento que falta» (el nombre de `por_hacer`), en el detalle «Hojas de
+    compliance» y en el bloque de la oferta."""
+    response = client.get(reverse("expedientes:ofertas", args=[procedure.pk]))
+    assert response.status_code == 200
+    text = visible(response.content.decode())
+    assert f"quedan como «{DF}»" in text
+    assert not re.search(r"quedan «no determinado»", text, re.I)
+
+
+@pytest.mark.parametrize("name, tone, cell", [
+    ("no_encontrado", "nd", "nd"), ("insuficiente", "mute", "mute"), ("documento", "ext", "nd"),
+    ("falta", "nd", "nd")])
+def test_cada_causa_lleva_su_tono_en_la_celda_la_opinion_y_el_icono(client, procedure, causas,
+                                                                    name, tone, cell):
+    """REQ-198: un tono por causa, definido una vez (`por_hacer.TONOS`), en la celda del Cuadro, la
+    caja «Opinión del sistema» y el ícono de estado. En la celda del Cuadro, el lila de lo externo
+    no se usa (REQ-157): «Se resuelve con un documento que falta» queda con el tono de «No
+    encontrado en la oferta» (pendiente de decisión)."""
+    icon, css = {"nd": ("nodet", "r-nodet"), "mute": ("nodet-mute", "r-mute"),
+                 "ext": ("nodet-ext", "r-ext")}[tone]
+    result = getattr(causas, name)
+    html = cuadro(client, procedure, result)
+    assert re.search(rf'<a class="cu-cel {cell}( sel)?" id="c-{result.offer_id}-'
+                     rf'{result.requirement_id}"', html)
+    block = opinion_block(panel(html))
+    assert block.startswith(f'<section class="op {css}"')
+    assert f'<span class="est {icon}"' in block and f'href="#i-{icon}"' in block
+
+
+def test_el_tono_se_define_una_vez_y_vale_en_todas_partes(client, procedure, causas):
+    """REQ-198: la dona, la celda y el mosaico toman el tono de `por_hacer.TONOS`; cada tono tiene su
+    regla en las hojas (celda, opinión, ícono, mosaico) solo con tokens que ya existen; la ayuda del
+    Cuadro muestra los tres nombres con su tono."""
+    from evaluon.journey.tablero import charts
+    from evaluon.journey.views import cuadro as vista
+    assert por_hacer.TONOS == {"ne": "nd", "ei": "mute", "df": "ext"}
+    for clave, tone in por_hacer.TONOS.items():
+        assert charts.DONUT_TONES[clave] == tone
+        assert vista.TEXTO_CELDA[clave][1] == vista.SIN_LILA.get(tone, tone)
+    cells, op, est, tiles = (_css("cuadro.css"), _css("opinion.css"), _css("secciones.css"),
+                             _css("tablero.css"))
+    assert ".cu-cel.mute::before" in cells and "--ext" not in cells  # REQ-157
+    for tone, token in (("mute", "--s2"), ("ext", "--ext")):
+        assert re.search(rf"\.op\.r-{tone} \{{[^}}]*outline-color: var\({token}\)", op)
+        assert re.search(rf"\.est\.nodet-{tone} \{{ color: var\({token}\); \}}", est)
+    for tone, token in (("nd", "--nd"), ("mute", "--s2"), ("ext", "--ext")):
+        assert re.search(rf"\.tile\.acento-{tone} \{{[^}}]*var\({token}\)", tiles)
+    for css in (cells, op, tiles):
+        assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(", css)
+    html = evaluation(client, procedure)
+    for key, tone in (("noencontrado", "nd"), ("evidenciainsuficiente", "mute"),
+                      ("documentofalta", "ext")):
+        assert re.search(rf'<a class="tile w1 acento-{tone}" id="m-{key}"', html), key
+    ayuda = cuadro(client, procedure)
+    ayuda = ayuda[ayuda.index('class="cu-ayuda"'):]
+    for name, tone in ((NE, "nd"), (EI, "mute"), (DF, "nd")):
+        assert f'<span class="cu-cel {tone} cu-muestra">{name}</span>' in ayuda

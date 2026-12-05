@@ -64,6 +64,10 @@ SIN_DETERMINAR = (NE, EI, DF)
 RESULTADOS = {OK: "Cumple", NO: "No cumple", NE: "No encontrado en la oferta",
               EI: "Evidencia insuficiente en la oferta", DF: "Se resuelve con un documento que falta",
               NA: "No aplica", ESP: "Espera el informe técnico", PE: "Sin resultado"}
+# El tono de cada sin determinar (REQ-198), definido una sola vez: el mismo en la celda del Cuadro,
+# el mosaico de su causa, la dona, la caja «Opinión del sistema» y el ícono. Son tonos que ya existen
+# en `diseno/tokens.css`: `nd` (--nd), `mute` (--s2, la serie neutra) y `ext` (--ext, lo externo).
+TONOS = {NE: "nd", EI: "mute", DF: "ext"}
 # En las cuentas, en singular y en plural: «1 no encontrado en la oferta», «3 con evidencia
 # insuficiente», «2 se resuelven con un documento que falta».
 EN_CUENTAS = {NE: ("no encontrado en la oferta", "no encontrados en la oferta"),

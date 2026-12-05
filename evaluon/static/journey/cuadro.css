@@ -62,6 +62,13 @@ a.cu-cel:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .cu-cel.no::before { content: "\00D7"; }
 .cu-cel.nd { color: var(--nd-ink); background: var(--nd-bg); }
 .cu-cel.nd::before { content: "?"; }
+/* «Evidencia insuficiente en la oferta» con el tono de su causa (REQ-198, `por_hacer.TONOS`; el mismo
+   de la dona, el mosaico y la opinión): la serie neutra, --s2 en el borde y el texto en --ink. El lila
+   de lo externo no se usa en esta hoja (REQ-157): ver `views/cuadro.py`, `SIN_LILA`. */
+.cu-cel.mute { color: var(--ink); background: var(--tile-h); border-color: var(--s2); }
+.cu-cel.mute::before { content: "?"; }
+/* La muestra de cada tono en la ayuda de abajo. */
+.cu-cel.cu-muestra { display: inline; padding: 0 .3rem; font-size: inherit; font-weight: 600; }
 /* Los nombres de un punto sin determinar (REQ-198) ocupan dos o tres líneas en la celda angosta: se
    cortan entre palabras y, solo si una palabra no entra, dentro de ella. */
 .cu-cel { overflow-wrap: break-word; hyphens: manual; }

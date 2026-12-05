@@ -144,7 +144,7 @@ def test_sin_filas_tecnicas_en_espera_el_pie_es_igual_a_figures_of(client, caso_
         assert (columna["ok"], columna["no"], columna["ne"], columna["ei"], columna["df"]) == (
             oferta.ok, oferta.no, oferta.ne, oferta.ei, oferta.df)
         assert columna["waiting"] + columna["without"] == oferta.pe
-        assert columna["count"] == oferta.ok + oferta.no + oferta.nd + oferta.pe
+        assert columna["count"] == oferta.ok + oferta.no + oferta.ne + oferta.ei + oferta.df + oferta.pe
     assert columnas[0]["ok"] == 9 and columnas[0]["waiting"] == 0  # 9 requisitos, todos cumplen
 
 
@@ -170,7 +170,7 @@ def test_con_filas_tecnicas_en_espera_el_pie_es_igual_a_figures_of(
         assert (columna["ok"], columna["no"], columna["ne"], columna["ei"], columna["df"]) == (
             oferta.ok, oferta.no, oferta.ne, oferta.ei, oferta.df)
         assert columna["waiting"] + columna["without"] == oferta.pe
-        assert columna["count"] == oferta.ok + oferta.no + oferta.nd + oferta.pe
+        assert columna["count"] == oferta.ok + oferta.no + oferta.ne + oferta.ei + oferta.df + oferta.pe
         assert f"<b>{columna['ok']} de {columna['count']}</b>" in html
     grupos = response.context["groups"]
     tecnicas = [c for g in grupos if g["kind"] == "tecnico" for r in g["rows"] for c in r["cells"]]
@@ -242,7 +242,8 @@ def test_los_ocho_textos_y_su_clave():
         "ok": "Cumple", "no": "No cumple", "ne": "No encontrado en la oferta",
         "ei": "Evidencia insuficiente en la oferta", "df": "Se resuelve con un documento que falta",
         "esp": "Espera el informe técnico", "pe": "Sin resultado", "na": "No aplica"}
-    assert {vista.TEXTO_CELDA[k][1] for k in ("ne", "ei", "df")} == {"nd"}
+    # Cada sin determinar con el tono de su causa; sin el lila de lo externo (REQ-157).
+    assert [vista.TEXTO_CELDA[k][1] for k in ("ne", "ei", "df")] == ["nd", "mute", "nd"]
     na = SimpleNamespace(result=object(), effective_outcome=am.Outcome.CUMPLE,
                          effective_key=not_applicable.KEY, reason="")
     assert vista.estado_de(na) == "na"
@@ -350,8 +351,8 @@ def test_las_celdas_no_aplica_se_muestran_y_no_entran_en_los_totales(
         figuras = s4_propuesta.figures_of(memo.matrix_page(evaluator_user, procedure.pk))
     oferta = figuras.offers[0]
     assert oferta.na == 3
-    assert f"<b>{oferta.ok} de {oferta.ok + oferta.no + oferta.nd + oferta.pe}</b>" in html
-    assert oferta.ok + oferta.no + oferta.nd + oferta.pe == 12 - 3
+    assert f"<b>{oferta.ok} de {oferta.ok + oferta.no + oferta.ne + oferta.ei + oferta.df + oferta.pe}</b>" in html
+    assert oferta.ok + oferta.no + oferta.ne + oferta.ei + oferta.df + oferta.pe == 12 - 3
     assert response.context["columns"][0]["count"] == 9
     assert "No aplica" in html[html.index("<tbody>"):html.index("<tfoot>")]
     assert "No aplica" not in html[html.index("<tfoot>"):html.index("</tfoot>")]
