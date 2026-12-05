@@ -1,6 +1,6 @@
 # Spec 026 · La opinión del sistema, fundada y primero
 
-Estado: borrador · Fecha: 2026-12-05 · Carril: [A ACLARAR: liviano o completo; lo elige el responsable (ADR-0081). Recomendación del Coordinador: liviano, porque solo cambia cómo se muestra lo ya evaluado]
+Estado: aprobada · Fecha: 2026-12-05 · Aprobó: responsable del proyecto (2026-12-05, «Sí, liviano», a la pregunta «¿Desarrollo el prototipo así, por el carril liviano?», sobre el prototipo en pantalla) · Carril: liviano (ADR-0081, elegido por el responsable el 2026-12-05)
 
 > La spec dice qué se necesita y por qué. Cada duda se marca `[A ACLARAR: pregunta concreta]`.
 
@@ -78,11 +78,11 @@ Solo material público (P4). El prototipo usa textos del caso y queda fuera del 
 
 ## Plan corto
 
-Dos tareas, una después de la otra. Verificación liviana y una suite completa al cierre del lote; un pull request.
+Dos tareas, una después de la otra. Sin cambios en la evaluación, el esquema ni las instrucciones al modelo. Verificación liviana y una suite completa por tarea integrada.
 
-- **T-379** (REQ-192, REQ-197): el requisito entero en todas las pantallas y un solo nombre para el resultado.
-- **T-380** (REQ-193, REQ-194, REQ-195, REQ-196): la opinión fundada primero, lo leído con archivos, el aviso una vez y los motivos en lenguaje llano.
+- **T-379** (REQ-192): el requisito entero, con su punto del pliego, en todas las pantallas.
+- **T-380** (REQ-193, REQ-194, REQ-195, REQ-196, REQ-197): la opinión fundada primero, lo leído con archivos, el aviso una vez, los motivos en lenguaje llano y un solo nombre para el resultado.
 
 ## Preguntas abiertas
 
-El carril (arriba).
+Ninguna.
