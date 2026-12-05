@@ -15,7 +15,17 @@ todavía el ok del informe esperan ese informe, aunque el sistema ya tenga una p
 su decisión es el ok del informe, no la de la Comisión punto por punto.
 
 **Punto por decidir:** tiene resultado, la Comisión no lo confirmó, corrigió ni rechazó, y no
-espera el informe técnico. **Punto decidido:** el resto de los que no esperan el informe.
+espera el informe técnico. **Punto decidido:** el que la Comisión confirmó o corrigió, o el de una
+fila técnica cuyo informe ya tiene el ok (lo decidió ese ok). Un punto que la Comisión rechazó queda
+«Sin resultado» hasta una evaluación nueva: no está ni decidido ni por decidir.
+
+**Invariantes** (para cualquier procedimiento; los prueba `tests/journey/test_por_hacer.py`):
+1. total de puntos = cumple + no cumple + no determinado + no aplica + espera el informe técnico +
+   sin resultado;
+2. T (`de_los_que_no_esperan`, los puntos que se deciden) = total − espera el informe técnico − sin
+   resultado;
+3. decididos + por decidir = T.
+Una oferta sin evaluar no aporta puntos.
 
 **Por hacer** tiene tres clases (REQ-188): los puntos por decidir, los informes técnicos por cargar
 (y los que esperan el ok de la Comisión) y las observaciones por decidir. Un punto por decidir se
@@ -171,14 +181,14 @@ class PorHacer:
     por_oferta: dict  # {número de oferta: Counter de resultados}, de las ofertas evaluadas
     por_resultado: Counter
     decididos: int
-    de_los_que_no_esperan: int  # los puntos decididos y los por decidir: «D de T»
+    de_los_que_no_esperan: int  # T: los puntos decididos y los por decidir: «D de T»
     por_decidir_de: dict  # {número de oferta: cuántos puntos por decidir}
     decididos_de: dict  # {número de oferta: cuántos puntos decididos}
     puntos: tuple  # los `Punto` por decidir, en el orden de la matriz (requisito y oferta)
     informes_por_cargar: tuple  # las ofertas con filas técnicas sin el ok y sin informe cargado
     informes_sin_ok: tuple  # las ofertas con el informe cargado y su ok pendiente
     observaciones: tuple  # las observaciones propuestas sin decidir
-    preguntas_de_decididos: int = 0  # abiertas, de puntos que no son por decidir (no cuentan)
+    preguntas_de_decididos: int = 0  # abiertas, de puntos YA DECIDIDOS (no cuentan en «Por hacer»)
     subsanaciones_de_decididos: int = 0
     claves_por_decidir: frozenset = field(default_factory=frozenset)
 
@@ -275,7 +285,7 @@ def _compute(page):
     for status in page.statuses:
         for question in status.open_questions:
             questions.setdefault((question.offer_id, question.requirement_id), []).append(question)
-    puntos_por_decidir, decididos = [], 0
+    puntos_por_decidir, decididos, decididas = [], 0, set()
     por_decidir_de, decididos_de = {}, {}
     for requirement in page.requirements:
         for offer in page.offers:
@@ -284,16 +294,24 @@ def _compute(page):
             state = visible_state(cell, key in waiting)
             if offer.number in shown:
                 por_oferta[offer.number][state] += 1
-            if key in technical or cell.result is None:
+            # Los puntos que se deciden («T») son los que no esperan el informe técnico y tienen
+            # resultado: T = total − espera el informe técnico − sin resultado. Un punto rechazado
+            # queda «Sin resultado» y no entra.
+            if state in (ESP, PE):
                 continue
-            if cell.state == matrix_service.PENDING and state != ESP:
+            if key in technical:  # fila técnica con el ok del informe: lo decidió ese ok
+                decidido = True
+            else:
+                decidido = cell.state != matrix_service.PENDING
+            if decidido:
+                decididos += 1
+                decididos_de[offer.number] = decididos_de.get(offer.number, 0) + 1
+                decididas.add(key)
+            else:
                 puntos_por_decidir.append(Punto(
                     offer=offer, requirement=requirement, cell=cell, estado=state,
                     preguntas=tuple(questions.get(key, ())), subsanacion=key in remedies))
                 por_decidir_de[offer.number] = por_decidir_de.get(offer.number, 0) + 1
-            elif cell.state not in (matrix_service.UNEVALUATED, matrix_service.PENDING):
-                decididos += 1
-                decididos_de[offer.number] = decididos_de.get(offer.number, 0) + 1
     claves = frozenset(p.key for p in puntos_por_decidir)
     pending_offers = informes_pendientes(page)
     sin_informe = tuple(s.offer for s in pending_offers if not s.reports)
@@ -307,8 +325,8 @@ def _compute(page):
         informes_sin_ok=con_informe,
         observaciones=tuple(u for u in discards_service.units(page)
                             if u.state == discards_service.PROPOSED),
-        preguntas_de_decididos=sum(len(qs) for k, qs in questions.items() if k not in claves),
-        subsanaciones_de_decididos=len(remedies - claves), claves_por_decidir=claves)
+        preguntas_de_decididos=sum(len(qs) for k, qs in questions.items() if k in decididas),
+        subsanaciones_de_decididos=len(remedies & decididas), claves_por_decidir=claves)
 
 
 def de(page):

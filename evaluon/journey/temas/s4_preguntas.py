@@ -353,7 +353,8 @@ def context(user, procedure, request):
     answered_n = sum(1 for line in lines if line.kind == "pregunta" and line.icon == ANSWERED[0])
     only_open = request is not None and request.GET.get("preg") == "abiertas"
     if only_open:  # filtro simple por dirección: solo lo que espera una respuesta o decisión
-        # exactamente las que cuenta el panel: abiertas de la matriz vigente, sin subsanaciones
+        # solo las preguntas abiertas de la matriz vigente (las de `status.open_questions`), sin
+        # subsanaciones; no es la cuenta de «Por hacer» (esa es de `por_hacer`)
         counted = {q.pk for status in memo.matrix_page(
             user, procedure.pk, channel=Channel.SCREEN).statuses
             for q in status.open_questions}

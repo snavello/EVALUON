@@ -488,3 +488,112 @@ def test_req188_la_guia_de_evi_del_paso_6_dice_lo_mismo_que_la_accion():
     hacer = textos.PASOS[6].hacer
     assert "Decida los puntos por decidir y resuelva las observaciones." in hacer
     assert not [t for t in hacer if "Conteste" in t]
+
+
+# --- Las cuentas cierran siempre (invariantes del módulo) -------------------------------------------
+
+
+@pytest.fixture
+def caso_completo(matrix, evaluator_user, fake_ai):
+    """Las clases que faltaban, en un procedimiento inventado de 3 ofertas × 9 requisitos.
+
+    Oferta 1: f0 no determinado con DOS preguntas abiertas (por decidir) · f1 «cumple» que la
+    Comisión rechazó (sin resultado) · f2 sin resultado · f3 a f5 «cumple» confirmados · 3 filas
+    técnicas con el ok del informe ya dado (decididas por ese ok).
+    Oferta 2: f0 «cumple» sin confirmar · f1 a f5 sin resultado · 3 filas técnicas que esperan el
+    informe, una con una pregunta abierta.  Oferta 3: sin evaluar.
+
+    Lo esperado: 18 puntos de las ofertas evaluadas (9 × 2): 7 cumplen, 1 no determinado, 3 esperan el
+    informe y 7 sin resultado; T = 8; 6 decididos y 2 por decidir."""
+    from evaluon.assessment.services import technical
+    procedure = matrix.procedure
+    f, t = _requirements(procedure)
+    a = _oferta_con_documentos(procedure, evaluator_user, "Oferente A Sintético", con_informe=True)
+    b = _oferta_con_documentos(procedure, evaluator_user, "Oferente B Sintético")
+    _oferta_con_documentos(procedure, evaluator_user, "Oferente C Sintético")
+    open_matrix()
+    ra = _guardar(evaluator_user, procedure, a, {
+        f[0]: DUDA, f[1]: am.Outcome.CUMPLE, f[3]: am.Outcome.CUMPLE, f[4]: am.Outcome.CUMPLE,
+        f[5]: am.Outcome.CUMPLE, **{r: PENDIENTE_INFORME for r in t}})
+    rb = _guardar(evaluator_user, procedure, b, {
+        f[0]: am.Outcome.CUMPLE, **{r: PENDIENTE_INFORME for r in t}})
+    decide(evaluator_user, ra[f[1].pk], am.Action.RECHAZAR, note="No cumple lo que dice.")
+    for requisito in (f[3], f[4], f[5]):
+        decide(evaluator_user, ra[requisito.pk], am.Action.CONFIRMAR)
+    technical.give_ok(evaluator_user, a, verdicts={i: "apto" for i in range(1, len(t) + 1)})
+    dos = [_pregunta(procedure, a, f[0], ra[f[0].pk]), _pregunta(procedure, a, f[0], ra[f[0].pk])]
+    _pregunta(procedure, b, t[0], rb[t[0].pk])  # de una fila técnica que espera el informe
+    return type("Caso", (), {"procedure": procedure, "user": evaluator_user, "offers": [a, b],
+                             "formal": f, "tecnicas": t, "dos": dos})()
+
+
+def _cuentas_de(caso):
+    with memo.scope():
+        return por_hacer.de(memo.matrix_page(caso.user, caso.procedure.pk))
+
+
+def _cierran(c):
+    """Las tres igualdades, para el total y para cada oferta."""
+    r = c.por_resultado
+    assert c.total_puntos == sum(r[k] for k in por_hacer.RESULTADOS) == sum(r.values())
+    assert c.de_los_que_no_esperan == c.total_puntos - r["esp"] - r["pe"]
+    assert c.decididos + c.por_decidir == c.de_los_que_no_esperan
+    for numero, cuenta in c.por_oferta.items():
+        t_oferta = sum(cuenta.values()) - cuenta["esp"] - cuenta["pe"]
+        assert c.decididos_de.get(numero, 0) + c.por_decidir_de.get(numero, 0) == t_oferta
+    assert sum(c.decididos_de.values()) == c.decididos
+    assert sum(c.por_decidir_de.values()) == c.por_decidir
+
+
+def test_req189_las_tres_igualdades_cierran_en_el_caso_chico(cuentas):
+    """REQ-189: en el procedimiento de siempre, total = suma de resultados, T = total − espera −
+    sin resultado y decididos + por decidir = T."""
+    _cierran(cuentas)
+
+
+def test_req189_las_tres_igualdades_cierran_con_ok_tecnico_rechazo_y_ofertas_sin_evaluar(
+        caso_completo):
+    """REQ-189: fila técnica con el ok dado (decidida por ese ok), punto rechazado y punto sin
+    resultado (sin resultado, fuera de T), oferta sin evaluar (no aporta puntos)."""
+    c = _cuentas_de(caso_completo)
+    _cierran(c)
+    assert (c.requisitos, c.ofertas, c.total_puntos) == (9, 2, 18)
+    assert dict(c.por_resultado) == {"ok": 7, "nd": 1, "esp": 3, "pe": 7}
+    assert (c.de_los_que_no_esperan, c.decididos, c.por_decidir) == (8, 6, 2)
+    assert dict(c.por_oferta[1]) == {"ok": 6, "nd": 1, "pe": 2}
+    assert c.decididos_de == {1: 6} and c.por_decidir_de == {1: 1, 2: 1}
+    assert 3 not in c.por_oferta  # la oferta sin evaluar no aporta puntos
+
+
+def test_req190_un_punto_con_dos_preguntas_cuenta_una_vez(caso_completo):
+    """REQ-190: el punto con dos preguntas abiertas es UN punto por decidir; las preguntas de una
+    fila técnica que espera el informe no son de un punto decidido y no se cuentan."""
+    c = _cuentas_de(caso_completo)
+    con_dos = [p for p in c.puntos if len(p.preguntas) == 2]
+    assert len(con_dos) == 1 and c.por_decidir == 2
+    assert c.no_determinados_con_pregunta == 1 and c.preguntas == 2
+    assert c.preguntas_de_decididos == 0 and c.subsanaciones_de_decididos == 0
+    with memo.scope():
+        resumen = sections_for(caso_completo.user, caso_completo.procedure).get("evaluacion")
+    assert len([i for i in resumen.pending_items if i.kind == "par"]) == 2
+
+
+def test_req189_las_pantallas_dan_lo_mismo_que_el_modulo_con_esas_clases(client, caso_completo):
+    """REQ-189: «D de T» del paso 6, la tabla «Resultado por oferta» y el resumen de la propuesta
+    dicen lo del módulo también con ok técnico, rechazo, punto sin resultado y oferta sin evaluar."""
+    c = _cuentas_de(caso_completo)
+    html = _pagina(client, caso_completo, "evaluacion")
+    resumen = _texto(re.search(r'<div class="resumen" id="e-resumen">.*?</div>', html, re.S).group(0))
+    assert resumen == (f"Requisitos {c.requisitos} Ofertas {c.ofertas} Puntos {c.total_puntos} "
+                       f"Por decidir {c.por_decidir}")
+    tabla = html.split('id="s4-resultado"', 1)[1].split("</table>", 1)[0]
+    filas = {int(n): [int(x) for x in re.findall(r'<td class="n">(\d+)</td>', fila)]
+             for n, fila in re.findall(r'<th scope="row">(\d+) · .*?</th>(.*?)</tr>', tabla, re.S)}
+    for numero in (1, 2):
+        cuenta = c.por_oferta[numero]
+        assert filas[numero] == [cuenta["ok"], cuenta["no"], cuenta["nd"], cuenta["na"],
+                                 cuenta["esp"], cuenta["pe"], c.por_decidir_de.get(numero, 0),
+                                 c.decididos_de.get(numero, 0)]
+    portada = _texto(_pagina(client, caso_completo, "portada"))
+    assert f"{c.decididos} de {c.de_los_que_no_esperan} puntos decididos" in portada
+    assert "6 de 8 puntos decididos" in portada
