@@ -1,8 +1,9 @@
 """La lista «Por hacer» de «Evaluación y dictamen» (feature 025, T-378; REQ-191 y REQ-190).
 
 El detalle del mosaico «Por hacer» es UNA lista con tres clases (puntos por decidir, informes técnicos
-por cargar y observaciones por decidir); cada punto por decidir se ve con una sola ficha (pliego, oferta,
-sistema, lo que el sistema pregunta o necesita y «Decide la Comisión» con todas sus acciones); lo que
+por cargar y observaciones por decidir); cada punto por decidir se ve con una sola ficha (desde la feature 026: la opinión del
+sistema con lo que pregunta o necesita, el texto del pliego y de la oferta y «Decisión de la Comisión»
+con todas sus acciones); lo que
 tenía el bloque de preguntas y no es de un punto por decidir sigue a la vista en dos grupos plegados.
 El bloque y el mosaico de preguntas ya no existen como lista aparte. Procedimiento INVENTADO de
 `test_por_hacer.py` (P4): 18 puntos, 7 por decidir (3 no determinados, 2 con pregunta, 3 con
@@ -185,50 +186,55 @@ def test_req191_hay_una_ficha_por_cada_punto_por_decidir_en_el_orden_de_la_matri
 
 def test_req191_cada_ficha_tiene_encabezado_y_las_tres_cajas_una_vez(client, caso):
     """REQ-191: encabezado «Punto», «Oferta N · oferente / Requisito M» y el estado «Por decidir»;
-    «El pliego pide», «La oferta dice» y «El sistema propone» una vez cada una."""
+    «El pliego pide», «La oferta dice» y «Opinión del sistema» una vez cada una (feature 026)."""
     for ficha in fichas_de(_pagina(client, caso, "evaluacion")):
         cab = re.search(r'<header class="dec-cab">.*?</header>', ficha, re.S).group(0)
         assert ">Punto</span>" in cab and "Oferente" in _texto(cab) and "Por decidir" in _texto(cab)
         assert 'class="dec-sep"' in cab and "Requisito" in cab
         for clase, texto in (("m-pliego", "El pliego pide"), ("m-oferta", "La oferta dice"),
-                             ("m-sistema", "El sistema propone")):
+                             ("m-sistema", "Opinión del sistema")):
             assert ficha.count(f'class="marca {clase}"') == 1, clase
             assert len(re.findall(rf">{texto}</span>", ficha)) == 1, texto
-        assert ficha.count('<section class="fte fte-') == 3
+        assert ficha.count('<section class="fte fte-') == 2
+        assert ficha.count('<section class="op ') == 1
 
 
 def test_req191_la_caja_del_sistema_lleva_resultado_motivo_explicacion(client, caso):
-    """REQ-191: el resultado propuesto con su ícono y motivo y la explicación; la caja se tiñe."""
+    """REQ-191, REQ-195: la opinión del sistema lleva el resultado propuesto con su ícono, su frase
+    llana y la explicación; se tiñe con el resultado y no repite que decide la Comisión."""
     pregunta = caso.preguntas["a_f0"]
     mia = ficha_con(_pagina(client, caso, "evaluacion"), f"preg-{pregunta.pk}")
-    sistema = re.search(r'<section class="fte fte-sistema[^"]*".*?</section>', mia, re.S).group(0)
-    assert "No es texto del pliego ni de la oferta. Decide la Comisión." in sistema
+    sistema = re.search(r'<section class="op [^"]*".*?</section>\s*<details class="op-puro"', mia,
+                        re.S).group(0)
+    assert "decide la Comisión" not in sistema.lower()
     assert "<b>No determinado</b>" in sistema and 'class="est nodet"' in sistema
-    assert "Lo dice el texto." in sistema and "fte-sistema r-nodet" in sistema
+    assert "Lo dice el texto." in sistema and '<section class="op r-nodet"' in sistema
 
 
 def test_req191_la_franja_de_la_pregunta_trae_la_pregunta_sola_y_la_de_la_subsanacion_lo_que_falta(
         client, caso):
-    """REQ-191: «El sistema pregunta» con el título de la pregunta; «El sistema necesita» con qué
-    falta; los puntos sin pregunta ni subsanación no llevan ninguna."""
+    """REQ-191, REQ-195: «Qué le pregunta a la Comisión» (en la opinión) con el título de la
+    pregunta o con la subsanación y qué falta; los puntos sin pregunta ni subsanación no llevan
+    esa fila."""
     html = _pagina(client, caso, "evaluacion")
     pregunta = caso.preguntas["a_f0"]
     mia = ficha_con(html, f"preg-{pregunta.pk}")
-    franja = re.search(rf'<div class="ph-pide[^"]*" id="preg-{pregunta.pk}">.*?</div>', mia, re.S)
-    assert franja and "El sistema pregunta" in franja.group(0)
+    franja = re.search(rf'<div class="op-q[^"]*" id="preg-{pregunta.pk}">.*?</div>', mia, re.S)
+    assert franja and "Qué le pregunta a la Comisión" in mia
     assert "¿El documento presentado está vigente?" in _texto(franja.group(0))
-    assert "El sistema necesita" not in mia
+    assert "Subsanación:" not in mia
     subsanacion = resultado_de(caso, 0, 1)  # f1 de la oferta A: falta la hoja de compliance
     otra = ficha_con(html, f"sub-{subsanacion.pk}")
-    franja = re.search(rf'<div class="ph-pide[^"]*" id="sub-{subsanacion.pk}">.*?</div>', otra, re.S)
-    assert franja and "El sistema necesita" in franja.group(0)
-    assert "hoja de compliance" in _texto(franja.group(0)) and "El sistema pregunta" not in otra
-    sin_nada = [f for f in fichas_de(html) if "ph-pide" not in f]
+    franja = re.search(rf'<div class="op-q op-q-sub[^"]*" id="sub-{subsanacion.pk}">.*?</div>', otra,
+                       re.S)
+    assert franja and "Subsanación:" in franja.group(0)
+    assert "hoja de compliance" in _texto(franja.group(0)) and 'id="preg-' not in otra
+    sin_nada = [f for f in fichas_de(html) if "op-pide" not in f]
     assert len(sin_nada) == 7 - 4  # 4 puntos con pregunta o subsanación (uno tiene las dos)
 
 
 def test_req191_el_pie_del_evaluador_trae_todas_las_acciones_del_punto(client, caso):
-    """REQ-191: «Decide la Comisión» con confirmar, corregir y rechazar la propuesta, responder la
+    """REQ-191: «Decisión de la Comisión» con confirmar, corregir y rechazar la propuesta, responder la
     pregunta y pedir o no pedir la subsanación, con los mismos formularios y campos de siempre."""
     html = _pagina(client, caso, "evaluacion")
     pid = caso.procedure.pk
@@ -245,7 +251,7 @@ def test_req191_el_pie_del_evaluador_trae_todas_las_acciones_del_punto(client, c
     assert f'action="{responder}"' in pie and 'name="text"' in pie and 'name="scope"' in pie
     for nombre in ("s4_pedir_subsanacion", "s4_no_pedir_subsanacion"):
         assert f'action="{reverse(f"expedientes:{nombre}", args=[pid, resultado.pk])}"' in pie
-    assert "Decide la Comisión" in _texto(pie)
+    assert "Decisión de la Comisión" in _texto(pie)
     assert "Responder" in pie and "Pedir que se subsane" in pie and "No pedir" in pie
     assert "Confirmar" in pie and "Corregir" in pie and "Rechazar" in pie
 
@@ -441,13 +447,13 @@ def test_req191_las_cuentas_de_los_grupos_son_las_del_modulo_con_otras_clases(
 
 
 def test_req191_un_punto_con_dos_preguntas_es_una_ficha_con_las_dos(client, caso_completo):
-    """REQ-191: dos preguntas abiertas del mismo punto: una ficha, dos franjas «El sistema pregunta»
-    numeradas y una acción de responder por cada una."""
+    """REQ-191: dos preguntas abiertas del mismo punto: una ficha, dos preguntas numeradas en «Qué le
+    pregunta a la Comisión» y una acción de responder por cada una."""
     html = _pagina(client, caso_completo, "evaluacion")
-    con_dos = [f for f in fichas_de(html) if f.count("El sistema pregunta") == 2]
+    con_dos = [f for f in fichas_de(html) if len(re.findall(r'<div class="op-q[^"]*" id="preg-', f)) == 2]
     assert len(con_dos) == 1
     ficha = con_dos[0]
-    assert "pregunta 1 de 2" in _texto(ficha) and "pregunta 2 de 2" in _texto(ficha)
+    assert "Pregunta 1 de 2" in _texto(ficha) and "Pregunta 2 de 2" in _texto(ficha)
     assert ficha.count('name="scope"') == 2 and "Responder la pregunta 1" in _texto(ficha)
 
 
@@ -543,8 +549,8 @@ def _resumen(bloque):
 
 def _por_clase(bloque):
     """`(preguntas, subsanaciones)` de las fichas que un grupo muestra."""
-    return (len(re.findall(r'<div class="ph-pide[^"]*" id="preg-', bloque)),
-            len(re.findall(r'<div class="ph-pide[^"]*" id="sub-', bloque)))
+    return (len(re.findall(r'<div class="op-q[^"]*" id="preg-', bloque)),
+            len(re.findall(r'<div class="op-q[^"]*" id="sub-', bloque)))
 
 
 def test_req191_cada_caso_cae_en_el_grupo_que_le_corresponde(client, caso_grupos):
@@ -586,8 +592,8 @@ def test_req191_cada_resumen_cuenta_las_fichas_de_su_grupo_por_clase(client, cas
         from evaluon.journey import memo
         modulo = por_hacer.de(memo.matrix_page(c.user, c.procedure.pk))
     en_curso = grupos["ph-decididos"]
-    abiertas = len(re.findall(r'<div class="ph-pide" id="preg-', en_curso))
-    por_decidir = len(re.findall(r'<div class="ph-pide ph-sub" id="sub-', en_curso))
+    abiertas = len(re.findall(r'<div class="op-q" id="preg-', en_curso))
+    por_decidir = len(re.findall(r'<div class="op-q op-q-sub" id="sub-', en_curso))
     assert (abiertas, por_decidir) == (modulo.preguntas_de_decididos,
                                        modulo.subsanaciones_de_decididos) == (1, 0)
     # Lo pedido y lo con documento están en la misma lista, pero ya no son «por decidir»: el módulo no

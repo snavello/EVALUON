@@ -20,6 +20,7 @@ exportación).
 """
 
 from collections import defaultdict
+from dataclasses import dataclass, field
 
 from evaluon.assessment import vision_citations
 from evaluon.assessment.models import Citation, CitationKind
@@ -36,17 +37,42 @@ def of_results(result_ids):
 
     Una consulta para las dos clases de cita y una para la visión, sin importar cuántos
     resultados."""
-    offer, portal = defaultdict(list), defaultdict(list)
+    found = grounds_of(result_ids, kinds=(CitationKind.OFERTA, CitationKind.PORTAL))
+    return found.offer, found.portal
+
+
+@dataclass
+class Grounds:
+    """Las citas de muchos resultados por clase: `{id del resultado: [citas]}` cada una."""
+
+    offer: dict = field(default_factory=lambda: defaultdict(list))
+    portal: dict = field(default_factory=lambda: defaultdict(list))
+    norm: dict = field(default_factory=lambda: defaultdict(list))
+    answer: dict = field(default_factory=lambda: defaultdict(list))
+
+
+ALL_KINDS = (CitationKind.OFERTA, CitationKind.PORTAL, CitationKind.NORMA, CitationKind.RESPUESTA)
+
+
+def grounds_of(result_ids, kinds=ALL_KINDS):
+    """Las citas de la oferta, del Portal, de la norma y de las respuestas de la Comisión de los
+    resultados dados (feature 026, T-380: la opinión del sistema muestra todo su fundamento), con la
+    misma consulta de `of_results` y la de la visión. Las respuestas traen quién respondió."""
+    found = Grounds()
     ids = list(result_ids)
     if not ids:
-        return offer, portal
+        return found
+    related = ["document", "portal_item__page", "portal_item__proposal"]
+    if CitationKind.RESPUESTA in kinds:
+        related.append("answer__answered_by")
+    by_kind = {CitationKind.OFERTA: found.offer, CitationKind.PORTAL: found.portal,
+               CitationKind.NORMA: found.norm, CitationKind.RESPUESTA: found.answer}
     for citation in (Citation.objects
-                     .filter(result_id__in=ids, kind__in=(CitationKind.OFERTA, CitationKind.PORTAL))
-                     .select_related("document", "portal_item__page", "portal_item__proposal")
+                     .filter(result_id__in=ids, kind__in=kinds)
+                     .select_related(*related)
                      .defer("portal_item__page__content", "portal_item__payload",
                             "portal_item__proposal__anomalies")
                      .order_by("order")):
-        found = offer if citation.kind == CitationKind.OFERTA else portal
-        found[citation.result_id].append(citation)
-    vision_citations.mark(citation for group in offer.values() for citation in group)
-    return offer, portal
+        by_kind[citation.kind][citation.result_id].append(citation)
+    vision_citations.mark(citation for group in found.offer.values() for citation in group)
+    return found

@@ -350,4 +350,7 @@ def test_un_tecnico_con_cita_no_repite_el_renglon(client, caso_varios_en_curso):
     entrar(client, caso.user)
     html = client.get(url_de(caso.procedure)).content.decode()
     assert "Renglón 1 · 1." not in html
-    assert re.search(r"<span class=\"cu-num\">6\.</span> 1\. RENGLÓN N° 1 - RESMA", html)
+    # La oración del pliego (T-379): la primera línea es el renglón, sin repetir «1. RENGLÓN N° 1 -».
+    assert re.search(r"<span class=\"cu-num\">6\.</span> <span class=\"rq\"><span class=\"rq-o\">"
+                     r"<span class=\"rq-texto\">Renglón 1 · RESMA DE PAPEL A4", html)
+    assert "RENGLÓN N° 1 - RESMA" not in html.split('<span class="cu-num">6.</span>')[1][:400]

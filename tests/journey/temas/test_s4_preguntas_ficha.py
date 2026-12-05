@@ -50,6 +50,12 @@ def plain(fragment):
     return " ".join(re.sub(r"<[^>]+>", " ", fragment).split())
 
 
+def opinion_of(mine):
+    """La opinión del sistema de la ficha (feature 026): `<section class="op …">`."""
+    return re.search(r'<section class="op [^"]*".*?</section>\s*<details class="op-puro"', mine,
+                     re.S).group(0)
+
+
 def new_question(evaluated, procedure, user, *, outcome=am.Outcome.NO_DETERMINADO,
                  doubt=am.Doubt.SIN_DATO, text=FOUR_LINES, cites=(), documents=(), reason=""):
     """Una pregunta de la oferta C sobre la declaración jurada, con un resultado nuevo (las filas se
@@ -101,14 +107,14 @@ def full(asked, portal, evaluated, procedure, evaluator_user, client):  # noqa: 
 
 
 def test_each_ficha_has_the_three_labels_once(client, full, procedure):
-    """REQ-181: cada ficha lleva «El pliego pide», «La oferta dice» y «El sistema propone» una sola
-    vez, cada rótulo con su ícono en línea oculto a los lectores de pantalla."""
+    """REQ-181: cada ficha lleva «El pliego pide», «La oferta dice» y (desde la feature 026) «Opinión
+    del sistema» una sola vez, cada rótulo con su ícono en línea oculto a los lectores de pantalla."""
     open_, done = full
     html = block(client, procedure)
     for question in (open_, done):
         mine = ficha(html, f"preg-{question.pk}")
         for cls, text in (("m-pliego", "El pliego pide"), ("m-oferta", "La oferta dice"),
-                          ("m-sistema", "El sistema propone")):
+                          ("m-sistema", "Opinión del sistema")):
             assert mine.count(f'class="marca {cls}"') == 1, cls
             assert len(re.findall(rf">{text}</span>", mine)) == 1, text
         assert mine.count('<svg viewBox="0 0 16 16" aria-hidden="true"') == 3
@@ -129,16 +135,17 @@ def test_the_header_has_the_kind_the_where_and_the_state_with_its_icon(client, f
 
 
 def test_the_question_is_the_title_without_the_unions_of_the_stored_text(client, full, procedure):
-    """REQ-181, REQ-191: la franja «El sistema pregunta» trae la pregunta sola: el último renglón del
-    texto guardado hasta el primer «?»; el resto va como nota; la conclusión, el texto de la oferta y el
-    encabezado de unión no se repiten."""
+    """REQ-181, REQ-191, REQ-195: «Qué le pregunta a la Comisión» trae la pregunta sola: el último
+    renglón del texto guardado hasta el primer «?»; el resto va como nota; la conclusión, el texto de
+    la oferta y el encabezado de unión no se repiten."""
     open_, _ = full
     html = block(client, procedure)
     mine = ficha(html, f"preg-{open_.pk}")
-    franja = re.search(rf'<div class="ph-pide[^"]*" id="preg-{open_.pk}">.*?</div>', mine, re.S).group(0)
-    assert "El sistema pregunta" in franja
-    assert re.search(r"<p>¿La garantía está vigente\?<small>", franja)
-    assert "Falta la fecha de la póliza." in re.search(r"<small>(.*?)</small>", franja).group(1)
+    franja = re.search(rf'<div class="op-q[^"]*" id="preg-{open_.pk}">.*?</div>', mine, re.S).group(0)
+    assert "Qué le pregunta a la Comisión" in mine
+    assert re.search(r'<p class="op-q-t">¿La garantía está vigente\?</p>', franja)
+    assert "Falta la fecha de la póliza." in re.search(r'<p class="op-q-n">(.*?)</p>',
+                                                       franja).group(1)
     for union in ("Conclusión del sistema:", "Texto de la oferta:", HEAD):
         assert union not in html
     assert am.Question.objects.get(pk=open_.pk).text == FOUR_LINES  # lo guardado no cambia
@@ -148,22 +155,22 @@ def test_a_text_without_the_four_line_format_is_the_whole_title(client, full, pr
     """REQ-181: sin saltos de renglón, el texto entero es el título y no hay nota."""
     _, done = full
     mine = ficha(block(client, procedure), f"preg-{done.pk}")
-    assert re.search(r"<p>¿La firma es del apoderado\?</p>", mine)
-    assert "<small>" not in re.search(rf'id="preg-{done.pk}">.*?</div>', mine, re.S).group(0)
+    assert re.search(r'<p class="op-q-t">¿La firma es del apoderado\?</p>', mine)
+    assert "op-q-n" not in re.search(rf'id="preg-{done.pk}">.*?</div>', mine, re.S).group(0)
 
 
 def test_a_remedy_is_titled_with_what_is_missing_and_the_decision_asked(
         client, evaluated, procedure, evaluator_user):
-    """REQ-181, REQ-191: la subsanación es la franja «El sistema necesita», con qué falta y la decisión
-    que se pide, y al pie va «Decide la Comisión»."""
+    """REQ-181, REQ-191: la subsanación va en «Qué le pregunta a la Comisión», con qué falta y la
+    decisión que se pide, y al pie va «Decisión de la Comisión» (feature 026)."""
     result = missing(evaluated, procedure)
     log_in(client, evaluator_user)
     html = block(client, procedure)
     mine = ficha(html, f"sub-{result.pk}")
-    assert "Decide la Comisión" in mine and "El sistema necesita" in mine
-    assert re.search(r"<p>Falta el documento<small>¿Se le pide al oferente que subsane\?</small></p>",
-                     mine)
-    assert "El sistema pregunta" not in mine
+    assert "Decisión de la Comisión" in mine and "Qué le pregunta a la Comisión" in mine
+    assert re.search(r'<p class="op-q-t">Subsanación: Falta el documento</p>\s*'
+                     r'<p class="op-q-n">¿Se le pide al oferente que subsane\?</p>', mine)
+    assert 'id="preg-' not in mine
 
 
 # --- REQ-182: el pliego y la oferta, sin perder nada ---------------------------------------------
@@ -171,29 +178,29 @@ def test_a_remedy_is_titled_with_what_is_missing_and_the_decision_asked(
 
 def test_the_pliego_box_has_the_whole_point_and_the_offer_box_its_citations(
         client, full, procedure):
-    """REQ-182: el punto completo del pliego en su caja; las citas de la oferta con documento,
-    página, enlace al original y la marca de visión, en la suya."""
+    """REQ-182: el punto completo del pliego en su caja; las citas de la oferta con archivo, página y
+    enlace al original en la suya; la marca de visión va con la cita en la opinión (feature 026)."""
     open_, _ = full
     mine = ficha(block(client, procedure), f"preg-{open_.pk}")
     pliego = re.search(r'<section class="fte fte-pliego".*?</section>', mine, re.S).group(0)
     oferta = re.search(r'<section class="fte fte-oferta".*?</section>', mine, re.S).group(0)
     assert 'class="punto-pliego"' in pliego and "<mark>" in pliego
     document = open_.offer.documents.first()
-    assert f"{document.title} · página 1" in plain(oferta)
+    assert f"Archivo «{document.title}» · página 1" in plain(oferta)
     assert f'href="{reverse("offers:document_original", args=[document.pk])}#page=2"' in oferta
-    assert oferta.count("leída por visión") == 1
+    assert opinion_of(mine).count("leída por visión") == 1 and "leída por visión" not in oferta
     assert "No hay un texto de la oferta" not in oferta
 
 
 def test_the_portal_data_are_grouped_by_source_with_three_in_view_and_the_rest_folded(
         client, full, procedure):
-    """REQ-182, P3: los datos del Portal se agrupan por fuente: «Dato del Portal de Compras», tres a
-    la vista, el resto plegado con «Ver los N datos», y la fuente con enlace y fecha una vez."""
+    """REQ-182, P3: los datos del Portal se agrupan por fuente: «Del Portal de Compras» (en la
+    evidencia de la opinión, feature 026), tres a la vista, el resto plegado con «Ver los N datos», y
+    la fuente con enlace y fecha una vez."""
     open_, _ = full
-    oferta = re.search(r'<section class="fte fte-oferta".*?</section>',
-                       ficha(block(client, procedure), f"preg-{open_.pk}"), re.S).group(0)
-    assert oferta.count("Dato del Portal de Compras") == 1
-    group = re.search(r'<div class="fte-portal">.*?</div>', oferta, re.S).group(0)
+    oferta = opinion_of(ficha(block(client, procedure), f"preg-{open_.pk}"))
+    assert oferta.count("Del Portal de Compras") == 1
+    group = re.search(r'<li><b>Del Portal de Compras</b>.*?</span></li>', oferta, re.S).group(0)
     folded = re.search(r'<details class="fte-mas"><summary>(.*?)</summary>(.*?)</details>', group,
                        re.S)
     assert folded and folded.group(1) == "Ver los 5 datos"
@@ -205,20 +212,23 @@ def test_the_portal_data_are_grouped_by_source_with_three_in_view_and_the_rest_f
 
 def test_without_a_citation_it_says_so_and_folds_the_documents_read(
         client, evaluated, procedure, evaluator_user):
-    """REQ-182: sin cita de la oferta dice que no hay texto que responda al requisito, y la lista de
-    documentos leídos va plegada con su cantidad."""
+    """REQ-182, REQ-193: sin cita de la oferta dice que no hay texto que responda al requisito, y la
+    lista de archivos que analizó la evaluación va plegada con su cantidad, una sola vez: en la
+    evidencia de la opinión, no en la caja de la oferta (feature 026)."""
     documents = [{"document": 900 + n, "title": f"Documento inventado {n}", "pages": 3}
                  for n in range(1, 4)]
     question = new_question(evaluated, procedure, evaluator_user, documents=documents)
     log_in(client, evaluator_user)
-    oferta = re.search(r'<section class="fte fte-oferta".*?</section>',
-                       ficha(block(client, procedure), f"preg-{question.pk}"), re.S).group(0)
+    mine = ficha(block(client, procedure), f"preg-{question.pk}")
+    oferta = re.search(r'<section class="fte fte-oferta".*?</section>', mine, re.S).group(0)
     assert "No hay un texto de la oferta que responda a este requisito." in oferta
-    folded = re.search(r'<details class="fte-mas"><summary>(.*?)</summary>(.*?)</details>', oferta,
-                       re.S)
-    assert folded and "3 documentos" in folded.group(1)
+    assert "Documento inventado" not in oferta
+    folded = re.search(r'<details class="fte-mas"><summary>(.*?)</summary>(.*?)</details>',
+                       opinion_of(mine), re.S)
+    assert folded and folded.group(1) == "Ver los 3 archivos analizados"
     for n in range(1, 4):
-        assert f"<li>«Documento inventado {n}» (3 páginas)</li>" in folded.group(2)
+        assert (f'<li>Documento inventado {n} <span class="suave">· 3 páginas</span></li>'
+                in folded.group(2))
     assert "<blockquote" not in oferta
 
 
@@ -227,16 +237,18 @@ def test_without_a_citation_it_says_so_and_folds_the_documents_read(
 
 def test_the_system_box_has_the_notice_the_motive_by_name_and_the_whole_explanation(
         client, full, procedure):
-    """REQ-183: el aviso, el resultado con su ícono, el motivo con su nombre (no el código) y la
-    explicación completa del resultado de origen; la caja se tiñe según el resultado."""
+    """REQ-183, REQ-194, REQ-196: la opinión lleva el resultado con su ícono, el motivo dicho en
+    lenguaje llano (ni el código ni el nombre interno) y la explicación completa del resultado de
+    origen; se tiñe según el resultado y no repite que decide la Comisión."""
     open_, _ = full
     mine = ficha(block(client, procedure), f"preg-{open_.pk}")
-    sistema = re.search(r'<section class="fte fte-sistema[^"]*".*?</section>', mine, re.S).group(0)
-    assert "No es texto del pliego ni de la oferta. Decide la Comisión." in sistema
-    assert "No determinado" in sistema and 'class="est nodet"' in sistema
-    assert "Falta un dato" in sistema and "sin_dato" not in sistema
+    sistema = opinion_of(mine)
+    assert "decide la Comisión" not in sistema.lower()
+    assert "<b>No determinado</b>" in sistema and 'class="est nodet"' in sistema
+    assert "— la oferta no trae el dato que pide el pliego" in sistema
+    assert "Falta un dato" not in sistema and "sin_dato" not in sistema
     assert EXPLANATION in sistema
-    assert 'class="fte fte-sistema r-nodet"' in sistema
+    assert '<section class="op r-nodet"' in sistema
 
 
 def test_the_box_takes_the_tint_of_the_result(client, evaluated, procedure, evaluator_user):
@@ -246,9 +258,8 @@ def test_the_box_takes_the_tint_of_the_result(client, evaluated, procedure, eval
     for outcome, cls, name in ((am.Outcome.CUMPLE, "r-cumple", "Cumple"),
                                (am.Outcome.NO_CUMPLE, "r-nocumple", "No cumple")):
         question = new_question(evaluated, procedure, evaluator_user, outcome=outcome, doubt="")
-        sistema = re.search(r'<section class="fte fte-sistema[^"]*".*?</section>',
-                            ficha(block(client, procedure), f"preg-{question.pk}"), re.S).group(0)
-        assert f"fte-sistema {cls}" in sistema and f"<b>{name}</b>" in sistema
+        sistema = opinion_of(ficha(block(client, procedure), f"preg-{question.pk}"))
+        assert f'<section class="op {cls}"' in sistema and f"<b>{name}</b>" in sistema
 
 
 # --- Nada se pierde -----------------------------------------------------------------------------
@@ -286,42 +297,46 @@ def test_the_operator_sees_the_ficha_without_forms_and_with_the_note(
 
 def sistema_of(client, procedure, question):
     mine = ficha(block(client, procedure), f"preg-{question.pk}")
-    return mine, re.search(r'<section class="fte fte-sistema[^"]*".*?</section>', mine, re.S).group(0)
+    return mine, opinion_of(mine)
 
 
 def test_a_reason_that_is_a_known_code_never_shows_raw_and_the_name_appears_once(
         client, evaluated, procedure, evaluator_user):
-    """REQ-183: el motivo de la pregunta que es un código de `Doubt` no se ve crudo en la ficha; si
-    su nombre es el que ya muestra la caja del sistema, figura una sola vez."""
+    """REQ-183, REQ-196: el motivo de la pregunta que es un código de `Doubt` no se ve crudo en la
+    ficha ni por su nombre interno: la frase llana del resultado lo dice una sola vez."""
     question = new_question(evaluated, procedure, evaluator_user, reason="sin_dato")
     log_in(client, evaluator_user)
     mine, _ = sistema_of(client, procedure, question)
     visible = plain(mine)
     for code in am.Doubt.values:
         assert not re.search(rf"(?<![\w-]){code}(?![\w-])", visible), code
-    assert visible.count("Falta un dato") == 1
+    assert "Falta un dato" not in visible
+    assert visible.count("la oferta no trae el dato que pide el pliego") == 1
 
 
 def test_a_different_known_reason_is_a_second_label_by_its_name(
         client, evaluated, procedure, evaluator_user):
-    """REQ-183: otro motivo conocido va por su nombre como segunda etiqueta de la caja del sistema."""
+    """REQ-196 (antes REQ-183): el motivo interno de la pregunta no se muestra como etiqueta, ni
+    siquiera si es otro que el del resultado: las etiquetas de motivo dejan de existir."""
     question = new_question(evaluated, procedure, evaluator_user, reason="contradiccion")
     log_in(client, evaluator_user)
     mine, sistema = sistema_of(client, procedure, question)
-    assert sistema.count('class="fte-motivo"') == 2
-    assert "Contradicción entre documentos" in sistema and "contradiccion" not in plain(mine)
-    assert mine.count("<small>") == 1  # solo la nota de la pregunta
+    assert "fte-motivo" not in mine
+    assert "Contradicción entre documentos" not in mine and "contradiccion" not in plain(mine)
+    assert mine.count('class="op-q-n"') == 1  # solo la nota de la pregunta
 
 
 def test_a_free_text_reason_goes_as_is_in_the_system_box(
         client, evaluated, procedure, evaluator_user):
-    """REQ-183: un motivo que no es un código se muestra tal cual en la caja del sistema, debajo del
-    resultado, y no bajo el título."""
+    """REQ-196 (antes REQ-183): el motivo de la pregunta es el código del motivo del resultado
+    (`evaluate.py` guarda `reason=combined.doubt`); uno que no lo es tampoco va como etiqueta: la
+    opinión dice el resultado con su frase llana y la pregunta."""
     question = new_question(evaluated, procedure, evaluator_user, reason="No se pudo determinar")
     log_in(client, evaluator_user)
     mine, sistema = sistema_of(client, procedure, question)
-    assert "No se pudo determinar" in sistema
-    assert mine.count("No se pudo determinar") == 1
+    assert "fte-motivo" not in mine and "No se pudo determinar" not in mine
+    assert "— la oferta no trae el dato que pide el pliego" in sistema
+    assert "¿La garantía está vigente?" in sistema
 
 
 def test_portal_data_with_two_labels_on_the_same_item_make_two_groups(
@@ -333,9 +348,8 @@ def test_portal_data_with_two_labels_on_the_same_item_make_two_groups(
     question = new_question(evaluated, procedure, evaluator_user, cites=cites)
     log_in(client, evaluator_user)
     html = block(client, procedure)
-    oferta = re.search(r'<section class="fte fte-oferta".*?</section>',
-                       ficha(html, f"preg-{question.pk}"), re.S).group(0)
-    groups = re.findall(r'<div class="fte-portal">.*?</div>', oferta, re.S)
+    oferta = opinion_of(ficha(html, f"preg-{question.pk}"))
+    groups = re.findall(r'<li><b>Del Portal de Compras</b>.*?</span></li>', oferta, re.S)
     assert len(groups) == 2
     assert "Renglón inventado 1" in groups[0] and "Total inventado 9" not in groups[0]
     assert "Total inventado 9" in groups[1] and "acta de apertura" in groups[1]

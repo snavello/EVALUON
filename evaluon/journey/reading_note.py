@@ -99,28 +99,46 @@ class ReadDocuments:
     """Lo leído de un resultado como lista (la ficha de preguntas, feature 024): `items` son los
     documentos, cada uno con sus páginas si se conocen; `exact` dice si los pedidos al modelo
     registraron cuáles se leyeron para ese requisito (si no, son los documentos que analizó la
-    evaluación de la oferta); `unread` son las partes que no se pudieron leer."""
+    evaluación de la oferta); `unread` son las partes que no se pudieron leer.
+
+    Feature 026 (T-380, REQ-193): lo mismo por archivo, para decirlo con archivos: `files` son
+    `(título, páginas)` («páginas 1 a 3», o vacío si no se conocen) y `gaps` son `(título, [páginas
+    sin leer])`."""
 
     items: list = field(default_factory=list)
     exact: bool = True
     unread: list = field(default_factory=list)
+    files: list = field(default_factory=list)
+    gaps: list = field(default_factory=list)
 
 
-def lists_for(results):
-    """`{id del resultado: ReadDocuments}` de los `results` dados (con su corrida cargada): lo
-    mismo que `notes_for`, pero como lista y no como frase. Una sola consulta a los pedidos al
-    modelo; los resultados «falta la hoja de compliance» no figuran."""
-    results = [r for r in results
-               if not (r.outcome == Outcome.NO_DETERMINADO and r.doubt == Doubt.EXTERNO)]
-    if not results:
-        return {}
+def steps_for(results):
+    """`{(corrida, requisito): [documentos de cada pedido de lectura]}` de los `results` dados, con
+    una sola consulta a los pedidos al modelo (en el orden en que se hicieron)."""
     steps = defaultdict(list)
+    results = list(results)
+    if not results:
+        return steps
     for run_id, requirement_id, documents in (
             Step.objects.filter(run_id__in={r.run_id for r in results},
                                 requirement_id__in={r.requirement_id for r in results},
                                 purpose=Purpose.GRUPO)
             .order_by("pk").values_list("run_id", "requirement_id", "documents")):
         steps[(run_id, requirement_id)].append(documents)
+    return steps
+
+
+def lists_for(results, steps=None):
+    """`{id del resultado: ReadDocuments}` de los `results` dados (con su corrida cargada): lo
+    mismo que `notes_for`, pero como lista y no como frase. Una sola consulta a los pedidos al
+    modelo (ninguna si se pasan ya traídos, `steps_for`); los resultados «falta la hoja de
+    compliance» no figuran."""
+    results = [r for r in results
+               if not (r.outcome == Outcome.NO_DETERMINADO and r.doubt == Doubt.EXTERNO)]
+    if not results:
+        return {}
+    if steps is None:
+        steps = steps_for(results)
     return {r.pk: _list_for(r.run, steps.get((r.run_id, r.requirement_id), [])) for r in results}
 
 
@@ -136,17 +154,73 @@ def _list_for(run, steps):
             pages = entry.get("pages") or ([1, known["pages"]] if known.get("pages") else None)
             read[entry["document"]].append(tuple(pages) if pages else None)
     unread = _unread(record.values())
+    gaps = _gaps(record.values())
+    missing = {entry["document"]: set(numbers) for entry in record.values()
+               for numbers in [_numbers(entry)] if numbers}
+    items, files = [], []
+    # Un archivo del que no se pudo leer ninguna página no cuenta como leído: va solo en lo que
+    # quedó sin leer. Uno leído en parte dice qué páginas se leyeron (feature 026, REQ-193).
     if read:
-        items = []
         for document, ranges in read.items():
-            title = record.get(document, {}).get("title", f"documento {document}")
+            entry = record.get(document, {})
+            title = entry.get("title", f"documento {document}")
             known = [r for r in ranges if r]
-            where = f" ({_range_text(known)})" if known else ""
-            items.append(f"«{title}»{where}")
-        return ReadDocuments(items=items, exact=True, unread=unread)
-    items = []
+            pages = {n for first, last in known for n in range(first, last + 1)}
+            lost = missing.get(document, set())
+            available = pages or _whole(entry)
+            if lost and available and not available - lost:
+                continue
+            if lost and pages:
+                where = _range_text(_runs(pages - lost))
+            elif lost:
+                where = _range_text(_runs(_whole(entry) - lost)) if _whole(entry) else ""
+            else:
+                where = _range_text(known) if known else ""
+            items.append(f"«{title}»" + (f" ({where})" if where else ""))
+            files.append((title, where))
+        return ReadDocuments(items=items, exact=True, unread=unread, files=files, gaps=gaps)
     for entry in record.values():
         count = entry.get("pages")
-        items.append(f"«{entry.get('title', '')}»"
-                     + (f" ({count} página{'' if count == 1 else 's'})" if count else ""))
-    return ReadDocuments(items=items, exact=False, unread=unread)
+        lost = missing.get(entry["document"], set())
+        if lost and count and not _whole(entry) - lost:
+            continue
+        if lost and count:
+            where = _range_text(_runs(_whole(entry) - lost))
+        else:
+            where = f"{count} página{'' if count == 1 else 's'}" if count else ""
+        items.append(f"«{entry.get('title', '')}»" + (f" ({where})" if where else ""))
+        files.append((entry.get("title", ""), where))
+    return ReadDocuments(items=items, exact=False, unread=unread, files=files, gaps=gaps)
+
+
+def _numbers(entry):
+    pages = entry.get("unread_pages") or []
+    return [p["page"] if isinstance(p, dict) else p for p in pages]
+
+
+def _whole(entry):
+    """Todas las páginas del documento, si se conoce cuántas tiene."""
+    count = entry.get("pages")
+    return set(range(1, count + 1)) if isinstance(count, int) and count > 0 else set()
+
+
+def _runs(pages):
+    """`{1, 2, 3, 5}` -> `[(1, 3), (5, 5)]`."""
+    runs = []
+    for page in sorted(pages):
+        if runs and page == runs[-1][1] + 1:
+            runs[-1][1] = page
+        else:
+            runs.append([page, page])
+    return [tuple(run) for run in runs]
+
+
+def _gaps(documents):
+    """`[(título, [páginas sin leer])]` de los documentos de la corrida que tienen alguna."""
+    found = []
+    for entry in documents:
+        pages = entry.get("unread_pages") or []
+        numbers = [p["page"] if isinstance(p, dict) else p for p in pages]
+        if numbers:
+            found.append((entry.get("title", ""), numbers))
+    return found

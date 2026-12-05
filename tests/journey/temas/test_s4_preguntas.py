@@ -128,7 +128,7 @@ def test_the_block_shows_the_open_and_the_answered_with_who_and_when_in_local_ti
     assert later.pk != answer.pk
     log_in(client, operator_user)
     html = block(client, procedure)
-    assert "El sistema pregunta" in html and "Respondida" in html
+    assert "Qué le pregunta a la Comisión" in html and "Respondida" in html
     assert "¿La garantía está vigente?" in html and "¿La firma es del apoderado?" in html
     assert "Sí, figura en el poder." in html
     assert f"{evaluator_user.username} · 07/10/2099 22:30" in html
@@ -142,8 +142,10 @@ def test_the_list_has_the_approved_titles_and_none_of_the_mockup_samples_or_old_
     pantallas viejas."""
     log_in(client, evaluator_user)
     html = block(client, procedure)
-    for text in ("Puntos por decidir", "El sistema pregunta", "El pliego pide", "La oferta dice",
-                 "El sistema propone", "Decide la Comisión", "Respondidas y cerradas: 1 pregunta y 0 subsanaciones"):
+    # Feature 026: la opinión del sistema (con lo que le pregunta a la Comisión) y la decisión.
+    for text in ("Puntos por decidir", "Qué le pregunta a la Comisión", "El pliego pide",
+                 "La oferta dice", "Opinión del sistema", "Decisión de la Comisión",
+                 "Respondidas y cerradas: 1 pregunta y 0 subsanaciones"):
         assert text in html
     assert "De puntos ya decididos: 0 preguntas y 0 subsanaciones a la vista" in " ".join(
         html.split())

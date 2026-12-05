@@ -1,0 +1,77 @@
+/* La opinión del sistema sobre un punto (feature 026, T-380; REQ-195): `journey/_opinion.html`. Una
+   caja punteada (la forma de lo que dice el sistema, como `.fte-sistema` en `journey/fuentes.css`)
+   teñida por el resultado; el rótulo «Opinión del sistema», el resultado con su frase llana y las filas
+   «Por qué», «Con qué evidencia» y «Qué le pregunta a la Comisión». Debajo, «El texto completo del
+   pliego y de la oferta» plegable (`.op-puro`) y, al pie, «Estado, historial y registro» (`.op-pie`).
+   Solo tokens de `diseno/tokens.css`, así vale en el tema claro y en el oscuro. A 900 px o menos las
+   filas pasan a una columna. */
+
+.op { container: opinion / inline-size; margin: 12px 0 0; padding: 14px 16px 12px; border-radius: var(--ev-radio-tarjeta); background: var(--nd-bg); outline: 1.5px dashed var(--nd); outline-offset: -1.5px; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+.op.r-cumple { background: var(--ok-bg); outline-color: var(--ok); }
+.op.r-nocumple { background: var(--no-bg); outline-color: var(--no); }
+.op.r-nodet { background: var(--nd-bg); outline-color: var(--nd); }
+.op p { margin: 0; }
+.op .op-rot { margin: 0 0 10px; }
+.op .op-res { margin: 0 0 12px; font-size: var(--ev-t-lg); line-height: 1.3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.op .op-res b { font-weight: 600; }
+.op .op-llano { font-size: var(--ev-t-base); }
+.op .op-fila { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 4px 16px; padding: 8px 0; border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); font-size: var(--ev-t-sm); line-height: 1.5; }
+.op .op-et { font-size: var(--ev-t-2xs); font-weight: 600; letter-spacing: var(--ev-espaciado-etiqueta); text-transform: uppercase; padding-top: 3px; }
+.op .op-cuerpo { min-width: 0; }
+.op .op-cuerpo > p { margin: 0 0 6px; max-width: 92ch; }
+.op .op-cuerpo > p:last-child { margin-bottom: 0; }
+.op .op-sub { font-size: var(--ev-t-xs); color: var(--ink-2); margin: 6px 0 2px; }
+.op .lista-condiciones { margin: 2px 0 0; padding-left: 18px; }
+.op .op-ev { margin: 0; padding: 0; list-style: none; max-width: 100ch; min-width: 0; }
+.op .op-ev > li { margin: 0 0 6px; overflow-wrap: anywhere; }
+.op .op-ev > li:last-child { margin-bottom: 0; }
+.op mark { background: none; color: inherit; font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.op .fte-mas { font-size: var(--ev-t-xs); margin: 4px 0 2px; }
+.op .fte-mas > summary { cursor: pointer; font-weight: 600; }
+.op .fte-mas ul { margin: 4px 0 2px; padding-left: 18px; }
+.op blockquote.cita { margin: 4px 0; padding: 2px 0 2px 12px; border-left: 3px solid var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.op .op-sinleer { font-weight: 600; }
+.op .op-pide .op-q { margin: 0 0 8px; }
+.op .op-pide .op-q:last-child { margin-bottom: 0; }
+.op .op-pide .op-q-t { font-weight: 600; font-size: var(--ev-t-base); }
+.op .op-pide .op-q-hecha .op-q-t { font-weight: 400; }
+.op .op-pide .op-q-n { color: var(--ink-2); margin-top: 2px; }
+.op .registro { font-size: var(--ev-t-xs); color: var(--ink-2); }
+
+/* El texto puro, sin opinión, plegable y abierto por omisión. */
+.op-puro { container: texto-puro / inline-size; margin: 12px 0 0; }
+.op-puro > summary { cursor: pointer; font-size: var(--ev-t-xs); font-weight: 600; color: var(--ink-2); padding: 4px 0; }
+.op-puro > .dec-fuentes, .op-puro > .dos, .op-puro > .op-fuentes { padding: 8px 0 4px; }
+.op-fuentes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+/* La decisión y el pie. */
+.op-falta { font-weight: 600; }
+.op-pie { margin: 12px 0 0; font-size: var(--ev-t-sm); }
+.op-pie > summary { cursor: pointer; font-size: var(--ev-t-xs); font-weight: 600; color: var(--ink-2); padding: 4px 0; }
+.op-pie p { margin: 4px 0; }
+.op-vigente { margin: 10px 0 0; font-weight: 600; }
+.aviso-comision { margin: 0 0 12px; font-size: var(--ev-t-sm); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+
+/* Dentro de la ficha de «Por hacer» (`journey/por_hacer_lista.css`): los márgenes de la ficha, y el
+   pie plegado cierra la ficha (la decisión ya no es lo último). */
+.ph .dec > .op { margin: 14px 18px 0; }
+.ph .dec > .op-puro { margin: 12px 18px 0; }
+.ph .dec > .op-puro > .dec-fuentes { padding: 8px 0 14px; }
+.ph .dec .ph-dec { border-radius: 0; }
+.ph .dec > .op-pie { margin: 0; padding: 6px 18px 10px; border-top: 1px solid var(--line); background: var(--tile); border-radius: 0 0 var(--ev-radio-panel) var(--ev-radio-panel); }
+
+/* En un contenedor angosto (el panel del Cuadro, el detalle por oferta de la propuesta) las filas van
+   a una columna: la etiqueta arriba y el texto debajo, a todo el ancho. */
+@container opinion (max-width: 640px) {
+  .op .op-fila { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+@container texto-puro (max-width: 640px) {
+  .op-puro > .op-fuentes, .op-puro > .dos, .ph .op-puro > .dec-fuentes { grid-template-columns: minmax(0, 1fr); }
+}
+/* La celda del Cuadro: cada nota en su renglón, sin partirse. */
+.cu-cel .cu-nota { white-space: nowrap; }
+
+@media (max-width: 900px) {
+  .op .op-fila { grid-template-columns: minmax(0, 1fr); }
+  .op-fuentes { grid-template-columns: minmax(0, 1fr); }
+}

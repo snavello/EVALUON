@@ -17,7 +17,7 @@
       <li>{% include "journey/_icono.html" with icon="nodet" name="Sugerencia del sistema" %}<span class="renglon"><span class="que">{{ item.text }}</span>{% if item.why %}<span class="por-que">{{ item.why }}</span>{% endif %}{% if item.points %}{% include "journey/_punto_pliego.html" with points=item.points %}{% endif %}</span><span class="cuenta" title="Lo que suma esta fila">{{ item.count|default:1 }}</span>{% if show_section %}<span class="donde">{{ s.label }}</span>{% endif %}{% include "journey/_pendiente_accion.html" %}</li>
       {% endfor %}
     </ul>
-    <p class="ayuda">Son propuestas del sistema: no frenan nada y las decide la Comisión.</p>
+    <p class="ayuda">Son propuestas del sistema: no frenan nada.</p>
     {% else %}<p class="suave">El sistema no tiene sugerencias por ahora.</p>{% endif %}
   </section>{% endif %}
 </div>

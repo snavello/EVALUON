@@ -38,7 +38,7 @@ from django.views.decorators.http import require_POST
 from evaluon.accounts.models import CommissionRole
 from evaluon.audit import services as audit
 from evaluon.audit.models import AuditEvent, Channel, EventType, Outcome
-from evaluon.journey import memo
+from evaluon.journey import memo, points
 from evaluon.journey.sections.base import Item, TemaStatus
 from evaluon.journey.tablero.tiles import Tile
 from evaluon.journey.stages.ofertas import _pending_sheets
@@ -266,6 +266,7 @@ def _sheet_detail(user, offer, request):
     open_id = int(open_id) if open_id.isdigit() else None
     ids = [r.entry.pk for r in page.rows]
     motives, changes = _motives(ids), _changes(ids)
+    sentences = points.sentences_of([r.requirement for r in page.rows])  # T-379: una carga
     rows = []
     for row in page.rows:
         entry = row.entry
@@ -273,7 +274,8 @@ def _sheet_detail(user, offer, request):
         rows.append({
             "entry": entry, "number": row.requirement.number,
             "category": row.requirement.get_category_display(), "item": row.item,
-            "text": _excerpt(row.text), "presented": _presented(entry, row.item),
+            "text": _excerpt(row.text),
+            "sentences": points.limit(sentences.get(row.requirement.pk, [])), "presented": _presented(entry, row.item),
             "found": entry.outcome == EntryOutcome.ENCONTRADO,
             "fragments": row.fragments, "removed": row.removed, "icon": icon,
             "state_name": name, "proposed": entry.state == "propuesto",

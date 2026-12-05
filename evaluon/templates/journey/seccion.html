@@ -3,7 +3,7 @@
 
 {% block title %}{{ section.label }} · {{ procedure.number }} · EVALUON{% endblock %}
 
-{% block section_css %}<link rel="stylesheet" href="{% static section.css %}">{% endblock %}
+{% block section_css %}<link rel="stylesheet" href="{% static section.css %}">{% if section.key == "evaluacion" %}<link rel="stylesheet" href="{% static 'journey/fuentes.css' %}"><link rel="stylesheet" href="{% static 'journey/opinion.css' %}">{% endif %}{% endblock %}
 
 {% block cuerpo %}
 <div class="seccion seccion-{{ section.key }}">
@@ -16,6 +16,7 @@
     {% include "journey/_cargas.html" %}
   </div>
   {% endif %}
+  {% if section.key == "evaluacion" %}<p class="aviso-comision">{% include "journey/_marca_fuente.html" with fuente="opinion" %} Todo lo que opina el sistema es una propuesta: decide la Comisión.</p>{% endif %}
   {# Los cuadros de indicadores («Qué hay y qué falta», «Pendientes de decidir», «Sugerencias del sistema») son los primeros mosaicos del tablero (T-337); su detalle, los ids de la 014 (`seccion-resumen`, `pendientes`, `sugerencias`), se despliega debajo de ellos. #}
   {% include "journey/_tablero.html" %}
 </div>

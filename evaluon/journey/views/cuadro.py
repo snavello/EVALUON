@@ -29,7 +29,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
-from evaluon.journey import memo, points, por_hacer
+from evaluon.journey import memo, opinion, points, por_hacer
 from evaluon.journey.proceso import pasos
 from evaluon.journey.temas import s4_propuesta
 from evaluon.journey.temas import s4_propuesta_acciones as acciones
@@ -130,6 +130,7 @@ def _columnas(page, figures):
 def _grupos(page, base_url, selected, filtro):
     """Las filas por tipo de requisito, cada celda con su texto, su clase y su enlace."""
     texts = points.texts_of_page(page)
+    sentences = points.sentences_of_page(page)
     waiting = por_hacer.waiting_cells(page)
     found = por_hacer.de(page)
     shown = {status.offer.pk for status in page.statuses if status.evaluated}
@@ -153,19 +154,30 @@ def _grupos(page, base_url, selected, filtro):
                 anchor = f"c-{offer.pk}-{requirement.pk}"
                 query = f"celda={offer.pk}-{requirement.pk}" + (f"&filtro={filtro}" if filtro else "")
                 undecided = (offer.pk, requirement.pk) in found.claves_por_decidir
+                # «No cumple» por un documento que no se encontró lo dice debajo, como el detalle
+                # (feature 026, REQ-197): «falta el documento», y «· sin confirmar» si no se decidió.
+                missing = opinion.cell_note(cell) if key == por_hacer.NO else ""
+                note = ("" if not undecided
+                        else "por decidir" if key == por_hacer.ND else "sin confirmar")
                 cells.append({
                     "key": key, "text": text, "css": css, "id": anchor,
                     # Un punto por decidir lleva su nota debajo: «por decidir» si no se determinó
                     # y «sin confirmar» si el sistema propone un resultado (T-377).
                     "unconfirmed": undecided,
-                    "nota": ("" if not undecided
-                             else "por decidir" if key == por_hacer.ND else "sin confirmar"),
+                    # Dos renglones fijos: «falta el documento» y debajo la nota.
+                    "falta": missing, "nota": note,
                     "evaluada": offer.pk in shown,
                     "label": f"Oferta {offer.number}, requisito {requirement.number}",
                     "url": f"{base_url}?{query}#{anchor}" if cell.result is not None else "",
                     "selected": selected == (offer.pk, requirement.pk),
                     "pendiente": undecided})
-            rows.append({"number": requirement.number, "title": title, "cells": cells})
+            # La oración del pliego con su punto (REQ-192); `title` queda para quien no tiene punto
+            # guardado: la cita (o «Sin cita») y, en una fila técnica, su renglón.
+            mine = sentences.get(requirement.pk, [])
+            if kind == RequirementClass.TECNICO:
+                mine = points.technical_lead(mine, requirement.items)
+            rows.append({"number": requirement.number, "title": title, "cells": cells,
+                         "sentences": points.limit(mine)})
         if rows:
             groups.append({"kind": kind, "label": TIPO_TEXTO[kind], "rows": rows})
     return groups

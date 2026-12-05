@@ -466,14 +466,17 @@ def test_the_summary_by_offer_the_economic_page_and_the_exports_count_it_apart(
 
 def test_the_proposal_screen_shows_it_with_its_own_icon_and_never_as_cumple(
         offer, operator_user, procedure, model, portal, not_applicable_guarantee):
-    """REQ-103, T-240: la grilla del recorrido muestra el ícono y el nombre de «No aplica (forma de
-    garantía no elegida)» en la celda."""
+    """REQ-103, T-240: la grilla del recorrido muestra el ícono y el nombre de «No aplica» en la celda
+    (desde la feature 026, REQ-197, el mismo nombre que el Cuadro), y la opinión del sistema dice por
+    qué: la oferta eligió otra forma de garantía. Nunca «Cumple»."""
     from evaluon.journey.temas import s4_propuesta
 
     _, result = evaluated_with_not_applicable(offer, operator_user, procedure, portal)
     page = matrix_service.matrix_page(operator_user, procedure.pk)
     view = s4_propuesta._cell_views(page, operator_user)[(offer.pk, result.requirement_id)]
-    assert view.name == NA_LABEL and view.icon == "na"
+    assert view.name == "No aplica" and view.icon == "na"
+    assert view.opinion.name == "No aplica"
+    assert view.opinion.phrase == "la oferta eligió otra forma de garantía"
 
 
 def test_the_measurement_counts_these_cells_apart(offer, operator_user, procedure, model, portal,

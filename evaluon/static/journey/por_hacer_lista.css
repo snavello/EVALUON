@@ -53,6 +53,7 @@ body.app .ph .ph-grupo > header h3 { margin: 0; font: 600 var(--ev-t-h3)/1.2 var
 .ph .dec { background: var(--bg); border: 1px solid var(--line); border-radius: var(--ev-radio-panel); margin: 0 0 18px; scroll-margin-top: 5rem; min-width: 0; overflow-wrap: anywhere; }
 .ph .dec-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 9px 18px; border-bottom: 1px solid var(--line); font-size: var(--ev-t-sm); color: var(--ink-2); }
 .ph .dec-tipo { font-size: var(--ev-t-2xs); font-weight: 600; letter-spacing: var(--ev-espaciado-etiqueta); text-transform: uppercase; color: var(--ink); }
+.ph .dec-requisito { margin: 0; padding: 8px 18px; border-bottom: 1px solid var(--line); }
 .ph .dec-donde b { font-weight: 600; color: var(--ink); }
 .ph .dec-sep { margin: 0 4px; color: var(--ink-3); }
 .ph .dec-estado { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 600; }

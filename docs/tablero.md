@@ -104,7 +104,7 @@ flowchart LR
 | [023 · Las preguntas a la Comisión, enteras a la vista](#023) | La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar hacia el costado (falla vista al preparar la demo del caso 00; decisión del responsable del 2026-11-28, carril liviano) | 2 de 7 · Plan | 1/1 | ██████████ 100% |
 | [024 · Pliego, oferta y sistema, separados a la vista](#024) | Cada pregunta a la Comisión y cada pedido de subsanación es una ficha que separa, con rótulo, ícono y forma propios, lo que pide el pliego, lo que dice la oferta y lo que propone el sistema; las mismas marcas en la propuesta y en los descartes (pedido del responsable del 2026-12-03, carril liviano) | 2 de 7 · Plan | 4/4 | ██████████ 100% |
 | [025 · Por hacer: un solo nombre y un solo número](#025) | Lo que falta hacer en la evaluación se llama y se cuenta igual en todas las pantallas: «punto» en lugar de «par», una sola lista «Por hacer» con puntos por decidir, informes técnicos por cargar y observaciones por decidir, y una sola ficha por punto, que incluye su pregunta o su subsanación (pedido del responsable del 2026-12-04, carril liviano) | 2 de 7 · Plan | 2/2 | ██████████ 100% |
-| [026 · La opinión del sistema, fundada y primero](#026) | Cada punto abre con la opinión del sistema: el resultado en lenguaje llano, por qué y con qué evidencia (la oración completa del pliego, el archivo y la página de la oferta o los archivos leídos sin encontrarlo); después el texto puro del pliego y de la oferta; el aviso de que decide la Comisión una sola vez y el mismo nombre de resultado en el Cuadro y en el detalle (pedido del responsable del 2026-12-05, carril liviano) | 2 de 7 · Plan | 0/2 | ░░░░░░░░░░ 0% |
+| [026 · La opinión del sistema, fundada y primero](#026) | Cada punto abre con la opinión del sistema: el resultado en lenguaje llano, por qué y con qué evidencia (la oración completa del pliego, el archivo y la página de la oferta o los archivos leídos sin encontrarlo); después el texto puro del pliego y de la oferta; el aviso de que decide la Comisión una sola vez y el mismo nombre de resultado en el Cuadro y en el detalle (pedido del responsable del 2026-12-05, carril liviano) | 2 de 7 · Plan | 2/2 | ██████████ 100% |
 
 <a id="001"></a>
 
@@ -2365,19 +2365,19 @@ flowchart LR
 ### Qué falta
 
 - **Próximo paso:** El planificador entrega `plan.md`; lo aprueba el responsable.
-- ○ T-379 · El requisito se muestra con la oración completa del pliego y su número de punto en todas las pantallas (pendiente)
-- ○ T-380 · Cada punto abre con la opinión del sistema (resultado, por qué, con qué evidencia), con los archivos nombrados, el aviso una vez, los motivos en lenguaje llano y el mismo nombre de resultado que el Cuadro (pendiente)
 
 ### Qué se hizo
 
 - Etapas completas: Spec.
+- ✓ T-379 · El requisito se muestra con la oración completa del pliego y su número de punto en todas las pantallas (`ae3b8faa` 2026-12-05, `e3cf7686` 2026-12-05, `cf735636` 2026-12-05)
+- ✓ T-380 · Cada punto abre con la opinión del sistema (resultado, por qué, con qué evidencia), con los archivos nombrados, el aviso una vez, los motivos en lenguaje llano y el mismo nombre de resultado que el Cuadro (`b6b1ab99` 2026-12-05, `adaee8ae` 2026-12-05, `b025abbc` 2026-12-05, `d014ebd5` 2026-12-05)
 
 ### Mapa de tareas
 
 ```mermaid
 flowchart TD
-  T379["○ T-379 · El requisito se muestra con la oración comp…"]:::todo
-  T380["○ T-380 · Cada punto abre con la opinión del sistema…"]:::todo
+  T379["✓ T-379 · El requisito se muestra con la oración comp…"]:::done
+  T380["✓ T-380 · Cada punto abre con la opinión del sistema…"]:::done
   T379 --> T380
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff

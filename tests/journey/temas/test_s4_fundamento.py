@@ -108,7 +108,8 @@ def test_the_pair_detail_gives_the_portal_page_and_the_date_the_datum_was_taken(
     y la fecha en que se tomó (hora de Buenos Aires, formato de las pantallas del Portal)."""
     offer, requirement = cumple_by_portal
     html = detail(client, procedure, offer, requirement)
-    assert "Dato del Portal: Garantía: tipo Garantía de mantenimiento de oferta" in html
+    # Feature 026: el dato del Portal va en la evidencia de la opinión del sistema.
+    assert "<b>Del Portal de Compras</b>: Garantía: tipo Garantía de mantenimiento de oferta" in html
     assert "Portal: acta de apertura" in html
     assert f'<a href="{PAGE_URL}">página del Portal</a>' in html
     assert f"página consultada el {SHOWN}" in html
@@ -121,7 +122,7 @@ def test_the_cell_gives_the_portal_page_and_the_date_the_datum_was_taken(
     con el enlace a su página y la fecha en que se tomó."""
     offer, requirement = cumple_by_portal
     html = cell(client, procedure, offer, requirement)
-    assert "Dato del Portal: Garantía: tipo Garantía de mantenimiento de oferta" in html
+    assert "<b>Del Portal de Compras</b>: Garantía: tipo Garantía de mantenimiento de oferta" in html
     assert f'<a href="{PAGE_URL}">página del Portal</a>' in html
     assert f"página consultada el {SHOWN}" in html
     assert "archivo del Portal" not in html
@@ -161,9 +162,9 @@ def test_the_tab_loads_the_portal_citations_without_the_stored_page(
     """REQ-100, REQ-104, T-231: la pestaña trae del Portal el enlace y la fecha, no la página bajada
     entera (cientos de miles de caracteres por cita)."""
     views = s4_propuesta._cell_views(memo.matrix_page(operator_user, procedure.pk), operator_user)
-    cites = [c for view in views.values() for c in view.portal]
-    assert len(cites) == 1
-    page = cites[0].portal_item.page
+    groups = [g for view in views.values() if view.opinion for g in view.opinion.portal]
+    assert len(groups) == 1
+    page = groups[0].item.page
     assert {"content"} <= page.get_deferred_fields()
     assert page.url == PAGE_URL and page.fetched_at == FETCHED  # lo que sí se muestra
 
@@ -243,7 +244,7 @@ def test_only_the_citation_on_the_vision_page_is_marked_and_the_tab_agrees_with_
     served = evaluate.pair_page(operator_user, offer.pk, requirement.pk).offer_citations
     assert [(c.page, c.by_vision) for c in served] == [(1, False), (2, True)]
     views = s4_propuesta._cell_views(memo.matrix_page(operator_user, procedure.pk), operator_user)
-    mine = views[(offer.pk, requirement.pk)].quotes
+    mine = [q.citation for q in views[(offer.pk, requirement.pk)].opinion.quotes]
     assert [(c.page, c.by_vision) for c in mine] == [(c.page, c.by_vision) for c in served]
     for html in (detail(client, procedure, offer, requirement),
                  cell(client, procedure, offer, requirement)):
