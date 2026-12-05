@@ -2,6 +2,8 @@
 bloque de preguntas y subsanaciones; T-225). Resultados guardados directo, sin el modelo; todo el
 material es inventado (P4)."""
 
+import re
+
 import pytest
 from django.urls import reverse
 
@@ -40,7 +42,7 @@ def test_declining_returns_to_the_tab_with_notice_and_the_pending_disappears(
     result = missing(evaluated, procedure)
     log_in(client, evaluator_user)
     before = block(client, procedure)
-    to_decide = int(before.split(" por decidir")[0].rsplit(">", 1)[1])
+    to_decide = int(re.search(r"(\d+) de puntos por decidir", before).group(1))
     ok, text = notice(client, client.post(decline_url(procedure, result),
                                           {"note": "El faltante no es esencial."}))
     assert ok and "no pedir la subsanación" in text
@@ -52,7 +54,7 @@ def test_declining_returns_to_the_tab_with_notice_and_the_pending_disappears(
     assert f"Se decidió no pedirla: {evaluator_user.username} el " in row
     assert "motivo: El faltante no es esencial." in row
     assert "Pedir que se subsane" not in row and "No pedir" not in row
-    assert f"{to_decide - 1} por decidir" in html
+    assert f"{to_decide - 1} de puntos por decidir" in html
     event = AuditEvent.objects.get(event_type=EventType.EVAL_DECISION,
                                    detail__action=remedy.DECLINE_ACTION,
                                    outcome=AuditOutcome.OK)

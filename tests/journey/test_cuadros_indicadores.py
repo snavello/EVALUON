@@ -47,7 +47,7 @@ def test_el_cuadro_de_pendientes_dice_la_cifra_total_y_cuantos_grupos_son():
     """REQ-129: 15 pendientes en 4 filas: la cifra es 15 y la línea de apoyo explica la agrupación."""
     tile = resumen.pending_tile(15, filas(*AGRUPADO))
     assert tile.title == "Por hacer" and tile.big == 15
-    assert tile.sub == "en 4 grupos"
+    assert tile.sub == "12 puntos por decidir · Uno · Dos y 1 más"
     assert tile.detail == "d-pendientes"
 
 

@@ -110,11 +110,43 @@ def _groups_sub(total, rows, quiet):
     return "uno por uno"
 
 
+# El singular de lo que se nombra en «Por hacer» (la cuenta 1 no dice «1 puntos por decidir»).
+SINGULAR = {"puntos por decidir": "punto por decidir",
+            "informes técnicos por cargar": "informe técnico por cargar",
+            "observaciones por decidir": "observación por decidir"}
+NAMED_LIMIT = 3  # filas distintas que el mosaico nombra; el resto, «y N más»
+
+
+def _singular(noun):
+    """«puntos por decidir» → «punto por decidir»; para los demás, la primera palabra sin su «s»."""
+    if noun in SINGULAR:
+        return SINGULAR[noun]
+    first, _, rest = noun.partition(" ")
+    return (first[:-1] if first.endswith("s") and len(first) > 3 else first) + (" " + rest if rest else "")
+
+
+def named_rows(rows):
+    """Lo que hay por hacer, con su cuenta y los mismos textos que la lista: una frase por tipo de
+    renglón (los renglones sueltos de un tipo se suman: «3 informes técnicos por cargar»; los ya
+    agrupados traen su texto, «34 puntos por decidir»). Hasta tres; si hay más, «y N más»."""
+    found = {}
+    for _, item in rows:
+        key = item.kind or item.text
+        if key in found:
+            found[key][0] += item.count or 1
+        else:
+            found[key] = [item.count or 1, item]
+    texts = [f"{n} {_singular(item.noun) if n == 1 else item.noun}" if item.kind and item.noun
+             else item.text for n, item in found.values()]
+    more = len(texts) - NAMED_LIMIT
+    return " · ".join(texts[:NAMED_LIMIT]) + (f" y {more} más" if more > 0 else "")
+
+
 def pending_tile(total, rows):
-    """El cuadro «Por hacer»: la cifra total y, si hay filas que agrupan, en cuántos
-    grupos. Cero es un dato."""
+    """El cuadro «Por hacer»: la cifra total y, debajo, qué hay por hacer con su cuenta (no cuántas
+    filas son). Cero es un dato."""
     return Tile(key=KEY_PENDING, title="Por hacer", detail=DETAIL_PENDING, big=total,
-                sub=_groups_sub(total, rows, "Nada espera una decisión"))
+                sub=named_rows(rows) if total and rows else "Nada espera una decisión")
 
 
 def suggestion_tile(total, rows):

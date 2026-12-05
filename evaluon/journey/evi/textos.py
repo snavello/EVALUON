@@ -124,7 +124,7 @@ PASOS = {
         hacer=("Abra el cuadro de cumplimiento y empiece por los puntos «no determinados».",
                "Revise los «no cumple» que propuso el sistema.",
                "Confirme los «cumple».",
-               "Conteste las preguntas y resuelva las observaciones propuestas."),
+               "Decida los puntos por decidir y resuelva las observaciones."),
         terminos=(Termino("Qué es una subsanación",
                           "Si el pliego pide un documento y la oferta no lo trae, el resultado es «no se "
                           "encontró el documento», no «no cumple». La Comisión puede pedir que se subsane. "

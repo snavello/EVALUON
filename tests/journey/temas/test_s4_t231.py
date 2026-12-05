@@ -174,14 +174,17 @@ def situation_of(client, procedure, offer):
 def test_an_offer_with_a_missing_document_and_no_decision_is_not_without_observations(
         client, ordered, procedure, operator_user):
     """REQ-091, E-9: la oferta C no encontró la constancia de inscripción y la subsanación está
-    por decidir: la situación lo dice, no «Sin observaciones»; A y B, sin nada, sí."""
+    por decidir: la situación lo dice, no «Sin observaciones». A, sin observaciones ni subsanación,
+    solo dice cuántos puntos tiene por decidir (los de `por_hacer`, no las preguntas abiertas)."""
     a, b, c = ordered
     log_in(client, operator_user)
     text = situation_of(client, procedure, c)
     assert "Sin observaciones" not in text
     assert "No se encontró el documento (requisito" in text
     assert "Subsanación por decidir" in text
-    assert "Sin observaciones" in situation_of(client, procedure, a)
+    text_a = situation_of(client, procedure, a)
+    assert "puntos por decidir" in text_a and "Observación" not in text_a
+    assert "pregunta" not in text_a and "Subsanación" not in text_a
 
 
 def test_a_requested_remedy_is_in_the_situation(client, ordered, procedure, evaluator_user):

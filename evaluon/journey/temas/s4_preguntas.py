@@ -350,6 +350,7 @@ def context(user, procedure, request):
     _add_context(lines, user, procedure)
     total = len(lines)
     to_decide = sum(1 for line in lines if line.icon == "nodet")
+    answered_n = sum(1 for line in lines if line.kind == "pregunta" and line.icon == ANSWERED[0])
     only_open = request is not None and request.GET.get("preg") == "abiertas"
     if only_open:  # filtro simple por dirección: solo lo que espera una respuesta o decisión
         # exactamente las que cuenta el panel: abiertas de la matriz vigente, sin subsanaciones
@@ -367,7 +368,8 @@ def context(user, procedure, request):
     return {
         "aviso": aviso, "aviso_id": acciones.AVISO,
         "evaluated": any(s.evaluated for s in page.statuses),
-        "por_hacer": por_hacer.de(page),  # las cuentas de «Por hacer»: las usa el mosaico
+        "por_hacer": por_hacer.de(page),  # las cuentas de «Por hacer»: las usan el mosaico y la cabecera
+        "answered": answered_n,
         "only_open": only_open,
         # El botón solo si el pedido no se va a rechazar; si no, el aviso dice qué hacer (D-2).
         "reevaluate_count": 0 if blocked else first, "reevaluate_blocked": blocked,

@@ -234,8 +234,8 @@ def _results(page):
     return rows
 
 
-def _situation(units_of, questions, row_note, observed=()):
-    """Qué pasa con una oferta que sigue en el orden: sus descartes y sus preguntas abiertas."""
+def _situation(units_of, undecided_points, row_note, observed=()):
+    """Qué pasa con una oferta que sigue en el orden: sus descartes y sus puntos por decidir."""
     parts = []
     for unit in units_of:
         if unit.is_whole:
@@ -248,8 +248,8 @@ def _situation(units_of, questions, row_note, observed=()):
         elif unit.state == service.PROPOSED:
             parts.append(f"Observación propuesta del renglón {unit.line}, sin decidir")
     parts.extend(observed)  # sin evaluar, no se encontró el documento, subsanación (T-231, E-9)
-    if questions:
-        parts.append(_plural(questions, "pregunta abierta", "preguntas abiertas"))
+    if undecided_points:
+        parts.append(_plural(undecided_points, "punto por decidir", "puntos por decidir"))
     if row_note:
         parts.append(row_note)
     return " · ".join(parts) if parts else "Sin observaciones"
@@ -263,7 +263,8 @@ def _economic(page, found):
     by_offer = {}
     for unit in found:
         by_offer.setdefault(unit.offer.pk, []).append(unit)
-    questions = {s.offer.pk: len(s.open_questions) for s in page.statuses}
+    # Los puntos por decidir de cada oferta, los de `por_hacer` (la pregunta es parte de su punto).
+    undecided = por_hacer.de(page).por_decidir_de
     observed = situation.observations(page)
     # Con el ítem de origen y su página (el enlace y la fecha del Portal), sin la página bajada.
     data = {d.offer_id: d for d in (PortalOfferData.objects.filter(offer__in=page.offers)
@@ -290,7 +291,7 @@ def _economic(page, found):
             position=str(row.position) if row.position is not None else "—",
             label=f"{row.offer.number} · {row.offer.bidder}", lines=lines_text(row.offer),
             total=_money(row.amount, row.currency),
-            situation=_situation(mine, questions.get(row.offer.pk, 0), note,
+            situation=_situation(mine, undecided.get(row.offer.number, 0), note,
                                  observed.get(row.offer.pk, ())), struck=struck))
     for offer in page.offers:
         whole = next((u for u in by_offer.get(offer.pk, [])

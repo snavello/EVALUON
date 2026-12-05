@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="{% static 'journey/s4_preguntas.css' %}">
 <link rel="stylesheet" href="{% static 'journey/punto.css' %}">
 <div class="bloque s4-preg" id="s4-preguntas">
-  <div class="bloque-cab"><h3>Preguntas a la Comisión y pedidos de subsanación <span class="cta">{{ t.to_decide }} por decidir · {{ t.resolved }} {% if t.resolved == 1 %}resuelto{% else %}resueltos{% endif %}</span></h3></div>
+  <div class="bloque-cab"><h3>Preguntas a la Comisión y pedidos de subsanación <span class="cta">{{ t.por_hacer.preguntas|add:t.por_hacer.subsanaciones }} de puntos por decidir · {{ t.por_hacer.preguntas_de_decididos|add:t.por_hacer.subsanaciones_de_decididos }} de puntos ya decididos · {{ t.answered }} {% if t.answered == 1 %}respondida{% else %}respondidas{% endif %}</span></h3></div>
   {% include "journey/temas/_s4_aviso.html" with aviso=t.aviso ident=t.aviso_id %}
   {% if t.is_evaluator and t.reevaluate_count %}
   <form class="en-linea" id="preg-reevaluar" method="post" action="{% url 'expedientes:s4_evaluar_respondidas' t.pid %}">{% csrf_token %}

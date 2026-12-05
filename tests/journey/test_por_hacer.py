@@ -413,3 +413,78 @@ def test_req189_la_accion_lleva_al_cuadro_con_la_primera_celda_por_decidir(clien
     primera = caso.offers[0].pk, caso.formal[0].pk
     assert decidir[0].url.endswith(f"?filtro=pendiente&celda={primera[0]}-{primera[1]}"
                                       f"#c-{primera[0]}-{primera[1]}")
+
+
+# --- Ajustes de la revisión del Coordinador (T-377, segundo commit) ---------------------------------
+
+
+def test_req189_el_dato_del_paso_4_se_ve_entero_en_el_mapa_y_en_la_lista(client, caso):
+    """REQ-189: el dato del paso 4 no se corta con «…» en la tarjeta del mapa ni en la vista Lista,
+    ni siquiera con el reparto más largo (seis partes y cifras de tres dígitos)."""
+    from evaluon.journey.proceso import mapa
+    largo = ("100 cumplen · 100 no cumple · 100 no determinados · 100 no aplican · "
+             "100 esperan el informe técnico · 100 sin resultado")
+    assert mapa.acortar(largo, mapa.LIMITE_DATO) == largo
+    entrar(client, caso.user)
+    base = reverse("expedientes:portada", args=[caso.procedure.pk])
+    dato = "3 cumplen · 2 no cumple · 6 no determinados · 1 no aplican · 6 esperan el informe técnico"
+    for vista in ("mapa", "lista"):
+        html = client.get(base + f"?vista={vista}").content.decode()
+        assert dato in _texto(html), vista
+    mapa_html = client.get(base + "?vista=mapa").content.decode()
+    assert dato in _texto(mapa_html[mapa_html.index('class="mp-nodos"'):])
+
+
+def test_req189_la_cabecera_del_bloque_de_preguntas_usa_los_numeros_del_modulo(
+        client, caso, cuentas):
+    """REQ-189, REQ-190: la cabecera del bloque dice cuántas preguntas y subsanaciones son de puntos
+    por decidir, cuántas de puntos ya decididos y cuántas preguntas están respondidas."""
+    html = _pagina(client, caso, "evaluacion")
+    cabecera = _texto(re.search(
+        r'<h3>Preguntas a la Comisión y pedidos de subsanación <span class="cta">(.*?)</span>',
+        html, re.S).group(1))
+    por_decidir = cuentas.preguntas + cuentas.subsanaciones
+    decididos = cuentas.preguntas_de_decididos + cuentas.subsanaciones_de_decididos
+    assert por_decidir == 5 and decididos == 2
+    assert cabecera == (f"{por_decidir} de puntos por decidir · {decididos} de puntos ya decididos "
+                        "· 0 respondidas")
+
+
+def test_req189_el_mosaico_por_hacer_nombra_lo_que_hay_por_hacer(client, caso):
+    """REQ-189: el renglón de abajo del mosaico «Por hacer» nombra cada clase con su cuenta, con los
+    textos de la lista, y no habla de «grupos»."""
+    mosaico = _texto(_mosaicos(_pagina(client, caso, "evaluacion"))["pendientes"])
+    assert "grupos" not in mosaico and "uno por uno" not in mosaico
+    assert ("7 puntos por decidir · 1 observación por decidir · 2 informes técnicos por cargar"
+            in mosaico)
+
+
+def test_req189_el_mosaico_por_hacer_corta_en_tres_y_dice_cuantos_mas():
+    """REQ-189: con más de tres filas distintas, las tres primeras y «y N más»."""
+    from evaluon.journey.sections.base import Item
+    from evaluon.journey.tablero import resumen
+    filas = [(None, Item(f"x{i}", "/x", i, kind=f"k{i}", noun=f"cosas {i} por hacer"))
+             for i in (2, 3, 4, 5)]
+    assert resumen.pending_tile(14, filas).sub == (
+        "2 cosas 2 por hacer · 3 cosas 3 por hacer · 4 cosas 4 por hacer y 1 más")
+    unica = [(None, Item("Uno", "/x", 1, kind="par", noun="puntos por decidir"))]
+    assert resumen.pending_tile(1, unica).sub == "1 punto por decidir"
+
+
+def test_req189_el_orden_economico_dice_puntos_por_decidir_por_oferta(client, caso, cuentas):
+    """REQ-189: la columna «Situación» del orden económico total cuenta por oferta los puntos por
+    decidir del módulo, no las preguntas abiertas."""
+    html = _pagina(client, caso, "evaluacion")
+    total = html.split('id="t-orden-total"', 1)[1].split("</table>", 1)[0]
+    texto = _texto(total)
+    assert "pregunta" not in texto
+    assert f"{cuentas.por_decidir_de[1]} puntos por decidir" in texto
+    assert f"{cuentas.por_decidir_de[2]} puntos por decidir" in texto
+
+
+def test_req188_la_guia_de_evi_del_paso_6_dice_lo_mismo_que_la_accion():
+    """REQ-188: la guía del paso 6 nombra la acción «Decidir N puntos» y no «Contestar preguntas»."""
+    from evaluon.journey.evi import textos
+    hacer = textos.PASOS[6].hacer
+    assert "Decida los puntos por decidir y resuelva las observaciones." in hacer
+    assert not [t for t in hacer if "Conteste" in t]

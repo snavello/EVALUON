@@ -143,7 +143,7 @@ def test_the_block_has_the_approved_titles_and_none_of_the_mockup_samples_or_old
                  "El pliego pide", "La oferta dice", "El sistema propone",
                  "Respuesta registrada"):
         assert text in html
-    assert "por decidir" in html and "1 resuelto" in html
+    assert "de puntos por decidir" in html and "1 respondida" in html
     for sample in ("pago a 15 días", "hoja de compliance según", "evaluador de muestra",
                    "[texto de ejemplo]"):
         assert sample not in html
@@ -346,11 +346,15 @@ def test_a_result_that_was_evaluated_again_stays_as_a_resolved_remedy(
     assert "Pedir que se subsane" not in html
 
 
-def test_the_title_counts_resolved_in_singular_and_plural(client, asked, procedure,
-                                                           evaluator_user, evaluated):
-    """REQ-090: «1 resuelto» en singular y «2 resueltos» en plural."""
+def test_the_title_counts_answered_in_singular_and_plural(client, asked, procedure,
+                                                          evaluator_user, evaluated):
+    """REQ-090, REQ-189: la cabecera dice, con los números de `por_hacer`, cuántas preguntas y
+    subsanaciones son de puntos por decidir y de puntos ya decididos, y «1 respondida» en
+    singular y «2 respondidas» en plural."""
     open_, _, _ = asked
     log_in(client, evaluator_user)
-    assert "2 por decidir · 1 resuelto<" in block(client, procedure)
+    assert ("2 de puntos por decidir · 0 de puntos ya decididos · 1 respondida<"
+            in block(client, procedure))
     client.post(answer_url(procedure, open_), {"text": "Vigente."})
-    assert "1 por decidir · 2 resueltos<" in block(client, procedure)
+    assert ("1 de puntos por decidir · 0 de puntos ya decididos · 2 respondidas<"
+            in block(client, procedure))
