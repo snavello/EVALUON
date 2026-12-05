@@ -1,5 +1,5 @@
 {% load static %}{% comment %}Tema s3_ficha (T-203, REQ-086): «Lo que presentó cada oferta». La ficha de una oferta se abre dentro de la pestaña «Ofertas» (?ficha=<oferta>) con «Volver a Ofertas». Sin una ficha abierta no muestra nada: el enlace «Ficha (opcional)» de cada oferta está en la tabla de ofertas (s3_ofertas, T-202). Las acciones son formularios POST a las rutas de s3_ficha; el operador no ve el botón de confirmar. Recibe `t` (ver evaluon/journey/temas/s3_ficha.py).{% endcomment %}
-<link rel="stylesheet" href="{% static 'journey/s3_ficha.css' %}">
+<link rel="stylesheet" href="{% static 'journey/s3_ficha.css' %}"><link rel="stylesheet" href="{% static 'journey/requisito.css' %}">
 <div class="ficha">
 {% if t.aviso %}<p class="aviso {% if t.aviso.ok %}aviso-ok{% else %}aviso-error{% endif %}" id="s3-aviso-ficha" role="{% if t.aviso.ok %}status{% else %}alert{% endif %}">{{ t.aviso.text }}</p>{% else %}<span id="s3-aviso-ficha"></span>{% endif %}
 
@@ -39,7 +39,7 @@
         {% for r in d.rows %}
         <tr class="fila-req" id="fila-{{ r.entry.pk }}">
           <td><button type="button" class="abrir" aria-expanded="{% if r.active %}true{% else %}false{% endif %}" aria-controls="detalle-ficha-{{ r.entry.pk }}" aria-label="Ver el detalle del requisito {{ r.number }}">{% if r.active %}▾{% else %}▸{% endif %}</button></td>
-          <th scope="row">{{ r.number }} · {{ r.category }}{% if r.item %}, renglón {{ r.item }}{% endif %}<br><span class="suave chica">{{ r.text }}</span></th>
+          <th scope="row">{{ r.number }} · {{ r.category }}{% if r.item %}, renglón {{ r.item }}{% endif %}<br><span class="suave chica">{% if r.sentences %}{% include "journey/_requisito.html" with sentences=r.sentences %}{% else %}{{ r.text }}{% endif %}</span></th>
           <td>{% if r.found %}{% if r.presented %}{{ r.presented }}{% else %}<span class="suave">Sin síntesis</span>{% endif %}{% else %}<span class="suave">No se encontró en la oferta</span>{% endif %}</td>
           <td class="frag-celda">{% for view in r.fragments|slice:":1" %}«{{ view.fragment.text|truncatechars:160 }}»{% if r.fragments|length > 1 %}<br><span class="suave chica">y {{ r.fragments|length|add:"-1" }} más</span>{% endif %}{% empty %}—{% endfor %}</td>
           <td class="chica">{% for view in r.fragments|slice:":1" %}<a href="{% url 'offers:document_original' view.document.pk %}#page={{ view.page }}" target="_blank" rel="noopener">{{ view.document.title }}, pág. {{ view.page }}</a>{% if view.by_vision %} <span class="marca-vision">leída por visión</span>{% endif %}{% empty %}—{% endfor %}</td>
@@ -49,7 +49,7 @@
           <td colspan="6">
             <dl>
               <dt>Requisito {{ r.number }} · cita del pliego</dt>
-              <dd>{{ r.text|default:"Sin cita" }}</dd>
+              <dd>{% if r.sentences %}{% include "journey/_requisito.html" with sentences=r.sentences %}{% else %}{{ r.text|default:"Sin cita" }}{% endif %}</dd>
               <dt>Estado</dt><dd>{{ r.state_name }}</dd>
               {% if r.found %}
               <dt>Fragmentos de la oferta</dt>

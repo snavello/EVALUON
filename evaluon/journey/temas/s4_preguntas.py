@@ -439,7 +439,7 @@ def _add_context(fichas, user, procedure, page):
     for ficha in fichas:
         result = ficha.result
         ficha.points = point_map.get(ficha.requirement.pk, [])
-        ficha.sentences = sentences.get(ficha.requirement.pk, [])
+        ficha.sentences = points.limit(sentences.get(ficha.requirement.pk, []))
         # Una copia por ficha: dos fichas del mismo resultado (el punto y su pregunta ya respondida)
         # tienen cada una sus propias preguntas.
         view = dataclasses.replace(opinions[result.pk], questions=_question_views(ficha.lines))

@@ -7,7 +7,7 @@ import pytest
 from django.urls import reverse
 
 from tests.accounts.test_session import TEST_PASSWORD
-from tests.journey.test_requisito_entero import FRAGMENTO, fragmentar, oracion_en
+from tests.journey.test_requisito_entero import RUTA, FRAGMENTO, fragmentar, oracion_en
 
 pytestmark = pytest.mark.django_db
 
@@ -83,3 +83,60 @@ def test_un_requisito_cuya_cita_no_se_ubica_en_el_pliego_muestra_la_cita_y_no_in
     html = client.get(reverse("expedientes:cuadro", args=[caso.procedure.pk])).content.decode()
     fila = fila_del_cuadro(html, otro.number)
     assert "Texto inventado que el tramo no contiene" in fila and "rq-punto" not in fila
+
+
+def texto_plano(fila):
+    return " ".join(re.sub(r"<[^>]+>", "", fila).split())
+
+
+def test_la_fila_de_un_requisito_sin_sujeto_lleva_la_oracion_anterior(client, caso):
+    """REQ-192: «Deberá elegir…» sola no dice de qué habla: va antes la oración anterior."""
+    fragmentar(caso.preguntas[1].requirement,
+               texto="7.5.2. Se presentará la nota original. Deberá elegir la que corresponda hoy.",
+               fragmento="Deberá elegir la que corresponda", label="7.5.2.")
+    html = client.get(reverse("expedientes:cuadro", args=[caso.procedure.pk])).content.decode()
+    fila = fila_del_cuadro(html, caso.preguntas[1].requirement.number)
+    assert '<span class="rq-punto">punto 7.5.2</span>' in fila
+    assert "Se presentará la nota original. <mark>Deberá elegir la que corresponda</mark> hoy." in fila
+
+
+def test_la_fila_de_un_requisito_de_tabla_usa_el_punto_de_la_ruta_y_el_titulo(client, caso):
+    """REQ-192: un tramo «tabla 1» dice «punto 17.1» y empieza por «Criterios de adjudicación:»."""
+    fragmentar(caso.preguntas[1].requirement, texto="Total Por Renglón X Por grupo de Renglones",
+               fragmento="Por Renglón X", label="tabla 1", path=RUTA)
+    html = client.get(reverse("expedientes:cuadro", args=[caso.procedure.pk])).content.decode()
+    fila = fila_del_cuadro(html, caso.preguntas[1].requirement.number)
+    assert '<span class="rq-punto">punto 17.1</span>' in fila
+    assert ("Criterios de adjudicación: Total <mark>Por Renglón X</mark> Por grupo de Renglones"
+            in fila)
+
+
+def test_la_fila_tecnica_larga_empieza_por_el_renglon_y_tiene_tope(client, caso):
+    """REQ-192: «Renglón 1 · ALIMENTO…», sin repetir «1. RENGLÓN N° 1 -», y no pasa de ~340
+    caracteres; lo que sobra se corta con «…»."""
+    tecnico = caso.procedure.matrix_versions.get(number=1).requirements.filter(
+        category="tecnico").order_by("number").first()
+    linea = "1. RENGLÓN N° 1 - ALIMENTO BALANCEADO PARA CANES GRANDES ADULTOS - MARCA X - MAXI ADULT."
+    especificacion = " ".join(f"Proteína bruta (mín.) {n}%;" for n in range(60))
+    todo = linea + chr(10) + especificacion
+    fragmentar(tecnico, texto=todo, fragmento=todo, label="")
+    html = client.get(reverse("expedientes:cuadro", args=[caso.procedure.pk])).content.decode()
+    fila = fila_del_cuadro(html, tecnico.number)
+    plano = texto_plano(fila)
+    assert "Renglón 1 · ALIMENTO BALANCEADO PARA CANES GRANDES ADULTOS - MARCA X - MAXI ADULT." in plano
+    assert "RENGLÓN N° 1" not in plano and "<mark>" not in fila  # todo el texto: sin resaltar
+    assert len(plano) <= 340 + len(f"{tecnico.number}. ") + 4 and plano.endswith("…")
+
+
+def test_la_columna_del_requisito_toma_el_ancho_que_sobra():
+    """REQ-192: las ofertas tienen ancho fijo y chico (con el panel, más chico) y la columna del
+    requisito no tiene `max-width`."""
+    from pathlib import Path
+
+    css = (Path(__file__).resolve().parents[3] / "evaluon/static/journey/cuadro.css").read_text(
+        encoding="utf-8")
+    assert re.search(r"th\.cu-of \{[^}]*width: 9\.5rem", css)
+    assert re.search(r"con-panel \.cu-cuadro th\.cu-of \{[^}]*width: 7\.5rem", css)
+    requisito = re.search(r"\.cu-cuadro th\.cu-req \{([^}]*)\}", css).group(1)
+    assert "max-width" not in requisito and "min-width: 22rem" in requisito
+

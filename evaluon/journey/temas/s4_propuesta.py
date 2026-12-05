@@ -772,7 +772,7 @@ def par_context(request, procedure, offer_id, requirement_id, *, desde="par", fi
         "page": page, "stages": stages,
         # El requisito entero (T-379, REQ-192): su oración del pliego con el punto; sin punto
         # guardado, la cita o «Sin cita».
-        "sentences": sentences, "requirement_fallback": fallback,
+        "sentences": points.limit(sentences), "requirement_fallback": fallback,
         "opinion": view, "offer_quotes": offer_quotes,
         "review": pair_review, "technical": technical, "waiting": waiting and technical,
         "outcome_options": opinion.options(pair_review.outcomes),

@@ -1,4 +1,4 @@
-{% comment %}Tema s2_matriz (T-192, REQ-081, REQ-082): la matriz de cumplimiento en tabla agrupada por tipo, con filtros, filas que se abren con la cita del pliego y la lista de versiones. Las acciones de la Comisión (T-201) son formularios POST a las rutas de s2_matriz_acciones; el operador no ve botones de decisión. Los filtros son un formulario GET: funcionan sin scripts. Recibe `t` (ver evaluon/journey/temas/s2_matriz.py).{% endcomment %}
+{% comment %}Tema s2_matriz (T-192, REQ-081, REQ-082): la matriz de cumplimiento en tabla agrupada por tipo, con filtros, filas que se abren con la cita del pliego y la lista de versiones. Las acciones de la Comisión (T-201) son formularios POST a las rutas de s2_matriz_acciones; el operador no ve botones de decisión. Los filtros son un formulario GET: funcionan sin scripts. Recibe `t` (ver evaluon/journey/temas/s2_matriz.py).{% endcomment %}{% load static %}<link rel="stylesheet" href="{% static 'journey/requisito.css' %}">
 {% if t.aviso %}<p class="aviso {% if t.aviso.ok %}aviso-ok{% else %}aviso-error{% endif %}" id="s2-aviso" role="{% if t.aviso.ok %}status{% else %}alert{% endif %}">{{ t.aviso.text }}</p>{% else %}<span id="s2-aviso"></span>{% endif %}
 {% if t.version and t.is_draft and t.to_decide %}
 <div class="bloque" id="s2-decidir">
@@ -108,7 +108,7 @@
         <tr class="fila-req" data-numero="{{ row.number }}" id="req-{{ row.number }}">
           <td><button type="button" class="abrir" aria-expanded="false" aria-controls="detalle-{{ row.number }}" aria-label="Ver la cita del requisito {{ row.number }}">▸</button></td>
           <th scope="row" class="num">{{ row.number }}</th>
-          <td>{% with head=row.page_row.quotes.0.heading %}{% if head %}<span class="suave">Encabezado del punto: {{ head|truncatechars:200 }}</span><br>{% endif %}{% endwith %}{{ row.text }}</td>
+          <td>{% with head=row.page_row.quotes.0.heading %}{% if head %}<span class="suave">Encabezado del punto: {{ head|truncatechars:200 }}</span><br>{% endif %}{% endwith %}{% if row.sentences %}{% include "journey/_requisito.html" with sentences=row.sentences %}{% else %}{{ row.text }}{% endif %}</td>
           <td class="chica suave">{% if row.place %}{% include "tenders/_place.html" with place=row.place %}{% endif %}</td>
           <td class="chica">{{ row.consequence }}</td>
           <td class="chica suave">{{ row.marks|join:" · " }}</td>

@@ -172,8 +172,11 @@ def _grupos(page, base_url, selected, filtro):
                     "pendiente": undecided})
             # La oración del pliego con su punto (REQ-192); `title` queda para quien no tiene punto
             # guardado: la cita (o «Sin cita») y, en una fila técnica, su renglón.
+            mine = sentences.get(requirement.pk, [])
+            if kind == RequirementClass.TECNICO:
+                mine = points.technical_lead(mine, requirement.items)
             rows.append({"number": requirement.number, "title": title, "cells": cells,
-                         "sentences": sentences.get(requirement.pk, [])})
+                         "sentences": points.limit(mine)})
         if rows:
             groups.append({"kind": kind, "label": TIPO_TEXTO[kind], "rows": rows})
     return groups
