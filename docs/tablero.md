@@ -22,18 +22,18 @@ flowchart LR
   F012["▶ 012 · Importación asistida desde el…"]:::active
   F013["▶ 013 · Recorrido del procedimiento (…"]:::active
   F014["▶ 014 · Aplicación por secciones"]:::active
-  F015["▶ 015 · Uso y elección del modelo"]:::active
+  F015["✓ 015 · Uso y elección del modelo"]:::done
   F016["▶ 016 · Calidad medible y modelos por…"]:::active
   F017["▶ 017 · Tableros de primer nivel y es…"]:::active
-  F018["▶ 018 · El proceso a la vista"]:::active
-  F019["▶ 019 · Las filas técnicas se deciden…"]:::active
-  F020["▶ 020 · Evi, la guía del procedimiento"]:::active
-  F021["▶ 021 · Una imagen por proyecto de tr…"]:::active
-  F022["▶ 022 · Los controles externos del Cu…"]:::active
-  F023["▶ 023 · Las preguntas a la Comisión,…"]:::active
-  F024["▶ 024 · Pliego, oferta y sistema, sep…"]:::active
+  F018["✓ 018 · El proceso a la vista"]:::done
+  F019["✓ 019 · Las filas técnicas se deciden…"]:::done
+  F020["✓ 020 · Evi, la guía del procedimiento"]:::done
+  F021["✓ 021 · Una imagen por proyecto de tr…"]:::done
+  F022["✓ 022 · Los controles externos del Cu…"]:::done
+  F023["✓ 023 · Las preguntas a la Comisión,…"]:::done
+  F024["✓ 024 · Pliego, oferta y sistema, sep…"]:::done
   F025["▶ 025 · Por hacer: un solo nombre y u…"]:::active
-  F026["▶ 026 · La opinión del sistema, funda…"]:::active
+  F026["✓ 026 · La opinión del sistema, funda…"]:::done
   F001 --> F002
   F003 --> F002
   F001 --> F003
@@ -90,21 +90,21 @@ flowchart LR
 | 009 · Validación continua con la Comisión | Un circuito único para que la Comisión responda y valide preguntas y respuestas del sistema, y registre sus respuestas. Cada cuestión resuelta puede quedar como fundamento (ADR-0009), como caso para medir al sistema o como pedido de cargar una norma o un documento. Lo que queda sin validar se ve como pendiente. Uso intensivo al principio, y después ante cuestiones que no se saben resolver | No iniciada | — | — |
 | 010 · Asistente técnico | Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por renglón, para ayudar a la Comisión a revisar el informe técnico del área requirente. No es vinculante: el resultado técnico sigue siendo el del área requirente | No iniciada | — | — |
 | 011 · Pautas para documentos legibles por IA | Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y aclaraciones de modo que la IA los analice mejor ("AI friendly"), sin perder sentido ni rigor técnico ni legal. Las pautas salen de lo aprendido al leer y medir casos reales en la 003 y siguientes (por ejemplo: circulares con "Donde dice / Debe decir" por cláusula numerada, anexos con título propio, una condición por oración, tablas legibles) y se validan con la Comisión antes de proponerlas | No iniciada | — | — |
-| [012 · Importación asistida desde el Portal de Compras](#012) | El sistema explora la página pública del proceso en el Portal de Compras (datos, renglones, documentos, ofertas con totales, garantías y cotización por renglón), propone la carga y la Comisión la aprueba en el momento; revisión periódica de los procesos en curso | 5 de 7 · Verificación | 8/8 | ██████████ 100% |
+| [012 · Importación asistida desde el Portal de Compras](#012) | El sistema explora la página pública del proceso en el Portal de Compras (datos, renglones, documentos, ofertas con totales, garantías y cotización por renglón), propone la carga y la Comisión la aprueba en el momento; revisión periódica de los procesos en curso | 6 de 7 · Auditoría | 8/8 | ██████████ 100% |
 | [013 · Recorrido del procedimiento (aplicación mínima)](#013) | Una entrada con los procedimientos y, por procedimiento, sus etapas en orden con su estado, el avance en vivo de lo que corre en segundo plano y el acceso a cada decisión de la Comisión | 4 de 7 · Desarrollo | 9/13 | ███████░░░ 69% |
 | [014 · Aplicación por secciones](#014) | La aplicación organizada en cinco secciones sin orden obligatorio (procedimiento, pliego y matriz, ofertas, evaluación y dictamen, normativas), cada una con subir archivos o tomarlos del Portal; reemplaza la organización por etapas de la 013 (ADR-0047) | 4 de 7 · Desarrollo | 42/46 | █████████░ 91% |
-| [015 · Uso y elección del modelo](#015) | Corregir cómo se usa el modelo (instrucciones, citas de oración completa, encabezados, dato del Portal, preguntas a la Comisión) y comparar modelos locales con el uso corregido, para que la matriz propuesta y la evaluación sirvan a la Comisión (decisión del responsable del 2026-10-10) | 5 de 7 · Verificación | 35/35 | ██████████ 100% |
+| [015 · Uso y elección del modelo](#015) | Corregir cómo se usa el modelo (instrucciones, citas de oración completa, encabezados, dato del Portal, preguntas a la Comisión) y comparar modelos locales con el uso corregido, para que la matriz propuesta y la evaluación sirvan a la Comisión (decisión del responsable del 2026-10-10) | Terminada | 35/35 | ██████████ 100% |
 | [016 · Calidad medible y modelos por clase de dato](#016) | Verdad celda por celda para más casos públicos, instrucciones y reglas simplificadas, y uso medido de un modelo externo por etapa (matriz, verificación de citas) solo donde mejora, con lo reservado siempre local (ADR-0065); se trabaja en un clon aparte del piloto | 4 de 7 · Desarrollo | 27/38 | ███████░░░ 71% |
 | [017 · Tableros de primer nivel y estética nueva](#017) | Cada sección abre con un tablero de información agregada y el detalle se despliega debajo del mosaico; ingreso con pendiente general, orden económico y plazos; estética negro, grises y blanco con verde lima, selector de tema, fotos del perfil con tono unificado y avance de los procesos largos (decisión del responsable del 2026-10-21) | 4 de 7 · Desarrollo | 26/32 | ████████░░ 81% |
-| [018 · El proceso a la vista](#018) | Inicio con la lista de procedimientos y sus acciones, portada del procedimiento como foto del estado de los siete pasos (varios en curso a la vez) y cuadro de cumplimiento requisitos por ofertas con pliego y oferta lado a lado; solo cambia la exposición (decisión del responsable del 2026-11-17) | 5 de 7 · Verificación | 24/24 | ██████████ 100% |
-| [019 · Las filas técnicas se deciden solo con el ok del informe técnico](#019) | El sistema rechaza y deja anotado todo pedido de confirmar, corregir o rechazar un cruce de una fila técnica por renglón, llegue por donde llegue; la pantalla no cambia (decisión del responsable del 2026-11-18, carril completo) | 5 de 7 · Verificación | 3/3 | ██████████ 100% |
-| [020 · Evi, la guía del procedimiento](#020) | Un botón en cada pantalla abre el circuito de los siete pasos con «Usted está aquí», la explicación de cada paso y qué hacer en ese procedimiento; textos fijos, sin IA (decisión del responsable del 2026-11-18, carril liviano). Las preguntas respondidas por la IA local quedan para una segunda entrega experimental | 2 de 7 · Plan | 2/2 | ██████████ 100% |
-| [021 · Una imagen por proyecto de trabajo](#021) | Construir desde una copia de trabajo ya no pisa la imagen del piloto; el piloto conserva su nombre de imagen (falla hallada en el despliegue de la 020; decisión del responsable del 2026-11-19, carril liviano) | 2 de 7 · Plan | 1/1 | ██████████ 100% |
-| [022 · Los controles externos del Cuadro de la Comisión](#022) | La consulta de condenas por delitos dolosos queda como «Falta la hoja de compliance», y sanciones de ARCA y REPSAL se reconocen como dos consultas con su rótulo (Cuadro de cumplimiento de la Comisión del 2026-11-19; decisión del responsable del 2026-11-27, carril liviano) | 2 de 7 · Plan | 2/2 | ██████████ 100% |
-| [023 · Las preguntas a la Comisión, enteras a la vista](#023) | La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar hacia el costado (falla vista al preparar la demo del caso 00; decisión del responsable del 2026-11-28, carril liviano) | 2 de 7 · Plan | 1/1 | ██████████ 100% |
-| [024 · Pliego, oferta y sistema, separados a la vista](#024) | Cada pregunta a la Comisión y cada pedido de subsanación es una ficha que separa, con rótulo, ícono y forma propios, lo que pide el pliego, lo que dice la oferta y lo que propone el sistema; las mismas marcas en la propuesta y en los descartes (pedido del responsable del 2026-12-03, carril liviano) | 2 de 7 · Plan | 4/4 | ██████████ 100% |
-| [025 · Por hacer: un solo nombre y un solo número](#025) | Lo que falta hacer en la evaluación se llama y se cuenta igual en todas las pantallas: «punto» en lugar de «par», una sola lista «Por hacer» con puntos por decidir, informes técnicos por cargar y observaciones por decidir, y una sola ficha por punto, que incluye su pregunta o su subsanación (pedido del responsable del 2026-12-04, carril liviano) | 2 de 7 · Plan | 2/2 | ██████████ 100% |
-| [026 · La opinión del sistema, fundada y primero](#026) | Cada punto abre con la opinión del sistema: el resultado en lenguaje llano, por qué y con qué evidencia (la oración completa del pliego, el archivo y la página de la oferta o los archivos leídos sin encontrarlo); después el texto puro del pliego y de la oferta; el aviso de que decide la Comisión una sola vez y el mismo nombre de resultado en el Cuadro y en el detalle (pedido del responsable del 2026-12-05, carril liviano) | 2 de 7 · Plan | 3/3 | ██████████ 100% |
+| [018 · El proceso a la vista](#018) | Inicio con la lista de procedimientos y sus acciones, portada del procedimiento como foto del estado de los siete pasos (varios en curso a la vez) y cuadro de cumplimiento requisitos por ofertas con pliego y oferta lado a lado; solo cambia la exposición (decisión del responsable del 2026-11-17) | Terminada | 24/24 | ██████████ 100% |
+| [019 · Las filas técnicas se deciden solo con el ok del informe técnico](#019) | El sistema rechaza y deja anotado todo pedido de confirmar, corregir o rechazar un cruce de una fila técnica por renglón, llegue por donde llegue; la pantalla no cambia (decisión del responsable del 2026-11-18, carril completo) | Terminada | 3/3 | ██████████ 100% |
+| [020 · Evi, la guía del procedimiento](#020) | Un botón en cada pantalla abre el circuito de los siete pasos con «Usted está aquí», la explicación de cada paso y qué hacer en ese procedimiento; textos fijos, sin IA (decisión del responsable del 2026-11-18, carril liviano). Las preguntas respondidas por la IA local quedan para una segunda entrega experimental | Terminada | 2/2 | ██████████ 100% |
+| [021 · Una imagen por proyecto de trabajo](#021) | Construir desde una copia de trabajo ya no pisa la imagen del piloto; el piloto conserva su nombre de imagen (falla hallada en el despliegue de la 020; decisión del responsable del 2026-11-19, carril liviano) | Terminada | 1/1 | ██████████ 100% |
+| [022 · Los controles externos del Cuadro de la Comisión](#022) | La consulta de condenas por delitos dolosos queda como «Falta la hoja de compliance», y sanciones de ARCA y REPSAL se reconocen como dos consultas con su rótulo (Cuadro de cumplimiento de la Comisión del 2026-11-19; decisión del responsable del 2026-11-27, carril liviano) | Terminada | 2/2 | ██████████ 100% |
+| [023 · Las preguntas a la Comisión, enteras a la vista](#023) | La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar hacia el costado (falla vista al preparar la demo del caso 00; decisión del responsable del 2026-11-28, carril liviano) | Terminada | 1/1 | ██████████ 100% |
+| [024 · Pliego, oferta y sistema, separados a la vista](#024) | Cada pregunta a la Comisión y cada pedido de subsanación es una ficha que separa, con rótulo, ícono y forma propios, lo que pide el pliego, lo que dice la oferta y lo que propone el sistema; las mismas marcas en la propuesta y en los descartes (pedido del responsable del 2026-12-03, carril liviano) | Terminada | 4/4 | ██████████ 100% |
+| [025 · Por hacer: un solo nombre y un solo número](#025) | Lo que falta hacer en la evaluación se llama y se cuenta igual en todas las pantallas: «punto» en lugar de «par», una sola lista «Por hacer» con puntos por decidir, informes técnicos por cargar y observaciones por decidir, y una sola ficha por punto, que incluye su pregunta o su subsanación (pedido del responsable del 2026-12-04, carril liviano) | 6 de 7 · Auditoría | 2/2 | ██████████ 100% |
+| [026 · La opinión del sistema, fundada y primero](#026) | Cada punto abre con la opinión del sistema: el resultado en lenguaje llano, por qué y con qué evidencia (la oración completa del pliego, el archivo y la página de la oferta o los archivos leídos sin encontrarlo); después el texto puro del pliego y de la oferta; el aviso de que decide la Comisión una sola vez y el mismo nombre de resultado en el Cuadro y en el detalle (pedido del responsable del 2026-12-05, carril liviano) | Terminada | 3/3 | ██████████ 100% |
 
 <a id="001"></a>
 
@@ -713,7 +713,7 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Verificar: el testeador evaluador cierra las tareas y entrega `informe-pruebas.md`.
+- **Próximo paso:** Verificar: el testeador evaluador cierra las tareas y deja su registro en `verificacion/` (falta el de T-163, T-174).
 
 ### Qué se hizo
 
@@ -918,7 +918,7 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Verificar: el testeador evaluador cierra las tareas y entrega `informe-pruebas.md`.
+- **Próximo paso:** Verificar: el testeador evaluador cierra las tareas y deja su registro en `verificacion/` (falta el de T-133).
 
 ### Qué se hizo
 
@@ -975,11 +975,11 @@ flowchart TD
 
 ## 012 · Importación asistida desde el Portal de Compras
 
-**Etapa actual:** 5 de 7 · Verificación (1 dudas abiertas) · [carpeta](../specs/012-portal-compras)
+**Etapa actual:** 6 de 7 · Auditoría (1 dudas abiertas) · [carpeta](../specs/012-portal-compras)
 
 ```mermaid
 flowchart LR
-  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["▶ 5. Verificación"]:::active --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["✓ 5. Verificación"]:::done --> E5["▶ 6. Auditoría"]:::active --> E6["○ 7. Despliegue"]:::todo
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -989,11 +989,11 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Verificar: el testeador evaluador cierra las tareas y entrega `informe-pruebas.md`.
+- **Próximo paso:** Auditoría: dictamen del auditor en `docs/auditorias/`.
 
 ### Qué se hizo
 
-- Etapas completas: Spec, Plan, Tareas, Desarrollo.
+- Etapas completas: Spec, Plan, Tareas, Desarrollo, Verificación.
 - ✓ T-138 · Preparar el esquema, la conexión acotada y la cola del Portal: tablas de `portal`, cambios de `tenders_job` y de auditoría, servicio `portal_worker`, cliente HTTP con lista de destinos y `entorno.md` (`f245f36e` 2026-10-05, `3e2d6656` 2026-10-05)
 - ✓ T-139 · Preparar los casos para probar: páginas reales del caso-00 y de un proceso con circulares (fuera del repositorio), calcos con datos inventados y lista esperada (Coordinador) (`69db5dbb` 2026-10-05)
 - ✓ T-140 · Leer la página pública del proceso: datos básicos, renglones, cronograma, garantías y lista de documentos, con el texto normalizado (`c4ad1187` 2026-10-05)
@@ -1373,11 +1373,11 @@ flowchart TD
 
 ## 015 · Uso y elección del modelo
 
-**Etapa actual:** 5 de 7 · Verificación · [carpeta](../specs/015-uso-y-eleccion-del-modelo)
+**Etapa actual:** Terminada · [carpeta](../specs/015-uso-y-eleccion-del-modelo)
 
 ```mermaid
 flowchart LR
-  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["▶ 5. Verificación"]:::active --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["✓ 5. Verificación"]:::done --> E5["✓ 6. Auditoría"]:::done --> E6["✓ 7. Despliegue"]:::done
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -1387,11 +1387,11 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Verificar: el testeador evaluador cierra las tareas y entrega `informe-pruebas.md`.
+- **Próximo paso:** Feature terminada.
 
 ### Qué se hizo
 
-- Etapas completas: Spec, Plan, Tareas, Desarrollo.
+- Etapas completas: Spec, Plan, Tareas, Desarrollo, Verificación, Auditoría, Despliegue.
 - ✓ T-233 · El dato del Portal que coincide con lo que exige el pliego propone «cumple» con la cita del Portal; si difiere, «no cumple» o la diferencia (garantía como porcentaje del total con tolerancia de un centavo, cotización por renglón, total, CUIT); los tests de la decisión literal del ADR-0043 se reescriben. Umbral: 100 % de los casos de prueba con dato que coincide dan «cumple» con cita del Portal; 0 «cumple» con dato que no coincide (`c917785f` 2026-10-11, `5d752b61` 2026-10-10)
 - ✓ T-234 · Matriz: la cita se amplía por código hasta la unidad de sentido (módulo compartido `sentences.py`): la oración completa más las oraciones cortas contiguas del mismo asunto (ADR-0054, regla 3); dos fragmentos de la misma unidad son una fila, el encabezado del inciso viaja en el pedido y se ve en la fila; el fragmento original del modelo queda registrado (`d3db8602` 2026-10-11, `58e415c0` 2026-10-10)
 - ✓ T-250 · Esquema de los motivos de descarte nuevos (consecuencia en la extracción, condición opcional, pago o factura, forma de presentar por el Portal, compromiso al presentarse): `DiscardReason`, `FilterMotive`, `FILTER_MOTIVES` y una migración de `tenders`, a cargo de un solo agente (enmienda del ADR-0019) (`ae327ac0` 2026-10-10)
@@ -1898,11 +1898,11 @@ flowchart TD
 
 ## 018 · El proceso a la vista
 
-**Etapa actual:** 5 de 7 · Verificación (1 dudas abiertas) · [carpeta](../specs/018-proceso-a-la-vista)
+**Etapa actual:** Terminada (1 dudas abiertas) · [carpeta](../specs/018-proceso-a-la-vista)
 
 ```mermaid
 flowchart LR
-  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["▶ 5. Verificación"]:::active --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["✓ 5. Verificación"]:::done --> E5["✓ 6. Auditoría"]:::done --> E6["✓ 7. Despliegue"]:::done
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -1912,11 +1912,11 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Verificar: el testeador evaluador cierra las tareas y entrega `informe-pruebas.md`.
+- **Próximo paso:** Feature terminada.
 
 ### Qué se hizo
 
-- Etapas completas: Spec, Plan, Tareas, Desarrollo.
+- Etapas completas: Spec, Plan, Tareas, Desarrollo, Verificación, Auditoría, Despliegue.
 - ✓ T-340 · Armar los fixtures de los tres procedimientos de la tabla con el caso chico (`9faa3726` 2026-11-17)
 - ✓ T-341 · Escribir la tabla de 21 estados como test, antes del cálculo (`a8cd09bd` 2026-11-17, `24c1ed15` 2026-11-17)
 - ✓ T-342 · Preparar el cálculo sin cambiar comportamiento (origen de renglones, cuentas públicas, dictamen cargado, guarda de esquema) (`3e720175` 2026-11-17, `6fa0663b` 2026-11-17)
@@ -2033,11 +2033,11 @@ flowchart TD
 
 ## 019 · Las filas técnicas se deciden solo con el ok del informe técnico
 
-**Etapa actual:** 5 de 7 · Verificación (1 dudas abiertas) · [carpeta](../specs/019-decision-de-filas-tecnicas)
+**Etapa actual:** Terminada (1 dudas abiertas) · [carpeta](../specs/019-decision-de-filas-tecnicas)
 
 ```mermaid
 flowchart LR
-  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["▶ 5. Verificación"]:::active --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["✓ 5. Verificación"]:::done --> E5["✓ 6. Auditoría"]:::done --> E6["✓ 7. Despliegue"]:::done
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -2047,11 +2047,11 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Verificar: el testeador evaluador cierra las tareas y entrega `informe-pruebas.md`.
+- **Próximo paso:** Feature terminada.
 
 ### Qué se hizo
 
-- Etapas completas: Spec, Plan, Tareas, Desarrollo.
+- Etapas completas: Spec, Plan, Tareas, Desarrollo, Verificación, Auditoría, Despliegue.
 - ✓ T-364 · Rechazar en el servicio de decisión todo pedido sobre una fila técnica por renglón, con el caso chico (`9576cbc0` 2026-11-18)
 - ✓ T-365 · Listar las decisiones guardadas sobre filas técnicas (solo lectura) (`19d4cebd` 2026-11-18, `5ddb870c` 2026-11-18)
 - ✓ T-366 · Cierre: listado sobre los procedimientos reales (solo la cuenta y el tiempo) y suite completa
@@ -2085,11 +2085,11 @@ flowchart TD
 
 ## 020 · Evi
 
-**Etapa actual:** 2 de 7 · Plan (1 dudas abiertas) · [carpeta](../specs/020-evi-guia-del-procedimiento)
+**Etapa actual:** Terminada (1 dudas abiertas) · [carpeta](../specs/020-evi-guia-del-procedimiento)
 
 ```mermaid
 flowchart LR
-  E0["✓ 1. Spec"]:::done --> E1["▶ 2. Plan"]:::active --> E2["○ 3. Tareas"]:::todo --> E3["○ 4. Desarrollo"]:::todo --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["✓ 5. Verificación"]:::done --> E5["✓ 6. Auditoría"]:::done --> E6["✓ 7. Despliegue"]:::done
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -2099,11 +2099,11 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** El planificador entrega `plan.md`; lo aprueba el responsable.
+- **Próximo paso:** Feature terminada.
 
 ### Qué se hizo
 
-- Etapas completas: Spec.
+- Etapas completas: Spec, Plan, Tareas, Desarrollo, Verificación, Auditoría, Despliegue.
 - ✓ T-367 · Evi fija: botón en todas las pantallas, circuito con «Usted está aquí», recorrido guiado, textos de los siete pasos y «Qué hacer acá» (`d79b04eb` 2026-11-19)
 - ✓ T-368 · «Pregúntele a Evi», experimental: preguntas respondidas por la IA local (`64e2318f` 2026-11-19, `3e0e66af` 2026-11-19)
 
@@ -2141,11 +2141,11 @@ flowchart TD
 
 ## 021 · Una imagen por proyecto de trabajo
 
-**Etapa actual:** 2 de 7 · Plan (1 dudas abiertas) · [carpeta](../specs/021-imagen-por-proyecto)
+**Etapa actual:** Terminada (1 dudas abiertas) · [carpeta](../specs/021-imagen-por-proyecto)
 
 ```mermaid
 flowchart LR
-  E0["✓ 1. Spec"]:::done --> E1["▶ 2. Plan"]:::active --> E2["○ 3. Tareas"]:::todo --> E3["○ 4. Desarrollo"]:::todo --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["✓ 5. Verificación"]:::done --> E5["✓ 6. Auditoría"]:::done --> E6["✓ 7. Despliegue"]:::done
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -2155,11 +2155,11 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** El planificador entrega `plan.md`; lo aprueba el responsable.
+- **Próximo paso:** Feature terminada.
 
 ### Qué se hizo
 
-- Etapas completas: Spec.
+- Etapas completas: Spec, Plan, Tareas, Desarrollo, Verificación, Auditoría, Despliegue.
 - ✓ T-369 · El nombre de la imagen de la aplicación sale del proyecto de Compose; el piloto conserva el suyo (`26038390` 2026-11-19)
 
 ### Mapa de tareas
@@ -2178,11 +2178,11 @@ flowchart TD
 
 ## 022 · Los controles externos del Cuadro de la Comisión
 
-**Etapa actual:** 2 de 7 · Plan (1 dudas abiertas) · [carpeta](../specs/022-controles-externos-del-cuadro)
+**Etapa actual:** Terminada (1 dudas abiertas) · [carpeta](../specs/022-controles-externos-del-cuadro)
 
 ```mermaid
 flowchart LR
-  E0["✓ 1. Spec"]:::done --> E1["▶ 2. Plan"]:::active --> E2["○ 3. Tareas"]:::todo --> E3["○ 4. Desarrollo"]:::todo --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["✓ 5. Verificación"]:::done --> E5["✓ 6. Auditoría"]:::done --> E6["✓ 7. Despliegue"]:::done
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -2192,11 +2192,11 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** El planificador entrega `plan.md`; lo aprueba el responsable.
+- **Próximo paso:** Feature terminada.
 
 ### Qué se hizo
 
-- Etapas completas: Spec.
+- Etapas completas: Spec, Plan, Tareas, Desarrollo, Verificación, Auditoría, Despliegue.
 - ✓ T-370 · Catálogo de verificaciones externas: sumar condenas por delitos dolosos y separar sanciones de ARCA de REPSAL (`0ea5de6c` 2026-12-03, `fb13152c` 2026-12-03)
 - ✓ T-374 · Catálogo de verificaciones externas: dejar de reconocer por nombre el sistema de consulta de condenas (Atenea, interno de ARCA) (`84585ca8` 2026-12-04)
 
@@ -2227,11 +2227,11 @@ flowchart TD
 
 ## 023 · Las preguntas a la Comisión, enteras a la vista
 
-**Etapa actual:** 2 de 7 · Plan (1 dudas abiertas) · [carpeta](../specs/023-preguntas-a-la-vista)
+**Etapa actual:** Terminada (1 dudas abiertas) · [carpeta](../specs/023-preguntas-a-la-vista)
 
 ```mermaid
 flowchart LR
-  E0["✓ 1. Spec"]:::done --> E1["▶ 2. Plan"]:::active --> E2["○ 3. Tareas"]:::todo --> E3["○ 4. Desarrollo"]:::todo --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["✓ 5. Verificación"]:::done --> E5["✓ 6. Auditoría"]:::done --> E6["✓ 7. Despliegue"]:::done
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -2241,11 +2241,11 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** El planificador entrega `plan.md`; lo aprueba el responsable.
+- **Próximo paso:** Feature terminada.
 
 ### Qué se hizo
 
-- Etapas completas: Spec.
+- Etapas completas: Spec, Plan, Tareas, Desarrollo, Verificación, Auditoría, Despliegue.
 - ✓ T-371 · La tabla de preguntas y pedidos de subsanación muestra sus cuatro columnas sin desplazar (`a4d06f7d` 2026-11-28)
 
 ### Mapa de tareas
@@ -2264,11 +2264,11 @@ flowchart TD
 
 ## 024 · Pliego, oferta y sistema, separados a la vista
 
-**Etapa actual:** 2 de 7 · Plan (1 dudas abiertas) · [carpeta](../specs/024-pliego-oferta-y-sistema-separados)
+**Etapa actual:** Terminada (1 dudas abiertas) · [carpeta](../specs/024-pliego-oferta-y-sistema-separados)
 
 ```mermaid
 flowchart LR
-  E0["✓ 1. Spec"]:::done --> E1["▶ 2. Plan"]:::active --> E2["○ 3. Tareas"]:::todo --> E3["○ 4. Desarrollo"]:::todo --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["✓ 5. Verificación"]:::done --> E5["✓ 6. Auditoría"]:::done --> E6["✓ 7. Despliegue"]:::done
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -2278,11 +2278,11 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** El planificador entrega `plan.md`; lo aprueba el responsable.
+- **Próximo paso:** Feature terminada.
 
 ### Qué se hizo
 
-- Etapas completas: Spec.
+- Etapas completas: Spec, Plan, Tareas, Desarrollo, Verificación, Auditoría, Despliegue.
 - ✓ T-372 · Cada pregunta o pedido de subsanación es una ficha que separa pliego, oferta y sistema (`7f4dc2fc` 2026-12-03, `56c0fad0` 2026-12-03)
 - ✓ T-373 · Las mismas tres marcas en el detalle de la propuesta y en el fundamento de los descartes (`1213dd8a` 2026-12-03, `28027428` 2026-12-03, `a4f7b117` 2026-12-03)
 - ✓ T-375 · El panel del par (Cuadro de cumplimiento y página del par) muestra la pregunta sola y separa pliego, oferta y sistema (`5491c94d` 2026-12-04, `5f0abc3b` 2026-12-04)
@@ -2310,11 +2310,11 @@ flowchart TD
 
 ## 025 · Por hacer: un solo nombre y un solo número
 
-**Etapa actual:** 2 de 7 · Plan (1 dudas abiertas) · [carpeta](../specs/025-por-hacer-un-solo-nombre)
+**Etapa actual:** 6 de 7 · Auditoría (1 dudas abiertas) · [carpeta](../specs/025-por-hacer-un-solo-nombre)
 
 ```mermaid
 flowchart LR
-  E0["✓ 1. Spec"]:::done --> E1["▶ 2. Plan"]:::active --> E2["○ 3. Tareas"]:::todo --> E3["○ 4. Desarrollo"]:::todo --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["✓ 5. Verificación"]:::done --> E5["▶ 6. Auditoría"]:::active --> E6["○ 7. Despliegue"]:::todo
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -2324,11 +2324,11 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** El planificador entrega `plan.md`; lo aprueba el responsable.
+- **Próximo paso:** Auditoría: dictamen del auditor en `docs/auditorias/`.
 
 ### Qué se hizo
 
-- Etapas completas: Spec.
+- Etapas completas: Spec, Plan, Tareas, Desarrollo, Verificación.
 - ✓ T-377 · Una sola definición de los nombres y las cuentas de la evaluación, usada por todas las pantallas (`a8402a9a` 2026-12-04, `a6e6d94f` 2026-12-04, `7f220300` 2026-12-04)
 - ✓ T-378 · La lista «Por hacer» muestra cada punto por decidir con una sola ficha y absorbe el bloque de preguntas (`26577247` 2026-12-05, `071653b0` 2026-12-05, `29d397e2` 2026-12-05, `a9dcbef4` 2026-12-05)
 
@@ -2350,11 +2350,11 @@ flowchart TD
 
 ## 026 · La opinión del sistema, fundada y primero
 
-**Etapa actual:** 2 de 7 · Plan (1 dudas abiertas) · [carpeta](../specs/026-opinion-fundada-primero)
+**Etapa actual:** Terminada (1 dudas abiertas) · [carpeta](../specs/026-opinion-fundada-primero)
 
 ```mermaid
 flowchart LR
-  E0["✓ 1. Spec"]:::done --> E1["▶ 2. Plan"]:::active --> E2["○ 3. Tareas"]:::todo --> E3["○ 4. Desarrollo"]:::todo --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["✓ 5. Verificación"]:::done --> E5["✓ 6. Auditoría"]:::done --> E6["✓ 7. Despliegue"]:::done
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -2364,11 +2364,11 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** El planificador entrega `plan.md`; lo aprueba el responsable.
+- **Próximo paso:** Feature terminada.
 
 ### Qué se hizo
 
-- Etapas completas: Spec.
+- Etapas completas: Spec, Plan, Tareas, Desarrollo, Verificación, Auditoría, Despliegue.
 - ✓ T-379 · El requisito se muestra con la oración completa del pliego y su número de punto en todas las pantallas (`e1257ddb` 2026-12-05, `ae3b8faa` 2026-12-05, `e3cf7686` 2026-12-05, `cf735636` 2026-12-05)
 - ✓ T-380 · Cada punto abre con la opinión del sistema (resultado, por qué, con qué evidencia), con los archivos nombrados, el aviso una vez, los motivos en lenguaje llano y el mismo nombre de resultado que el Cuadro (`b6b1ab99` 2026-12-05, `adaee8ae` 2026-12-05, `b025abbc` 2026-12-05, `d014ebd5` 2026-12-05)
 - ✓ T-381 · Un punto sin determinar se llama por su causa (tres nombres en lugar de «No determinado») en todas las pantallas y en sus cuentas (`1e10dfbd` 2026-12-05, `ebacdfe0` 2026-12-05, `f0eff1ec` 2026-12-05)
