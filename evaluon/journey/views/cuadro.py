@@ -49,7 +49,7 @@ RESUMEN_MAX = 110
 # causa (`por_hacer.TONOS`: el mismo del mosaico, la dona y la opinión), salvo el lila de lo externo:
 # el Cuadro no lo usa (REQ-157, `test_lila_exclusivo.py`: no confundirlo con «Vence hoy»), así que
 # «Se resuelve con un documento que falta» queda acá con el tono de «No encontrado en la oferta».
-# Pendiente de decisión (T-381).
+# Decisión del Coordinador (2026-12-05): el nombre ya las distingue y en el Cuadro el lila queda reservado.
 SIN_LILA = {"ext": "nd"}
 TEXTO_CELDA = {clave: (por_hacer.RESULTADOS[clave], css) for clave, css in (
     (por_hacer.OK, "ok"), (por_hacer.NO, "no"),

@@ -455,7 +455,7 @@ def test_cada_causa_lleva_su_tono_en_la_celda_la_opinion_y_el_icono(client, proc
     """REQ-198: un tono por causa, definido una vez (`por_hacer.TONOS`), en la celda del Cuadro, la
     caja «Opinión del sistema» y el ícono de estado. En la celda del Cuadro, el lila de lo externo
     no se usa (REQ-157): «Se resuelve con un documento que falta» queda con el tono de «No
-    encontrado en la oferta» (pendiente de decisión)."""
+    encontrado en la oferta» (decisión del Coordinador del 2026-12-05)."""
     icon, css = {"nd": ("nodet", "r-nodet"), "mute": ("nodet-mute", "r-mute"),
                  "ext": ("nodet-ext", "r-ext")}[tone]
     result = getattr(causas, name)
