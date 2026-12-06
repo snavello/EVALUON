@@ -8,6 +8,7 @@
   <div class="op-fila op-qfalta"><span class="op-et">Qué falta</span><div class="op-cuerpo"><ul class="op-lista">
     {% for line in o.missing %}<li>{% for text, bold in line.segments %}{% if bold %}<b>{{ text }}</b>{% else %}{{ text }}{% endif %}{% endfor %}{% for detail in line.details %}<br>{{ detail }}{% endfor %}</li>{% endfor %}
   </ul></div></div>
+  {% include "journey/_opinion_cuenta.html" %}
   {% if o.layout == "externa" %}
   <div class="op-fila op-busca"><span class="op-et">Dónde se busca</span><div class="op-cuerpo"><p>No sale de los archivos de la oferta: es una consulta que la Comisión hace fuera del sistema. Cuando la hoja se sube en «Ofertas», este punto se evalúa con ella, aunque informe que no cumple.</p></div></div>
   {% else %}
@@ -25,7 +26,7 @@
     </ul>{% else %}<p>Ningún texto que responda a este punto del pliego.</p>{% endif %}
   </div></div>
   <div class="op-fila op-busca"><span class="op-et">Dónde se buscó</span><div class="op-cuerpo">
-    {% for gap in o.searched.unread %}<p class="op-sinleer"><b>No se pudo leer:</b> {{ gap.text }}{% if not sin_original and gap.document_id %} · <a href="{% url 'offers:document_original' gap.document_id %}{% if gap.page %}#page={{ gap.page }}{% endif %}" target="_blank" rel="noopener">ver el original</a>{% endif %}</p>{% endfor %}
+    {% if o.reach %}{% for gap in o.reach.files %}<p class="op-sinleer">{{ gap.text }}{% if not sin_original and gap.document_id %} · <a href="{% url 'offers:document_original' gap.document_id %}{% if gap.page %}#page={{ gap.page }}{% endif %}" target="_blank" rel="noopener">ver el original</a>{% endif %}</p>{% endfor %}{% else %}{% for gap in o.searched.unread %}<p class="op-sinleer"><b>No se pudo leer:</b> {{ gap.text }}{% if not sin_original and gap.document_id %} · <a href="{% url 'offers:document_original' gap.document_id %}{% if gap.page %}#page={{ gap.page }}{% endif %}" target="_blank" rel="noopener">ver el original</a>{% endif %}</p>{% endfor %}{% endif %}
     {% if o.searched.line %}<p>{{ o.searched.line }}</p>{% endif %}
     {% if o.searched.files %}{% if o.searched.folded %}<details class="fte-mas"><summary>{{ o.searched.summary }}</summary><ul>{% for title, where in o.searched.files %}<li>{{ title }}{% if where %} <span class="suave">· {{ where }}</span>{% endif %}</li>{% endfor %}</ul></details>{% else %}<ul class="op-arch">{% for title, where in o.searched.files %}<li>{{ title }}{% if where %} <span class="suave">· {{ where }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}{% endif %}
   </div></div>
@@ -36,14 +37,19 @@
     {% if o.conditions %}<div class="condiciones"><p class="op-sub">Condiciones del requisito, una por una (cada una con su dato y su resultado):</p>
       <ul class="lista-condiciones">{% for k in o.conditions %}<li>{% include "journey/_icono.html" with icon=k.icon name=k.name %} <b>{{ k.name }}</b> · {{ k.text }} <span class="suave">· {% if k.datum %}dato: {{ k.datum }}{% else %}sin dato{% endif %}</span>{% if k.where %} <span class="registro">({{ k.where }})</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
   </div></div>{% endif %}
+  {% if o.ground %}<div class="op-fila op-condicion"><span class="op-et">La condición del pliego</span><div class="op-cuerpo"><p>«{{ o.ground.condition }}»{% if o.ground.clause %} <span class="suave">· {{ o.ground.clause }}</span>{% endif %}</p></div></div>
+  <div class="op-fila op-nose-da"><span class="op-et">Por qué no se da</span><div class="op-cuerpo">
+    {% if o.ground.proofs %}<ul class="op-ev">{% for q in o.ground.proofs %}<li>{{ q.where }}: «{{ q.head }}»{% if q.folded %}<details class="fte-mas"><summary>Ver toda la cita ({{ q.chars }} caracteres)</summary><blockquote class="cita">{{ q.full }}</blockquote></details>{% endif %}</li>{% endfor %}</ul>{% else %}<p>{{ o.ground.reading }}</p>{% endif %}
+  </div></div>{% endif %}
+  {% include "journey/_opinion_cuenta.html" %}
   <div class="op-fila op-evidencia"><span class="op-et">Con qué evidencia</span><ul class="op-ev">
     {% if not sin_pliego %}{% for s in o.sentences %}<li><b>Del pliego</b>{% if s.label %} ({{ s.label }}){% endif %}: «{% for text, marked in s.parts %}{% if marked %}<mark>{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}»</li>{% empty %}<li><b>Del pliego</b>: {% if o.pliego_fallback %}«{{ o.pliego_fallback }}»{% else %}este requisito no tiene cita guardada.{% endif %}</li>{% endfor %}{% endif %}
     {% for q in o.quotes %}<li><b>De la oferta</b>, archivo «{{ q.citation.document.title }}»{% if q.citation.page %}, página {{ q.citation.page }}{% endif %}: «{{ q.head }}»{% if not sin_original and q.citation.document_id %} · <a href="{% url 'offers:document_original' q.citation.document_id %}{% if q.citation.page %}#page={{ q.citation.page }}{% endif %}" target="_blank" rel="noopener">ver el original</a>{% endif %}
       {% if q.folded %}<details class="fte-mas"><summary>Ver toda la cita ({{ q.chars }} caracteres)</summary><blockquote class="cita">{{ q.citation.text }}</blockquote></details>{% endif %}
       {% if q.citation.by_vision %}{% include "journey/_cita_vision.html" with document_id=q.citation.document_id page=q.citation.page %}
       {% if con_imagen %}<figure class="vision-page"><img src="{% url 'assessment:vision_page' o.result.offer_id o.result.requirement_id q.citation.document_id q.citation.page %}" alt="Imagen de la página {{ q.citation.page }} de {{ q.citation.document.title }}, que el sistema leyó por visión" width="480" loading="lazy"><figcaption class="ayuda">Página {{ q.citation.page }} tal como la vio el sistema.</figcaption></figure>{% endif %}{% endif %}</li>
-    {% empty %}<li>{% if o.read_exact %}<b>De la oferta</b>: {{ o.read_line }}{% else %}{{ o.read_line }}{% endif %}
-      {% if o.read and o.read.files and not o.external %}<details class="fte-mas"><summary>{{ o.read_summary }}</summary><ul>{% for title, where in o.read.files %}<li>{{ title }}{% if where %} <span class="suave">· {{ where }}</span>{% endif %}</li>{% endfor %}</ul></details>{% endif %}</li>
+    {% empty %}{% if not o.ground %}<li>{% if o.read_exact %}<b>De la oferta</b>: {{ o.read_line }}{% else %}{{ o.read_line }}{% endif %}
+      {% if o.read and o.read.files and not o.external %}<details class="fte-mas"><summary>{{ o.read_summary }}</summary><ul>{% for title, where in o.read.files %}<li>{{ title }}{% if where %} <span class="suave">· {{ where }}</span>{% endif %}</li>{% endfor %}</ul></details>{% endif %}</li>{% endif %}
     {% endfor %}
     {% if o.absence and o.quotes and o.read_exact %}<li><b>De la oferta</b>: {{ o.read_line }}
       <details class="fte-mas"><summary>{{ o.read_summary }}</summary><ul>{% for title, where in o.read.files %}<li>{{ title }}{% if where %} <span class="suave">· {{ where }}</span>{% endif %}</li>{% endfor %}</ul></details></li>{% endif %}
@@ -52,7 +58,7 @@
       <span class="registro">({% if group.label %}{{ group.label }} · {% endif %}{% include "portal/_fuente_dato.html" with item=group.item %})</span></li>{% endfor %}
     {% for q in o.norms %}<li><b>De la norma</b>{% if q.citation.label %} ({{ q.citation.label }}){% endif %}: «{{ q.head }}»{% if q.folded %}<details class="fte-mas"><summary>Ver toda la cita ({{ q.chars }} caracteres)</summary><blockquote class="cita">{{ q.citation.text }}</blockquote></details>{% endif %}</li>{% endfor %}
     {% for q in o.answers %}<li><b>De la respuesta de la Comisión</b>: «{{ q.head }}»{% if q.by %} <span class="registro">· {{ q.by }}</span>{% endif %}{% if q.folded %}<details class="fte-mas"><summary>Ver toda la cita ({{ q.chars }} caracteres)</summary><blockquote class="cita">{{ q.citation.text }}</blockquote></details>{% endif %}</li>{% endfor %}
-    {% if o.unread %}<li class="op-sinleer">{{ o.unread }}</li>{% endif %}
+    {% if o.reach %}{% for gap in o.reach.files %}<li class="op-sinleer">{{ gap.text }}{% if not sin_original and gap.document_id %} · <a href="{% url 'offers:document_original' gap.document_id %}{% if gap.page %}#page={{ gap.page }}{% endif %}" target="_blank" rel="noopener">ver el original</a>{% endif %}</li>{% endfor %}{% elif o.unread %}<li class="op-sinleer">{{ o.unread }}</li>{% endif %}
   </ul></div>
   {% endif %}
   {% if o.questions %}<div class="op-fila op-pide"><span class="op-et">Qué le pregunta a la Comisión</span><div class="op-cuerpo">

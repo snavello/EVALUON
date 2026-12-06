@@ -234,14 +234,15 @@ def _rests_on_vision(cell, on_vision):
             and cell.result.pk in on_vision)
 
 
-def _cell_text(cell, on_vision=frozenset()):
+def _cell_text(cell, on_vision=frozenset(), naming=None):
     """Qué dice el cuadro de un par: el resultado vigente, si falta decidirlo y, si se apoya en
-    una página leída por visión, la marca (la nota al pie dice qué significa)."""
+    una página leída por visión, la marca (la nota al pie dice qué significa). `naming`: el nombre
+    de un punto sin determinar por su causa (ver `collect`)."""
     if cell.result is None:
         return "Sin evaluar"
     if cell.effective_outcome is None:
         return "Propuesta rechazada, sin resultado"
-    text = cell.effective_label
+    text = (naming(cell) if naming else None) or cell.effective_label
     if cell.state == matrix_service.PENDING:
         text += " (propuesto)"
     elif cell.state == matrix_service.CORRECTED:
@@ -288,10 +289,16 @@ def _portal_note(numbers, source):
     return f"Datos del Portal citados en {which} · {_portal_source(source.url, source.fetched_at)}"
 
 
-def collect(user, procedure_id, *, channel=Channel.SCREEN):
+def collect(user, procedure_id, *, channel=Channel.SCREEN, names=None):
     """Reúne lo que exportan los cuatro archivos. Lanza `RoleRejected` sin rol de la Comisión y
-    `Procedure.DoesNotExist` si no existe."""
+    `Procedure.DoesNotExist` si no existe.
+
+    `names` (T-397, REQ-205): una función `names(page)` que devuelve `name(cell, proposed=False)`, el
+    nombre que las pantallas dan a un punto sin determinar por su causa («No encontrado en la
+    oferta»…) o `None`. La definición de los nombres es de `journey/por_hacer.py`; la vista la pasa
+    para que `assessment` no dependa de `journey`. Sin ella, el archivo dice lo de siempre."""
     page = matrix_service.matrix_page(user, procedure_id, channel=channel)
+    naming = names(page) if names else None
     found = discards_service.units(page)
     results = [c.result for c in page.cells.values() if c.result is not None]
     decisions = _last_decisions(results)
@@ -320,8 +327,10 @@ def collect(user, procedure_id, *, channel=Channel.SCREEN):
             sheet.rows.append(RequirementRow(
                 number=requirement.number, category=requirement.get_category_display(),
                 text=texts[requirement.pk],
-                proposed=not_applicable.result_label(result) if result else "Sin evaluar",
-                effective=(cell.effective_label if result and cell.effective_outcome else "—"),
+                proposed=((naming(cell, proposed=True) if naming else None)
+                          or not_applicable.result_label(result)) if result else "Sin evaluar",
+                effective=(((naming(cell) if naming else None) or cell.effective_label)
+                           if result and cell.effective_outcome else "—"),
                 state=cell.state_label, basis=_basis(result, on_vision) if result else "",
                 decision=_decision_line(decisions.get(result.pk)) if result else ""))
         sheet.portal = [_portal_note(numbers, source) for source, numbers in cited.items()]
@@ -337,7 +346,7 @@ def collect(user, procedure_id, *, channel=Channel.SCREEN):
         offer_sheets.append(sheet)
 
     grid = [(r, texts[r.pk],
-             [_cell_text(page.cells[(o.pk, r.pk)], on_vision) for o in page.offers])
+             [_cell_text(page.cells[(o.pk, r.pk)], on_vision, naming) for o in page.offers])
             for r in page.requirements]
     marked = any(_rests_on_vision(cell, on_vision) for cell in page.cells.values())
     totals, line_rows, warnings, price_sources = _economic(page, found, by_offer)
@@ -667,13 +676,14 @@ def file_name(data, document, fmt):
     return f"{document}-{number}.{fmt}"
 
 
-def export(user, procedure_id, document, fmt, *, channel=Channel.SCREEN):
-    """Genera el archivo y deja el hecho `eval_export`. Devuelve `(bytes, nombre, tipo)`. Lanza
+def export(user, procedure_id, document, fmt, *, channel=Channel.SCREEN, names=None):
+    """Genera el archivo y deja el hecho `eval_export`. Devuelve `(bytes, nombre, tipo)`. `names`: ver
+    `collect`. Lanza
     `ExportRefused` ante un documento o formato desconocido, `RoleRejected` sin rol de la
     Comisión, `Procedure.DoesNotExist` y `ExportFailed` si el generador falla."""
     if document not in DOCUMENTS or fmt not in FORMATS:
         raise ExportRefused("Documento o formato desconocido.")
-    data = collect(user, procedure_id, channel=channel)
+    data = collect(user, procedure_id, channel=channel, names=names)
     detail = {
         "procedure": data.procedure.pk, "document": document, "format": fmt,
         "matrix_version": data.version.number if data.version else None,

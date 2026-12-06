@@ -214,6 +214,40 @@ def quoted_of(page, cells=None):
     return basis.offer_quoted(ids)
 
 
+def export_names(page):
+    """El nombre de cada punto sin determinar para la exportación (T-397): la misma definición que las
+    pantallas, sin que `assessment` conozca `journey`. Devuelve `name(cell, proposed=False)`: el nombre
+    de `RESULTADOS` del resultado vigente de la celda (o, con `proposed`, del que propuso el sistema) si
+    es un punto sin determinar o «no se encontró el documento»; `None` si no lo es (la exportación
+    sigue diciendo lo de siempre). Una consulta para todos los puntos, ninguna si no hace falta."""
+    cells = list(page.cells.values())
+    quoted = basis.offer_quoted(
+        cell.result.pk for cell in cells
+        if cell.result is not None and needs_quote(cell.result)
+        and Outcome.NO_DETERMINADO in (cell.result.outcome, cell.effective_outcome))
+    waiting = waiting_cells(page)
+    sin_resultado = (Outcome.NO_DETERMINADO, Outcome.SIN_DOCUMENTO)
+
+    def name(cell, proposed=False):
+        result = cell.result
+        if result is None:
+            return None
+        key = (cell.offer.pk, cell.requirement.pk)
+        if not proposed:
+            if cell.effective_outcome not in sin_resultado:
+                return None
+            return RESULTADOS[visible_state(cell, key in waiting, quoted)]
+        if result.outcome not in sin_resultado:
+            return None
+        if key in waiting or doubt_of(result) == Doubt.PENDIENTE_INFORME_TECNICO:
+            return RESULTADOS[ESP]
+        if result.outcome == Outcome.SIN_DOCUMENTO:
+            return RESULTADOS[NE]
+        return RESULTADOS[cause_of(result, result.pk in quoted)]
+
+    return name
+
+
 # --- La subsanación de un punto -------------------------------------------------------------------
 
 
