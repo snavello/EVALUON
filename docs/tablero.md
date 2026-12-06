@@ -113,7 +113,7 @@ flowchart LR
 | [025 · Por hacer: un solo nombre y un solo número](#025) | Lo que falta hacer en la evaluación se llama y se cuenta igual en todas las pantallas: «punto» en lugar de «par», una sola lista «Por hacer» con puntos por decidir, informes técnicos por cargar y observaciones por decidir, y una sola ficha por punto, que incluye su pregunta o su subsanación (pedido del responsable del 2026-12-04, carril liviano) | 6 de 7 · Auditoría | 2/2 | ██████████ 100% |
 | [026 · La opinión del sistema, fundada y primero](#026) | Cada punto abre con la opinión del sistema: el resultado en lenguaje llano, por qué y con qué evidencia (la oración completa del pliego, el archivo y la página de la oferta o los archivos leídos sin encontrarlo); después el texto puro del pliego y de la oferta; el aviso de que decide la Comisión una sola vez y el mismo nombre de resultado en el Cuadro y en el detalle (pedido del responsable del 2026-12-05, carril liviano) | Terminada | 3/3 | ██████████ 100% |
 | [027 · Opiniones que orientan y confirmación en bloque](#027) | Toda opinión que no afirma dice qué documento o dato falta, con su nombre, qué punto del pliego lo pide, qué debería contener y en qué archivos se buscó; una consulta externa se nombra como consulta, con su registro; y la Comisión confirma varios puntos de una vez, con aviso de a cuántos se aplica (decisión del responsable del 2026-12-05, ADR-0084, P8 y P9) | Terminada | 2/2 | ██████████ 100% |
-| [028 · El sistema resuelve lo que puede leer](#028) | «No aplica» fundado para las cláusulas condicionales que la oferta no activó y clasificación de cada requisito en la matriz; cumplimiento por ausencia propuesto por el modelo y revisado; la página ilegible afecta solo a lo que su documento podía responder; citas ubicadas aunque difieran en la forma; cuentas hechas por código (decisión del responsable del 2026-12-05, ADR-0084, P2, P3, P4, P6 y P7; carril completo) | 4 de 7 · Desarrollo | 15/27 | ██████░░░░ 56% |
+| [028 · El sistema resuelve lo que puede leer](#028) | «No aplica» fundado para las cláusulas condicionales que la oferta no activó y clasificación de cada requisito en la matriz; cumplimiento por ausencia propuesto por el modelo y revisado; la página ilegible afecta solo a lo que su documento podía responder; citas ubicadas aunque difieran en la forma; cuentas hechas por código (decisión del responsable del 2026-12-05, ADR-0084, P2, P3, P4, P6 y P7; carril completo) | 4 de 7 · Desarrollo | 15/30 | █████░░░░░ 50% |
 | 029 · Proponer con dos niveles | El sistema propone en firme o como probable, diciendo qué lo sostiene y qué falta para confirmarlo; cuando la revisión rechaza una cita, recibe la página entera y se busca otra evidencia; y se mide un modelo externo leyendo ofertas públicas, sin datos tributarios del oferente y con aviso de confirmación (decisión del responsable del 2026-12-05, ADR-0084, P12, P5 y P10; carril completo) | No iniciada | — | — |
 
 <a id="001"></a>
@@ -2457,10 +2457,12 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Desarrollar: 12 tareas sin terminar.
+- **Próximo paso:** Desarrollar: 15 tareas sin terminar.
 - ✕ T-405 · Página ilegible: la lectura completa pasa a ser la de los documentos que pueden responder el requisito (parte b) (bloqueada)
 - ✕ T-406 · Medir el lote B (parte b de REQ-208) (bloqueada)
 - ▶ T-397 · Las pantallas muestran la cuenta, el «No aplica» fundado, la ausencia y el aviso por punto (segunda parte de las pantallas) (en curso)
+- ▶ T-411 · La regla de la condición: la cita que prueba que la condición no se da no cuenta como tema mostrado, y la condición que no se pudo saber lo dice aunque la lectura tenga citas (ajustes del ensayo) (en curso)
+- ▶ T-412 · Cumple con aviso cuando lo único que falta es ver la firma, y esos puntos no entran en la confirmación en bloque (en curso)
 - ◐ T-395 · El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión (en verificación)
 - ◐ T-396 · Página ilegible: aviso por punto y alcance por tipo de documento (parte a, sin enmienda) (en verificación)
 - ◐ T-410 · El caso inventado se alinea con lo decidido en el desarrollo, antes de correr el modelo, y la medición informa situación por situación (en verificación)
@@ -2470,6 +2472,7 @@ flowchart LR
 - ○ T-402 · Medir de nuevo el lote A (ronda 1) (pendiente)
 - ○ T-403 · Solo si T-402 no llegó a un umbral: corregir (ronda 2, la última) (pendiente)
 - ○ T-404 · Solo si hubo T-403: medir de nuevo (ronda 2, la última) (pendiente)
+- ○ T-413 · Las pantallas dicen que la firma hay que mirarla en el original, con el enlace (pendiente)
 
 ### Qué se hizo
 
@@ -2521,6 +2524,9 @@ flowchart TD
   T408["✓ T-408 · Las pantallas muestran «No se pudo evaluar»…"]:::done
   T409["✓ T-409 · Las consultas externas pendientes y las pre…"]:::done
   T410["◐ T-410 · El caso inventado se alinea con lo decidido…"]:::review
+  T411["▶ T-411 · La regla de la condición: la cita que prueb…"]:::active
+  T412["▶ T-412 · Cumple con aviso cuando lo único que falta…"]:::active
+  T413["○ T-413 · Las pantallas dicen que la firma hay que mi…"]:::todo
   T384 --> T385
   T386 --> T387
   T386 --> T388
@@ -2550,6 +2556,8 @@ flowchart TD
   T398 --> T399
   T409 --> T399
   T410 --> T399
+  T411 --> T399
+  T412 --> T399
   T399 --> T400
   T400 --> T401
   T401 --> T402
@@ -2565,6 +2573,12 @@ flowchart TD
   T398 --> T410
   T391 --> T410
   T394 --> T410
+  T394 --> T411
+  T410 --> T411
+  T391 --> T412
+  T394 --> T412
+  T412 --> T413
+  T397 --> T413
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
