@@ -635,7 +635,7 @@ Qué significa cada prefijo:
 | **REQ-178** | 022 | Sanciones de ARCA (suspensión o inhabilitación) y REPSAL se reconocen como dos consultas distintas, cada una con su… |  |
 | **REQ-179** | 022 | Todo lo que hoy queda como «Falta la hoja de compliance» sigue quedando igual. |  |
 
-## Decisiones (ADR) (84)
+## Decisiones (ADR) (85)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -723,6 +723,7 @@ Qué significa cada prefijo:
 | **ADR-0082** |  | «Pregúntele a Evi» va por el carril liviano, como función experimental | aceptado |
 | **ADR-0083** |  | «No determinado» se nombra por su causa: tres nombres | aceptado |
 | **ADR-0084** |  | Plan de mejoras de la lógica de evaluación: el sistema propone con fundamento y se abstiene solo cuando no se… | aceptado |
+| **ADR-0085** |  | Una sola base limpia en el piloto: primero los cambios, después una carga de cero | aceptado |
 
 ## Decisiones y definiciones de las instrucciones (D-NN) (68)
 
