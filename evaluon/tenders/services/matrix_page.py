@@ -486,11 +486,16 @@ def quotes_first(requirement):
 
 
 def proposed_class_reason(requirement):
-    """El motivo con que el sistema propuso la clase, o vacío: la pasada de clasificación deja su
-    copia en `proposed["clasificacion"]` (ADR-0088); sin ella, nada."""
-    found = (requirement.proposed or {}).get("clasificacion")
-    reason = found.get("motivo", "") if isinstance(found, dict) else ""
-    return " ".join(str(reason or "").split())
+    """Lo que el sistema dice de la clase que propuso, o vacío: la pasada de clasificación deja su
+    copia en `proposed["clase"]` (ADR-0088). Si la fila es «Condicional» por regla porque el pliego
+    la da como opción, lo dice así; si no, el motivo del modelo."""
+    found = (requirement.proposed or {}).get("clase")
+    if not isinstance(found, dict):
+        return ""
+    if found.get("origen") == "opcion":
+        return ("el pliego la presenta como una opción que el oferente puede no usar, así que "
+                "solo se le exige si la usa.")
+    return " ".join(str(found.get("motivo") or "").split())
 
 
 def requirement_row(requirement, pages, review=None):

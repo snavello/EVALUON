@@ -236,10 +236,14 @@ def test_the_reason_the_system_gave_is_shown_only_if_there_is_one(client, proced
     log_in(client, operator_user)
     assert "Motivo con que el sistema la propuso" not in text_of(page(client, procedure))
     Requirement.objects.filter(pk=rows[1].pk).update(
-        proposed={"clasificacion": {"clase": "posterior",
+        proposed={"clase": {"origen": "modelo", "paso": 1,
                                     "motivo": "Habla de lo que se hace tras la adjudicación."}})
+    Requirement.objects.filter(pk=rows[2].pk).update(
+        proposed={"clase": {"origen": "opcion", "motivo": "Opción del pliego."}})
     html = text_of(page(client, procedure))
-    assert html.count("Motivo con que el sistema la propuso") == 1
+    assert html.count("Motivo con que el sistema la propuso") == 2
+    assert "una opción que el oferente puede no usar" in html
+    assert "Opción del pliego." not in html
     assert "Habla de lo que se hace tras la adjudicación." in html
 
 

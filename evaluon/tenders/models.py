@@ -808,7 +808,7 @@ class Applicability(models.TextChoices):
 
     TODOS = "todos", "Obligatorio para todos"
     CONDICIONAL = "condicional", "Condicional"
-    POSTERIOR = "posterior", "Posterior a la oferta"
+    POSTERIOR = "posterior", "Posterior a la adjudicación"
     ADMINISTRACION = "administracion", "De la Administración"
 
 

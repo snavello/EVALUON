@@ -200,3 +200,11 @@ def test_a_version_opened_on_a_validated_one_copies_the_class(evaluator_user, ca
     new = service.open_new_version(evaluator_user, case.procedure_id)
     copy = new.requirements.get(number=requirement.number)
     assert (copy.applicability, copy.depends_on) == ("condicional", piece)
+
+
+def test_the_four_class_names_have_a_single_definition():
+    """REQ-206: los cuatro nombres salen de las etiquetas del modelo, sin un segundo juego."""
+    assert review.APPLICABILITY_NAMES == dict(m.Applicability.choices)
+    assert review.APPLICABILITY_NAMES == {
+        "todos": "Obligatorio para todos", "condicional": "Condicional",
+        "posterior": "Posterior a la adjudicación", "administracion": "De la Administración"}

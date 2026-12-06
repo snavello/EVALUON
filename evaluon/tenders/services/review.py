@@ -63,12 +63,7 @@ HISTORY_OPERATION = "evaluon.tenders.services.review.history"
 
 # Los cuatro nombres de la clase del requisito (REQ-206): son los únicos que se muestran, en la
 # columna, el filtro, el formulario y los mensajes. El valor interno no se muestra nunca.
-APPLICABILITY_NAMES = {
-    Applicability.TODOS.value: "Obligatorio para todos",
-    Applicability.CONDICIONAL.value: "Condicional",
-    Applicability.POSTERIOR.value: "Posterior a la adjudicación",
-    Applicability.ADMINISTRACION.value: "De la Administración",
-}
+APPLICABILITY_NAMES = {value: label for value, label in Applicability.choices}
 
 SINGLE_QUOTE = (RequirementClass.FORMAL.value, RequirementClass.ECONOMICO.value)
 TECHNICAL = RequirementClass.TECNICO.value
