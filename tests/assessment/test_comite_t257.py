@@ -23,7 +23,7 @@ from types import SimpleNamespace
 import pytest
 from django.conf import settings
 
-from evaluon.assessment import combine, grounds, not_applicable, prompting, rules
+from evaluon.assessment import absence, combine, grounds, not_applicable, prompting, rules
 from evaluon.assessment import condition as tender_condition
 from evaluon.assessment.services import evaluate
 from evaluon.journey.temas import s4_propuesta
@@ -42,11 +42,27 @@ def condition(text, result, datum="", model=None):
             "resultado_modelo": model or result, "cita": None}
 
 
+MET = "met"
+
+
+def absence_met(text, *, quote=None, reason="El requisito prohíbe algo a la oferta."):
+    """Lo que el paso de la ausencia deja en un par cuando el modelo propuso que el requisito `text` se
+    cumple por defecto (con una cita literal del requisito) y la revisión no encontró nada que lo
+    contradiga (T-395, REQ-207). Es lo que antes decidía la lista cerrada de formas."""
+    proposal = absence.Proposal(7, reason, quote or text, "si",
+                                origin={"oferta": 1, "numero": 1, "paso": 0})
+    return absence.Verdict(proposal, absence.Review(
+        contradicts="no", explanation="Ningún texto lo contradice.", documents=list(TITLES)))
+
+
 def pair_with(text, combined, records=(), *, opcion="", items=(), group_result=None,
-              option_use=None, verdict=None):
+              option_use=None, verdict=None, absence_verdict=MET):
     """Un par como el de `evaluate.py`: el resultado unido, un grupo con sus condiciones ya
     controladas y el requisito con la opción que nombró la matriz. `verdict` es la respuesta del paso
-    de la condición (`condition.Verdict`, T-394); sin ella la regla de la condición no decide."""
+    de la condición (`condition.Verdict`, T-394); sin ella la regla de la condición no decide.
+    `absence_verdict` es lo que dejó el paso de la ausencia (`absence.Verdict`, T-395): por omisión el modelo
+    propuso el requisito y la revisión no encontró nada, así los tests que dicen que la ausencia NO rige
+    prueban la guarda que la frena (y no la falta de propuesta); `None` es un punto sin ese paso."""
     group = SimpleNamespace(index=0, result=group_result or "no_consta",
                             citations=list(combined.citations), portal=list(combined.portal),
                             unreadable=None, external=False)
@@ -58,6 +74,7 @@ def pair_with(text, combined, records=(), *, opcion="", items=(), group_result=N
                                     applicability="todos", depends_on="",
                                     proposed={"opcion": opcion} if opcion else {}),
         groups=[group], conditions={0: [dict(r) for r in records]}, condition=verdict,
+        absence=absence_met(text) if absence_verdict == MET else absence_verdict,
         # lo que el modelo marcó en `usa_opcion` (evaluacion-v12)
         option_use={0: option_use} if option_use else {})
 
@@ -495,22 +512,27 @@ def test_a_fixed_price_condition_is_not_covered_by_absence_with_the_portal(offer
     assert "ninguno lo contradice" not in result.explanation
 
 
-@pytest.mark.parametrize("text, expected", [
-    ("No se aceptarán ofertas condicionadas a la variación del tipo de cambio.", True),
-    ("La oferta se considerará prorrogada automáticamente por un lapso igual al inicial.", True),
-    # reverificación de T-257: el precio fijo ya no es una forma de la ausencia
-    ("Los precios serán fijos e inamovibles.", False),
+@pytest.mark.parametrize("text, vetoed", [
+    # T-395 (REQ-207): la lista cerrada de formas (`criteria.by_absence`) se retiró y ya no dice qué
+    # requisito se cumple por ausencia: lo propone el modelo. Queda el veto, que dice qué nunca lo es.
+    ("No se aceptarán ofertas condicionadas a la variación del tipo de cambio.", False),
+    ("La oferta se considerará prorrogada automáticamente por un lapso igual al inicial.", False),
+    # lo que no es una forma de la lista cerrada no pasa la compuerta (tercera reverificación de T-395): el
+    # precio fijo, dicho en afirmativo, no se cumple por ausencia aunque lo proponga el modelo
+    ("Los precios serán fijos e inamovibles.", True),
     # no son ausencia: un tope, la garantía y la doble negación que pide presentar algo
-    ("El pagaré no podrá superar los cien módulos.", False),
-    ("Constituir la garantía de mantenimiento de la oferta del cinco por ciento.", False),
-    ("No se considerarán las ofertas que no incluyan la declaración jurada firmada.", False),
+    ("El pagaré no podrá superar los cien módulos.", True),
+    ("Constituir la garantía de mantenimiento de la oferta del cinco por ciento.", True),
+    ("No se considerarán las ofertas que no incluyan la declaración jurada firmada.", True),
 ])
-def test_what_is_negative_or_suppletory(text, expected):
-    """REQ-104 (decisión del 2026-10-12): qué requisito se cumple por ausencia y cuál no (un
-    catálogo corto sobre el texto, versionado con las reglas)."""
+def test_what_the_veto_excludes_from_the_absence(text, vetoed):
+    """REQ-104, REQ-207 (decisión del 2026-10-12; reescribe `test_what_is_negative_or_suppletory`, que
+    fijaba la lista cerrada con `criteria.by_absence`): qué requisito nunca se cumple por ausencia, lo
+    proponga o no el modelo: el que nombra un documento o un dato, un tope o la garantía (`_NOT_ABSENCE`).
+    Una oración negativa o supletoria que no los nombra no está vetada: la decide la propuesta."""
     from evaluon.assessment import criteria
 
-    assert criteria.by_absence(text) is expected
+    assert criteria.vetoed(text) is vetoed
 
 
 # --- 6d. La presentación física ---------------------------------------------------------------

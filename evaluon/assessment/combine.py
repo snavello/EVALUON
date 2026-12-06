@@ -127,6 +127,8 @@ class Combined:
     explanation: str = ""
     question: str = ""
     unread_warning: bool = False
+    # REQ-208 (a): las páginas sin leer que podían responder este requisito (`reach.relevant`).
+    relevant_unread: list = field(default_factory=list)
     # Lo verificado por regla y la regla que decidió (`rules.py`; P6).
     facts: dict = field(default_factory=dict)
     # Opinión informativa de una fila técnica (REQ-061): nunca es el resultado.
@@ -534,19 +536,24 @@ def clause_supported(clause, requirement_text):
     return quotes.locate(requirement_text or "", text) is not None
 
 
-def combine(groups, *, unread, without_reading=(), unread_groups=0, condition=""):
+def combine(groups, *, unread, without_reading=(), unread_groups=0, condition="",
+            relevant_unread=None):
     """El resultado del par a partir de lo que dijo cada grupo (`GroupResult`). `unread` son
     las páginas sin leer de la oferta (`{"title", "page"}`), `without_reading` los
     documentos sin lectura y `unread_groups` cuántos grupos pasaron del tope y no se leyeron.
     `condition`: el texto de la condición del pliego de la que depende el requisito, si la tiene (T-394:
-    la pregunta por la opción marcada lo nombra)."""
+    la pregunta por la opción marcada lo nombra). `relevant_unread` (T-396, REQ-208 a): las páginas
+    sin leer que podían responder el requisito; sin ese dato, todas. Solo nombra el motivo de una
+    duda: lo que frena con la lectura incompleta de toda la oferta (`complete`) no cambia."""
     warning = bool(unread or without_reading or unread_groups)
     complete = not warning
+    relevant = list(unread if relevant_unread is None else relevant_unread)
+    blocking = bool(relevant or without_reading or unread_groups)
     question = _first(groups, "question")
 
     def done(outcome, doubt="", only=None, exigence=None, explanation=None, ask=True,
              pool=None, fallback_question=""):
-        if doubt == DOUBT and warning:
+        if doubt == DOUBT and blocking:
             # Con partes de la oferta sin leer, una duda puede venir de ahí: se dice así y se
             # pregunta a la Comisión (no se supone que la respuesta no estaba).
             doubt = INCOMPLETE
@@ -566,7 +573,7 @@ def combine(groups, *, unread, without_reading=(), unread_groups=0, condition=""
             outcome=outcome, doubt=doubt,
             exigence=exigence if exigence is not None else _first(groups, "exigence"),
             citations=citations, supports=supports, explanation=text, question=asked,
-            unread_warning=warning,
+            unread_warning=warning, relevant_unread=relevant,
             ask=asking and (outcome == OUT_SIN_DOCUMENTO or (ask and doubt in ALWAYS_ASK)),
             portal=_merge_portal(pool if pool is not None else groups, only))
 

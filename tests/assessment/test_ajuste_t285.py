@@ -20,7 +20,7 @@ import pytest
 from evaluon.assessment import absence, citations, combine, not_applicable, portal_facts, prompting
 from evaluon.assessment import models as am
 from evaluon.assessment.citations import Located
-from tests.assessment.fakes import model, says  # noqa: F401 - `model` es una fixture
+from tests.assessment.fakes import model, proposes, says  # noqa: F401 - `model` es una fixture
 from tests.assessment.test_comite_t257 import (
     NEGATIVE,
     apply,
@@ -387,10 +387,16 @@ def test_d283_6_d_a_cumple_of_the_model_without_anything_found_goes_to_the_absen
         return None
 
     model.evaluates(function)
+    # T-395 (REQ-207): el requisito del caso chico («Mantener la validez… sesenta días») es una forma de la
+    # lista cerrada (la compuerta); la ausencia la propone el modelo con una cita literal de tres palabras o
+    # más y la revisión (por omisión del doble: nada contradice) la confirma.
+    model.absences(lambda call: proposes(call.sentence[:30]) if "sesenta días" in call.sentence
+                   else None)
     _, runs = run_all(operator_user, procedure)
     result = results_of(runs[0])[number_of(procedure, "sesenta días")]
 
     assert result.outcome == "cumple" and result.facts["regla"] == "cumple_por_ausencia"
+    assert result.facts["ausencia"]["propuesta"]["hay_propuesta"] is True
     assert "ninguno lo contradice" in result.explanation
     readings = [s for s in runs[0].steps.filter(requirement=result.requirement, purpose="grupo")]
     assert len(readings) == 1   # sin reintento por la cita

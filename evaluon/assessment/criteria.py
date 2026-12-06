@@ -14,9 +14,10 @@ Decisiones literales del responsable (spec 015):
   evalúan por ausencia salvo que la oferta limite el plazo o rechace la prórroga.
 
 Este módulo tiene lo que comparten las reglas que los aplican (`portal_facts.py` y `absence.py`):
-qué condición nombra un impuesto, qué requisito o condición es negativo o supletorio (un catálogo
-corto sobre el texto, versionado con `ASSESSMENT_RULES_VERSION`, como el de `externals.py`), las
-condiciones que revisó el modelo para el par y el registro de cada criterio en `facts` (P6).
+qué condición nombra un impuesto, qué requisito nunca se cumple por ausencia (el veto `_NOT_ABSENCE`,
+sobre el texto, versionado con `ASSESSMENT_RULES_VERSION`; desde T-395 la propuesta de ausencia es del
+modelo y la lista cerrada de formas se retiró), las condiciones que revisó el modelo para el par y el
+registro de cada criterio en `facts` (P6).
 
 La ausencia es fundamento solo si la lectura de la oferta fue completa (sin páginas sin leer, sin
 documentos sin lectura y con todos los grupos leídos: `Combined.unread_warning` falso) y ninguna
@@ -196,6 +197,29 @@ def names_tax(text):
     return bool(TAX.search(fold(text)))
 
 
+def vetoed(text):
+    """Si el texto del requisito no puede cumplirse por ausencia: no es una de las formas cerradas de
+    `ABSENCE_FORMS` (oración completa, sin documento ni dato: `_NOT_ABSENCE`). Desde la tercera
+    reverificación de T-395 la lista cerrada de T-257 es la compuerta (decisión del Coordinador): ella decide
+    QUÉ requisitos pueden ser de ausencia; el modelo y la revisión (REQ-207) solo pueden frenar, nunca
+    ampliar. La ampliación a formas nuevas pasa a la lista de revisión."""
+    return not by_absence(text)
+
+
+# La cita de la propuesta de ausencia tiene al menos tres palabras (H2 de la verificación de T-395): una
+# palabra suelta («de», «ajuste») no muestra qué hace del requisito una prohibición o una regla supletoria.
+MIN_QUOTE_WORDS = 3
+
+
+def literal_in(quote, text):
+    """Si `quote` está letra por letra en `text` (con los espacios colapsados, sin tocar mayúsculas ni
+    acentos) y tiene al menos `MIN_QUOTE_WORDS` palabras: la comprobación de la cita de la propuesta de
+    ausencia (REQ-207). Una cita vacía o más corta no vale."""
+    needle = " ".join((quote or "").split())
+    return (len(re.findall(r"\w+", needle)) >= MIN_QUOTE_WORDS
+            and needle in " ".join((text or "").split()))
+
+
 def _sentences(text):
     """Las oraciones del texto, sin acentos, sin el número de cláusula, sin comillas y sin el punto
     final."""
@@ -232,6 +256,7 @@ def by_absence(text):
     """Si el texto (del requisito o de una condición) es negativo o supletorio de la lista cerrada:
     se cumple si la oferta no dice algo en contra (decisión del 2026-10-12)."""
     return bool(absence_form(text))
+
 
 
 def offer_citations(pair):
