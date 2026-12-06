@@ -10,12 +10,14 @@ contra. Hasta T-394 lo decidía una lista cerrada de formas; desde T-395 lo **pr
 1. **Propuesta** (`ausencia-v1`, una vez por requisito y por pedido de evaluación; `services/evaluate.py`
    la reutiliza para las demás ofertas con el paso de origen registrado): el modelo ve solo el
    requisito, sin documentos, y dice `motivo`, `cita` y `por_defecto`. El sistema comprueba que la
-   `cita` esté letra por letra en el texto del requisito (`criteria.literal_in`); si no está, o si el
-   modelo dice «no», **no hay propuesta**.
+   `cita` esté letra por letra en el texto del requisito (`criteria.literal_in`, al menos tres palabras);
+   si no, o si el modelo dice «no», **no hay propuesta**.
 2. **Candidato**: el punto no tiene conclusión del modelo ni citas de la oferta, su exigencia es
    «condición», la lectura fue completa (`criteria.complete`), ninguna condición lo contradice y el
-   veto `criteria._NOT_ABSENCE` no lo excluye: un requisito que nombra un documento o un dato (aunque
-   esté dicho en negativo) nunca se cumple por ausencia, lo proponga o no el modelo.
+   compuerta `criteria.vetoed` lo deja pasar: solo un requisito hecho de oraciones de la lista cerrada de
+   T-257 (`criteria.ABSENCE_FORMS`, sin documento ni dato: `_NOT_ABSENCE`) puede ser de ausencia (decisión
+   del Coordinador, tercera reverificación de T-395). La lista decide QUÉ requisitos; el modelo y la
+   revisión solo pueden frenar, nunca ampliar.
 3. **Revisión** (`ausencia-revision-v1`, por oferta y candidato): el modelo lee el primer grupo de
    documentos por relevancia y dice si algo lo contradice, con sus citas. El sistema las ubica en el
    archivo (`citations.locate_quote`).

@@ -59,6 +59,15 @@ NOT_CALCULATED = "no_se_calculo"
 
 CLIP = 300
 
+# Los tipos de cuenta que la regla hace. El tercero (plazos en días, `_days_rule`) está APAGADO en esta
+# feature: las verificaciones de `specs/028-el-sistema-resuelve-lo-que-puede-leer/verificacion/T-391.md`
+# siguieron encontrando conclusiones firmes con un «N días» de otra cosa («entrega de muestras dentro de
+# 5 días» frente al plazo de entrega de los bienes; «pedido mínimo por lote, con entrega en 30 días»
+# tomado como plazo mínimo), y el sistema prefiere no calcular a proponer con la cifra equivocada
+# (constitución P3). Pasa a la lista de revisión. El código y sus tests se conservan: para reactivarlo
+# basta sumar `TYPE_DAYS` aquí (los tests lo activan con `monkeypatch`).
+ACTIVE_TYPES = (TYPE_PERCENT, TYPE_MODULES)
+
 # Lo que se dice cuando las únicas cifras de los textos citados son de otro concepto.
 ROTULATED = ("Las únicas cifras que figuran en los textos citados están rotuladas como prima, "
              "premio, impuesto u otro concepto, y no son el monto de la garantía.")
@@ -76,12 +85,12 @@ OPEN_DOUBTS = ("", combine.NO_DATA, combine.DOUBT)
 GUARANTEE_LABELS = (
     r"suma asegurada", r"monto asegurado", r"capital asegurado", r"importe asegurado",
     r"suma garantizada", r"monto garantizado", r"importe garantizado",
-    r"(?:monto|importe|valor|suma) de (?:la |esta )?garantia",
+    r"(?:monto|importe|valor|suma) de (?:la |esta )?\bgarantia\b",
     r"garantiza\b[^\d$]{0,40}?\b(?:la suma|el monto|el importe)(?: de)?",
     r"asegura(?:n)?\b[^\d$]{0,30}?\b(?:la suma|el monto|el importe)(?: de)?",
-    r"garantia\b[^\d$:]{0,60}?\b(?:por|asciende a)\b"
+    r"\bgarantia\b[^\d$:]{0,60}?\b(?:por|asciende a)\b"
     r"(?: la suma| el monto| un monto| el importe| un importe)?(?: de)?",
-    r"garantia\b[^\d$:]{0,50}:",
+    r"\bgarantia\b[^\d$:]{0,50}:",
 )
 PROMISSORY_LABELS = (
     r"pagare\b[^\d$:]{0,60}?\bpor\b(?: la suma| el monto| un monto| el importe| un importe)?(?: de)?",
@@ -119,9 +128,31 @@ OTHER_PERIOD_WORDS = (
 )
 # Las clases de garantía que un rótulo puede nombrar: si el rótulo nombra una que el requisito no
 # nombra, ese importe no es el de la garantía que pide el requisito.
+# Calificativos de la garantía que el sistema reconoce como la que pide el requisito. Cuando el rótulo es
+# «garantía» seguido de un calificativo («garantía de X», «garantía del X», «garantía técnica»...), el
+# importe cuenta solo si el calificativo completo (hasta «:» o «por») coincide con uno de estos de una
+# clase que el requisito nombra. Un calificativo que no se reconoce no es candidato. Un rótulo sin
+# calificativo («suma asegurada», «monto de la garantía:») vale. «Contragarantía» no es «garantía».
+_OFFER_Q = r"(?:de |del )(?:la |su )?(?:mantenimiento(?: de (?:la |su )?oferta)?|oferta)"
+_PERFORMANCE_Q = (r"(?:de |del )(?:la |el )?(?:fiel )?cumplimiento"
+                  r"(?: (?:de|del) (?:la |el )?(?:contrato|obligaciones?|orden de compra))?"
+                  r"|(?:de|del) contrato")
+QUALIFIERS_BY_CLASS = {
+    "oferta": (_OFFER_Q,),
+    "cumplimiento": (_PERFORMANCE_Q,),
+}
+# Cómo se reconoce que el requisito pide cada clase (sobre su texto sin acentos).
+REQUIREMENT_CLASSES = {
+    "oferta": r"garantia de (?:la )?(?:oferta|mantenimiento)|mantenimiento de (?:la )?oferta",
+    "cumplimiento": r"cumplimiento",
+}
+# Lo que puede seguir al calificativo sin cambiarlo («de la oferta mediante póliza», «de la oferta presentada»).
+_Q_CONTINUATION = r"(?:\s+(?:mediante|constituida|emitida|presentada|otorgada|a traves|en forma|con)\b.*)?$"
+# Segunda guardia (la lista de clases ajenas): un rótulo que no es «garantía» seguido de calificativo
+# («suma asegurada de la póliza de cumplimiento») pero nombra una clase ajena al requisito.
 GUARANTEE_OTHER_CLASSES = (
     r"\bde cumplimiento\b", r"\bde ejecucion\b", r"\bde adjudicacion\b", r"\bde anticipo\b",
-    r"\bde impugnacion\b", r"\bde contrato\b", r"\bcontragarantia\b", r"\bgarantia tecnica\b",
+    r"\bde impugnacion\b", r"\bcontragarantia\b", r"\bgarantia tecnica\b",
     r"\bde fabrica\b", r"\bde los bienes\b",
 )
 # Dirección: solo una expresión explícita pegada al número (antes: hasta `DIRECTION_BEFORE` caracteres
@@ -271,6 +302,24 @@ _DESCRIPTOR_AFTER = re.compile(
     + r"(?!\s*[:\-]?\s*[\d$])")
 
 
+def _qualifier_ok(named, before, requirement):
+    """Si el calificativo de la «garantía» del rótulo (`named`: del rótulo al importe; `before`: lo que
+    antecede al rótulo) es el de la garantía que pide el requisito. Sin la palabra «garantía», o sin
+    calificativo, vale; «contragarantía» nunca."""
+    word = re.search(r"\bgarantia\b", named)
+    if re.search(r"contra\s*$", before):
+        return False
+    if word is None:
+        return True
+    rest = named[word.end():]
+    qualifier = re.split(r":|\bpor\b|\basciende\b", rest)[0].strip()
+    if not qualifier:
+        return True
+    asked = [name for name, pattern in REQUIREMENT_CLASSES.items() if re.search(pattern, requirement)]
+    return any(re.match("(?:" + q + ")" + _Q_CONTINUATION, qualifier)
+               for name in asked for q in QUALIFIERS_BY_CLASS[name])
+
+
 def _guarantee_label(sentence, amount, labels, requirement=""):
     """El rótulo positivo (de `labels`) que identifica a `amount` como el monto de la garantía, o
     `None`: el rótulo está en la misma oración, a no más de `LABEL_REACH` caracteres antes del importe,
@@ -286,6 +335,8 @@ def _guarantee_label(sentence, amount, labels, requirement=""):
             if len(tail) > LABEL_REACH or re.search(r"[\d$]", tail) or OTHER_CONCEPT_WORDS.search(tail):
                 continue
             named = prefix[match.start():]
+            if not _qualifier_ok(named, prefix[:match.start()], requirement):
+                continue  # el calificativo de la garantía no es el de la que pide el requisito
             if any(re.search(c, named) and not re.search(c, requirement)
                    for c in GUARANTEE_OTHER_CLASSES):
                 continue  # el rótulo nombra otra clase de garantía que la que pide el requisito
@@ -722,13 +773,17 @@ def _days_rule(pair, ctx, text):
 # --- La regla ---------------------------------------------------------------------------------
 
 def rule(pair, ctx):
-    """La regla de `rules.py` (antes de `portal_facts.rule`): hace la cuenta de uno de los tres tipos
-    cuando el requisito la pide y devuelve el resultado nuevo del par, o `None` si el requisito no es
-    de ninguno de los tres o si no corresponde actuar (la cadena sigue como antes). Cuando es de uno de
-    los tipos y no puede calcular sobre una lectura que ya concluyó, deja `facts["cuenta"]` con
-    `no_se_calculo` en `pair.combined` y devuelve `None`: el resultado de la lectura no cambia."""
+    """La regla de `rules.py` (antes de `portal_facts.rule`): hace la cuenta de uno de los tipos activos
+    (`ACTIVE_TYPES`) cuando el requisito la pide y devuelve el resultado nuevo del par, o `None` si el
+    requisito no es de ninguno o si no corresponde actuar (la cadena sigue como antes). Cuando es de uno
+    de los tipos y no puede calcular sobre una lectura que ya concluyó, deja `facts["cuenta"]` con
+    `no_se_calculo` en `pair.combined` y devuelve `None`: el resultado de la lectura no cambia. Un
+    requisito de plazo no lo toca mientras el tipo de plazos esté apagado."""
     text = getattr(pair.text, "opening", None) or pair.text.text
-    for build in (_modules_rule, _percent_rule, _days_rule):
+    builders = ((TYPE_MODULES, _modules_rule), (TYPE_PERCENT, _percent_rule), (TYPE_DAYS, _days_rule))
+    for kind, build in builders:
+        if kind not in ACTIVE_TYPES:
+            continue
         decided = build(pair, ctx, text)
         if decided is _CLAIMED:
             return None

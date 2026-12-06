@@ -32,6 +32,13 @@ def pair_with(requirement_text, *offer_texts, outcome="no_determinado", doubt="s
         datos=[located(t) for t in offer_texts], groups=[])
 
 
+@pytest.fixture
+def days_on(monkeypatch):
+    """El tipo de plazos está apagado por omisión (`ACTIVE_TYPES`): estos tests lo activan para seguir
+    protegiendo su código hasta que se reactive."""
+    monkeypatch.setattr(calculations, "ACTIVE_TYPES", (*calculations.ACTIVE_TYPES, calculations.TYPE_DAYS))
+
+
 def portal_total(offer, portal, total=TOTAL, currency="ARS"):
     return pm.PortalOfferData.objects.create(
         offer=offer, cuit="30-00000000-0", currency=currency, total=Decimal(total), item=portal)
@@ -262,6 +269,7 @@ def test_the_promissory_note_amount_comes_from_the_portal_when_it_has_it(offer, 
 DAYS_TEXT = "El plazo de entrega será de 30 días corridos como máximo."
 
 
+@pytest.mark.usefixtures("days_on")
 def test_a_delivery_within_the_maximum_days_cumple(offer):
     """REQ-210: 25 días corridos contra un máximo de 30 días corridos."""
     pair = pair_with(DAYS_TEXT, "La entrega se realizará en 25 días corridos desde la orden.")
@@ -275,6 +283,7 @@ def test_a_delivery_within_the_maximum_days_cumple(offer):
     assert done.citations and combine.combined_problem(done) == ""
 
 
+@pytest.mark.usefixtures("days_on")
 def test_a_delivery_over_the_maximum_days_does_not_cumple(offer):
     """REQ-210: 45 días corridos no respeta un máximo de 30."""
     pair = pair_with(DAYS_TEXT, "La entrega se realizará en 45 días corridos.")
@@ -283,6 +292,7 @@ def test_a_delivery_over_the_maximum_days_does_not_cumple(offer):
     assert "no respeta el máximo de 30 días corridos" in pair.combined.explanation
 
 
+@pytest.mark.usefixtures("days_on")
 def test_a_minimum_period_is_read_as_a_minimum(offer):
     """REQ-210: el mantenimiento de la oferta por 60 días como mínimo; 90 lo respeta y 30 no."""
     text = "El plazo de mantenimiento de la oferta no será menor a 60 días corridos."
@@ -293,6 +303,7 @@ def test_a_minimum_period_is_read_as_a_minimum(offer):
     assert (good.combined.outcome, bad.combined.outcome) == ("cumple", "no_cumple")
 
 
+@pytest.mark.usefixtures("days_on")
 def test_calendar_days_against_business_days_are_not_converted(offer):
     """REQ-210: días corridos contra días hábiles no se convierten: no se calcula y se dice por qué."""
     pair = pair_with(DAYS_TEXT, "La entrega se realizará en 20 días hábiles.")
@@ -304,6 +315,7 @@ def test_calendar_days_against_business_days_are_not_converted(offer):
     assert combine.combined_problem(done) == ""
 
 
+@pytest.mark.usefixtures("days_on")
 def test_a_period_whose_direction_is_unknown_is_not_concluded(offer):
     """REQ-210: sin saber si el plazo es máximo o mínimo y con cifras distintas no se concluye."""
     pair = pair_with("El plazo de entrega es de 30 días corridos.",
@@ -313,6 +325,7 @@ def test_a_period_whose_direction_is_unknown_is_not_concluded(offer):
     assert "máximo o un mínimo" in pair.combined.explanation
 
 
+@pytest.mark.usefixtures("days_on")
 def test_without_an_offered_period_the_chain_goes_on_as_before(offer):
     """REQ-210: sin el plazo de la oferta en los textos citados la regla no actúa: un plazo que la
     oferta no dice lo rige el pliego (cumple por ausencia, ADR-0058)."""
@@ -321,6 +334,7 @@ def test_without_an_offered_period_the_chain_goes_on_as_before(offer):
     assert "cuenta" not in pair.combined.facts
 
 
+@pytest.mark.usefixtures("days_on")
 def test_two_different_periods_of_the_same_concept_are_not_chosen(offer):
     """REQ-210: dos plazos distintos del mismo concepto: no se calcula y lo dice."""
     pair = pair_with(DAYS_TEXT, "Entrega en 20 días corridos.", "Entrega en 40 días corridos.")
@@ -540,6 +554,7 @@ def test_the_portal_guarantee_is_used_only_when_it_is_a_promissory_note(offer, p
 
 # --- Plazos: dirección explícita y concepto ----------------------------------------------------
 
+@pytest.mark.usefixtures("days_on")
 @pytest.mark.parametrize("requirement,offered,outcome", [
     ("El plazo de entrega no será menor a 30 días corridos.", "20", "no_cumple"),
     ("El plazo de entrega no será menor a 30 días corridos.", "40", "cumple"),
@@ -556,6 +571,7 @@ def test_the_direction_comes_only_from_an_explicit_expression(offer, requirement
     assert done.outcome == outcome
 
 
+@pytest.mark.usefixtures("days_on")
 def test_delivery_alone_is_not_a_maximum(offer):
     """REQ-210 (hallazgo 2): «plazo de entrega» sin expresión de máximo o mínimo y cifras distintas: no se
     calcula."""
@@ -566,6 +582,7 @@ def test_delivery_alone_is_not_a_maximum(offer):
     assert kept.outcome == "cumple" and kept.facts["cuenta"]["resultado"] == "no_se_calculo"
 
 
+@pytest.mark.usefixtures("days_on")
 @pytest.mark.parametrize("requirement,offer_text", [
     ("El plazo para presentar la garantía es de 5 días hábiles.", "Entrega en 5 días hábiles."),
     ("El plazo de entrega será de 30 días corridos como máximo.", "Validez de la oferta: 60 días corridos."),
@@ -650,6 +667,7 @@ DAYS_CASES = [
 ]
 
 
+@pytest.mark.usefixtures("days_on")
 @pytest.mark.parametrize("case,requirement,offer_text", DAYS_CASES, ids=[c for c, _, _ in DAYS_CASES])
 def test_a_period_of_another_subject_is_never_calculated(offer, case, requirement, offer_text):
     """REQ-210: solo se calculan dos sujetos (entrega y mantenimiento de la oferta), con la frase del
@@ -661,6 +679,7 @@ def test_a_period_of_another_subject_is_never_calculated(offer, case, requiremen
     assert pair.combined.outcome == "no_determinado" and "cuenta" not in pair.combined.facts
 
 
+@pytest.mark.usefixtures("days_on")
 def test_two_direction_expressions_in_the_requirement_are_not_calculated(offer):
     """REQ-210 (f03): «entre un mínimo de 10 y un máximo de 30 días» trae dos expresiones de dirección:
     no se calcula, ni siquiera con cifras iguales."""
@@ -670,6 +689,7 @@ def test_two_direction_expressions_in_the_requirement_are_not_calculated(offer):
         assert done.outcome == "no_determinado" and "máximo o" in done.explanation
 
 
+@pytest.mark.usefixtures("days_on")
 @pytest.mark.parametrize("offered,outcome", [("10 (diez)", "cumple"), ("20 (veinte)", "no_cumple")])
 def test_the_period_with_the_number_in_letters_is_read(offer, offered, outcome):
     """REQ-210: «plazo máximo de entrega de 15 días corridos» contra «Plazo de entrega: 10 (diez) días
@@ -680,6 +700,7 @@ def test_the_period_with_the_number_in_letters_is_read(offer, offered, outcome):
     assert [f["fuente"] for f in done.facts["cuenta"]["cifras"]] == ["pliego", "oferta"]
 
 
+@pytest.mark.usefixtures("days_on")
 def test_the_same_subject_is_calculated_and_equal_figures_without_direction_cumple(offer):
     """REQ-210 (decisión C): cifras iguales sin dirección cumplen solo con el mismo sujeto exacto."""
     same = run("El plazo de entrega será de 30 días corridos.", offer, "Plazo de entrega: 30 días corridos.")
@@ -688,6 +709,7 @@ def test_the_same_subject_is_calculated_and_equal_figures_without_direction_cump
     assert calculations.rule(other, SimpleNamespace(offer=offer)) is None
 
 
+@pytest.mark.usefixtures("days_on")
 @pytest.mark.parametrize("requirement,offer_text,outcome", [
     ("El plazo de mantenimiento de la oferta no será menor a 60 días corridos.",
      "Mantenemos la oferta por 90 días corridos.", "cumple"),
@@ -699,3 +721,111 @@ def test_the_same_subject_is_calculated_and_equal_figures_without_direction_cump
 def test_the_offer_maintenance_period_is_a_subject(offer, requirement, offer_text, outcome):
     """REQ-210: mantenimiento, validez y vigencia de la oferta son el segundo sujeto."""
     assert run(requirement, offer, offer_text).outcome == outcome
+
+
+# --- T-391, cuarta vuelta: plazos apagados; el calificativo de la garantía se reconoce, no se excluye --
+
+PERIOD_REQUIREMENTS = [
+    ("El plazo máximo de entrega será de 15 días corridos.", "Plazo de entrega: 10 (diez) días corridos."),
+    ("El plazo máximo de entrega será de 15 días corridos.", "Plazo de entrega: 20 (veinte) días corridos."),
+    ("El plazo de entrega será de 30 días corridos como máximo.", "La entrega se realizará en 25 días corridos."),
+    ("El plazo de entrega no será menor a 30 días corridos.", "La entrega se realizará en 20 días corridos."),
+    ("El plazo de mantenimiento de la oferta no será menor a 60 días corridos.",
+     "Mantenemos la oferta por 90 días corridos."),
+    ("La entrega de muestras será dentro de 5 días corridos.", "Entrega de los bienes en 20 días corridos."),
+    ("El pedido mínimo por lote, con entrega en 30 días corridos.", "Entrega en 20 días corridos."),
+    *[(requirement, offer_text) for _, requirement, offer_text in DAYS_CASES],
+]
+
+
+def test_the_period_type_is_off_by_default():
+    """REQ-210 (decisión del Coordinador, 2026-12-06): los plazos en días no se calculan en esta feature;
+    pasan a la lista de revisión (`verificacion/T-391.md`). Solo están activos el porcentaje de la
+    garantía y el tope del pagaré."""
+    assert calculations.ACTIVE_TYPES == (calculations.TYPE_PERCENT, calculations.TYPE_MODULES)
+    assert calculations.TYPE_DAYS not in calculations.ACTIVE_TYPES
+
+
+@pytest.mark.parametrize("requirement,offer_text", PERIOD_REQUIREMENTS)
+@pytest.mark.parametrize("outcome,doubt", [("no_determinado", "sin_dato"), ("cumple", "")])
+def test_a_period_requirement_is_not_touched_while_the_type_is_off(offer, requirement, offer_text,
+                                                                    outcome, doubt):
+    """REQ-210: con el tipo apagado la regla no concluye, no cambia el resultado de la lectura y no deja
+    `facts["cuenta"]` ni `regla` en un requisito de plazo, con la lectura sin determinar o ya concluida."""
+    pair = pair_with(requirement, offer_text, outcome=outcome, doubt=doubt)
+    before = pair.combined
+    assert apply(pair, offer) is None
+    assert pair.combined is before and pair.combined.facts == {}
+
+
+@pytest.mark.parametrize("label", [
+    "Contragarantía por $ 1.000.000,00.",
+    "Contragarantía: $ 1.000.000,00.",
+    "Contra garantía por $ 1.000.000,00.",
+    "Garantía del contrato por $ 9.638.768,95.",
+    "Garantía de fiel cumplimiento por $ 9.638.768,95.",
+    "Monto de la garantía de la impugnación: $ 52.000,00.",
+    "Garantía de sustitución del fondo de reparo por $ 9.638.768,95.",
+    "Garantía técnica por $ 9.638.768,95.",
+    "Garantía de adjudicación por $ 9.638.768,95.",
+    "Garantía de cumplimiento de contrato: $ 9.638.768,95.",
+    "Garantía de cualquier otra clase por $ 9.638.768,95.",
+])
+def test_a_guarantee_qualifier_that_is_not_the_requested_one_is_not_a_candidate(offer, portal, label):
+    """REQ-210 (hallazgo 3): para un requisito de mantenimiento de oferta, «garantía» con un calificativo
+    que no se reconoce como el de la oferta no es candidata: «contragarantía» (también «contra garantía»),
+    «del contrato», «de fiel cumplimiento», «de la impugnación», «de sustitución del fondo de reparo»,
+    técnica, de adjudicación, de cumplimiento. No se calculó: sin determinar y, con la lectura ya
+    concluida, el resultado queda con la huella `no_se_calculo`."""
+    portal_total(offer, portal)
+    done = run(PERCENT_TEXT, offer, label)
+    assert done.outcome == "no_determinado" and "falta el monto de la garantía" in done.explanation
+    kept = run(PERCENT_TEXT, offer, label, outcome="cumple", doubt="")
+    assert kept.outcome == "cumple" and kept.facts["cuenta"]["resultado"] == "no_se_calculo"
+
+
+@pytest.mark.parametrize("label", [
+    "Garantía de oferta por $ 4.819.384,48.",
+    "Garantía de la oferta por $ 4.819.384,48.",
+    "Garantía de mantenimiento: $ 4.819.384,48.",
+    "Garantía de mantenimiento de la oferta: $ 4.819.384,48.",
+    "Garantía de mantenimiento de oferta mediante póliza por $ 4.819.384,48.",
+    "Monto de la garantía: $ 4.819.384,48.",
+    "Garantía por la suma de $ 4.819.384,48.",
+    "Suma asegurada $ 4.819.384,48.",
+])
+def test_the_qualifier_of_the_requested_guarantee_and_the_bare_labels_are_valid(offer, portal, label):
+    """REQ-210: «de oferta», «de mantenimiento (de la oferta)» y los rótulos sin calificativo valen."""
+    portal_total(offer, portal)
+    assert run(PERCENT_TEXT, offer, label).outcome == "cumple"
+
+
+PERFORMANCE_TEXT = ("La garantía de mantenimiento de la oferta o de cumplimiento del contrato será del "
+                    "5 % del total cotizado de la oferta.")
+
+
+@pytest.mark.parametrize("label", [
+    "Garantía de fiel cumplimiento por $ 4.819.384,48.",
+    "Garantía de cumplimiento del contrato: $ 4.819.384,48.",
+    "Garantía de cumplimiento de contrato: $ 4.819.384,48.",
+    "Garantía del contrato por $ 4.819.384,48.",
+    "Garantía de cumplimiento: $ 4.819.384,48.",
+    "Garantía de la oferta por $ 4.819.384,48.",
+    "Monto de la garantía de cumplimiento: $ 4.819.384,48.",
+    "Suma asegurada de la póliza de cumplimiento $ 4.819.384,48.",
+])
+def test_the_performance_qualifiers_are_valid_when_the_requirement_names_them(offer, portal, label):
+    """REQ-210: con un requisito que nombra el cumplimiento, sus calificativos valen."""
+    portal_total(offer, portal)
+    assert run(PERFORMANCE_TEXT, offer, label).outcome == "cumple"
+
+
+@pytest.mark.parametrize("label", [
+    "Contragarantía por $ 4.819.384,48.", "Contra garantía por $ 4.819.384,48.",
+    "Garantía técnica por $ 4.819.384,48.", "Monto de la garantía de la impugnación: $ 4.819.384,48.",
+    "Garantía de sustitución del fondo de reparo por $ 4.819.384,48.",
+])
+def test_a_counter_guarantee_never_matches_as_a_guarantee(offer, portal, label):
+    """REQ-210: «contragarantía» nunca coincide como «garantía», ni con un requisito de cumplimiento."""
+    portal_total(offer, portal)
+    assert run(PERFORMANCE_TEXT, offer, label).outcome == "no_determinado"

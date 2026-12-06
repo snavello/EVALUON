@@ -517,8 +517,9 @@ def test_a_fixed_price_condition_is_not_covered_by_absence_with_the_portal(offer
     # requisito se cumple por ausencia: lo propone el modelo. Queda el veto, que dice qué nunca lo es.
     ("No se aceptarán ofertas condicionadas a la variación del tipo de cambio.", False),
     ("La oferta se considerará prorrogada automáticamente por un lapso igual al inicial.", False),
-    # el precio fijo y la oferta sin reservas ya no están en una lista ni la frenan: los propone el modelo
-    ("Los precios serán fijos e inamovibles.", False),
+    # lo que no es una forma de la lista cerrada no pasa la compuerta (tercera reverificación de T-395): el
+    # precio fijo, dicho en afirmativo, no se cumple por ausencia aunque lo proponga el modelo
+    ("Los precios serán fijos e inamovibles.", True),
     # no son ausencia: un tope, la garantía y la doble negación que pide presentar algo
     ("El pagaré no podrá superar los cien módulos.", True),
     ("Constituir la garantía de mantenimiento de la oferta del cinco por ciento.", True),
@@ -532,7 +533,6 @@ def test_what_the_veto_excludes_from_the_absence(text, vetoed):
     from evaluon.assessment import criteria
 
     assert criteria.vetoed(text) is vetoed
-    assert not hasattr(criteria, "by_absence") and not hasattr(criteria, "ABSENCE_FORMS")
 
 
 # --- 6d. La presentación física ---------------------------------------------------------------
