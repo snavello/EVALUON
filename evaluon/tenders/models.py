@@ -528,6 +528,8 @@ class PassName(models.TextChoices):
     FILTRO_2 = "filtro_2", "Filtro de sobrantes, segunda opinión"
     RESPALDO_NORMATIVO = "respaldo_normativo", "Respaldo normativo"
     CIRCULARES_CAMBIOS = "circulares_cambios", "Extracción de cambios de circulares"
+    # T-386 (spec 028, REQ-206; ADR-0088): la pasada que clasifica cada requisito.
+    CLASIFICACION = "clasificacion", "Clase del requisito"
 
 
 class RunStep(models.Model):
@@ -800,6 +802,16 @@ class FilterMotive(models.TextChoices):
     )
 
 
+class Applicability(models.TextChoices):
+    """Clase del requisito (T-386; spec 028, REQ-206; ADR-0088): a quién y cuándo se le
+    exige."""
+
+    TODOS = "todos", "Obligatorio para todos"
+    CONDICIONAL = "condicional", "Condicional"
+    POSTERIOR = "posterior", "Posterior a la oferta"
+    ADMINISTRACION = "administracion", "De la Administración"
+
+
 class Requirement(models.Model):
     """Un requisito de la matriz (REQ-024). Un formal o económico tiene exactamente una
     cita; un técnico, un renglón como máximo."""
@@ -846,6 +858,12 @@ class Requirement(models.Model):
     # Las dos respuestas validadas, el indicio literal con su ubicación y los pedidos
     # (`step_a`, `step_b`) que las produjeron.
     doubt = models.JSONField("duda", default=dict)
+    # Clase del requisito (REQ-206): `depends_on` es el tramo literal del pliego que pone la
+    # condición y solo se llena en un `condicional`.
+    applicability = models.CharField(
+        "clase", max_length=15, choices=Applicability.choices,
+        default=Applicability.TODOS)
+    depends_on = models.TextField("depende de", blank=True, default="")
     # La fila descartada de la que sale un requisito devuelto (REQ-033).
     restored_from = models.ForeignKey(
         "DiscardedRow",
@@ -864,6 +882,7 @@ class Requirement(models.Model):
             _valid("category", RequirementClass, "tenders_requirement_category_valid"),
             _valid("origin", RequirementOrigin, "tenders_requirement_origin_valid"),
             _valid("state", RequirementState, "tenders_requirement_state_valid"),
+            _valid("applicability", Applicability, "tenders_requirement_applicability_valid"),
             _is_json_array("items", "tenders_requirement_items_is_list"),
             _valid(
                 "doubt_reason", DoubtReason, "tenders_requirement_doubt_reason_valid",
