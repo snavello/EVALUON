@@ -129,6 +129,11 @@ def review(contradicts="no", quotes=0, wrote=None, problem=""):
     ("si", "cláusulas de reajuste de precios", ("cita_no_literal", False)),
     ("si", "CLÁUSULAS DE AJUSTE", ("cita_no_literal", False)),
     ("si", "", ("cita_no_literal", False)),
+    # H2 de la verificación: una cita de menos de tres palabras no vale, aunque sea literal
+    ("si", "ajuste", ("cita_no_literal", False)),
+    ("si", "de", ("cita_no_literal", False)),
+    ("si", "Las ofertas", ("cita_no_literal", False)),
+    ("si", "Las ofertas no podrán", ("", True)),
 ])
 def test_a_proposal_exists_only_with_a_literal_quote_of_the_requirement(said, quote, expected):
     """REQ-207 (P3): el sistema comprueba que la `cita` esté letra por letra en el requisito (los
@@ -626,3 +631,196 @@ def test_the_closed_list_of_forms_is_gone():
     for name in ("ABSENCE_FORMS", "absence_form", "by_absence", "_sentences"):
         assert not hasattr(criteria, name), name
     assert criteria._NOT_ABSENCE and criteria.vetoed and criteria.record and criteria.IVA
+
+
+# --- 5. El veto reforzado (H1, H2, H4, H5 y H6 de la verificación de T-395) --------------------------
+
+# Las oraciones inventadas del testeador que piden algo a la oferta («P»: se veta aunque el modelo la
+# proponga) y las legítimas, negativas o supletorias («N»: no se veta). De las 40 «P» del testeador se
+# recuperaron 38 (las otras dos, que el veto de T-257 ya vetaba, se reemplazan por dos equivalentes).
+ASKS_SOMETHING = [
+    "Los oferentes deberán presentar la oferta en sobre cerrado.",
+    "Se deberá acompañar el comprobante de pago del pliego.",
+    "El oferente deberá constituir domicilio especial en la Ciudad de Buenos Aires.",
+    "El oferente deberá cotizar en pesos el precio unitario de cada renglón.",
+    "Los oferentes deberán indicar el plazo de entrega.",
+    "El oferente deberá declarar que no se encuentra incurso en causales de inhabilitación.",
+    "El oferente deberá contar con inscripción vigente en el registro de proveedores.",
+    "Se deberá cotizar valor unitario y valor total de cada renglón en moneda nacional.",
+    "La oferta se expresará en moneda nacional.",
+    "El plazo de entrega será de 30 días corridos desde la orden de compra.",
+    "La garantía de mantenimiento de oferta será del 5 % del monto ofertado.",
+    "El oferente deberá acreditar constancia de inscripción en AFIP.",
+    "El oferente deberá acreditar certificado fiscal para contratar vigente.",
+    "El oferente deberá incluir el precio de cada renglón en la planilla de cotización.",
+    "El oferente cotizará el precio unitario con IVA incluido.",
+    "Cada renglón deberá cotizarse por unidad de medida.",
+    "El oferente deberá ofrecer una garantía técnica de 12 meses.",
+    "El oferente asumirá el costo del flete hasta el lugar de entrega.",
+    "La oferta deberá contener el desglose de costos por renglón.",
+    "El oferente deberá denominar cada renglón con el código del catálogo.",
+    "El oferente deberá estar inscripto en el Sistema de Información de Proveedores.",
+    "El oferente deberá manifestar su conformidad con el pliego.",
+    "El oferente deberá especificar la marca y el modelo de los bienes.",
+    "El oferente deberá numerar y foliar todas las hojas de la oferta.",
+    "El oferente deberá nombrar un representante técnico.",
+    "El precio ofertado no podrá superar el presupuesto oficial.",
+    "El oferente deberá aportar antecedentes de contrataciones similares.",
+    "El oferente deberá fijar un plazo de mantenimiento de oferta.",
+    "Moneda de cotización: pesos argentinos.",
+    "El plazo de validez será de 30 días.",
+    "El oferente deberá cotizar cada renglón.",
+    "El oferente deberá declarar su condición frente al IVA.",
+    "El oferente deberá contar con experiencia de cinco años.",
+    "Los oferentes deberán acreditar capacidad económica.",
+    "El oferente deberá comunicar su correo electrónico.",
+    "El oferente deberá inscribirse en el registro.",
+    "El oferente deberá abonar el arancel del pliego.",
+    "El oferente deberá constituir domicilio en la Ciudad de Buenos Aires.",
+    # equivalentes de dos de las 40 del testeador
+    "Los oferentes deberán firmar cada hoja de la oferta.",
+    "El oferente presentará su oferta en idioma castellano.",
+    "Se cotizará en pesos.",
+    "El oferente cotizará el valor unitario de cada renglón en moneda nacional.",
+    "Los precios cotizados incluirán el IVA.",
+    "Constituir domicilio especial en la Ciudad de Buenos Aires.",
+]
+PROHIBITS_OR_SUPPLETORY = [
+    "Las ofertas no podrán estar condicionadas.",
+    "Los oferentes no podrán introducir reservas a las condiciones del pliego.",
+    "El plazo de mantenimiento de la oferta será de 60 días, prorrogable automáticamente por igual "
+    "plazo salvo manifestación en contrario.",
+    "Los precios cotizados serán fijos e inamovibles durante la vigencia del contrato.",
+    "No se admitirán ofertas alternativas.",
+    "No se reconocerán ajustes de precio por variación de costos.",
+    "Se prohíbe la cesión del contrato a terceros.",
+    "La oferta no podrá incluir cláusulas que limiten la responsabilidad del adjudicatario.",
+    ADJUSTMENT,
+    "El oferente no deberá condicionar su oferta a la aprobación de su directorio.",
+    "Si la oferta no indica otra cosa, se entenderá que los precios incluyen todos los impuestos.",
+    "Queda prohibido ofrecer descuentos condicionados a la adjudicación.",
+]
+
+
+@pytest.mark.parametrize("text", ASKS_SOMETHING)
+def test_the_veto_excludes_every_requirement_that_obliges_the_offer_to_do_or_bring_something(text):
+    """REQ-207 (H1 de la verificación de T-395, P3): un requisito que obliga al oferente a hacer,
+    presentar, cotizar, declarar, acreditar, constituir o contar con algo no se cumple por ausencia, lo
+    proponga o no el modelo."""
+    assert criteria.vetoed(text), text
+
+
+@pytest.mark.parametrize("text", PROHIBITS_OR_SUPPLETORY)
+def test_the_veto_does_not_exclude_a_prohibition_or_a_supletory_requirement(text):
+    """REQ-207 (H1): lo que prohíbe algo a la oferta («no podrán», «no se admitirán», «se prohíbe»,
+    «no deberá») o dice qué rige si la oferta calla («se entenderá», «prorrogable», «salvo… en
+    contrario») sigue siendo candidato a la ausencia."""
+    assert not criteria.vetoed(text), text
+
+
+@pytest.mark.parametrize("text", [
+    "El oferente cotizará el valor unitario de cada renglón en moneda nacional.",
+    "Se cotizará en pesos.",
+    "Los precios cotizados incluirán el IVA.",
+])
+def test_with_the_veto_a_proposed_requirement_that_asks_something_is_never_cumple(
+        text, clean, operator_user, procedure, model):
+    """REQ-207 (H1, H6; sondas P04 y P12 del testeador, y «Se cotizará en pesos.» de la lista cerrada
+    de T-257): aunque el modelo la proponga con una cita literal y la revisión no encuentre nada, no
+    sale «Cumple»; no se pide ni la propuesta ni la revisión."""
+    number = with_requirement_text(procedure, operator_user, text)
+    model.evaluates(silent_reading(text[:12]))
+    model.absences(lambda call: proposes(" ".join(text.split()[:4])))
+    _, runs = run_all(operator_user, procedure, offers=[clean])
+    result = point(runs, number)
+    assert result.outcome != "cumple" and "ausencia" not in result.facts
+    assert model.absence_calls == [] and model.review_calls == []
+
+
+@pytest.mark.parametrize("quote", ["ajuste", "Las ofertas"])
+def test_a_proposal_whose_quote_has_fewer_than_three_words_is_no_proposal(
+        quote, clean, operator_user, procedure, model):
+    """REQ-207 (H2): una cita de una o dos palabras no vale, aunque sea literal: no hay propuesta, no
+    se pide la revisión y queda la anomalía de la cita no literal."""
+    number = with_requirement_text(procedure, operator_user, ADJUSTMENT)
+    model.evaluates(silent_reading("ajuste"))
+    model.absences(proposing(quote))
+    _, runs = run_all(operator_user, procedure, offers=[clean])
+    result = point(runs, number)
+    assert result.outcome == "no_determinado" and model.review_calls == []
+    assert result.facts["ausencia"]["propuesta"]["problema"] == "cita_no_literal"
+    assert any(a["type"] == "ausencia_cita_no_literal" for a in runs[0].anomalies)
+
+
+def test_the_contradicting_quote_that_is_kept_is_the_file_text_not_what_the_model_wrote(
+        operator_user, procedure, model, fake_ai):
+    """REQ-207, P3, P6 (H4, alteración j): el modelo escribe la cita en minúsculas y sin acentos; lo que
+    se guarda (en `facts.ausencia`, en las citas del punto y en la explicación) es el recorte del
+    archivo."""
+    offer = make_offer(procedure, operator_user, "Oferente que ajusta", {
+        "oferta.pdf": [FIXED + " " + MONTHLY]})
+    number = with_requirement_text(procedure, operator_user, ADJUSTMENT)
+    model.evaluates(silent_reading("ajuste"))
+    model.absences(proposing())
+    written = MONTHLY.lower().replace("á", "a").replace("í", "i").replace("é", "e")
+    assert written != MONTHLY
+    model.absence_reviews(lambda call: reviews("si", ("D1", written)))
+    _, runs = run_all(operator_user, procedure, offers=[offer])
+    result = point(runs, number)
+    saved = result.facts["ausencia"]["revision"]["citas_ubicadas"]
+    assert [q["texto"] for q in saved] == [MONTHLY]
+    assert [c.text for c in result.citations.filter(kind="oferta")] == [MONTHLY]
+    assert MONTHLY in result.explanation and written not in result.explanation
+    assert json.loads(am.Step.objects.get(run=runs[0], purpose="rev_ausencia").raw_output)[
+        "citas"][0]["texto"] == written    # lo que escribió el modelo queda solo en el pedido (P6)
+
+
+def test_a_proposal_that_did_not_answer_is_not_reused_it_is_asked_again_in_the_next_offer(
+        clean, adjusting, operator_user, procedure, model):
+    """REQ-207, REQ-211 (H4, alteración l): con dos ofertas y un modelo mudo, la propuesta se pide en cada
+    una (dos intentos por oferta: cuatro llamadas); si la propuesta sin respuesta se guardara, serían dos."""
+    with_requirement_text(procedure, operator_user, ADJUSTMENT)
+    model.evaluates(silent_reading("ajuste"))
+
+    def silent(call):
+        raise ServiceTimeoutError("generation: sin respuesta en 300 s", service="generation")
+
+    model.absences(silent)
+    run_all(operator_user, procedure, offers=[clean, adjusting])
+    assert len(model.absence_calls) == 4
+
+
+def test_with_a_document_without_reading_the_absence_is_never_proposed_or_reviewed(
+        clean, operator_user, procedure, model, monkeypatch):
+    """REQ-207 (H5, P3, lectura completa): un documento de la oferta sin lectura: no sale «Cumple» y no
+    se pide ni la propuesta ni la revisión. El pedido de evaluación rechaza un documento sin lectura
+    antes de empezar, así que el estado se arma en el texto de la oferta (`without_reading`), que es lo
+    que la evaluación mira (`documents.build_offer_text`)."""
+    from dataclasses import replace
+
+    from evaluon.assessment import documents
+
+    real = documents.build_offer_text
+    monkeypatch.setattr(documents, "build_offer_text",
+                        lambda offer: replace(real(offer), without_reading=[999999]))
+    number = with_requirement_text(procedure, operator_user, ADJUSTMENT)
+    model.evaluates(silent_reading("ajuste"))
+    model.absences(proposing())
+    _, runs = run_all(operator_user, procedure, offers=[clean])
+    result = point(runs, number)
+    assert result.outcome != "cumple" and result.facts.get("regla") != "cumple_por_ausencia"
+    assert model.absence_calls == [] and model.review_calls == []
+
+
+def test_with_a_skipped_group_the_absence_is_never_proposed_or_reviewed(
+        big_offer, operator_user, procedure, model, settings):
+    """REQ-207 (H5, P3, lectura completa): con un grupo de documentos salteado (`ASSESSMENT_MAX_GROUPS`)
+    no sale «Cumple» y no se pide ni la propuesta ni la revisión."""
+    settings.ASSESSMENT_MAX_GROUPS = 2
+    number = with_requirement_text(procedure, operator_user, ADJUSTMENT)
+    model.evaluates(silent_reading("ajuste"))
+    model.absences(proposing())
+    _, runs = run_all(operator_user, procedure, offers=[big_offer])
+    result = point(runs, number)
+    assert result.outcome != "cumple" and result.facts.get("regla") != "cumple_por_ausencia"
+    assert model.absence_calls == [] and model.review_calls == []

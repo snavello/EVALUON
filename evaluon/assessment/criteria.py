@@ -147,19 +147,69 @@ def names_tax(text):
     return bool(TAX.search(fold(text)))
 
 
+# T-395, refuerzo del veto (H1 de la verificación; decisión del Coordinador): un requisito se cumple por
+# ausencia solo si PROHÍBE algo a la oferta («no podrán incluir», «no se aceptarán», «queda prohibido») o
+# es SUPLETORIO (dice qué rige si la oferta calla). Si obliga al oferente a hacer, presentar, cotizar,
+# declarar, acreditar, constituir, contar con… algo, el veto lo excluye aunque el modelo lo proponga. Es
+# una lista cerrada y a la vista (sobre el texto sin acentos ni mayúsculas); una forma que no está en
+# ella no se veta por esta vía (queda el «no» del modelo y la revisión).
+#
+# 1. Las prohibiciones: se sacan del texto antes de buscar obligaciones («no deberá», «no podrá»).
+_PROHIBITION = re.compile(
+    r"\bno (?:se )?(?:debera|deberan|podra|podran|aceptara|aceptaran|admitira|admitiran|considerara"
+    r"|consideraran|tomara|tomaran|reconocera|reconoceran|permitira|permitiran)\b"
+    r"|\bse prohibe\b|\bprohibid[oa]s?\b|\bqueda(?:n)? prohibid\w*")
+# 2. Lo supletorio: dice qué se entiende cuando la oferta calla. Si el texto trae alguno, no se buscan
+# obligaciones (el plazo de mantenimiento con su prórroga automática, R62) y las palabras «indicar» del
+# veto de documentos no cuentan («de no indicarse»).
+_SUPPLETORY = re.compile(
+    r"\bse entendera\b|\bse entiende\b|\bse entenderan\b|\bprorrog\w*"
+    r"|\bsalvo\b[^.;]*\bcontrario\b|\bde no (?:indic|manifest|expres|mencion|consign)\w*"
+    r"|\ba falta de (?:indicacion|manifestacion|mencion)\b"
+    r"|\bsi (?:la oferta|el oferente) no (?:indic|manifest|expres|dice|menciona)\w*")
+_INDIC = re.compile(r"\bindic\w*")
+# 3. Las obligaciones afirmativas. Los verbos de pedido (por su raíz) en futuro («cotizará»,
+# «constituirán»), en infinitivo al comienzo de una oración («Cotizar en pesos…», imperativo de pliego),
+# «deberá/deberán», «tendrá que», «es obligatorio», «se exige/requiere/solicita», y los sustantivos de lo
+# que se pide (moneda, cotización, valor o precio unitario, plazo de validez).
+_ASK_VERBS = (r"(?:cotiz|constitu|declar|acredit|aport|especific|denomin|manifest|numer|foli|nombr|fij"
+              r"|comunic|inscrib|abon|ofrec|asum|cont|present|acompan|indic|consign|detall|inclu|entreg"
+              r"|adjunt|suscrib|firm|complet|expres|inform|design|garantiz|proporcion|suministr|realiz"
+              r"|efectu|brind|certific|mencion|aclar|justific|demostr)")
+_OBLIGATION = re.compile(
+    r"\b(?:se )?deber(?:a|an)\b|\btendr(?:a|an) que\b|\b(?:es|son) obligatori\w*|\bobligatori[oa]s?\b"
+    r"|\bse (?:exige|exigen|requiere|requieren|solicita|solicitan)\b|\bexigid\w*"
+    r"|\b" + _ASK_VERBS + r"(?:ara|aran|ira|iran|era|eran)\b"
+    r"|(?:^|[.;]\s)(?:\d+(?:\.\d+)*\.?\s)?" + _ASK_VERBS + r"(?:ar|er|ir)\b"
+    r"|\bmoneda\b|\bcotizacion\b|\b(?:valor|precio)s? unitari\w*|\bplazo de validez\b")
+
+
 def vetoed(text):
-    """Si el texto del requisito nombra un documento o un dato, o es un tope o la garantía
-    (`_NOT_ABSENCE`): nunca se cumple por ausencia, aunque el modelo lo proponga (REQ-207; plan 028,
-    «Ausencia»). Es el veto que se conserva de la lista cerrada de T-257."""
-    return bool(_NOT_ABSENCE.search(fold(text)))
+    """Si el texto del requisito nunca se cumple por ausencia, aunque el modelo lo proponga (REQ-207;
+    plan 028, «Ausencia»): nombra un documento o un dato, es un tope o la garantía (`_NOT_ABSENCE`, de
+    T-257) o, desde el refuerzo de T-395 (H1), obliga al oferente a hacer o traer algo (`_OBLIGATION`),
+    salvo que sea una prohibición (`_PROHIBITION`) o un requisito supletorio (`_SUPPLETORY`)."""
+    folded = fold(text)
+    supplied = bool(_SUPPLETORY.search(folded))
+    if _NOT_ABSENCE.search(_INDIC.sub(" ", folded) if supplied else folded):
+        return True
+    if supplied:
+        return False
+    return bool(_OBLIGATION.search(_PROHIBITION.sub(" ", folded)))
+
+
+# La cita de la propuesta de ausencia tiene al menos tres palabras (H2 de la verificación de T-395): una
+# palabra suelta («de», «ajuste») no muestra qué hace del requisito una prohibición o una regla supletoria.
+MIN_QUOTE_WORDS = 3
 
 
 def literal_in(quote, text):
     """Si `quote` está letra por letra en `text` (con los espacios colapsados, sin tocar mayúsculas ni
-    acentos): la comprobación de la cita de la propuesta de ausencia (REQ-207). Una cita vacía no
-    está."""
+    acentos) y tiene al menos `MIN_QUOTE_WORDS` palabras: la comprobación de la cita de la propuesta de
+    ausencia (REQ-207). Una cita vacía o más corta no vale."""
     needle = " ".join((quote or "").split())
-    return bool(needle) and needle in " ".join((text or "").split())
+    return (len(re.findall(r"\w+", needle)) >= MIN_QUOTE_WORDS
+            and needle in " ".join((text or "").split()))
 
 
 def offer_citations(pair):
