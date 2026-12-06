@@ -72,8 +72,8 @@ def test_the_new_parameters_exist_with_their_first_values():
     assert settings.ASSESSMENT_RETRY_ATTEMPTS == 2
     assert settings.ASSESSMENT_CONSECUTIVE_FAILURES_CUT == 3
     assert settings.ASSESSMENT_CITATION_MIN_FUZZY_CHARS == 30
-    assert settings.ASSESSMENT_CITATION_FUZZY_RATIO == 0.92
-    assert settings.ASSESSMENT_CITATION_FUZZY_SEED_CHARS == 12
+    assert not hasattr(settings, "ASSESSMENT_CITATION_FUZZY_RATIO")
+    assert not hasattr(settings, "ASSESSMENT_CITATION_FUZZY_SEED_CHARS")
     for name in ("ASSESSMENT_CONDITION_MAX_OUTPUT_TOKENS", "ASSESSMENT_ABSENCE_MAX_OUTPUT_TOKENS",
                  "ASSESSMENT_ABSENCE_REVIEW_MAX_OUTPUT_TOKENS",
                  "MATRIX_CLASSIFICATION_MAX_OUTPUT_TOKENS"):

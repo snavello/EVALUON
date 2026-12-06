@@ -677,11 +677,8 @@ def test_h285_2_a_word_cut_at_the_end_of_a_line_is_found():
     span = citations.locate_text(text, "la declaración de contratista sintético vigente")
 
     assert span is not None and text[span[0]:span[1]].endswith("vigente")
-    # Un guion dentro de una línea no lo ubican los niveles 1 y 2 (T-390: el nivel 4, de
-    # diferencias chicas de escaneo, sí lo ubica).
-    inside = citations.locate_text_level("la declaración de con-tratista sintético vigente.",
-                                         "la declaración de contratista sintético vigente")
-    assert inside.level == 4
+    assert citations.locate_text("la declaración de con-tratista sintético vigente.",
+                                 "la declaración de contratista sintético vigente") is None
 
 
 # --- H-285-3: solo una frase de ausencia deja correr la ausencia -----------------------------------

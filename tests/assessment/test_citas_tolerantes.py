@@ -159,16 +159,25 @@ def test_located_quote_keeps_level_page_and_file_text(doc_text):
         (citations.ANOMALY_TOLERANT, 3), (citations.ANOMALY_TOLERANT, 4)]
 
 
+@pytest.fixture
+def twice_text(procedure, operator_user, fake_ai):
+    offer = make_offer(procedure, operator_user, "Oferente B", {
+        "b.pdf": ["La garantía de cumplimiento del contrato será pagadera en pesos.",
+                  "LA GARANTÍA DE CUMPLIMIENTO DEL CONTRATO SERÁ PAGADERA EN PESOS."]})
+    return documents.build_offer_text(offer).documents[0]
+
+
 @pytest.mark.django_db
-def test_ambiguous_quote_is_registered(doc_text):
-    """REQ-209: una cita ambigua no se ubica y queda `cita_ambigua` (además de no ubicada)."""
+def test_ambiguous_quote_is_registered(twice_text):
+    """REQ-209: una cita que coincide con dos lugares no se ubica y `locate_quote` deja
+    `cita_ambigua` (antes de `cita_no_ubicada`); sin el registro este test falla."""
     anomalies = []
-    text = doc_text.reading.canonical_text
-    assert citations.locate_quote(
-        doc_text, "la garantia de cumplimiento del contrato sera pagadera en pesos",
-        citations.PageFinder(), anomalies=anomalies) is not None
-    assert text  # el documento tiene un solo tramo: no es ambigua
-    assert [a["type"] for a in anomalies] == [citations.ANOMALY_TOLERANT]
+    found = citations.locate_quote(
+        twice_text, "la garantia de cumplimiento del contrato sera pagadera en pesos",
+        citations.PageFinder(), anomalies=anomalies)
+    assert found is None
+    assert [a["type"] for a in anomalies] == [citations.ANOMALY_AMBIGUOUS,
+                                               citations.ANOMALY_NOT_FOUND]
 
 
 @pytest.mark.django_db
@@ -204,3 +213,150 @@ def test_level_4_does_not_accept_a_different_number(quote):
     text = "Previo. El contratista presentara la garantia por 300 pesos en el plazo del pliego."
     match, _ = cut(text, quote)
     assert match.span is None
+
+
+PAD = "El oferente declara conocer las condiciones generales y particulares del pliego. "
+OPPOSITES = [
+    ("el contratista deberá presentar la garantía de cumplimiento del contrato",
+     "el contratista no deberá presentar la garantía de cumplimiento del contrato"),
+    ("el contratista no deberá presentar la garantía de cumplimiento del contrato",
+     "el contratista deberá presentar la garantía de cumplimiento del contrato"),
+    ("el contratista podrá presentar la garantía de cumplimiento del contrato",
+     "el contratista no podrá presentar la garantía de cumplimiento del contrato"),
+    ("el servicio incluye el mantenimiento preventivo de todos los equipos entregados",
+     "el servicio excluye el mantenimiento preventivo de todos los equipos entregados"),
+    ("la oferta se presenta con el certificado de inscripción vigente de proveedores",
+     "la oferta se presenta sin el certificado de inscripción vigente de proveedores"),
+    ("la oferta debe tener un plazo mayor a treinta días corridos desde la apertura",
+     "la oferta debe tener un plazo menor a treinta días corridos desde la apertura"),
+    ("se fija un plazo mínimo de entrega de treinta días desde la orden de compra",
+     "se fija un plazo máximo de entrega de treinta días desde la orden de compra"),
+    ("el precio unitario cotizado incluye todos los impuestos vigentes al momento",
+     "el precio total cotizado incluye todos los impuestos vigentes al momento"),
+    ("el firmante es el señor Rodríguez, representante legal de la firma oferente",
+     "el firmante es el señor Rodrigues, representante legal de la firma oferente"),
+    ("el firmante es el señor Gómez, representante legal de la firma oferente indicada",
+     "el firmante es el señor González, representante legal de la firma oferente indicada"),
+    ("la firma Servicios Sintéticos S.A. presenta la oferta para el renglón indicado",
+     "la firma Servicios Sintéticos S.R.L. presenta la oferta para el renglón indicado"),
+    ("el plazo de entrega es de diez días hábiles contados desde la orden de compra",
+     "el plazo de entrega es de diez días corridos contados desde la orden de compra"),
+    ("el plazo de entrega es de 15 días contados desde la orden de compra del pliego",
+     "el plazo de entrega es de 51 días contados desde la orden de compra del pliego"),
+    ("el plazo de entrega es de 15 días contados desde la orden de compra del pliego",
+     "el plazo de entrega es de 150 días contados desde la orden de compra del pliego"),
+    ("el monto total ofertado asciende a 1.234.567,89 pesos con impuestos incluidos",
+     "el monto total ofertado asciende a 1.234.567,98 pesos con impuestos incluidos"),
+    ("el monto total ofertado asciende a 1.234.567,89 pesos con impuestos incluidos",
+     "el monto total ofertado asciende a 1234567,89 pesos con impuestos incluidos"),
+    ("la garantía será del 5 % del monto total de la oferta presentada por la firma",
+     "la garantía será del 15 % del monto total de la oferta presentada por la firma"),
+    ("el acto de apertura será el 15/03/2026 en la sede indicada por el organismo",
+     "el acto de apertura será el 15/03/2025 en la sede indicada por el organismo"),
+    ("conforme a la cláusula 12.3 del pliego el oferente deberá acreditar su registro",
+     "conforme a la cláusula 12.8 del pliego el oferente deberá acreditar su registro"),
+    ("la oferta del renglón 1 cotiza el servicio mensual de mantenimiento completo",
+     "la oferta del renglón 7 cotiza el servicio mensual de mantenimiento completo"),
+]
+
+
+@pytest.mark.parametrize("quote,file_text", OPPOSITES)
+def test_level_4_never_places_a_quote_on_a_text_that_says_something_else(quote, file_text):
+    """REQ-209, P3: el nivel 4 no es aproximado: ni una palabra de sentido contrario, ni un
+    nombre u otra forma societaria, ni una cifra distinta se ubican."""
+    match, _ = cut(PAD + file_text + ". Fin.", quote)
+    assert match.span is None
+
+
+@pytest.mark.parametrize("quote,file_text,expected", [
+    ("el contratista presentará la garantía de cumplimiento",
+     "El contratista presentara la garantia de cump1imiento", "cump1imiento"),
+    ("el contrato se firmará con el adjudicatario dentro del plazo indicado",
+     "El c0ntrato se firmara con el adjudicatario dentro del plazo indicado", "c0ntrato"),
+    ("el oferente acreditará la inscripción vigente en el registro de proveedores",
+     "EL OFERENTE ACREDITARA LA 1NSCRIPCION VIGENTE EN EL REGISTRO DE PROVEEDORES",
+     "1NSCRIPCION"),
+    ("la declaración de contratista sintético vigente del oferente firmante",
+     "la declaración de con-\ntratista sintético vigente del oferente firmante",
+     "con-\ntratista"),
+])
+def test_level_4_places_the_closed_list_of_scan_confusions(quote, file_text, expected):
+    """REQ-209: `1` por `l`, `0` por `o`, mayúsculas sin acentos con `1` por `I` y el guion de
+    corte de línea se ubican en el nivel 4 (o antes) con el recorte exacto del archivo."""
+    text = "Previo. " + file_text + ". Fin."
+    match, shown = cut(text, quote)
+    assert match.span is not None and match.level in (2, 4)
+    assert expected in shown
+    if "trat1sta" in file_text:
+        assert match.level == 4
+
+
+def test_level_4_rn_read_as_m():
+    """REQ-209: una palabra con `rn` leída como `m` se ubica en el nivel 4."""
+    text = "Previo. El sisterna debe ser rnodular y permitir la ampliación de rnódulos. Fin."
+    match, shown = cut(text, "el sistema debe ser modular y permitir la ampliación de módulos")
+    assert match.level == 4
+    assert shown == "El sisterna debe ser rnodular y permitir la ampliación de rnódulos"
+
+
+def test_level_4_does_not_accept_a_missing_or_added_letter_or_word():
+    """REQ-209: si el escaneo se comió o agregó una letra o una palabra, no se ubica."""
+    base = "el contratista presentará la garantía de cumplimiento del contrato"
+    for changed in ("el contratista presentará la garantía de cumplimento del contrato",
+                    "el contratista presentará la garantía de cumplimiiento del contrato",
+                    "el contratista presentará la garantía cumplimiento del contrato",
+                    "el contratista presentará la garantía de mero cumplimiento del contrato"):
+        match, _ = cut("Previo. " + changed + ". Fin.", base)
+        assert match.span is None
+
+
+def test_a_cut_in_the_middle_of_a_number_is_not_placed():
+    """REQ-209: la cita no puede arrancar ni terminar en medio de una cifra del archivo."""
+    text = "Previo. La garantía cotizada es de 1500 pesos por cada uno de los renglones. Fin."
+    match, _ = cut(text, "la garantia cotizada es de 500 pesos por cada uno de los renglones")
+    assert match.span is None
+
+
+def test_time_of_a_long_quote_that_is_not_in_a_long_repetitive_text():
+    """REQ-209: una cita de 1.000 caracteres que no está en 300.000 caracteres con frases
+    repetidas se descarta en menos de 1 segundo (la primera vez, con el plegado del texto)."""
+    sentences_ = [f"La cláusula {n} del pliego exige presentar la garantía de cumplimiento. "
+                  for n in range(1, 40)]
+    text = "".join(sentences_[i % 39] for i in range(4600))[:300000]
+    quote = ("La cláusula 7 del pliego exige presentar la garantía de cumplimiento. " * 14)[:1000]
+    quote = quote.replace("exige", "no exige", 3)
+    started = time.perf_counter()
+    match = citations.locate_text_level(text, quote)
+    elapsed = time.perf_counter() - started
+    print(f"\nTIEMPO cita de {len(quote)} que no está en {len(text)}: {elapsed:.3f} s")
+    assert match.span is None and elapsed < 1.0
+
+
+def test_time_of_fifty_quotes_against_the_levels_off():
+    """REQ-209: 50 citas de una evaluación inventada sobre 300.000 caracteres no tardan más del
+    doble que con los niveles 3 y 4 apagados."""
+    rng = random.Random(3)
+    words = ["contrato", "oferta", "plazo", "garantía", "pliego", "precio", "entrega",
+             "servicio", "de", "la", "el", "en", "se", "un", "cláusula", "emisión"]
+    pieces = [" ".join(rng.choice(words) for _ in range(14)) + "." for _ in range(2400)]
+    text = " ".join(pieces)[:300000]
+    quotes_ = []
+    for index in range(50):
+        piece = pieces[100 + index * 40]
+        quotes_.append([piece, piece.upper(), piece.replace("o", "0", 1), "no está " + piece][
+            index % 4])
+
+    def run():
+        started = time.perf_counter()
+        for quote in quotes_:
+            citations.locate_text_level(text, quote)
+        return time.perf_counter() - started
+
+    with override_settings(ASSESSMENT_CITATION_MIN_FUZZY_CHARS=0):
+        off = run()
+    citations._fold_cached.cache_clear()
+    citations._normalized_cached.cache_clear()
+    citations._scanned_cached.cache_clear()
+    on = run()
+    print(f"\nTIEMPO 50 citas: con niveles {on:.3f} s, apagados {off:.3f} s")
+    assert on <= 2 * off + 0.05

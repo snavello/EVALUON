@@ -29,7 +29,7 @@ import re
 import unicodedata
 from collections import namedtuple
 from dataclasses import dataclass
-from difflib import SequenceMatcher
+from functools import lru_cache
 
 from django.conf import settings
 
@@ -143,73 +143,133 @@ def _occurrences(haystack, needle, limit=None):
     return found
 
 
-MAX_SEED_HITS = 200
-DIGIT_RUN = re.compile(r"\d+")
+# --- Nivel 4: confusiones de escaneo de una lista cerrada, y después coincidencia exacta ---------
+#
+# No es una comparación aproximada (una razón mide cuánto cambió el texto, no el sentido: «deberá»
+# parece «no deberá»). Se pliega un conjunto CERRADO de confusiones de lectura, solo dentro de una
+# palabra que tiene letras, y la cita tiene que estar tal cual en el texto plegado.
+#
+#   clase «i»:  `1`, `l`, `i`, `|`, `!`      clase «o»:  `0`, `o`
+#   clase «s»:  `5`, `s`                      clase «b»:  `8`, `b`
+#   `rn` -> `m`      `vv` -> `w`      `cl` -> `d`
+#
+# `1`, `0`, `5`, `8`, `|` y `!` se pliegan solo con una letra al lado (dentro de una palabra, no
+# junto a otra cifra: «15» y «1.234,56» no se tocan). Un token sin letras (un monto, una fecha, un porcentaje, un número de
+# cláusula) no se pliega: tiene que estar igual. El guion de corte de línea se quita.
+SCAN_CLASS = {"1": "i", "l": "i", "i": "i", "|": "i", "!": "i", "0": "o", "5": "s", "8": "b"}
+DIGIT_CONFUSIONS = frozenset("1058")
+PAIR_CONFUSIONS = {("r", "n"): "m", ("v", "v"): "w", ("c", "l"): "d"}
 
 
-def _keeps_the_numbers(needle, region):
-    """Si cada cifra que escribió el modelo está igual, y en el mismo orden, en el tramo del
-    archivo. Una diferencia de escaneo cambia letras; un número distinto («300» por «400») es otro
-    dato y no se acepta (P3). El tramo puede traer dígitos de más (una «l» leída como «1»)."""
-    wanted = DIGIT_RUN.findall(needle)
-    found = iter(DIGIT_RUN.findall(region))
-    return all(any(run == other for other in found) for run in wanted)
+def _fold_token(chars):
+    """`chars`: lista de `(carácter, inicio, fin)` de una palabra, ya en minúscula y sin acentos.
+    Devuelve la misma forma con las confusiones de escaneo plegadas (solo si tiene letras)."""
+    if not any(c.isalpha() for c, _, _ in chars):
+        return chars
+    out, index, total = [], 0, len(chars)
+    while index < total:
+        char, start, end = chars[index]
+        if index + 1 < total:
+            merged = PAIR_CONFUSIONS.get((char, chars[index + 1][0]))
+            if merged:
+                out.append((merged, start, chars[index + 1][2]))
+                index += 2
+                continue
+        before = chars[index - 1][0].isalpha() if index else False
+        after = chars[index + 1][0].isalpha() if index + 1 < total else False
+        folded = char
+        if char in DIGIT_CONFUSIONS:
+            if before or after:
+                folded = SCAN_CLASS[char]
+        elif char in "|!":
+            if before or after:
+                folded = "i"
+        elif char in SCAN_CLASS:
+            folded = SCAN_CLASS[char]
+        out.append((folded, start, end))
+        index += 1
+    return out
 
 
-def _fuzzy_regions(haystack, needle):
-    """Los tramos de `haystack` (inicio, fin) parecidos a `needle` con razón de `difflib` de al
-    menos `ASSESSMENT_CITATION_FUZZY_RATIO`. Las semillas (trozos exactos de la cita) acotan dónde
-    mirar: solo se compara contra el entorno de cada semilla encontrada."""
-    seed = settings.ASSESSMENT_CITATION_FUZZY_SEED_CHARS
-    ratio = settings.ASSESSMENT_CITATION_FUZZY_RATIO
-    length = len(needle)
-    if seed <= 0 or length < seed:
-        return []
-    step = max(1, seed // 2)
-    offsets = sorted(set(range(0, length - seed + 1, step)) | {length - seed})
-    estimates = set()
-    for offset in offsets:
-        hits = _occurrences(haystack, needle[offset:offset + seed], MAX_SEED_HITS + 1)
-        if len(hits) > MAX_SEED_HITS:
+def _fold_scan(text):
+    """El texto en palabras (separadas por un espacio) plegado a nivel 4, y para cada carácter
+    del resultado el inicio y el fin de lo que ocupa en el original."""
+    skipped = set()
+    for mark in READER_MARK.finditer(text):
+        skipped.update(range(mark.start(), mark.end()))
+    for mark in LINE_BREAK_HYPHEN.finditer(text):
+        end = mark.end()
+        while end < len(text) and text[end] in " \t":
+            end += 1
+        skipped.update(range(mark.start(), end))
+    chars, starts, ends = [], [], []
+    token = []
+
+    def flush():
+        if token and not all(c == "|" for c, _, _ in token):
+            if chars:
+                chars.append(" ")
+                starts.append(starts[-1])
+                ends.append(ends[-1])
+            for c, start, end in _fold_token(token):
+                chars.append(c)
+                starts.append(start)
+                ends.append(end)
+        token.clear()
+
+    for index, char in enumerate(text):
+        if index in skipped:
             continue
-        estimates.update(hit - offset for hit in hits)
-    slack = max(4, length // 10)
-    regions = []
-    for estimate in sorted(estimates):
-        low = max(0, estimate - slack)
-        high = min(len(haystack), estimate + length + slack)
-        window = haystack[low:high]
-        matcher = SequenceMatcher(None, needle, window, autojunk=False)
-        blocks = [b for b in matcher.get_matching_blocks() if b.size]
-        if not blocks:
+        if char.isspace():
+            flush()
+        elif char in SCAN_NOISE and char != "|":
             continue
-        start, end = low + blocks[0].b, low + blocks[-1].b + blocks[-1].size
-        if SequenceMatcher(None, needle, haystack[start:end],
-                           autojunk=False).ratio() < ratio:
-            continue
-        if not _keeps_the_numbers(needle, haystack[start:end]):
-            continue
-        if regions and start < regions[-1][1]:
-            # El mismo tramo visto desde otra semilla: se queda con el que más se parece.
-            continue
-        regions.append((start, end))
-    return regions
+        else:
+            for out in _plain(char):
+                token.append((out, index, index + 1))
+    flush()
+    return "".join(chars), starts, ends
+
+
+def _cached(function):
+    """Memoria de pocas entradas por texto: el texto del archivo se pliega una vez por lectura y
+    no una vez por cita. La clave es el propio texto de la lectura."""
+    return lru_cache(maxsize=8)(function)
+
+
+_fold_cached = _cached(_fold)
+_normalized_cached = _cached(lambda text: _normalize(*_fold_cached(text)))
+_scanned_cached = _cached(_fold_scan)
+
+
+def _splits_a_number(haystack, start, end):
+    """Si la coincidencia empieza o termina en medio de una cifra del texto (p. ej. «500» dentro de
+    «1500»): un número tiene que estar entero."""
+    if haystack[start].isdigit() and start and haystack[start - 1].isdigit():
+        return True
+    last = haystack[end - 1]
+    if last.isdigit() and end < len(haystack):
+        following = haystack[end]
+        if following.isdigit() or (following in ".," and end + 1 < len(haystack)
+                                   and haystack[end + 1].isdigit()):
+            return True
+    return False
 
 
 def locate_text_level(text, quote):
     """`Match(span, level, ambiguous)` de `quote` en `text`. Niveles: 1 literal (espacios
     colapsados, como la 003); 2 sin el ruido de escaneo; 3 sin distinguir mayúsculas ni acentos;
-    4 con diferencias chicas de escaneo (semillas y razón de `difflib`). Los niveles 3 y 4 piden
-    `ASSESSMENT_CITATION_MIN_FUZZY_CHARS` caracteres normalizados (0 los apaga) y un solo
-    candidato: si coincide con más de un lugar, no se ubica y `ambiguous` es verdadero. El span
-    siempre son posiciones de `text`: lo que se guarda es su recorte."""
+    4 con las confusiones de escaneo de una lista cerrada plegadas (ver arriba) y después
+    coincidencia exacta. Los niveles 3 y 4 piden `ASSESSMENT_CITATION_MIN_FUZZY_CHARS` caracteres
+    normalizados (0 los apaga) y un solo candidato: si coincide con más de un lugar, no se ubica y
+    `ambiguous` es verdadero. El span siempre son posiciones de `text`: lo que se guarda es su
+    recorte."""
     span = quotes.locate(text, quote)
     if span is not None:
         return Match(span, 1, False)
     needle, _ = _fold(quote or "")
-    haystack = positions = None
     if len(needle) >= MIN_FOLDED_CHARS:
-        haystack, positions = _fold(text)
+        haystack, positions = _fold_cached(text)
         start = haystack.find(needle)
         if start != -1:
             return Match((positions[start], positions[start + len(needle) - 1] + 1), 2, False)
@@ -219,20 +279,22 @@ def locate_text_level(text, quote):
     needle, _ = _normalize(*_fold(quote or ""))
     if len(needle) < minimum:
         return NOT_FOUND
-    if haystack is None:
-        haystack, positions = _fold(text)
-    haystack, positions = _normalize(haystack, positions)
+    haystack, positions = _normalized_cached(text)
     hits = _occurrences(haystack, needle, 2)
     if len(hits) > 1:
         return Match(None, None, True)
     if hits:
         return Match((positions[hits[0]], positions[hits[0] + len(needle) - 1] + 1), 3, False)
-    regions = _fuzzy_regions(haystack, needle)
-    if len(regions) > 1:
+    scanned, starts, ends = _scanned_cached(text)
+    needle = _fold_scan(quote or "")[0]
+    if len(needle.replace(" ", "")) < minimum:
+        return NOT_FOUND
+    hits = [h for h in _occurrences(scanned, needle, 3)
+            if not _splits_a_number(scanned, h, h + len(needle))]
+    if len(hits) > 1:
         return Match(None, None, True)
-    if regions:
-        start, end = regions[0]
-        return Match((positions[start], positions[end - 1] + 1), 4, False)
+    if hits:
+        return Match((starts[hits[0]], ends[hits[0] + len(needle) - 1]), 4, False)
     return NOT_FOUND
 
 

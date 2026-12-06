@@ -530,11 +530,10 @@ ASSESSMENT_RETRY_WAIT_SECONDS = 5
 ASSESSMENT_RETRY_ATTEMPTS = 2
 ASSESSMENT_CONSECUTIVE_FAILURES_CUT = 3
 # Citas tolerantes (REQ-209; ADR-0090), valores iniciales que se escriben como umbral antes de
-# medir: largo mínimo de una cita en los niveles 3 y 4 (caracteres normalizados), razón mínima de
-# `difflib` y largo de las semillas del nivel 4. Largo mínimo en 0 apaga los dos niveles.
+# medir: largo mínimo de una cita en los niveles 3 y 4 (caracteres normalizados, sin espacios).
+# Largo mínimo en 0 apaga los dos niveles. El nivel 4 no tiene razón: es un pliegue de confusiones
+# de escaneo de una lista cerrada y una coincidencia exacta (T-390).
 ASSESSMENT_CITATION_MIN_FUZZY_CHARS = 30
-ASSESSMENT_CITATION_FUZZY_RATIO = 0.92
-ASSESSMENT_CITATION_FUZZY_SEED_CHARS = 12
 # Topes de salida de los pasos nuevos, en tokens: la condición (REQ-205), la ausencia propuesta y
 # su revisión (REQ-207).
 ASSESSMENT_CONDITION_MAX_OUTPUT_TOKENS = 1200
