@@ -47,3 +47,11 @@ En el procedimiento 9 del piloto, los 93 puntos «No determinado» son tres situ
 - Los archivos que se exportan y las pantallas viejas de antes de las secciones siguen diciendo «No determinado» hasta que se decida cambiarlos.
 - La cuenta de «No cumple» baja en lo que antes sumaba «no se encontró el documento» (en el caso 00 de la feature 025, de 1 a 0).
 - 71 puntos de 156 «No encontrado en la oferta» en el procedimiento 9 es mucho; parte viene de requisitos que son cláusulas generales del pliego y parte de la calidad de la lectura. Es del núcleo de evaluación y queda para mirar aparte.
+
+## Enmienda del 2026-12-06 · El tercer nombre pasa a «Se resuelve con una consulta externa»
+
+Decidió: responsable del proyecto («Sí, así», al aprobar la spec 027 sobre su prototipo).
+
+El tercer nombre, «Se resuelve con un documento que falta», no decía qué documento. El responsable lo señaló el 2026-12-05: «dice que falta un documento y no dice cual ni a que refiere, o que deberia contener», y en el plan de mejoras decidió que «una consulta externa se nombra como consulta, con su registro» (ADR-0084, punto 3).
+
+Desde la feature 027 (REQ-203) ese punto se llama «Se resuelve con una consulta externa», seguido del registro cuando el sistema lo conoce («al Registro de Proveedores»). En plural, «N se resuelven con una consulta externa». Los otros dos nombres y la regla que asigna cada uno no cambian; el resultado guardado tampoco.

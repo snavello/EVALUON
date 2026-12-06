@@ -1,6 +1,6 @@
 # Spec 027 · Opiniones que orientan y confirmación en bloque
 
-Estado: borrador · Fecha: 2026-12-06 · Aprobó: — · Carril: liviano (ADR-0081, elegido por el responsable el 2026-12-06, «Sí, liviano», a la pregunta «¿La 027 va por el carril liviano, con verificación plena solo para confirmar en bloque?»)
+Estado: aprobada · Fecha: 2026-12-06 · Aprobó: responsable del proyecto (2026-12-06, «Sí, así», a la pregunta «¿Apruebo la spec de la 027 tal como se ve en el prototipo?», sobre el prototipo en pantalla) · Carril: liviano (ADR-0081, elegido por el responsable el 2026-12-06, «Sí, liviano», a la pregunta «¿La 027 va por el carril liviano, con verificación plena solo para confirmar en bloque?»)
 
 > La spec dice qué se necesita y por qué. Cada duda se marca `[A ACLARAR: pregunta concreta]`.
 
@@ -20,7 +20,7 @@ Relevado en el procedimiento 9 del piloto (evaluación del 2026-12-05, 52 requis
 
 ## Qué se necesita
 
-El responsable ve un prototipo en pantalla con cinco puntos reales de ese procedimiento, la consulta externa en el Cuadro y la confirmación en bloque. Los requisitos lo describen.
+El responsable vio un prototipo en pantalla con cinco puntos reales de ese procedimiento, la consulta externa en el Cuadro y la confirmación en bloque. Los requisitos lo describen.
 
 - **REQ-199 · La opinión que no afirma dice qué falta.** En todo punto «No encontrado en la oferta» o «Evidencia insuficiente en la oferta», la opinión del sistema tiene, en este orden: «El pliego pide» (el punto y su oración), «Qué falta», «Qué encontró en la oferta», «Dónde se buscó» y «Qué le pregunta a la Comisión». «Qué falta» nombra cada condición del requisito que no se dio por cumplida, con las palabras del pliego; dice si no consta en la oferta o si lo que se encontró no alcanza; y agrega lo que la lectura encontró para esa condición. Cuando la revisión no sostuvo una primera conclusión, dice qué concluyó la primera lectura y qué observó la revisión. Reemplaza, para estos puntos, las filas «Por qué» y «Con qué evidencia» de REQ-195.
 
