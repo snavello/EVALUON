@@ -29,6 +29,11 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 - **El silencio de la oferta en la condición (T-394).** `condicion-v1` responde `no_consta` cuando los documentos no mencionan la condición y exige cita para `si` y para `no`: que la condición no se da por el silencio de toda la oferta lo decide el código, no el modelo.
 - **«No se pudo evaluar» en las pantallas y en la medición (T-397 y la tarea de medición).** T-392 dejó la explicación en `combine.NOT_EVALUATED_NOTE`, fuera de `combine.NO_REASON`: T-397 agrega su frase llana en `journey/opinion.py` (`PLAIN_NO_REASON`), el nombre propio «No se pudo evaluar» en `journey/por_hacer.py` y la acción de volver a evaluar esos puntos. `assessment/evaluation.py` (`MOTIVES`) no conoce el motivo nuevo: se agrega antes de la medición del lote.
 - **Cuatro definiciones derivadas de las instrucciones (D-81 a D-84)** quedaron pendientes de confirmación del responsable en `revision-instrucciones.md`. No frenan el desarrollo.
+- **Todo paso nuevo que llama al modelo atrapa la falta de respuesta (T-394, T-395).** Desde T-392, un pedido que no responde levanta `RequestUnanswered` después de reintentar. Los pasos nuevos (la condición, la ausencia y su revisión) tienen que atraparla y dejar el resultado anterior del punto: si no, una falla ahí vuelve a cortar la oferta entera. Y nunca dejan salir «cumple» ni «no aplica» por un pedido que no respondió.
+- **Los esquemas reales de las instrucciones nuevas (T-388, T-394, T-395).** Los topes de largo de los campos de texto libre quedaron en `FREE_TEXT_LIMITS_028` de `tests/test_instrucciones_largo.py`, contra un esquema de prueba. Cada tarea que escribe el esquema real apunta `SIMPLIFIED_SCHEMAS` a ese esquema en el mismo commit.
+- **La pregunta por defecto del punto que no se pudo evaluar (T-397)** todavía dice «el pedido al modelo no respondió»: se pasa a lenguaje llano con el resto de la pantalla.
+- **Ubicación de citas (T-390, enmienda del ADR-0090).** El nivel que tolera el escaneo no usa una comparación aproximada: pliega una lista cerrada de confusiones de lectura dentro de una palabra y exige coincidencia exacta. Ninguna palabra agregada, quitada o cambiada, y los números iguales.
+- **Línea de base (T-385).** Está en `verificacion/T-385.md`: 45 de 48 respuestas ubicadas, 50,0 % sin determinar (22 de 44), 0 erradas, 0 citas no literales, 113 minutos. Falta la matriz del caso-06.
 - **Entorno de medición.** La línea de base (T-385) se toma en el entorno `evaluon-m028`, cargado de cero con las páginas guardadas del Portal y los archivos del caso; su runbook queda fuera del repositorio hasta la carga limpia del piloto (ADR-0085).
 
 | ID | Tarea | Requisitos | Depende de | Estado |
@@ -36,18 +41,18 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 | T-384 | La herramienta de medición lee las respuestas conocidas por cláusula y por oferente y dice cuántas no pudo ubicar | REQ-212 | — | terminada |
 | T-385 | Tomar la línea de base: una corrida de la herramienta con el código actual sobre el caso-00 (Coordinador) | REQ-212 | T-384 | en curso |
 | T-386 | Esquema y configuración compartida: clase del requisito, motivo «no se pudo evaluar», propósitos y pasada nuevos, versión de reglas y parámetros | REQ-206, REQ-211 | — | terminada |
-| T-387 | Las cuatro instrucciones nuevas con su versión, su tabla de decisiones y su huella | REQ-205, REQ-206, REQ-207 | T-386 | en verificación |
+| T-387 | Las cuatro instrucciones nuevas con su versión, su tabla de decisiones y su huella | REQ-205, REQ-206, REQ-207 | T-386 | terminada |
 | T-388 | La propuesta de la matriz clasifica cada requisito y guarda la clase | REQ-206 | T-386, T-387 | pendiente |
 | T-389 | La Comisión ve y corrige la clase en la matriz y la valida con el resto | REQ-206 | T-386 | pendiente |
-| T-390 | Ubicar las citas con comparación tolerante, largo mínimo y unicidad | REQ-209 | T-386 | pendiente |
-| T-391 | Las cuentas las hace el código: garantía sobre el total, tope en módulos del pagaré y plazos en días | REQ-210 | T-386 | pendiente |
-| T-392 | Un pedido que no responde se reintenta y deja solo ese punto sin determinar | REQ-211 | T-386 | en verificación |
-| T-393 | La evaluación no pide los requisitos posteriores a la adjudicación ni los de la Administración | REQ-206 | T-386, T-392 | pendiente |
+| T-390 | Ubicar las citas con comparación tolerante, largo mínimo y unicidad | REQ-209 | T-386 | en curso |
+| T-391 | Las cuentas las hace el código: garantía sobre el total, tope en módulos del pagaré y plazos en días | REQ-210 | T-386 | en verificación |
+| T-392 | Un pedido que no responde se reintenta y deja solo ese punto sin determinar | REQ-211 | T-386 | terminada |
+| T-393 | La evaluación no pide los requisitos posteriores a la adjudicación ni los de la Administración | REQ-206 | T-386, T-392 | en curso |
 | T-394 | «No aplica» fundado para toda cláusula condicional | REQ-205 | T-387, T-391, T-393 | pendiente |
 | T-395 | El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión | REQ-207 | T-387, T-394 | pendiente |
 | T-396 | Página ilegible: aviso por punto y alcance por tipo de documento (parte a, sin enmienda) | REQ-208 | T-395 | pendiente |
 | T-397 | Las pantallas muestran la cuenta, la clase, el «no se pudo evaluar», el «No aplica» fundado, la ausencia y el aviso por punto | REQ-205, REQ-206, REQ-207, REQ-208, REQ-210, REQ-211 | T-389, T-391, T-392, T-394, T-395, T-396, T-382, T-383 | pendiente |
-| T-398 | El caso chico inventado del corte vertical, con el resultado esperado de cada situación escrito antes | REQ-205, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211, REQ-212 | T-384 | pendiente |
+| T-398 | El caso chico inventado del corte vertical, con el resultado esperado de cada situación escrito antes | REQ-205, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211, REQ-212 | T-384 | en curso |
 | T-399 | Corte vertical: correr el caso inventado de punta a punta con el modelo local | REQ-205, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-385, T-388, T-390, T-397, T-398 | pendiente |
 | T-400 | Medir el lote A contra las 48 respuestas conocidas del caso-00 (medición base del lote) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211, REQ-212 | T-399 | pendiente |
 | T-401 | Corregir los hallazgos de T-400 en una sola tarea (ronda 1) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-400 | pendiente |
@@ -56,6 +61,7 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 | T-404 | Solo si hubo T-403: medir de nuevo (ronda 2, la última) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-403 | pendiente |
 | T-405 | Página ilegible: la lectura completa pasa a ser la de los documentos que pueden responder el requisito (parte b) | REQ-208 | T-402, aprobación del ADR-0086 | bloqueada |
 | T-406 | Medir el lote B (parte b de REQ-208) | REQ-208 | T-405 | bloqueada |
+| T-407 | La herramienta de medición ubica el ancla contenida en la cita y mide la evaluación guardada, punto por punto, sin volver a evaluar (hallazgos de la línea de base) | REQ-212 | T-384 | terminada |
 
 **Qué tareas se pueden hacer a la vez** (no dependen entre sí y no comparten archivos):
 
@@ -255,6 +261,15 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 - **Archivos:** `specs/028-el-sistema-resuelve-lo-que-puede-leer/verificacion/T-404.md`.
 - **Verificación:** el informe; lo que no llegó se registra con su impacto.
 - **No tocar:** el código.
+
+### T-407 · Ajustes de la herramienta de medición tras la línea de base
+
+- **Requisitos:** REQ-212
+- **Nivel:** plena (mide la evaluación y decide qué se acepta).
+- **Qué hay que hacer:** (1) la regla del ancla: después de normalizar, el ancla y la cita del requisito coinciden si una contiene a la otra, con un mínimo de 20 caracteres y sin ambigüedad dentro de la cláusula (la matriz nueva cita cada oración con su número o su título adelante, y 12 de las 48 respuestas reales no se ubicaban); (2) la opción `--sin-evaluar`, que mide los resultados vigentes de cada par oferta y requisito sin pedir una evaluación ni usar el modelo, y dice de qué evaluaciones salieron.
+- **Archivos:** `evaluon/assessment/known_answers.py`, `evaluon/assessment/management/commands/medir_evaluacion.py`, `tests/assessment/test_respuestas_conocidas.py`.
+- **Verificación:** `verificacion/T-407.md` (devuelta una vez: medía la última evaluación de cada oferta y no el resultado vigente por par; reverificada).
+- **No tocar:** `evaluation.py`, `services/evaluate.py`, el esquema.
 
 ### T-405 · Página ilegible: la lectura de los documentos que pueden responder (parte b)
 
