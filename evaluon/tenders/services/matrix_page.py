@@ -54,6 +54,7 @@ from evaluon.tenders.models import (
     VersionStatus,
 )
 from evaluon.tenders.proposal import sentences
+from evaluon.tenders.services import review as review_service
 from evaluon.tenders.services.procedures import regime_for
 
 PANEL_OPERATION = "evaluon.tenders.services.matrix_page.panel"
@@ -270,6 +271,12 @@ class RequirementRow:
     passed: OriginNote | None = None  # quién la pasó a requisito y cuándo
     added_by: "AddedBy | None" = None  # la circular que lo agregó (origen `circular`)
     review_notes: list = field(default_factory=list)  # circulares que podrían suprimirla (T-127)
+    # La clase del requisito (REQ-206; T-389): su nombre, de qué depende si es condicional y, si el
+    # sistema la propuso, su motivo. Una matriz anterior es «Obligatorio para todos».
+    applicability: str = ""
+    applicability_name: str = ""
+    depends_on: str = ""
+    applicability_reason: str = ""
 
 
 @dataclass
@@ -308,6 +315,9 @@ class MatrixPage:
     suggestions_open: int = 0
     # «Etapas fuera del equipo: …» de la propuesta que originó la versión (REQ-122, T-291).
     external_line: str = ""
+    # Cuántas filas vigentes tiene cada clase, en el orden de `review.APPLICABILITY_NAMES`
+    # (REQ-206; T-389).
+    by_applicability: dict = field(default_factory=dict)
 
 
 def _require(user, operation, channel):
@@ -475,11 +485,23 @@ def quotes_first(requirement):
         "order").first()
 
 
+def proposed_class_reason(requirement):
+    """El motivo con que el sistema propuso la clase, o vacío: la pasada de clasificación deja su
+    copia en `proposed["clasificacion"]` (ADR-0088); sin ella, nada."""
+    found = (requirement.proposed or {}).get("clasificacion")
+    reason = found.get("motivo", "") if isinstance(found, dict) else ""
+    return " ".join(str(reason or "").split())
+
+
 def requirement_row(requirement, pages, review=None):
     """Una fila de la matriz: sus citas y, si es o fue una sugerencia, su motivo, el indicio y
     el respaldo normativo (REQ-035, REQ-036)."""
     quotes, loose = quote_rows(requirement, pages)
     row = RequirementRow(requirement=requirement, quotes=quotes, sources=loose)
+    row.applicability = requirement.applicability
+    row.applicability_name = review_service.APPLICABILITY_NAMES[requirement.applicability]
+    row.depends_on = requirement.depends_on
+    row.applicability_reason = proposed_class_reason(requirement)
     row.review_notes = (review or {}).get(requirement.number, [])
     if requirement.origin == RequirementOrigin.CIRCULAR and quotes:
         document = quotes_first(requirement).segment.reading.document
@@ -587,6 +609,8 @@ def matrix_page(user, version_id, *, channel=Channel.SCREEN):
         suggestions=suggestion_rows,
         suggestions_open=len(suggestion_rows),
         external_line=external_line(version),
+        by_applicability={value: sum(1 for r in requirements if r.applicability == value)
+                          for value in review_service.APPLICABILITY_NAMES},
     )
 
 
