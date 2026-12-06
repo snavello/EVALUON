@@ -13,7 +13,8 @@
   <div class="op-fila op-busca"><span class="op-et">Dónde se busca</span><div class="op-cuerpo"><p>No sale de los archivos de la oferta: es una consulta que la Comisión hace fuera del sistema. Cuando la hoja se sube en «Ofertas», este punto se evalúa con ella, aunque informe que no cumple.</p></div></div>
   {% else %}
   <div class="op-fila op-encontro"><span class="op-et">Qué encontró en la oferta</span><div class="op-cuerpo">
-    {% if o.quotes or o.portal or o.norms or o.answers %}<ul class="op-ev">
+    {% if o.found_first or o.quotes or o.portal or o.norms or o.answers or o.account.offer_figures %}<ul class="op-ev">
+    {% for q in o.found_first %}<li>{{ q.where }}: «{{ q.head }}»{% if q.folded %}<details class="fte-mas"><summary>Ver toda la cita ({{ q.chars }} caracteres)</summary><blockquote class="cita">{{ q.full }}</blockquote></details>{% endif %}</li>{% endfor %}
     {% for q in o.quotes %}<li>Archivo «{{ q.citation.document.title }}»{% if q.citation.page %}, página {{ q.citation.page }}{% endif %}: «{{ q.head }}»{% if not sin_original and q.citation.document_id %} · <a href="{% url 'offers:document_original' q.citation.document_id %}{% if q.citation.page %}#page={{ q.citation.page }}{% endif %}" target="_blank" rel="noopener">ver el original</a>{% endif %}
       {% if q.folded %}<details class="fte-mas"><summary>Ver toda la cita ({{ q.chars }} caracteres)</summary><blockquote class="cita">{{ q.citation.text }}</blockquote></details>{% endif %}
       {% if q.citation.by_vision %}{% include "journey/_cita_vision.html" with document_id=q.citation.document_id page=q.citation.page %}
@@ -23,6 +24,7 @@
       <span class="registro">({% if group.label %}{{ group.label }} · {% endif %}{% include "portal/_fuente_dato.html" with item=group.item %})</span></li>{% endfor %}
     {% for q in o.norms %}<li><b>De la norma</b>{% if q.citation.label %} ({{ q.citation.label }}){% endif %}: «{{ q.head }}»{% if q.folded %}<details class="fte-mas"><summary>Ver toda la cita ({{ q.chars }} caracteres)</summary><blockquote class="cita">{{ q.citation.text }}</blockquote></details>{% endif %}</li>{% endfor %}
     {% for q in o.answers %}<li><b>De la respuesta de la Comisión</b>: «{{ q.head }}»{% if q.by %} <span class="registro">· {{ q.by }}</span>{% endif %}{% if q.folded %}<details class="fte-mas"><summary>Ver toda la cita ({{ q.chars }} caracteres)</summary><blockquote class="cita">{{ q.citation.text }}</blockquote></details>{% endif %}</li>{% endfor %}
+    {% for f in o.account.offer_figures %}<li><b>{{ f.name }}:</b> {{ f.value }} · {{ f.proof.where }}{% if f.proof.head %}: «{{ f.proof.head }}»{% endif %}</li>{% endfor %}
     </ul>{% else %}<p>Ningún texto que responda a este punto del pliego.</p>{% endif %}
   </div></div>
   <div class="op-fila op-busca"><span class="op-et">Dónde se buscó</span><div class="op-cuerpo">

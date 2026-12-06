@@ -94,10 +94,17 @@ def facts_cuenta_difiere():
 FALTANTE = "falta el total ofertado, que el Portal no informa para esta oferta."
 
 
+def combined_cuenta_no_hecha(faltante=FALTANTE):
+    """Lo que deja `calculations._undetermined`: sin determinar por falta de dato, con la pregunta."""
+    return calc._undetermined(
+        combine.Combined(outcome=combine.OUT_NO_DETERMINADO, doubt=combine.NO_DATA), calc.RULE_PERCENT,
+        calc.TYPE_PERCENT, _cifras_garantia(con_total=False), faltante,
+        "El pliego fija la garantía en el 5 % del total cotizado: ¿cuál es el monto de la garantía "
+        "que ofrece la oferta y cuál su total?")
+
+
 def facts_cuenta_no_hecha(faltante=FALTANTE):
-    return calc._facts(combine.Combined(outcome=combine.OUT_NO_DETERMINADO), calc.RULE_PERCENT,
-                       calc.TYPE_PERCENT, _cifras_garantia(con_total=False), "",
-                       calc.NOT_CALCULATED, faltante=faltante)
+    return combined_cuenta_no_hecha(faltante).facts
 
 
 def _verdict(answer, basis, *, quotes=(), documents=(), why=""):
@@ -120,11 +127,13 @@ def facts_condicion_por_lectura(titles):
             "condicion_verificada": verdicto.record(), "documentos_leidos": titles}
 
 
-def facts_condicion_sin_saber(why="contradiccion"):
+def combined_condicion_sin_saber(why="contradiccion"):
+    """Lo que deja `condition._unsure`: sin determinar con su motivo y la pregunta que nombra la
+    condición."""
     verdicto = _verdict(condition.ANSWER_UNKNOWN, "", why=why)
-    registro = {**verdicto.record(), "respuesta": condition.ANSWER_UNKNOWN,
-                "respuesta_del_paso": condition.ANSWER_UNKNOWN, "por_que_no_se_sabe": why}
-    return {"regla": condition.RULE_UNSURE, "condicion_verificada": registro}
+    pair = SimpleNamespace(combined=combine.Combined(outcome=combine.OUT_NO_DETERMINADO,
+                                                     doubt=combine.NO_DATA))
+    return condition._unsure(pair, verdicto, why)
 
 
 def _propuesta():
@@ -137,21 +146,33 @@ def facts_ausencia_cumple():
     return {"regla": absence.RULE, "ausencia": veredicto.record()}
 
 
-def facts_ausencia_contradicha(texto):
-    cita = {"tipo": "oferta", "documento": "anexo-inventado.pdf", "pagina": 2, "inicio": 0,
-            "fin": len(texto), "texto": texto}
+def combined_ausencia_contradicha(offer, documento, texto):
+    """Lo que deja `absence.keep` cuando la revisión encontró un texto que contradice: el resultado
+    anterior (sin determinar, sin motivo) con `facts.ausencia`."""
+    cita = {"tipo": "oferta", "documento": documento, "pagina": 2, "inicio": 10,
+            "fin": 10 + len(texto), "texto": texto}
     revision = absence.Review(contradicts="si", quotes=[cita], wrote=1)
     veredicto = absence.Verdict(_propuesta(), revision)
     assert veredicto.answer == absence.CONTRADICTED
-    return {"ausencia": veredicto.record()}
+    pair = SimpleNamespace(absence=veredicto, combined=combine.Combined(
+        outcome=combine.OUT_NO_DETERMINADO, doubt=combine.NO_DATA,
+        explanation="La oferta no trae el dato que pide el pliego."))
+    return absence.keep(pair, SimpleNamespace(offer=offer))
 
 
-def facts_lectura(offer, text, kind, name):
-    """`facts.lectura` armado por `reach.record` con una página sin leer de un archivo del tipo `kind`."""
+def facts_lectura(offer, category, text, kind, name):
+    """`facts.lectura` armado por `reach.record` con la página 3 sin leer de un archivo de la oferta."""
     document = offer.documents.first()
     archivo = SimpleNamespace(document=SimpleNamespace(pk=document.pk, kind=kind, file_name=name))
-    return reach.record("formal", text, [{"document": document.pk, "title": name, "page": 3}],
+    return reach.record(category, text, [{"document": document.pk, "title": name, "page": 3}],
                         [archivo])
+
+
+def run_documents(offer, name):
+    """`Run.documents` y los pedidos de lectura con el mismo archivo que dice `facts.lectura`."""
+    pk = offer.documents.first().pk
+    return ([{"document": pk, "title": name, "pages": 5, "unread_pages": [3]}],
+            [[{"document": pk, "tokens": 9, "pages": [1, 5]}, {"relevance": {}, "query": "x"}]])
 
 
 # --- El caso: nueve puntos -------------------------------------------------------------------------
@@ -180,40 +201,49 @@ def nueve(three, procedure, evaluator):  # noqa: F811
         procedure, evaluator, a, GUARANTEE, Outcome.CUMPLE, quotes=1,
         explanation="21.000,00 es el 5 % de 420.000,00 (cuenta hecha por el sistema).",
         facts=facts_cuenta_hecha())
+    nh = combined_cuenta_no_hecha()
     puntos.cuenta_no_hecha = point(
-        procedure, evaluator, b, GUARANTEE, Outcome.NO_DETERMINADO, Doubt.SIN_DATO,
-        explanation=f"No se pudo hacer la cuenta: {FALTANTE}", facts=facts_cuenta_no_hecha())
+        procedure, evaluator, b, GUARANTEE, nh.outcome, nh.doubt, explanation=nh.explanation,
+        facts=nh.facts)
+    _pregunta(procedure, puntos.cuenta_no_hecha, nh.question)
     puntos.na_cita = point(
         procedure, evaluator, a, DECLARATION, Outcome.CUMPLE, documents=record(a),
         explanation="No aplica: …", facts=facts_condicion_con_cita(titulos))
     puntos.na_lectura = point(
         procedure, evaluator, b, DECLARATION, Outcome.CUMPLE, documents=record(b),
         explanation="No aplica: …", facts=facts_condicion_por_lectura(titulos))
+    ss = combined_condicion_sin_saber()
     puntos.sin_saber = point(
-        procedure, evaluator, c, DECLARATION, Outcome.NO_DETERMINADO, Doubt.SIN_DATO,
-        documents=record(c), steps=both_read(c),
-        explanation="No se puede afirmar si se da la condición.",
-        facts=facts_condicion_sin_saber())
-    _pregunta(procedure, puntos.sin_saber, combine.condition_question(CONDICION))
+        procedure, evaluator, c, DECLARATION, ss.outcome, ss.doubt, documents=record(c),
+        steps=both_read(c), explanation=ss.explanation, facts=ss.facts)
+    _pregunta(procedure, puntos.sin_saber, ss.question)
     puntos.ausencia = point(
         procedure, evaluator, a, REGISTRY, Outcome.CUMPLE, documents=record(a), steps=both_read(a),
         explanation=criteria.absence_note(titulos), facts=facts_ausencia_cumple())
+    lectura_b = b.documents.first().readings.get()
+    clash = lectura_b.canonical_text[10:30]
+    cc = combined_ausencia_contradicha(b, b.documents.first().file_name, clash)
     puntos.contradicha = point(
-        procedure, evaluator, b, REGISTRY, Outcome.NO_DETERMINADO, Doubt.SIN_DATO,
-        documents=record(b), steps=both_read(b), quotes=1,
-        explanation="No se pudo leer lo que pide.",
-        facts=facts_ausencia_contradicha(b.documents.first().readings.get().canonical_text[:10]))
+        procedure, evaluator, b, REGISTRY, cc.outcome, cc.doubt, documents=record(b),
+        steps=both_read(b), quotes=1, explanation=cc.explanation, facts=cc.facts)
+    am.Citation.objects.create(
+        result=puntos.contradicha, order=5, kind=am.CitationKind.OFERTA,
+        document=b.documents.first(), reading=lectura_b, page=2, char_start=10, char_end=30,
+        text=clash)
+    puntos.clash = clash
     _pregunta(procedure, puntos.contradicha,
               "¿Cumple la oferta lo que pide el pliego? La revisión encontró un texto que podría "
               "contradecirlo.")
+    docs, pasos = run_documents(c, "poliza-caucion.pdf")
     puntos.sin_leer_responde = point(
         procedure, evaluator, c, GUARANTEE, Outcome.NO_DETERMINADO, Doubt.LECTURA_INCOMPLETA,
-        documents=record(c, unread=[3]), steps=both_read(c),
-        facts={"lectura": facts_lectura(c, GUARANTEE, "garantia", "poliza-caucion.pdf")})
+        documents=docs, steps=pasos,
+        facts={"lectura": facts_lectura(c, "formal", GUARANTEE, "garantia", "poliza-caucion.pdf")})
+    docs, pasos = run_documents(c, "ficha-tecnica.pdf")
     puntos.sin_leer_no_responde = point(
-        procedure, evaluator, c, REGISTRY, Outcome.NO_DETERMINADO, Doubt.LECTURA_INCOMPLETA,
-        documents=record(c, unread=[3]), steps=both_read(c),
-        facts={"lectura": facts_lectura(c, REGISTRY, "tecnica", "ficha-tecnica.pdf")})
+        procedure, evaluator, c, REGISTRY, Outcome.NO_DETERMINADO, Doubt.SIN_DATO,
+        documents=docs, steps=pasos,
+        facts={"lectura": facts_lectura(c, "formal", REGISTRY, "tecnica", "ficha-tecnica.pdf")})
     puntos.todos = [v for v in vars(puntos).values() if isinstance(v, am.Result)]
     puntos.clash_text = clash_text
     return puntos
@@ -286,15 +316,22 @@ def test_req210_el_tope_en_modulos_del_pagare_tambien_se_dice(client, three, pro
                 "Cantidad de módulos del tope: 10 módulos · Del pliego")
 
 
-def test_req210_la_cuenta_que_no_se_hizo_dice_que_no_la_hizo_el_sistema_y_por_que(client, nueve):
-    """REQ-210: sin operación (`no_se_calculo`), la pantalla dice que la cuenta no la hizo el sistema
-    y por qué (el texto llano de `faltante`), con la cifra que sí encontró."""
-    _en_las_dos(
-        client, nueve.procedure, nueve.cuenta_no_hecha,
-        f"La cuenta No la hizo el sistema: {FALTANTE}",
-        "Monto de la garantía: 21.000,00 · Archivo «poliza-caucion.pdf», página 3")
-    for bloque in _vistas(client, nueve.procedure, nueve.cuenta_no_hecha).values():
-        assert "La hizo el sistema" not in visible(bloque)
+def test_req210_la_cuenta_que_no_se_hizo_dice_que_falta_y_no_se_contradice(client, nueve):
+    """REQ-210: sin operación (`no_se_calculo`), «Qué falta» dice lo que falta para la cuenta (el texto
+    de `faltante`), «La cuenta» dice que no la hizo el sistema, y la cifra que sí encontró en la oferta
+    va una sola vez en «Qué encontró en la oferta», con su archivo y su página: nunca «Ningún texto»."""
+    for pantalla, bloque in _vistas(client, nueve.procedure, nueve.cuenta_no_hecha).items():
+        visto = visible(bloque)
+        assert f"Qué falta Para hacer la cuenta · {FALTANTE}" in visto, pantalla
+        assert "Lo que pide este punto del pliego" not in visto, pantalla
+        assert "La cuenta No la hizo el sistema." in visto, pantalla
+        assert "La hizo el sistema" not in visto
+        assert "Ningún texto" not in visto, pantalla
+        assert visto.count("Monto de la garantía:") == 1, pantalla
+        assert ("Qué encontró en la oferta Monto de la garantía: 21.000,00 · Archivo "
+                "«poliza-caucion.pdf», página 3: «Suma asegurada: $ 21.000,00 (póliza de caución).»"
+                ) in visto, pantalla
+        assert "Porcentaje de la garantía: 5 % · Del pliego" in visto
 
 
 def test_req210_dos_importes_sin_saber_cual_es_se_dice_en_llano(client, three, procedure,
@@ -305,7 +342,8 @@ def test_req210_dos_importes_sin_saber_cual_es_se_dice_en_llano(client, three, p
                 "(18.000,00; 21.000,00) y el sistema no pudo saber cuál es.")
     result = point(procedure, evaluator, three[2], GUARANTEE, Outcome.NO_DETERMINADO,
                    Doubt.SIN_DATO, facts=facts_cuenta_no_hecha(faltante))
-    _en_las_dos(client, procedure, result, f"No la hizo el sistema: {faltante}")
+    _en_las_dos(client, procedure, result, f"Qué falta Para hacer la cuenta · {faltante}",
+                "La cuenta No la hizo el sistema.")
 
 
 def test_req210_un_tipo_de_cuenta_desconocido_no_rompe_la_pantalla(client, three, procedure,
@@ -356,15 +394,19 @@ def test_req205_no_aplica_por_lectura_completa_nombra_los_archivos_leidos(client
 
 
 def test_req205_la_condicion_que_no_se_pudo_saber_se_dice_y_la_pregunta_la_nombra(client, nueve):
-    """REQ-205: el punto sigue sin determinar con su nombre de siempre; la opinión dice la condición y
-    por qué no se pudo saber; la pregunta a la Comisión nombra la condición."""
+    """REQ-205, ADR-0083: el punto sigue sin determinar con su nombre de siempre, pero la frase bajo el
+    nombre dice que no se pudo saber si se da la condición (y por qué, en una palabra), no que la
+    oferta no trae lo que pide; «Qué falta» dice la condición; la pregunta la nombra."""
     _en_las_dos(
         client, nueve.procedure, nueve.sin_saber,
-        "No encontrado en la oferta",
+        "No encontrado en la oferta — no se pudo saber si se da la condición que pone el pliego: los "
+        "archivos se contradicen",
         f"Qué falta No se pudo saber si se da la condición «{CONDICION}» · los archivos de la oferta "
         "se contradicen sobre la condición.",
         f"¿La oferta cumple la condición «{CONDICION}»? Si no la cumple, el requisito no aplica a esta "
         "oferta.")
+    for bloque in _vistas(client, nueve.procedure, nueve.sin_saber).values():
+        assert "la oferta no trae lo que pide" not in visible(bloque)
 
 
 def test_req205_toda_causa_de_no_saber_la_condicion_tiene_su_frase_llana():
@@ -427,49 +469,67 @@ def test_req207_cumple_por_ausencia_nombra_los_archivos_leidos_y_no_cita_la_ofer
 
 def test_req207_la_ausencia_contradicha_muestra_la_cita_con_archivo_y_pagina_y_la_pregunta(
         client, nueve):
-    """REQ-207: si la revisión encontró un texto que lo contradice, el punto no sale «Cumple»: dice
-    dónde está (archivo y página), muestra la cita a la vista y la pregunta."""
-    _en_las_dos(
-        client, nueve.procedure, nueve.contradicha,
-        "Qué falta Se propuso cumplido por ausencia · pero la revisión encontró en la oferta un texto "
-        "que podría contradecirlo: el archivo «anexo-inventado.pdf», página 2.",
-        "Qué encontró en la oferta Archivo «",
-        "Qué le pregunta a la Comisión ¿Cumple la oferta lo que pide el pliego?")
+    """REQ-207, ADR-0083: el punto no sale «Cumple»; la frase dice que se encontró en la oferta un texto
+    que podría contradecir este punto; «Qué encontró en la oferta» pone PRIMERO esa cita (archivo,
+    página, texto), antes de las otras; y la pregunta."""
+    titulo = nueve.offers[1].documents.first().file_name
+    for pantalla, bloque in _vistas(client, nueve.procedure, nueve.contradicha).items():
+        visto = visible(bloque)
+        assert ("No encontrado en la oferta — se encontró en la oferta un texto que podría "
+                "contradecir este punto") in visto, pantalla
+        assert ("Qué falta Se propuso cumplido por ausencia · pero la revisión encontró en la oferta "
+                f"un texto que podría contradecirlo: el archivo «{titulo}», página 2.") in visto
+        assert (f"Qué encontró en la oferta Archivo «{titulo}», página 2: «{nueve.clash}»"
+                ) in visto, pantalla
+        assert visto.split("Ver la explicación completa")[0].count(nueve.clash) == 1, pantalla
+        assert "Qué le pregunta a la Comisión ¿Cumple la oferta lo que pide el pliego?" in visto
 
 
 def test_req207_sin_cita_guardada_la_ausencia_contradicha_muestra_el_texto_de_la_revision(
         client, three, procedure, evaluator):
-    """REQ-207: si el punto no guardó la cita entre las de la oferta, el texto de la revisión se ve
-    igual, con su archivo y su página."""
+    """REQ-207: si el punto no guardó la cita entre las de la oferta, el texto de la revisión va igual
+    primero en «Qué encontró en la oferta», con su archivo y su página."""
     open_matrix()
+    a = three[0]
     texto = "Las constancias no son exigibles en esta oferta."
-    result = point(procedure, evaluator, three[0], REGISTRY, Outcome.NO_DETERMINADO, Doubt.SIN_DATO,
-                   facts=facts_ausencia_contradicha(texto))
+    cc = combined_ausencia_contradicha(a, "anexo-inventado.pdf", texto)
+    result = point(procedure, evaluator, a, REGISTRY, cc.outcome, cc.doubt, explanation=cc.explanation,
+                   facts=cc.facts)
     _en_las_dos(client, procedure, result,
-                f"Archivo «anexo-inventado.pdf», página 2: «{texto}»")
+                f"Qué encontró en la oferta Archivo «anexo-inventado.pdf», página 2: «{texto}»")
 
 
 # --- REQ-208: el aviso por punto ---------------------------------------------------------------------
 
 
 def test_req208_la_pagina_sin_leer_que_podia_responder_lo_dice(client, nueve):
-    """REQ-208: una página sin leer de un archivo que podía responder el requisito lo dice, con el
-    archivo y la página, y el enlace al original."""
+    """REQ-208, ADR-0083: una página sin leer que podía responder el requisito se nombra bajo el
+    nombre del punto y en «Dónde se buscó», con el archivo, la página y el enlace al original; una
+    sola vez en «Dónde se buscó»."""
     c = nueve.offers[2]
     original = reverse("offers:document_original", args=[c.documents.first().pk]) + "#page=3"
     for pantalla, bloque in _vistas(client, nueve.procedure, nueve.sin_leer_responde).items():
+        visto = visible(bloque)
+        assert ("No encontrado en la oferta — no está en lo que se leyó, y quedó sin leer la página 3 "
+                "del archivo «poliza-caucion.pdf»") in visto, pantalla
         assert ("Una página de «poliza-caucion.pdf» no se pudo leer y podía responder este "
-                "requisito (la página 3).") in visible(bloque), pantalla
+                "requisito (la página 3).") in visto, pantalla
+        assert visto.count("podía responder este requisito") == 1
         assert original in bloque, pantalla
-        assert "no podía responderlo" not in visible(bloque)
+        assert "no podía responderlo" not in visto
 
 
 def test_req208_la_pagina_sin_leer_que_no_podia_responder_lo_dice(client, nueve):
-    """REQ-208: la que no podía responderlo lo dice así."""
+    """REQ-208, ADR-0083: la que no podía responderlo no se culpa del «no encontrado»: la frase bajo
+    el nombre es la común y el aviso queda en «Dónde se buscó»."""
     for pantalla, bloque in _vistas(client, nueve.procedure, nueve.sin_leer_no_responde).items():
-        assert ("Una página de «ficha-tecnica.pdf» no se pudo leer y no podía responderlo "
-                "(la página 3).") in visible(bloque), pantalla
-        assert "podía responder este requisito" not in visible(bloque)
+        visto = visible(bloque)
+        assert ("No encontrado en la oferta — la oferta no trae lo que pide el punto 2.2 del "
+                "pliego") in visto, pantalla
+        assert "quedó sin leer" not in visto, pantalla
+        assert ("Dónde se buscó Una página de «ficha-tecnica.pdf» no se pudo leer y no podía "
+                "responderlo (la página 3).") in visto, pantalla
+        assert "podía responder este requisito" not in visto
 
 
 def test_req208_el_aviso_se_dice_una_vez_y_con_dos_archivos_dos_lineas(client, three, procedure,
@@ -653,3 +713,20 @@ def test_la_descarga_del_excel_trae_las_causas_y_no_dice_no_determinado(client, 
         assert any(t.startswith("No se pudo evaluar") for t in celdas), documento
         assert any(t.startswith("No aplica (condición que no se da)") for t in celdas), documento
         assert not any(t.startswith("No determinado") for t in celdas), documento
+
+
+# --- El Cuadro: los botones de «Confirmar en bloque» juntos -------------------------------------------
+
+
+def test_los_botones_de_confirmar_en_bloque_van_juntos_en_un_contenedor(client, nueve):
+    """REQ-205: como la franja de «volver a evaluar»: el texto y, debajo, un contenedor con todos los
+    botones, que pasan de renglón juntos."""
+    html = cuadro(client, nueve.procedure)
+    inicio = html.index('<div class="cu-bloque"')
+    franja = html[inicio:html.index("</div>\n      </div>", inicio) + 6]
+    contenedor = re.search(r'<div class="cu-botones">(.*?)</div>', franja, re.S)
+    assert contenedor, franja
+    assert contenedor.group(1).count('class="btn secundario"') >= 2
+    assert franja.index("Confirmar en bloque") < franja.index('class="cu-botones"')
+    css = (ROOT / "static" / "journey" / "cuadro.css").read_text(encoding="utf-8")
+    assert ".cu-bloque .cu-botones { display: flex; flex-wrap: wrap;" in css
