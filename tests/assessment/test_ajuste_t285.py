@@ -185,7 +185,9 @@ def test_h285_1_a_general_row_the_model_marks_as_an_option_is_not_hidden(offer):
     concluded = combine.Combined(outcome="no_determinado", doubt="sin_dato", exigence="documento")
     name, _ = apply(offer, pair_with(text, concluded, [condition("Acompañar", "cumple", "x")],
                                      opcion="mipyme", option_use="no", verdict=unknown))
-    assert name != "condicion_sin_determinar"
+    # T-411 (ajuste B): con la condición sin saber, el punto lo dice aunque una condición de la lectura
+    # propia traiga un dato; solo queda el «cumple» del punto con su cita ubicada (test_condicion.py).
+    assert name == "condicion_sin_determinar"
 
 
 def test_h285_1_not_applicable_comes_only_from_the_answer_of_the_condition_step(offer):
