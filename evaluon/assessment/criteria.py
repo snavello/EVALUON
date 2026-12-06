@@ -93,6 +93,10 @@ ABSENCE_FORMS = {
                    r" [a-z0-9 ,()]+"),
     ],
 }
+# Lo que le pasa a la oferta que no cumple, dicho al final de la prohibición («, bajo apercibimiento de
+# desestimar …»): es la consecuencia, no otro pedido, y no se mira al comparar con la forma (T-401).
+_CONSEQUENCE = re.compile(r",? (?:bajo apercibimiento|so pena) de (?:desestim|rechaz|descart|desech)"
+                          r"[a-z ]*$")
 _CLAUSE_NUMBER = re.compile(r"^\s*(?:\d+(?:\.\d+)*\.?\s*)+")
 _SENTENCES = re.compile(r"(?<!\d)\.\s+(?=[a-z0-9])")
 # Lo que nunca es ausencia (D-257-1): un documento pedido en negativo («no se aceptarán ofertas sin
@@ -164,13 +168,13 @@ def offer_says(text, ctx):
 # («no cumple», «no acepta», «rechaza», «limita», «fija») no es ausencia y frena la regla.
 _SAYS_NOTHING = re.compile(
     r"\b(?:no (?:consta|figura|aparece|surge|hay (?:mencion|referencia|nada|ningun\w*)"
-    r"|(?:se )?(?:menciona|indica|refiere|detecta|observa|encuentra|encontro|hace referencia"
+    r"|(?:se )?(?:menciona|indica|refiere|detect|observa|encuentr|encontr|hace referencia"
     r"|dice nada|trae nada|contiene nada)\w*)"
     r"|sin (?:mencion|referencia|dato|nada)|nada (?:en contra|al respecto)"
     r"|ningun (?:documento|texto|pasaje)\b[^.]*\b(?:menciona|dice|contradice|trae|contiene))")
 _SAYS_SOMETHING = re.compile(
     r"\b(?:no (?:cumpl\w*|acept\w*|mantien\w*|respet\w*|ofrec\w*|incluy\w*|cotiz\w*)"
-    r"|incumpl\w*|rechaz\w*|limit\w*|fij\w*|establec\w*|reduc\w*|excluy\w*|condicion\w* a|"
+    r"|incumpl\w*|rechaz\w*|limit\w*|fij\w*|establec\w*|reduc\w*|excluy\w*|condicionad\w* a\b|"
     r"modific\w*|reserv\w*|exced\w*)")
 
 
@@ -244,6 +248,7 @@ def absence_form(text):
     if not sentences:
         return ""
     for sentence in sentences:
+        sentence = _CONSEQUENCE.sub("", sentence)
         names = [name for name, patterns in ABSENCE_FORMS.items()
                  if any(pattern.fullmatch(sentence) for pattern in patterns)]
         if not names:
