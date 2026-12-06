@@ -50,6 +50,7 @@ FACTS_KEY = "ausencia"
 # Por qué no hay propuesta.
 NO_PROPOSAL_NOT_DEFAULT = "no_por_defecto"
 NO_PROPOSAL_QUOTE = "cita_no_literal"
+NO_PROPOSAL_OUTSIDE = "cita_fuera_de_oracion_de_plantilla"
 NO_PROPOSAL_INVALID = "salida_invalida"
 NO_PROPOSAL_UNANSWERED = "sin_respuesta"
 # Por qué la revisión no deja «Cumple».
@@ -123,9 +124,10 @@ def proposal_of(requirement, text, parsed, *, origin=None, instruction=None):
     texto `text`. La cita tiene que estar letra por letra en el requisito: si no, no hay propuesta."""
     if parsed.default != "si":
         problem = NO_PROPOSAL_NOT_DEFAULT
-    elif not (criteria.literal_in(parsed.quote, text)
-              and criteria.in_marked_sentence(parsed.quote, text)):
+    elif not criteria.literal_in(parsed.quote, text):
         problem = NO_PROPOSAL_QUOTE
+    elif not criteria.in_marked_sentence(parsed.quote, text):
+        problem = NO_PROPOSAL_OUTSIDE
     else:
         problem = ""
     return Proposal(requirement, parsed.reason, parsed.quote, parsed.default, problem,

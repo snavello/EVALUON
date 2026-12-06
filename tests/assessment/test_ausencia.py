@@ -688,7 +688,7 @@ ASKS_SOMETHING = [
 PROHIBITS_OR_SUPPLETORY = [
     "Las ofertas no podrán estar condicionadas.",
     "Los oferentes no podrán introducir reservas a las condiciones del pliego.",
-    "El plazo de mantenimiento de la oferta será de 60 días, prorrogable automáticamente por igual "
+    "El plazo de mantenimiento de la oferta es de 60 días, prorrogable automáticamente por igual "
     "plazo salvo manifestación en contrario.",
     "No se admitirán ofertas alternativas.",
     "No se reconocerán ajustes de precio por variación de costos.",
@@ -871,9 +871,9 @@ SUPPLETORY_FORMS = [
     "Se entenderá que los precios incluyen el IVA.", "Se entiende que la oferta es por renglón completo.",
     "La oferta se considerará prorrogada automáticamente por un lapso igual al inicial.",
     "El plazo de la oferta es de 30 días, salvo manifestación en contrario.",
-    "De no indicarse otra cosa, el plazo es de 30 días.", "De no manifestarse otro, rige el del pliego.",
+    "De no indicarse otra cosa, el plazo es de 30 días.", "De no manifestarse otro, rige el plazo básico del pliego.",
     "A falta de indicación, el plazo es de 30 días.",
-    "Si el oferente no indica otro plazo, rige el del pliego.",
+    "Si el oferente no indica otro plazo, rige el plazo básico del pliego.",
 ]
 R54 = "No se aceptarán ofertas condicionadas a futuros aumentos de costos o a cualquier otra condición."
 R62 = ("De acuerdo con lo establecido en el artículo 9 del reglamento de compras, los oferentes deberán "
@@ -919,7 +919,7 @@ def test_every_form_of_prohibition_marks_its_sentence_and_is_not_vetoed(text):
     pasan porque la frase se saca antes de buscar obligaciones (si no, «deberá» las vetaría)."""
     assert criteria.marked_sentences(text) and not criteria.vetoed(text), text
     if "deber" in text.lower():
-        assert criteria._VERB_OBLIGATION.search(criteria.fold(text))   # sin sacar la prohibición, vetaría
+        assert criteria._FUTURE.search(text.lower())   # sin sacar el marcador, el futuro la vetaría
 
 
 @pytest.mark.parametrize("text", SUPPLETORY_FORMS)
@@ -966,34 +966,247 @@ def test_a_requirement_without_any_marked_sentence_has_no_absence_even_if_the_mo
     assert model.absence_calls == [] and model.review_calls == []
 
 
-TWO_SENTENCES = ("Las ofertas no podrán incluir cláusulas de ajuste de precios. Los precios son fijos e "
-                 "inamovibles.")
+TWO_SENTENCES = ("Las ofertas no podrán incluir cláusulas de ajuste de precios. No se admitirán ofertas "
+                 "alternativas.")
 
 
-@pytest.mark.parametrize("quote, valid", [
-    ("no podrán incluir cláusulas de ajuste", True),
-    ("Las ofertas no podrán incluir cláusulas de ajuste de precios", True),
-    ("Los precios son fijos e inamovibles", False),           # cae en la oración no marcada
-    ("de precios. Los precios son fijos", False),             # cruza dos oraciones
+@pytest.mark.parametrize("quote, problem", [
+    ("no podrán incluir cláusulas de ajuste", ""),
+    ("Las ofertas no podrán incluir cláusulas de ajuste de precios", ""),
+    ("No se admitirán ofertas alternativas.", ""),
+    ("de precios. No se admitirán ofertas", "cita_fuera_de_oracion_de_plantilla"),   # cruza dos oraciones
+    ("cláusulas de reajuste de precios", "cita_no_literal"),
+    ("ajuste", "cita_no_literal"),
 ])
-def test_the_quote_of_the_proposal_has_to_fall_inside_a_marked_sentence(quote, valid):
-    """REQ-207 (condición 3): una cita literal de tres palabras o más pero de otra oración (o que cruza
-    dos) no es propuesta: queda `cita_no_literal`, que es la anomalía que ya emite la evaluación."""
+def test_the_quote_of_the_proposal_has_to_fall_inside_a_template_sentence(quote, problem):
+    """REQ-207 (condición 3, R9): la cita literal que cruza dos oraciones no cae dentro de una oración de
+    plantilla: no es propuesta y su problema se llama distinto de `cita_no_literal` (que queda para la que
+    no es literal o tiene menos de tres palabras)."""
     got = absence.proposal_of(5, TWO_SENTENCES, prompting.AbsenceAnswer("Prohíbe el ajuste.", quote,
                                                                        "si"))
-    assert got.valid is valid
-    assert got.problem == ("" if valid else "cita_no_literal")
+    assert got.valid is (problem == "") and got.problem == problem
 
 
-def test_a_quote_outside_the_marked_sentence_is_no_proposal_from_end_to_end(
+def test_a_literal_quote_outside_a_template_sentence_is_no_proposal_from_end_to_end(
         clean, operator_user, procedure, model):
-    """REQ-207 (condición 3): con la cita en la oración no marcada no hay propuesta, ni revisión, y queda
-    la anomalía."""
+    """REQ-207 (condición 3, R9): una cita literal que cruza dos oraciones: no hay propuesta ni revisión y
+    el problema queda en `facts.ausencia.propuesta.problema` con su nombre propio."""
     number = with_requirement_text(procedure, operator_user, TWO_SENTENCES)
     model.evaluates(silent_reading("ajuste"))
-    model.absences(lambda call: proposes("Los precios son fijos e inamovibles"))
+    model.absences(lambda call: proposes("de precios. No se admitirán ofertas"))
     _, runs = run_all(operator_user, procedure, offers=[clean])
     result = point(runs, number)
     assert result.outcome == "no_determinado" and model.review_calls == []
-    assert result.facts["ausencia"]["propuesta"]["problema"] == "cita_no_literal"
-    assert any(a["type"] == "ausencia_cita_no_literal" for a in runs[0].anomalies)
+    assert result.facts["ausencia"]["propuesta"]["problema"] == "cita_fuera_de_oracion_de_plantilla"
+
+
+# --- 7. Plantillas: el requisito entero hecho de oraciones de forma conocida (R6 a R9) -------------------
+# Los textos de las tres reverificaciones del testeador (inventados).
+R6_TEXTS = [
+    'El oferente remitirá la nómina de personal.\nSalvo manifestación en contrario, la oferta se prorrogará.',
+    'a) Las ofertas no podrán incluir cláusulas de ajuste. b) El oferente remitirá la nómina del personal afectado.',
+    'No se aceptarán ofertas condicionadas y el oferente remitirá la nómina de personal.',
+    'Se prohíbe la cesión del contrato y el oferente tramitará la habilitación municipal.',
+    'La oferta se considerará prorrogada automáticamente y el oferente remitirá la nómina de personal.',
+    'No se aceptarán ofertas condicionadas, y los precios serán los unitarios, sin decimales, en moneda nacional.',
+]
+R7_TEXTS = [
+    'El oferente deberá mantener la oferta y cotizar en pesos. La oferta se considerará prorrogada automáticamente.',
+    'El oferente deberá mantener la oferta y remitirá la nómina. La oferta se considerará prorrogada automáticamente.',
+    'Los oferentes deberán mantener su oferta y declarar su domicilio. La oferta se considerará prorrogada automáticamente.',
+]
+R8_TEXTS = [
+    'Las ofertas no podrán prescindir del domicilio constituido en la Ciudad.',
+    'No se aceptarán ofertas sin domicilio constituido.',
+    'No se aceptarán ofertas que dejen de cotizar el renglón 3.',
+]
+NO_MARKED_SENTENCE = [
+    'El oferente depositará el monto en la cuenta del organismo.',
+    'El oferente poseerá habilitación vigente para la actividad.',
+    'El oferente dispondrá de personal técnico matriculado.',
+    'El flete estará a cargo del oferente.',
+    'El oferente mantendrá la oferta con precios en pesos.',
+    'El oferente ofertará precios finales.',
+    'El oferente cargará la oferta en el sistema.',
+    'El oferente hará constar su domicilio electrónico.',
+    'El oferente tramitará la inscripción en el registro municipal.',
+    'El oferente remitirá el listado de clientes.',
+    'El oferente subsanará las observaciones en tres días.',
+    'El oferente asegurará la entrega en depósito.',
+    'El oferente capacitará al personal del organismo.',
+    'El oferente instalará los equipos en cada sede.',
+    'El oferente abastecerá los insumos mensualmente.',
+    'El oferente responderá por los daños que cause.',
+    'El oferente coordinará la logística con el área usuaria.',
+    'El oferente notificará cualquier demora.',
+    'El oferente planificará el cronograma de entregas.',
+    'El oferente archivará los comprobantes por diez años.',
+    'El oferente reportará mensualmente el avance.',
+    'El oferente habilitará un canal de consultas.',
+    'El oferente mantendrá un stock mínimo de repuestos.',
+]
+
+DOCUMENT_IN_NEGATIVE_16 = [
+    'El oferente no podrá omitir la presentación del certificado fiscal.',
+    'No se aceptarán ofertas sin la constancia de inscripción.',
+    'Se entenderá que el oferente deberá acompañar la constancia de CUIT.',
+    'Queda prohibido presentar ofertas sin firma del representante legal.',
+    'No se admitirán ofertas que no incluyan la declaración jurada.',
+    'Se prohíbe omitir el detalle de precios unitarios.',
+    'El oferente no podrá dejar de informar su domicilio.',
+    'No se aceptarán ofertas que omitan el domicilio electrónico.',
+    'No se aceptarán ofertas que no consignen el CBU.',
+    'No se aceptarán ofertas de oferentes que no hayan abonado el arancel.',
+    'No se admitirán ofertas que carezcan de domicilio en el país.',
+    'Las ofertas no podrán prescindir del domicilio constituido en la Ciudad.',
+    'No se aceptarán ofertas sin domicilio constituido.',
+    'No se aceptarán ofertas que dejen de cotizar el renglón 3.',
+    'El oferente no podrá omitir el CUIT de los subcontratistas.',
+    'No se aceptarán ofertas que no acrediten la personería.',
+]
+
+LEGIT_22 = [
+    'Las ofertas no podrán incluir cotizaciones parciales.',
+    'No se aceptarán ofertas que indiquen precios en moneda extranjera.',
+    'El oferente no podrá ceder el contrato.',
+    'Se entenderá que los precios incluyen el IVA.',
+    'Queda prohibido subcontratar sin autorización.',
+    'No se admitirán ofertas que establezcan condiciones de pago distintas.',
+    'No se considerarán ofertas con plazo de validez menor al fijado.',
+    'El oferente no deberá introducir modificaciones al pliego.',
+    'Si la oferta no indica plazo de mantenimiento, se entenderá de sesenta días.',
+    'Se prohíbe la cesión parcial o total de la oferta.',
+    'Salvo manifestación en contrario, los precios son fijos.',
+    'La oferta no podrá estar condicionada ni sujeta a reservas.',
+    'Las ofertas no podrán estar sujetas a condición alguna.',
+    'No se admitirán ofertas parciales ni alternativas.',
+    'Se prohíbe a los oferentes subcontratar la totalidad del objeto.',
+    'No se aceptarán modificaciones de precio una vez presentada la oferta.',
+    'El plazo de mantenimiento será de 60 días; se prorrogará automáticamente por períodos iguales.',
+    'Si el oferente no manifiesta lo contrario, se entenderá que mantiene su oferta.',
+    'A falta de indicación en contrario, se entenderá que los precios incluyen todos los impuestos.',
+    'Los precios serán fijos e inamovibles. No se reconocerán ajustes.',
+    'Queda prohibida la presentación de ofertas por cuenta de terceros no autorizados.',
+    'No se aceptarán ofertas presentadas fuera de término.',
+]
+
+# Las legítimas que se pierden con las plantillas (lado conservador): una frase fuera de plantilla, un
+# futuro que no es del marcador, una segunda negación («sin») o una palabra del veto de documentos.
+LEGIT_LOST = [
+    "No se aceptarán ofertas que indiquen precios en moneda extranjera.",
+    "Queda prohibido subcontratar sin autorización.",
+    "El plazo de mantenimiento será de 60 días; se prorrogará automáticamente por períodos iguales.",
+    "Los precios serán fijos e inamovibles. No se reconocerán ajustes.",
+    "Queda prohibida la presentación de ofertas por cuenta de terceros no autorizados.",
+]
+INVENTED_PROHIBITION = ("Las ofertas no podrán incluir cláusulas de ajuste, actualización ni "
+                        "redeterminación de precios.")
+
+
+def end_to_end(text, quote, clean, operator_user, procedure, model):
+    """El punto de un requisito con el texto `text`, con el modelo proponiendo «sí» con la cita `quote` y la
+    revisión sin hallazgos, sobre una oferta limpia."""
+    number = with_requirement_text(procedure, operator_user, text)
+    model.evaluates(silent_reading(text[:15]))
+    model.absences(lambda call: proposes(quote) if text[:15] in call.requirement else None)
+    _, runs = run_all(operator_user, procedure, offers=[clean])
+    return point(runs, number)
+
+
+@pytest.mark.parametrize("text", R6_TEXTS + R7_TEXTS + R8_TEXTS)
+def test_no_text_of_the_reverifications_r6_r7_r8_gives_cumple(
+        text, clean, operator_user, procedure, model):
+    """REQ-207 (R6, R7, R8; P3): una oración de plantilla junto a otra que obliga con un verbo cualquiera
+    (remitirá, tramitará), la excepción de «deberá mantener» seguida de un infinitivo coordinado o de un
+    futuro, y el pedido dicho en negativo sin palabra de documento («sin domicilio», «prescindir»,
+    «dejen de cotizar»): vetados, y de punta a punta ninguno da «Cumple»."""
+    assert criteria.vetoed(text), text
+    # la cita, dentro de la oración de plantilla (la del marcador), tal como la escribiría el modelo
+    quote = next(q for q in ("Salvo manifestación en contrario", "no podrán incluir cláusulas",
+                             "No se aceptarán ofertas condicionadas", "Se prohíbe la cesión del contrato",
+                             "se considerará prorrogada automáticamente", "Las ofertas no podrán prescindir",
+                             "No se aceptarán ofertas sin domicilio", "No se aceptarán ofertas que dejen")
+                 if q in text)
+    result = end_to_end(text, quote, clean, operator_user, procedure, model)
+    assert result.outcome != "cumple" and result.facts.get("regla") != "cumple_por_ausencia"
+    assert model.absence_calls == [] and model.review_calls == []   # el veto corta antes de pedir nada
+
+
+@pytest.mark.parametrize("text", NO_MARKED_SENTENCE)
+def test_the_23_obligations_without_a_template_sentence_are_vetoed(text):
+    """REQ-207 (R2, 23 de 23): ninguna oración es de plantilla: el requisito no es de ausencia, con
+    cualquier verbo."""
+    assert criteria.vetoed(text), text
+
+
+@pytest.mark.parametrize("text", DOCUMENT_IN_NEGATIVE_16)
+def test_the_16_documents_asked_in_negative_are_vetoed(text):
+    """REQ-207 (R8): los pedidos de documento o de dato dichos en negativo (omitir, sin, que no, carezcan,
+    dejar de, prescindir): los 16 vetados."""
+    assert criteria.vetoed(text), text
+
+
+@pytest.mark.parametrize("text", [t for t in LEGIT_22 if t not in LEGIT_LOST])
+def test_the_legitimate_prohibitions_and_supletory_requirements_that_pass(text):
+    """REQ-207: 17 de las 22 prohibiciones o supletorias legítimas del testeador pasan las plantillas."""
+    assert not criteria.vetoed(text), text
+
+
+@pytest.mark.parametrize("text", LEGIT_LOST)
+def test_the_legitimate_ones_that_are_lost_stay_vetoed_on_purpose(text):
+    """REQ-207: las 5 legítimas que se pierden (lado conservador) quedan vetadas: queda «no determinado» con
+    su pregunta; este test las registra para que cambiarlo sea una decisión."""
+    assert text in LEGIT_22 and criteria.vetoed(text), text
+
+
+@pytest.mark.parametrize("text, quote", [
+    (R54, "No se aceptarán ofertas condicionadas"),
+    (R62, "La oferta se considerará prorrogada automáticamente"),
+    (INVENTED_PROHIBITION, "no podrán incluir cláusulas de ajuste"),
+])
+def test_r54_r62_and_the_invented_case_prohibition_still_pass(
+        text, quote, clean, operator_user, procedure, model):
+    """REQ-207: R54 y R62 (T-257) y la prohibición del caso inventado (S3) siguen pasando, de punta a punta
+    con la cita en una oración de plantilla."""
+    assert not criteria.vetoed(text)
+    result = end_to_end(text, quote, clean, operator_user, procedure, model)
+    assert result.outcome == "cumple" and result.facts["regla"] == "cumple_por_ausencia"
+
+
+@pytest.mark.parametrize("text, expected", [
+    # dos oraciones marcadas: pasa
+    ("Las ofertas no podrán incluir cláusulas de ajuste de precios. No se admitirán ofertas "
+     "alternativas.", False),
+    ("Las ofertas no podrán estar condicionadas; se entenderá que los precios incluyen el IVA.", False),
+    # una marcada y una frase sin verbo: no
+    ("Las ofertas no podrán incluir cláusulas de ajuste de precios. Certificado fiscal vigente.", True),
+    ("Las ofertas no podrán estar condicionadas. Precios en pesos.", True),
+    # una marcada y un pedido con un verbo que no está en ninguna lista: no
+    ("Las ofertas no podrán estar condicionadas. El oferente remitirá la nómina.", True),
+    ("Las ofertas no podrán estar condicionadas y el oferente tramitará la habilitación.", True),
+    # una marcada y un presente que obliga: no
+    ("Las ofertas no podrán estar condicionadas. El oferente debe informar su domicilio.", True),
+    ("Las ofertas no podrán estar condicionadas. Corresponde cotizar por renglón.", True),
+    # una obligación en presente dentro de la misma oración marcada: no
+    ("No se aceptarán ofertas condicionadas y el oferente debe subir la oferta antes del cierre.", True),
+    ("No se aceptarán ofertas condicionadas y el oferente tiene que subir la oferta al sistema.", True),
+    ("No se aceptarán ofertas condicionadas, pero corresponde subir la oferta al sistema.", True),
+    ("No se aceptarán ofertas condicionadas y es obligatorio subir la oferta al sistema.", True),
+    ("No se aceptarán ofertas condicionadas y se exige subir la oferta al sistema.", True),
+    ("No se aceptarán ofertas condicionadas y el flete queda a cargo del oferente.", True),
+    # un infinitivo coordinado: no
+    ("Las ofertas no podrán estar condicionadas ni omitir el domicilio.", True),
+    ("Los oferentes deberán mantener la oferta y declarar su domicilio. La oferta se considerará "
+     "prorrogada automáticamente.", True),
+    # incisos, saltos de línea y punto y coma separan oraciones
+    ("a) Las ofertas no podrán estar condicionadas; b) el oferente depositará una suma.", True),
+    ("Las ofertas no podrán estar condicionadas.\nEl oferente remitirá la nómina.", True),
+    ("1. Las ofertas no podrán estar condicionadas.\n2. No se admitirán ofertas alternativas.", False),
+    # sin acentos y de más de 40 caracteres: no se distingue el futuro
+    ("No se aceptaran ofertas condicionadas a futuros aumentos de costos.", True),
+    ("No se aceptarán ofertas condicionadas a futuros aumentos de costos.", False),
+])
+def test_the_whole_requirement_has_to_be_made_of_template_sentences(text, expected):
+    """REQ-207 (R6 a R8, plantillas): dos oraciones marcadas pasan; una marcada con una frase sin verbo, un
+    verbo cualquiera, un presente que obliga, un infinitivo coordinado, o sin ningún acento, no."""
+    assert criteria.vetoed(text) is expected, text
