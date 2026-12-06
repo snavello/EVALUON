@@ -64,6 +64,7 @@ from evaluon.offers.models import (
 from evaluon.offers.services import offers as offers_service
 from evaluon.tenders import jobs
 from evaluon.tenders.models import (
+    Applicability,
     Job,
     JobKind,
     JobStatus,
@@ -265,6 +266,20 @@ def _parameters():
 def firm_requirements(version):
     """Los requisitos que son filas de la ficha, en el orden de la matriz."""
     return list(version.requirements.filter(state__in=FIRM_STATES).order_by("number"))
+
+
+# Las clases que no se piden a la evaluación (REQ-206; ADR-0088): el requisito se ve en la matriz
+# con su clase, pero no se lee contra la oferta ni figura como fila del Cuadro.
+NOT_EVALUATED_CLASSES = (Applicability.POSTERIOR, Applicability.ADMINISTRACION)
+
+
+def evaluable_requirements(version):
+    """Los requisitos que se evalúan contra la oferta, en el orden de la matriz: los firmes menos
+    los posteriores a la adjudicación y los de la Administración (REQ-206). Es la única
+    definición de «los requisitos que se evalúan»: el pedido, la evaluación, la grilla del Cuadro
+    y las filas técnicas la usan; la ficha de la oferta sigue con `firm_requirements`."""
+    return [r for r in firm_requirements(version)
+            if r.applicability not in NOT_EVALUATED_CLASSES]
 
 
 def _quotes(requirement):

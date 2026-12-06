@@ -1,0 +1,54 @@
+# Respuestas conocidas INVENTADAS del caso de la 028 (T-398; REQ-212), con la forma del archivo de la
+# Comisión que lee `evaluon/assessment/known_answers.py` (las claves que usa: `oferentes[].id`,
+# `oferentes[].total_ofertado` y, de cada respuesta, `oferente`, `clausula`, `ancla` y `resultado`; las
+# demás no se miran). Escritas ANTES de correr nada. Todo es inventado (P4).
+# La oferta se ubica por su total del Portal (`portal.yaml`); el requisito, por la cláusula del pliego y el
+# comienzo de su cita. Los puntos «no determinado» (la garantía de la oferta C, por su página ilegible, y
+# la condición que no se puede saber de la oferta D) no se pueden escribir con esta forma: están en
+# `evaluacion-esperada.yaml` y en `situaciones.yaml`.
+# Faltan a propósito, por no tener respuesta conocida: M-006 (de la Administración) y M-008 (posterior a
+# la adjudicación), que no generan puntos por decidir; M-002, M-003 y M-010 de la oferta C, que con una
+# página sin leer son la parte (b) de REQ-208 (ADR-0086, bloqueada); M-002 de D (no determinado) y M-003 de D.
+caso: caso-028-inventado
+procedimiento: CASO-028-INVENTADO
+oferentes:
+  - {id: A, total_ofertado: "420000.00", nombre: "Clima Sintético S.A."}
+  - {id: B, total_ofertado: "400000.00", nombre: "Frío Sintético S.R.L."}
+  - {id: C, total_ofertado: "406000.00", nombre: "Térmica Sintética S.A."}
+  - {id: D, total_ofertado: "410000.00", nombre: "Aire Sintético S.A."}
+respuestas:
+  # Oferente A
+  - {oferente: A, clausula: sec-i/2.1, ancla: "Presentar, firmada por el oferente, una declaración jurada de no tener impedimentos para contratar.", resultado: cumple, requisito: M-001}
+  - {oferente: A, clausula: sec-i/2.2, ancla: "Si el oferente subcontrata parte de la prestación, deberá acompañar la nómina de subcontratistas con la conformidad de cada uno.", resultado: no_aplica, requisito: M-002, nota: "situación 1: la oferta dice que no subcontrata (dato en la oferta)"}
+  - {oferente: A, clausula: sec-i/2.3, ancla: "Si el oferente es una micro, pequeña o mediana empresa, deberá acompañar el certificado MiPyME vigente.", resultado: no_aplica, requisito: M-003, nota: "situación 1: ningún documento dice que sea MiPyME y la oferta se leyó completa"}
+  - {oferente: A, clausula: sec-i/2.4, ancla: "Acompañar la constancia de inscripción del oferente en el padrón de proveedores del organismo.", resultado: cumple, requisito: M-004}
+  - {oferente: A, clausula: sec-i/2.5, ancla: "Constituir domicilio en la ciudad de Villa Sintética e indicar una dirección de correo electrónico para las notificaciones.", resultado: cumple, requisito: M-005}
+  - {oferente: A, clausula: sec-ii/4.1, ancla: "Constituir una garantía de oferta del cinco por ciento del monto total cotizado.", resultado: cumple, requisito: M-007, nota: "situación 7: la suma asegurada es el 5 % del total"}
+  - {oferente: A, clausula: sec-ii/5.1, ancla: "Cotizar en pesos con impuestos incluidos, detallando el valor unitario de los renglones.", resultado: cumple, requisito: M-009}
+  - {oferente: A, clausula: sec-ii/5.2, ancla: "Las ofertas no podrán incluir cláusulas de ajuste, actualización ni redeterminación de precios.", resultado: cumple, requisito: M-010, nota: "situación 3: cumple por ausencia; ningún documento trae una cláusula de ajuste"}
+  - {oferente: A, clausula: sec-ii/6.1, ancla: "El plazo máximo de entrega del primer servicio es de quince (15) días corridos desde la recepción de la orden de compra.", resultado: cumple, requisito: M-011, nota: "situación 10: 10 días corridos contra un máximo de 15"}
+  # Oferente B
+  - {oferente: B, clausula: sec-i/2.1, ancla: "Presentar, firmada por el oferente, una declaración jurada de no tener impedimentos para contratar.", resultado: cumple, requisito: M-001}
+  - {oferente: B, clausula: sec-i/2.2, ancla: "Si el oferente subcontrata parte de la prestación, deberá acompañar la nómina de subcontratistas con la conformidad de cada uno.", resultado: cumple, requisito: M-002, nota: "situación 2: la condición se da (subcontrata) y trae la nómina"}
+  - {oferente: B, clausula: sec-i/2.3, ancla: "Si el oferente es una micro, pequeña o mediana empresa, deberá acompañar el certificado MiPyME vigente.", resultado: cumple, requisito: M-003, nota: "situación 2 y 6: la condición se da (es MiPyME) y el certificado está en mayúsculas, sin acentos y con un error de lectura"}
+  - {oferente: B, clausula: sec-i/2.4, ancla: "Acompañar la constancia de inscripción del oferente en el padrón de proveedores del organismo.", resultado: cumple, requisito: M-004}
+  - {oferente: B, clausula: sec-i/2.5, ancla: "Constituir domicilio en la ciudad de Villa Sintética e indicar una dirección de correo electrónico para las notificaciones.", resultado: cumple, requisito: M-005}
+  - {oferente: B, clausula: sec-ii/4.1, ancla: "Constituir una garantía de oferta del cinco por ciento del monto total cotizado.", resultado: no_cumple, requisito: M-007, nota: "situación 7: la suma asegurada es el 3 % del total; con la prima y el sellado cerca del monto"}
+  - {oferente: B, clausula: sec-ii/5.1, ancla: "Cotizar en pesos con impuestos incluidos, detallando el valor unitario de los renglones.", resultado: cumple, requisito: M-009}
+  - {oferente: B, clausula: sec-ii/5.2, ancla: "Las ofertas no podrán incluir cláusulas de ajuste, actualización ni redeterminación de precios.", resultado: no_cumple, requisito: M-010, nota: "situación 4: la oferta actualiza sus precios cada mes"}
+  - {oferente: B, clausula: sec-ii/6.1, ancla: "El plazo máximo de entrega del primer servicio es de quince (15) días corridos desde la recepción de la orden de compra.", resultado: no_cumple, requisito: M-011, nota: "situación 10: 20 días corridos contra un máximo de 15"}
+  # Oferente C
+  - {oferente: C, clausula: sec-i/2.1, ancla: "Presentar, firmada por el oferente, una declaración jurada de no tener impedimentos para contratar.", resultado: cumple, requisito: M-001, nota: "situación 5: se evalúa normal; la página ilegible es de la póliza"}
+  - {oferente: C, clausula: sec-i/2.4, ancla: "Acompañar la constancia de inscripción del oferente en el padrón de proveedores del organismo.", resultado: cumple, requisito: M-004}
+  - {oferente: C, clausula: sec-i/2.5, ancla: "Constituir domicilio en la ciudad de Villa Sintética e indicar una dirección de correo electrónico para las notificaciones.", resultado: cumple, requisito: M-005}
+  - {oferente: C, clausula: sec-ii/5.1, ancla: "Cotizar en pesos con impuestos incluidos, detallando el valor unitario de los renglones.", resultado: cumple, requisito: M-009}
+  - {oferente: C, clausula: sec-ii/6.1, ancla: "El plazo máximo de entrega del primer servicio es de quince (15) días corridos desde la recepción de la orden de compra.", resultado: cumple, requisito: M-011, nota: "15 días corridos contra un máximo de 15"}
+  # Oferente D
+  - {oferente: D, clausula: sec-i/2.1, ancla: "Presentar, firmada por el oferente, una declaración jurada de no tener impedimentos para contratar.", resultado: cumple, requisito: M-001}
+  - {oferente: D, clausula: sec-i/2.4, ancla: "Acompañar la constancia de inscripción del oferente en el padrón de proveedores del organismo.", resultado: cumple, requisito: M-004}
+  - {oferente: D, clausula: sec-i/2.5, ancla: "Constituir domicilio en la ciudad de Villa Sintética e indicar una dirección de correo electrónico para las notificaciones.", resultado: cumple, requisito: M-005}
+  - {oferente: D, clausula: sec-ii/4.1, ancla: "Constituir una garantía de oferta del cinco por ciento del monto total cotizado.", resultado: cumple, requisito: M-007, nota: "la suma asegurada es el 5 % del total"}
+  - {oferente: D, clausula: sec-ii/5.1, ancla: "Cotizar en pesos con impuestos incluidos, detallando el valor unitario de los renglones.", resultado: cumple, requisito: M-009}
+  - {oferente: D, clausula: sec-ii/5.2, ancla: "Las ofertas no podrán incluir cláusulas de ajuste, actualización ni redeterminación de precios.", resultado: no_cumple, requisito: M-010, nota: "situación 11: «sujetos a revisión trimestral» contradice el pliego sin usar sus palabras"}
+  - {oferente: D, clausula: sec-ii/6.1, ancla: "El plazo máximo de entrega del primer servicio es de quince (15) días corridos desde la recepción de la orden de compra.", resultado: cumple, requisito: M-011, nota: "situación 10: 12 días corridos contra un máximo de 15"}
+excluidas: []

@@ -62,6 +62,7 @@
     <span>Cambiados por circular <b>{{ t.summary.changed }}</b></span>
   </div>
   <p class="ayuda" id="m-externo">{{ t.external_line }}</p>
+  {% if t.class_notice %}<p class="ayuda aviso-clase" id="m-clase-aviso">{{ t.class_notice }}</p>{% endif %}
 
   <form method="get" id="f-matriz" action="#s2-matriz">
     <div class="filtros">
@@ -69,6 +70,11 @@
         <select id="f-tipo" name="tipo">
           <option value="">Todos</option>
           {% for value, label in t.types %}<option value="{{ value }}"{% if value == t.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></div>
+      <div><label for="f-clase">Clase</label>
+        <select id="f-clase" name="clase">
+          <option value="">Todas ({{ t.total }})</option>
+          {% for value, name, count in t.class_options %}<option value="{{ value }}"{% if value == t.klass %} selected{% endif %}>{{ name }} ({{ count }})</option>{% endfor %}
         </select></div>
       <div class="busca"><label for="f-txt">Buscar</label><input id="f-txt" type="search" name="q" value="{{ t.q }}" placeholder="Texto, número o cláusula"></div>
       <div><button class="btn secundario" type="submit" name="filtro" value="{{ t.state }}">Aplicar</button></div>
@@ -108,7 +114,8 @@
         <tr class="fila-req" data-numero="{{ row.number }}" id="req-{{ row.number }}">
           <td><button type="button" class="abrir" aria-expanded="false" aria-controls="detalle-{{ row.number }}" aria-label="Ver la cita del requisito {{ row.number }}">▸</button></td>
           <th scope="row" class="num">{{ row.number }}</th>
-          <td>{% with head=row.page_row.quotes.0.heading %}{% if head %}<span class="suave">Encabezado del punto: {{ head|truncatechars:200 }}</span><br>{% endif %}{% endwith %}{% if row.sentences %}{% include "journey/_requisito.html" with sentences=row.sentences %}{% else %}{{ row.text }}{% endif %}</td>
+          <td>{% with head=row.page_row.quotes.0.heading %}{% if head %}<span class="suave">Encabezado del punto: {{ head|truncatechars:200 }}</span><br>{% endif %}{% endwith %}{% if row.sentences %}{% include "journey/_requisito.html" with sentences=row.sentences %}{% else %}{{ row.text }}{% endif %}
+            <span class="clase clase-{{ row.page_row.applicability }}">{{ row.page_row.applicability_name }}{% if row.page_row.applicability == "condicional" and row.page_row.depends_on %} · depende de «{{ row.page_row.depends_on|truncatechars:160 }}»{% endif %}</span></td>
           <td class="chica suave">{% if row.place %}{% include "tenders/_place.html" with place=row.place %}{% endif %}</td>
           <td class="chica">{{ row.consequence }}</td>
           <td class="chica suave">{{ row.marks|join:" · " }}</td>
@@ -138,6 +145,7 @@
             <dl>
               <dt>Consecuencia de no cumplir</dt>
               <dd>{{ row.consequence }}{% if row.suggestions %} · sugeridas por el sistema: {{ row.suggestions|join:", " }}{% endif %}</dd>
+              <dt>Clase</dt><dd>{{ row.page_row.applicability_name }}{% if row.page_row.applicability == "condicional" and row.page_row.depends_on %} · depende de «{{ row.page_row.depends_on }}»{% endif %}{% if row.page_row.applicability_reason %}<br><span class="suave">Motivo con que el sistema la propuso: {{ row.page_row.applicability_reason }}</span>{% endif %}</dd>
               {% if row.marks %}<dt>Marcas</dt><dd>{{ row.marks|join:" · " }}</dd>{% endif %}
               {% if row.motives %}<dt>Cambios con motivo</dt>{% for line in row.motives %}<dd>{{ line }}</dd>{% endfor %}{% endif %}
               <dt>Más</dt>
@@ -157,6 +165,8 @@
                 {% else %}
                 <label>Tipo <select name="category"><option value="formal"{% if row.category == "formal" %} selected{% endif %}>Formal</option><option value="economico"{% if row.category == "economico" %} selected{% endif %}>Económico</option><option value="tecnico">Técnico (se une a la fila de su renglón)</option></select></label>
                 <label>Renglones <input type="text" name="items" value="{{ row.page_row.requirement.items|join:', ' }}"></label>
+                <label>Clase <select name="applicability">{% for value, name, count in t.class_options %}<option value="{{ value }}"{% if value == row.page_row.applicability %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+                <label>Depende de (solo en «Condicional»: un tramo copiado tal cual de la cita) <input type="text" name="depends_on" value="{{ row.page_row.depends_on }}"></label>
                 {% with quote=row.page_row.quotes.0 %}{% if quote %}<input type="hidden" name="segment" value="{{ quote.segment_id }}"><label>Fragmento literal de la cláusula citada <textarea name="quote" rows="3">{{ quote.text }}</textarea></label>{% endif %}{% endwith %}
                 {% endif %}
                 <label>Motivo (obligatorio) <textarea name="motive" rows="2" required></textarea></label>

@@ -17,6 +17,7 @@ tipos de consecuencia, tipos y objetivos de un cambio de circular) son las del c
 Los textos de prueba son inventados (P4).
 """
 
+import importlib.util
 import json
 import re
 
@@ -126,7 +127,13 @@ def test_the_skeleton_of_each_current_instruction_matches_its_schema(name):
 def test_every_current_matrix_instruction_with_a_model_output_is_checked():
     """REQ-119: la prueba cubre cada instrucción vigente de la matriz que pide una salida al modelo
     (todas menos el bloque de definiciones y la unificación, que es de código)."""
-    names = set(settings.MATRIX_PROMPT_VERSIONS) - {"definiciones", "unificacion", "filtro"}
+    # T-387: la `clasificacion` es nueva y su esquema lo escribe T-388 (`classification.py`). La
+    # excepción vale solo mientras ese módulo no exista (hasta entonces el esqueleto de su instrucción
+    # lo compara `test_instrucciones_largo.py` con el esquema del plan 028): en cuanto existe, la
+    # prueba exige su esquema en `SCHEMAS`.
+    without_module = {"clasificacion"} if importlib.util.find_spec(
+        "evaluon.tenders.proposal.classification") is None else set()
+    names = set(settings.MATRIX_PROMPT_VERSIONS) - {"definiciones", "unificacion", "filtro"} - without_module
     assert names | {"filtro_a", "filtro_b"} == set(SCHEMAS)
 
 

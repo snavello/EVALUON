@@ -332,6 +332,9 @@ MATRIX_PROMPT_VERSIONS = {
     "unificacion": "matriz-unificacion-v1",
     "filtro": "matriz-filtro-v11",
     "respaldo": "matriz-respaldo-v3",
+    # T-387 (spec 028, REQ-206; ADR-0088): la clase de cada requisito (todos, condicional,
+    # posterior, administración). Instrucción corta, sin el bloque de definiciones.
+    "clasificacion": "matriz-clasificacion-v1",
 }
 
 # Proceso único de la propuesta (REQ-030 enmendado): el más completo, sin niveles. Se
@@ -564,6 +567,13 @@ ASSESSMENT_PROMPT_VERSIONS = {
     "evaluacion": "evaluacion-v14",
     "contraste": "contraste-v5",
     "clausulas": "clausulas-v6",
+    # T-387 (spec 028; ADR-0087, ADR-0089): la condición de un requisito condicional (REQ-205), la
+    # propuesta de cumplimiento por ausencia de un requisito (REQ-207) y su revisión por oferta
+    # (REQ-207). Tabla de decisiones en specs/028-el-sistema-resuelve-lo-que-puede-leer/
+    # revision-instrucciones.md.
+    "condicion": "condicion-v1",
+    "ausencia": "ausencia-v1",
+    "ausencia_revision": "ausencia-revision-v1",
 }
 
 # Lectura con visión de las páginas dudosas (T-160; ADR-0041). Páginas por oferta que se mandan
