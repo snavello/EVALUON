@@ -35,9 +35,9 @@ def _back(procedure, text, ok=True):
     return redirect(f"{cuadro}?aviso={acciones.pack(text, ok)}{ANCHOR}")
 
 
-@require_POST
-@memo.scoped
-def reevaluar(request, procedure_id, offer_id):
+def _pedir(request, procedure_id, offer_id, requirement_id=None):
+    """El pedido de la oferta con los requisitos de sus puntos «No se pudo evaluar» o, con
+    `requirement_id`, solo con ese. Devuelve `(procedure, offer, ids, error o None)`."""
     overview = portada.overview_of(request, procedure_id)
     procedure = overview.procedure
     require_commission_role(request.user, CommissionRole.OPERATOR, operation=OPERATION,
@@ -48,15 +48,47 @@ def reevaluar(request, procedure_id, offer_id):
     with permissions.viewing(request.user):
         page = memo.matrix_page(request.user, procedure.pk)
         ids = datos.requirement_ids_by_offer(page).get(offer.pk, [])
+    if requirement_id is not None:
+        ids = [i for i in ids if i == requirement_id]
     if not ids:
-        return _back(procedure, f"La oferta {offer.number} no tiene puntos «"
-                     f"{por_hacer.RESULTADOS[por_hacer.NSE]}»: no hay nada para volver a evaluar.",
-                     ok=False)
+        return procedure, offer, ids, None
     try:
         evaluate.request_evaluation(request.user, procedure, offers=[offer], requirements=ids,
                                     cause=Cause.MANUAL, channel=Channel.SCREEN)
     except evaluate.EvaluationRefused as error:
-        return _back(procedure, str(error), ok=False)
+        return procedure, offer, ids, str(error)
+    return procedure, offer, ids, None
+
+
+@require_POST
+@memo.scoped
+def reevaluar(request, procedure_id, offer_id):
+    procedure, offer, ids, error = _pedir(request, procedure_id, offer_id)
+    if not ids:
+        return _back(procedure, f"La oferta {offer.number} no tiene puntos «"
+                     f"{por_hacer.RESULTADOS[por_hacer.NSE]}»: no hay nada para volver a evaluar.",
+                     ok=False)
+    if error:
+        return _back(procedure, error, ok=False)
     return _back(procedure, (
         f"Se pidió volver a evaluar {por_hacer.puntos(len(ids))} de la oferta {offer.number} que no "
         "se pudieron evaluar. El avance se ve en Evaluación y dictamen; le avisamos cuando termine."))
+
+
+@require_POST
+@memo.scoped
+def punto(request, procedure_id, offer_id, requirement_id):
+    """«Volver a evaluar este punto»: el mismo pedido, solo con ese requisito. Vuelve al detalle del
+    punto, en el panel del Cuadro (`desde=cuadro`) o en su página."""
+    procedure, offer, ids, error = _pedir(request, procedure_id, offer_id, requirement_id)
+    desde = request.POST.get("desde")
+    kwargs = ({"cuadro": (offer.pk, requirement_id, request.POST.get("filtro", ""))}
+              if desde == "cuadro" else {"pair": (offer.pk, requirement_id)})
+    if not ids:
+        return acciones.back(procedure, "Este punto no está «No se pudo evaluar»: no hay nada para "
+                             "volver a evaluar.", ok=False, **kwargs)
+    if error:
+        return acciones.back(procedure, error, ok=False, **kwargs)
+    return acciones.back(procedure, (
+        f"Se pidió volver a evaluar este punto de la oferta {offer.number}. El avance se ve en Evaluación y dictamen; le avisamos cuando "
+        "termine."), **kwargs)

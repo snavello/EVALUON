@@ -24,6 +24,13 @@
       {% empty %}<p class="fte-vacio">{{ opinion.box_line }}</p>{% endfor %}</section>
   </div></details>
 
+  {% if reevaluar %}
+  <div class="bloque op-reevaluar" id="op-reevaluar">
+    {% if reevaluar.en_curso %}<p>Ya hay una evaluación de este procedimiento en espera o en curso: cuando termine se podrá volver a evaluar este punto.</p>
+    {% else %}<form method="post" action="{{ reevaluar.url }}">{% csrf_token %}<input type="hidden" name="desde" value="{{ desde|default:'par' }}">{% if filtro %}<input type="hidden" name="filtro" value="{{ filtro }}">{% endif %}<button class="btn secundario" type="submit">Volver a evaluar este punto</button> <span class="suave">Se evalúa de nuevo solo este punto.</span></form>{% endif %}
+  </div>
+  {% endif %}
+
   <div class="bloque op-decision">
     <div class="bloque-cab"><h3>Decisión de la Comisión</h3></div>
     {% if technical %}

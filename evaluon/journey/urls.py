@@ -54,6 +54,9 @@ expedientes_urlpatterns = [
     # Volver a evaluar los puntos «No se pudo evaluar» de una oferta (028, T-408): solo POST.
     path("<int:procedure_id>/cuadro/volver-a-evaluar/<int:offer_id>/", reevaluar.reevaluar,
          name="cuadro_reevaluar"),
+    # Volver a evaluar un solo punto «No se pudo evaluar», desde su detalle (T-408).
+    path("<int:procedure_id>/cuadro/volver-a-evaluar/<int:offer_id>/<int:requirement_id>/",
+         reevaluar.punto, name="punto_reevaluar"),
     *[path(f"<int:procedure_id>/{module.SLUG}/", portada.seccion, {"key": module.KEY},
            name=module.KEY) for module in SECTIONS],
     *temas.url_patterns(),

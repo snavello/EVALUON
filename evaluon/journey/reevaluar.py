@@ -38,6 +38,18 @@ def requirement_ids_by_offer(page):
     return out
 
 
+def for_point(page, user, procedure, offer_id, requirement_id):
+    """Lo que dibuja el detalle de un punto: `None` si el punto no es «No se pudo evaluar» o `user` no
+    puede pedir la evaluación; si no, `{"url", "en_curso"}` (el POST pide solo ese punto)."""
+    if not can_request(user):
+        return None
+    if requirement_id not in requirement_ids_by_offer(page).get(offer_id, ()):
+        return None
+    return {"url": reverse("expedientes:punto_reevaluar", args=[procedure.pk, offer_id,
+                                                                 requirement_id]),
+            "en_curso": page.pending_job is not None}
+
+
 def of(page, user, procedure):
     """Lo que dibuja el Cuadro: `None` si no hay puntos «No se pudo evaluar» o `user` no puede pedir
     la evaluación; si no, `{"total", "en_curso", "buttons"}` (cada botón, con su oferta, la cantidad

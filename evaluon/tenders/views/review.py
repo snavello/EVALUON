@@ -147,6 +147,17 @@ def class_line(snapshot, *, always=True):
     return f"{text} · depende de «{depends}»" if depends else text
 
 
+def names_of(snapshot):
+    """`(tipo, estado)` de un `snapshot` con sus nombres, los mismos de «Como está ahora»; el que
+    no trae el dato queda vacío."""
+    if not snapshot:
+        return ("", "")
+    types = dict(Requirement._meta.get_field("category").choices)
+    states = dict(Requirement._meta.get_field("state").choices)
+    category, state = snapshot.get("category", ""), snapshot.get("state", "")
+    return (str(types.get(category, category)), str(states.get(state, state)) if state else "")
+
+
 def class_lines(before, after):
     """`(antes, después)`: la clase de cada lado de un cambio. Si la clase no cambió y es «Obligatorio
     para todos», no se repite (no dice nada); si cambió, se dicen las dos, para que un cambio solo de
@@ -163,8 +174,9 @@ def history(request, requirement_id):
         raise Http404("No hay un requisito con ese número.")
     for change in page.changes:
         change.before_class, change.after_class = class_lines(change.before, change.after)
+        change.before_names, change.after_names = names_of(change.before), names_of(change.after)
     return render(request, HISTORY_TEMPLATE, {
-        "page": page, "current_class": class_line(page.current, always=False),
+        "page": page, "proposed_names": names_of(page.proposed), "current_class": class_line(page.current, always=False),
         "proposed_class": class_line(page.proposed, always=False)})
 
 

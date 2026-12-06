@@ -272,7 +272,9 @@ def test_req211_la_accion_dice_a_cuantos_puntos_se_aplica_y_es_un_formulario_con
     JavaScript)."""
     html = pagina(client, con_nse, "cuadro")
     franja = html[html.index('id="cu-reevaluar"'):]
-    franja = franja[:franja.index("</div>")]
+    franja = franja[:re.search(r"</div>\s*</div>", franja).start()]
+    botones = franja[franja.index('class="cu-botones"'):]
+    assert botones.count("<form") == 2  # los dos botones, juntos en un mismo contenedor
     a, b = con_nse.offers
     assert "No se pudieron evaluar 3 puntos." in _texto(franja)
     assert "Oferta 1 · Volver a evaluar 2 puntos" in _texto(franja)
@@ -344,6 +346,70 @@ def test_req211_una_oferta_ajena_da_404_y_los_puntos_se_calculan_en_el_servidor(
     with memo.scope():
         page = memo.matrix_page(con_nse.user, con_nse.procedure.pk)
         assert set(datos.requirement_ids_by_offer(page)) == {o.pk for o in con_nse.offers}
+
+
+# --- REQ-211: la acción en el detalle del punto -------------------------------------------------------
+
+
+def _url_punto(con_nse, offer, requirement):
+    return reverse("expedientes:punto_reevaluar", args=[con_nse.procedure.pk, offer.pk,
+                                                         requirement.pk])
+
+
+def test_req211_el_detalle_ofrece_volver_a_evaluar_solo_en_un_punto_que_no_se_pudo_evaluar(
+        client, con_nse):
+    """REQ-211: la página y el panel del Cuadro traen «Volver a evaluar este punto» (POST con CSRF)
+    antes de «Decisión de la Comisión», solo en un punto «No se pudo evaluar»."""
+    a, f = con_nse.offers[0], con_nse.formal
+    entrar(client, con_nse.user)
+    pk = con_nse.procedure.pk
+    paginas = (reverse("expedientes:s4_par", args=[pk, a.pk, f[0].pk]),
+               reverse("expedientes:cuadro", args=[pk]) + f"?celda={a.pk}-{f[0].pk}")
+    for url in paginas:
+        html = client.get(url).content.decode()
+        html = html[html.index('id="cu-panel"'):] if "cu-panel" in html else html
+        assert "Volver a evaluar este punto" in html, url
+        assert html.index("Volver a evaluar este punto") < html.index("Decisión de la Comisión")
+        assert _url_punto(con_nse, a, f[0]) in html and "csrfmiddlewaretoken" in html
+    otro = client.get(reverse("expedientes:s4_par", args=[pk, a.pk, f[2].pk])).content.decode()
+    assert "Volver a evaluar este punto" not in otro
+
+
+def test_req211_volver_a_evaluar_el_punto_pide_solo_ese_par(client, con_nse):
+    """REQ-211: el POST pide esa oferta y solo ese requisito (aunque la oferta tenga otro punto
+    «No se pudo evaluar») y vuelve al detalle del punto con el aviso."""
+    a, f = con_nse.offers[0], con_nse.formal
+    entrar(client, con_nse.user)
+    respuesta = client.post(_url_punto(con_nse, a, f[1]), {"desde": "par"}, follow=True)
+    pedidos = _requests(con_nse.procedure)
+    assert len(pedidos) == 1 and pedidos[0].offers == [a.pk]
+    assert pedidos[0].requirements == [f[1].pk]
+    assert "Se pidió volver a evaluar este punto de la oferta 1." in _texto(
+        respuesta.content.decode())
+    # Un punto que no es «No se pudo evaluar» no pide nada.
+    client.post(_url_punto(con_nse, a, f[2]))
+    assert len(_requests(con_nse.procedure)) == 1
+
+
+def test_req211_el_punto_exige_el_rol_y_con_un_pedido_en_curso_no_se_ofrece(
+        client, con_nse, read_user):
+    """REQ-211: sin rol, 403 y ningún pedido; con un pedido en curso el detalle lo dice en lugar de
+    ofrecer la acción y un segundo POST no pide nada."""
+    a, f = con_nse.offers[0], con_nse.formal
+    entrar(client, con_nse.user)
+    client.post(_url_punto(con_nse, a, f[0]))
+    pagina_punto = reverse("expedientes:s4_par", args=[con_nse.procedure.pk, a.pk, f[1].pk])
+    texto = _texto(client.get(pagina_punto).content.decode())
+    assert "Ya hay una evaluación de este procedimiento en espera o en curso" in texto
+    assert "Volver a evaluar este punto" not in texto
+    segunda = client.post(_url_punto(con_nse, a, f[1]), follow=True)
+    assert "Ya hay un pedido de evaluación de este procedimiento" in _texto(
+        segunda.content.decode())
+    assert len(_requests(con_nse.procedure)) == 1
+    client.logout()
+    assert client.login(username=read_user.username, password=TEST_PASSWORD)
+    assert client.post(_url_punto(con_nse, a, f[1])).status_code == 403
+    assert len(_requests(con_nse.procedure)) == 1
 
 
 # --- REQ-206: la clase del requisito a la vista -------------------------------------------------------
@@ -421,8 +487,8 @@ def test_req206_el_historial_de_un_cambio_de_clase_muestra_la_de_antes_y_la_de_d
     pedazo = " ".join(PAGO.split())[:20]
     review.correct(evaluator_user, requirement.pk, applicability="condicional", depends_on=pedazo)
     texto = _historial(client, evaluator_user, requirement)
-    assert "Antes: economico · Obligatorio para todos · " in texto
-    assert f"Después: economico · Condicional · depende de «{pedazo}» · " in texto
+    assert "Antes: Económico · Obligatorio para todos · " in texto
+    assert f"Después: Económico · Condicional · depende de «{pedazo}» · " in texto
     antes = re.search(r"Antes: (.*?) Después:", texto).group(1)
     despues = re.search(r"Después: (.*?)(?: «|$)", texto).group(1)
     assert antes != despues
@@ -435,7 +501,7 @@ def test_req206_un_cambio_que_no_toca_la_clase_no_la_repite_y_lo_anterior_no_cam
     requirement = req(case, PAGO)
     review.correct(evaluator_user, requirement.pk, category="formal", items="1, 2")
     texto = _historial(client, evaluator_user, requirement)
-    assert "Antes: economico · propuesto" in texto and "Después: formal · renglones 1, 2" in texto
+    assert "Antes: Económico · Propuesto" in texto and "Después: Formal · renglones 1, 2" in texto
     assert "Obligatorio para todos" not in texto and "Clase" not in texto
     cambio = m.RequirementChange.objects.get(requirement=requirement)
     for lado in ("before", "after"):

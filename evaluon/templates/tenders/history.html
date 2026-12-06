@@ -18,7 +18,7 @@
 <section aria-labelledby="proposed-title">
   <h2 id="proposed-title">Propuesto originalmente</h2>
   {% if page.proposed %}
-  <p>{{ page.proposed.category }}{% if proposed_class %} · {{ proposed_class }}{% endif %}{% if page.proposed.items %} · renglones {{ page.proposed.items|join:", " }}{% endif %}</p>
+  <p>{{ proposed_names.0 }}{% if proposed_class %} · {{ proposed_class }}{% endif %}{% if page.proposed.items %} · renglones {{ page.proposed.items|join:", " }}{% endif %}</p>
   {% for quote in page.proposed.quotes %}<blockquote class="literal">{{ quote.text }}</blockquote>{% endfor %}
   {% else %}
   <p>No lo propuso el sistema: lo agregó una persona.</p>
@@ -31,11 +31,11 @@
   <article class="change">
     <h3>{{ change.get_action_display }} · {{ change.user.username }} · {{ change.at|date:"d/m/Y H:i" }}</h3>
     {% if change.before %}
-    <p>Antes: {{ change.before.category }}{% if change.before_class %} · {{ change.before_class }}{% endif %}{% if change.before.items %} · renglones {{ change.before.items|join:", " }}{% endif %}{% if change.before.state %} · {{ change.before.state }}{% endif %}</p>
+    <p>Antes: {{ change.before_names.0 }}{% if change.before_class %} · {{ change.before_class }}{% endif %}{% if change.before.items %} · renglones {{ change.before.items|join:", " }}{% endif %}{% if change.before_names.1 %} · {{ change.before_names.1 }}{% endif %}</p>
     {% for quote in change.before.quotes %}<blockquote class="literal">{{ quote.text }}</blockquote>{% endfor %}
     {% endif %}
     {% if change.after %}
-    <p>Después: {{ change.after.category }}{% if change.after_class %} · {{ change.after_class }}{% endif %}{% if change.after.items %} · renglones {{ change.after.items|join:", " }}{% endif %}{% if change.after.state %} · {{ change.after.state }}{% endif %}</p>
+    <p>Después: {{ change.after_names.0 }}{% if change.after_class %} · {{ change.after_class }}{% endif %}{% if change.after.items %} · renglones {{ change.after.items|join:", " }}{% endif %}{% if change.after_names.1 %} · {{ change.after_names.1 }}{% endif %}</p>
     {% for quote in change.after.quotes %}<blockquote class="literal">{{ quote.text }}</blockquote>{% endfor %}
     {% endif %}
   </article>

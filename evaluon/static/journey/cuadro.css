@@ -114,6 +114,7 @@ a.cu-cel:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .cu-bloque p { margin: 0; flex: 1 1 22rem; font-size: var(--ev-t-sm); }
 .cu-bloque .btn { text-decoration: none; }
 .cu-bloque form { margin: 0; }
+.cu-bloque .cu-botones { display: flex; flex-wrap: wrap; gap: .5rem .625rem; flex: 1 1 100%; }
 body.app .cu-bloque form .btn.secundario { background: var(--bg); border: 1px solid var(--line); }
 .bl-pagina .bl-form { max-width: 62rem; border: 1px solid var(--line); border-radius: var(--ev-radio-tarjeta); background: var(--bg); color: var(--ink); }
 .bl-cab, .bl-pie { padding: .875rem 1.125rem; }

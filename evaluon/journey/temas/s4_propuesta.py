@@ -33,7 +33,7 @@ from evaluon.assessment.models import Decision, Outcome, Result
 from evaluon.assessment.services import evaluate, external_stages, review
 from evaluon.assessment.services import matrix as matrix_service
 from evaluon.audit.models import Channel
-from evaluon.journey import basis, external, memo, opinion, points, por_hacer
+from evaluon.journey import basis, external, memo, opinion, points, por_hacer, reevaluar
 from evaluon.journey.renglones import lines_of, renglon_text, table_rows
 from evaluon.journey.sections.base import Item, TemaStatus
 from evaluon.journey.stages import base as stage_base
@@ -844,6 +844,8 @@ def par_context(request, procedure, offer_id, requirement_id, *, desde="par", fi
         "external_line": external_stages.line([page.run]),
         "desde": "cuadro" if desde == "cuadro" else "par",
         "filtro": filtro if filtro in acciones.FILTROS_CUADRO else None,
+        "reevaluar": reevaluar.for_point(matrix, request.user, procedure, page.offer.pk,
+                                         page.requirement.pk),
     }
 
 
