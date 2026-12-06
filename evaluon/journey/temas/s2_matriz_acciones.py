@@ -216,10 +216,18 @@ def correct(request, procedure_id, requirement_id):
     motive, refused = _needs_motive(procedure, post)
     if refused:
         return refused
+    applicability = post.get("applicability") or None
+    depends_on = post.get("depends_on") if "depends_on" in post else None
+    if (depends_on is not None and applicability != "condicional"
+            and depends_on.strip() == requirement.depends_on):
+        # El formulario reenvía el «depende de» de antes: al dejar de ser condicional no es un
+        # pedido nuevo, y el servicio lo borra.
+        depends_on = None
 
     def action():
         done = review_service.correct(
             request.user, requirement.pk,
+            applicability=applicability, depends_on=depends_on,
             category=post.get("category") or None,
             items=post.get("items") if "items" in post else None,
             segment=post.get("segment") or None, quote=post.get("quote") or None,
@@ -228,9 +236,19 @@ def correct(request, procedure_id, requirement_id):
         _motive(request.user, requirement, "corregir", motive)
         return done
 
-    return _act(procedure, action, lambda done: (
-        f"Se corrigió el requisito {requirement.number}. Quedó registrado el motivo, quién y "
-        "cuándo; si estaba confirmado, vuelve a quedar sin confirmar."))
+    def success(done):
+        before, after = done.changes[0].before, done.changes[0].after
+        names = review_service.APPLICABILITY_NAMES
+        klass = ""
+        if before["applicability"] != after["applicability"]:
+            klass = (f" La clase pasó de «{names[before['applicability']]}» a "
+                     f"«{names[after['applicability']]}».")
+        elif before["depends_on"] != after["depends_on"]:
+            klass = " Cambió de qué depende."
+        return (f"Se corrigió el requisito {requirement.number}.{klass} Quedó registrado el "
+                "motivo, quién y cuándo; si estaba confirmado, vuelve a quedar sin confirmar.")
+
+    return _act(procedure, action, success)
 
 
 @require_POST
