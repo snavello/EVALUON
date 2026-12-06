@@ -31,7 +31,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
-from evaluon.journey import memo, opinion, points, por_hacer
+from evaluon.journey import bloque, memo, opinion, points, por_hacer
 from evaluon.journey.proceso import pasos
 from evaluon.journey.temas import s4_propuesta
 from evaluon.journey.temas import s4_propuesta_acciones as acciones
@@ -253,6 +253,15 @@ def _siguiente(groups, filtro, selected, base_url):
     return ""
 
 
+def _bloque(request, procedure, page, columns):
+    """Los botones de «Confirmar en bloque» (REQ-204): uno por oferta con puntos confirmables, solo
+    para quien puede confirmar. Lista vacía: no hay franja."""
+    found = bloque.counts(page, request.user)
+    return [{"text": f"Oferta {c['number']} · {por_hacer.puntos(found[offer.pk])}",
+             "url": reverse("expedientes:cuadro_bloque", args=[procedure.pk, offer.pk])}
+            for c, offer in zip(columns, page.offers) if found.get(offer.pk)]
+
+
 def _panel(request, procedure, selected, filtro):
     """`(HTML, con_acciones)` del panel de la celda elegida: `("", False)` si no hay celda o su punto ya
     no existe (por ejemplo tras una evaluación nueva), y entonces se muestra el cuadro sin panel.
@@ -289,8 +298,12 @@ def cuadro(request, procedure_id):
     siguiente = _siguiente(groups, filtro, selected, base)
     groups, counts = _filtrar(groups, filtro)
     context = portada.shell(request, overview, active=SECTION)
+    columns = _columnas(page, figures)
     context.update({
-        "section": overview.get(SECTION), "columns": _columnas(page, figures), "groups": groups,
+        "section": overview.get(SECTION), "columns": columns, "groups": groups,
+        "bloque": _bloque(request, procedure, page, columns),
+        # El mensaje de lo que se confirmó en bloque; con una celda abierta lo dibuja su panel.
+        "aviso": acciones.unpack(request.GET.get("aviso")) if selected is None else None,
         "total_rows": len(page.requirements), "evaluated": figures is not None,
         "filtro": filtro, "panel": panel, "con_acciones": con_acciones, "siguiente": siguiente,
         # Con la clave vieja `a-decidir` se marcan los tres filtros de los sin determinar.

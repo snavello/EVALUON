@@ -12,6 +12,8 @@
   <p class="resumen-linea">Lo que pide el pliego, lo que trajo cada oferta y lo que falta decidir.</p>
   <p class="aviso-comision">{% include "journey/_marca_fuente.html" with fuente="opinion" %} Todo lo que opina el sistema es una propuesta: decide la Comisión.</p>
 
+  {% if aviso %}<p class="aviso {% if aviso.ok %}aviso-ok{% else %}aviso-error{% endif %}" id="bl-aviso" role="{% if aviso.ok %}status{% else %}alert{% endif %}">{{ aviso.text }}</p>{% endif %}
+
   <ol class="cu-hilo" aria-label="Los siete pasos del proceso">
     {% for paso in pasos %}<li{% if paso.numero in pasos_aqui %} class="aca"{% endif %}>Paso {{ paso.numero }} · {{ paso.nombre }}{% if paso.numero in pasos_aqui %}<span class="cu-sr"> (se resuelve en este cuadro)</span>{% endif %}</li>{% endfor %}
   </ol>
@@ -24,6 +26,12 @@
       <nav class="cu-filtros" aria-label="Filtrar el cuadro">
         {% for f in filtros %}<a href="{{ f.url }}"{% if f.act %} class="act" aria-current="true"{% endif %}>{{ f.texto }} <b>{{ f.n }}</b></a>{% endfor %}
       </nav>
+      {% if bloque %}
+      <div class="cu-bloque">
+        <p><b>Confirmar en bloque.</b> Los puntos que el sistema propone «Cumple» o «No aplica» con fundamento y todavía no tienen su decisión:</p>
+        {% for b in bloque %}<a class="btn secundario" href="{{ b.url }}">{{ b.text }}</a>{% endfor %}
+      </div>
+      {% endif %}
       {% if columns|length > 3 %}<p class="cu-pista">Con tantas ofertas la tabla se desplaza hacia los costados; la columna del requisito queda fija.</p>{% endif %}
       {% if not groups %}<p class="cu-vacio">Ninguna fila cumple este filtro. <a href="?">Ver todos los requisitos</a>.</p>{% endif %}
       <div class="cu-scroll" role="region" aria-label="Cuadro de cumplimiento, requisitos por oferta" tabindex="0">
