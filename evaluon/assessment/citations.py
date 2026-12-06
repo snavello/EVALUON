@@ -198,9 +198,19 @@ def _fold_token(chars):
     return out
 
 
-def _fold_scan(text):
+# T-401 (REQ-209): un número romano leído de un escaneo. Una palabra hecha solo de `i`, `l`, `|` y `!`
+# («I», «II», «Il», «lI», «|») es el mismo número romano si tiene el mismo largo: el reconocimiento
+# confunde la `I` con la `l` y con la barra («ANEXO Il», «ANEXO |»). Se prueba solo después de que el
+# nivel 4 no ubicó la cita, y la cita sigue teniendo que ser única; «I» y «II» nunca se igualan (largos
+# distintos) y ninguna palabra con otra letra se toca.
+ROMAN_LOOKALIKES = frozenset("il|!")
+
+
+def _fold_scan(text, roman=False):
     """El texto en palabras (separadas por un espacio) plegado a nivel 4, y para cada carácter
-    del resultado el inicio y el fin de lo que ocupa en el original."""
+    del resultado el inicio y el fin de lo que ocupa en el original. Con `roman`, además, las
+    palabras que son solo un número romano leído de un escaneo (`ROMAN_LOOKALIKES`) se pliegan a
+    `i` por carácter, incluida una barra suelta que sin `roman` se descarta."""
     skipped = set()
     for mark in READER_MARK.finditer(text):
         skipped.update(range(mark.start(), mark.end()))
@@ -213,12 +223,15 @@ def _fold_scan(text):
     token = []
 
     def flush():
-        if token and not all(c == "|" for c, _, _ in token):
+        is_roman = roman and token and all(c in ROMAN_LOOKALIKES for c, _, _ in token)
+        if token and (is_roman or not all(c == "|" for c, _, _ in token)):
             if chars:
                 chars.append(" ")
                 starts.append(starts[-1])
                 ends.append(ends[-1])
-            for c, start, end in _fold_token(token):
+            folded_token = ([("i", start, end) for _, start, end in token] if is_roman
+                            else _fold_token(token))
+            for c, start, end in folded_token:
                 chars.append(c)
                 starts.append(start)
                 ends.append(end)
@@ -247,6 +260,7 @@ def _cached(function):
 _fold_cached = _cached(_fold)
 _normalized_cached = _cached(lambda text: _normalize(*_fold_cached(text)))
 _scanned_cached = _cached(_fold_scan)
+_scanned_roman_cached = _cached(lambda text: _fold_scan(text, roman=True))
 
 
 def _splits_a_number(haystack, start, end):
@@ -322,8 +336,17 @@ def locate_text_level(text, quote):
         return Match(None, None, True)
     if spans:
         return Match(spans[0], 3, False)
-    scanned, starts, ends = _scanned_cached(text)
-    needle = _fold_scan(quote or "")[0]
+    for roman in (False, True):
+        match = _locate_scanned(text, quote, minimum, roman)
+        if match.span is not None or match.ambiguous:
+            return match
+    return NOT_FOUND
+
+
+def _locate_scanned(text, quote, minimum, roman):
+    """El nivel 4 sobre el texto plegado (con o sin los números romanos de escaneo, `roman`)."""
+    scanned, starts, ends = (_scanned_roman_cached if roman else _scanned_cached)(text)
+    needle = _fold_scan(quote or "", roman)[0]
     if len(needle.replace(" ", "")) < minimum:
         return NOT_FOUND
     spans = []
