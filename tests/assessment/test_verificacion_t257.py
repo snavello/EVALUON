@@ -74,27 +74,28 @@ def test_a_document_asked_in_negative_is_not_met_by_absence_even_if_the_model_pr
     assert name != "cumple_por_ausencia" and result.outcome == "no_determinado"
 
 
-@pytest.mark.parametrize("text", [
-    "No se aceptarán ofertas condicionadas a la variación del tipo de cambio.",
-    # reverificación de T-257: antes solo la prohibición de condicionar y el plazo con su prórroga;
-    # T-395: lo que la lista no tenía, si lo propone el modelo y nada lo contradice, también
-    "La oferta se formulará sin reservas sobre las condiciones del llamado.",
-    "Los precios serán fijos e inamovibles.",
-    "Los oferentes mantendrán su oferta por noventa días corridos.",
-    "La oferta se considerará prorrogada automáticamente por un lapso igual.",
-    "No se aceptarán ofertas variantes.",
+@pytest.mark.parametrize("text, in_list", [
+    ("No se aceptarán ofertas condicionadas a la variación del tipo de cambio.", True),
+    ("Los oferentes mantendrán su oferta por noventa días corridos.", True),
+    ("La oferta se considerará prorrogada automáticamente por un lapso igual.", True),
+    # lo que la lista cerrada no tiene no pasa la compuerta, aunque lo proponga el modelo y la revisión no
+    # encuentre nada (tercera reverificación de T-395, decisión del Coordinador)
+    ("La oferta se formulará sin reservas sobre las condiciones del llamado.", False),
+    ("Los precios serán fijos e inamovibles.", False),
+    ("No se aceptarán ofertas variantes.", False),
+    ("Se cotizará en pesos.", False),
 ])
-def test_the_absence_is_no_longer_a_closed_list_of_forms(offer, text):
+def test_the_closed_list_of_forms_is_the_gate_of_the_absence(offer, text, in_list):
     """REQ-104, REQ-207 (D-257-1; reescribe `test_the_absence_is_a_closed_list_of_forms`, que decía con
-    `criteria.absence_form` qué oración era una forma de la lista): ya no hay lista. Una oración que
-    el veto no excluye (también las que la lista no tenía: sin reservas, precios fijos, ofertas
-    variantes) se cumple por ausencia si el modelo la propone con una cita literal y la revisión no
-    encuentra nada; sin la propuesta, no."""
-    assert not criteria.vetoed(text)
+    `criteria.absence_form` qué oración era una forma de la lista): la lista cerrada es la compuerta. Una
+    forma de la lista se cumple por ausencia si el modelo la propone con una cita literal y la revisión no
+    encuentra nada; lo que no es de la lista (también «Se cotizará en pesos.») no pasa aunque lo proponga."""
+    assert criteria.by_absence(text) is in_list and criteria.vetoed(text) is (not in_list)
     combined = combine.Combined(outcome="no_determinado", doubt="sin_dato", exigence="condicion")
     records = [condition("Lo que dice la oración", "no_consta")]
     name, result = apply(offer, pair_with(text, combined, records))
-    assert name == "cumple_por_ausencia" and result.outcome == "cumple"
+    assert (name == "cumple_por_ausencia") is in_list
+    assert (result.outcome == "cumple") is in_list
     name, result = apply(offer, pair_with(text, combined, records, absence_verdict=None))
     assert name != "cumple_por_ausencia" and result.outcome == "no_determinado"
 

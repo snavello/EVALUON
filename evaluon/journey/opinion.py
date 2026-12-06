@@ -10,8 +10,8 @@ del punto, la ficha de «Por hacer», el detalle de «Propuesta del sistema» y 
   «No se encontró el documento» no es un resultado aparte: es «No encontrado en la oferta», con la
   frase de qué pasó (ADR-0083, punto 4).
   Un punto sin determinar se llama por su causa (REQ-198, ADR-0083): «No encontrado en la oferta»,
-  «Evidencia insuficiente en la oferta» o «Se resuelve con una consulta externa»
-  (`por_hacer.cause`), y la frase no repite la causa.
+  «Evidencia insuficiente en la oferta» o «Se resuelve con una consulta externa»; y el punto cuyo
+  pedido no respondió, «No se pudo evaluar» (feature 028, REQ-206) (`por_hacer.cause`), y la frase no repite la causa.
 - **La frase llana** dice qué pasó, sin el nombre interno del motivo (`Doubt`). «Lectura incompleta»
   no se muestra como motivo: la frase dice si no encontró o no pudo decidir, y la parte sin leer se
   nombra aparte, con su archivo y su página.
@@ -111,8 +111,8 @@ DOUBT_PHRASES = {
     Doubt.EN_PORTAL: ("el documento está en el Portal de Compras y falta confirmar si responde a lo "
                       "que pide el pliego",) * 2,
     Doubt.FALTA_COINCIDENCIA: ("el dato del Portal de Compras y la oferta no coinciden",) * 2,
-    Doubt.NO_SE_PUDO_EVALUAR: ("el sistema no obtuvo respuesta al evaluar este punto; se puede "
-                               "volver a evaluar",) * 2,
+    Doubt.NO_SE_PUDO_EVALUAR: ("el sistema no llegó a evaluar este punto; se puede volver a "
+                               "intentar",) * 2,
 }
 # Sin motivo guardado: como la duda (tabla de la enmienda, «duda o sin motivo»).
 UNDETERMINED = DOUBT_PHRASES[Doubt.DUDA]
@@ -170,9 +170,16 @@ OPTION_REASONS = (  # options._unsure
      "la lectura concluyó algo sobre una condición de la opción"),
     ("el modelo concluyó sobre la opción", "la lectura concluyó algo sobre la opción"),
 )
+# Textos de una regla que ya no existe (`options._unsure`, retirada en T-394): siguen en los resultados
+# evaluados antes y se siguen diciendo en llano, pero ya no están escritos en `assessment/`.
+RETIRED_ORIGINALS = frozenset(original for original, _ in OPTION_REASONS)
 FIXED = (
     (combine.NOT_EVALUATED_NOTE, ("No se pudo evaluar este requisito: el sistema no obtuvo "
-                                  "respuesta a tiempo (dos intentos).")),
+                                  "respuesta a tiempo (dos intentos). Se puede volver a intentar.")),
+    # La pregunta por defecto de ese punto (`combine._default_ask`), en lenguaje llano.
+    ("El sistema no pudo evaluarlo porque el pedido al modelo no respondió; también puede volver a "
+     "evaluarse solo este punto.",
+     "El sistema no llegó a evaluarlo: se puede volver a intentar solo con este punto."),
     (INVALID_OUTPUT, ("El sistema no obtuvo una respuesta utilizable al leer la oferta para este "
                       "requisito.")),
     (CLAUSE_INVALID, "la revisión no dio un resultado utilizable"),

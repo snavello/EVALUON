@@ -31,7 +31,8 @@ from tests.journey.test_tablero_secciones import Pagina, revisar
 pytestmark = pytest.mark.django_db
 
 DETALLE = "d-s4-propuesta"
-CAUSAS = ["noencontrado", "evidenciainsuficiente", "documentofalta"]  # REQ-198
+CAUSAS = ["noencontrado", "evidenciainsuficiente", "documentofalta",
+          "nosepudoevaluar"]  # REQ-198, REQ-211
 CLAVES = ["resultado", "nocumple", *CAUSAS, "tipo"]
 
 
