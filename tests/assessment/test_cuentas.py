@@ -306,8 +306,8 @@ def test_calendar_days_against_business_days_are_not_converted(offer):
 
 def test_a_period_whose_direction_is_unknown_is_not_concluded(offer):
     """REQ-210: sin saber si el plazo es máximo o mínimo y con cifras distintas no se concluye."""
-    pair = pair_with("El plazo de la prestación es de 30 días corridos.",
-                     "La prestación se ofrece en 40 días corridos.")
+    pair = pair_with("El plazo de entrega es de 30 días corridos.",
+                     "La entrega se ofrece en 40 días corridos.")
     apply(pair, offer)
     assert pair.combined.outcome == "no_determinado"
     assert "máximo o un mínimo" in pair.combined.explanation
@@ -576,3 +576,126 @@ def test_a_period_of_another_concept_is_not_a_candidate(offer, requirement, offe
     pair = pair_with(requirement, offer_text)
     assert calculations.rule(pair, SimpleNamespace(offer=offer)) is None
     assert pair.combined.outcome == "no_determinado" and "cuenta" not in pair.combined.facts
+
+
+# --- T-391, tercera vuelta: plazos con sujeto exacto; clase de garantía; palabra detrás del importe ----
+
+MORE_NOT_A_GUARANTEE = [
+    # (caso, texto de la oferta, ¿solo importes de otro concepto?)
+    ("n07", "Garantía de cumplimiento de contrato: $ 9.638.768,95.", False),
+    ("n09", "Suma asegurada: premio $ 52.000,00.", True),
+    ("n10", "Suma asegurada de la póliza emitida por la aseguradora a favor del organismo contratante en "
+            "el marco del presente proceso de compra: $ 4.819.384,48.", False),
+    ("n24", "Suma asegurada: ver anexo 3. Premio: $ 52.000,00.", True),
+    ("n25", "Garantía: importe a abonar $ 52.000,00.", True),
+    ("n26", "Garantía de la oferta presentada: $ 52.000,00 (costo).", True),
+    ("n27", "Garantía de la oferta mediante póliza por $ 52.000,00 de premio.", True),
+]
+
+
+@pytest.mark.parametrize("case,text,other", MORE_NOT_A_GUARANTEE,
+                         ids=[c for c, _, _ in MORE_NOT_A_GUARANTEE])
+def test_a_label_of_another_class_or_a_word_behind_the_amount_is_not_the_guarantee(
+        offer, portal, case, text, other):
+    """REQ-210 (n07, n26, n27 y n09, n10, n24, n25): un rótulo que nombra otra clase de garantía (de
+    cumplimiento de contrato), una palabra de otro concepto detrás del importe («de premio», «(costo)»),
+    entre el rótulo y el importe o un rótulo a más de 40 caracteres no hacen del importe la garantía."""
+    portal_total(offer, portal)
+    done = run(PERCENT_TEXT, offer, text)
+    assert done.outcome == "no_determinado" and "falta el monto de la garantía" in done.explanation
+    kept = run(PERCENT_TEXT, offer, text, outcome="cumple", doubt="")
+    assert kept.outcome == ("no_determinado" if other else "cumple")
+    assert kept.facts["cuenta"]["resultado"] == "no_se_calculo"
+
+
+def test_a_generic_label_is_still_valid_and_the_next_label_is_not_a_descriptor(offer, portal):
+    """REQ-210 (n02): «suma asegurada» sin clase vale; «Premio $ …» a continuación es el rótulo del
+    importe siguiente, no una palabra que describa el primero."""
+    portal_total(offer, portal)
+    done = run(PERCENT_TEXT, offer, "Suma asegurada $ 4.819.384,48 Premio $ 52.000,00")
+    assert done.outcome == "cumple"
+
+
+DAYS_CASES = [
+    # (caso, requisito, texto de la oferta)
+    ("e02", "La garantía de mantenimiento de oferta tendrá una vigencia de 365 días corridos.",
+     "Garantía técnica de los bienes: 365 días corridos."),
+    ("e02b", "La garantía de mantenimiento de oferta tendrá una vigencia de al menos 60 días corridos.",
+     "Garantía técnica de los bienes: 365 días corridos."),
+    ("f04", "La garantía técnica será de 365 días corridos como mínimo.",
+     "Garantía de mantenimiento de oferta: 60 días corridos."),
+    ("e05", "Las ofertas se presentarán dentro de 5 días corridos.",
+     "Presentamos la garantía en 5 días corridos."),
+    ("e05b", "Las ofertas se presentarán dentro de 5 días corridos.",
+     "Presentamos la garantía en 9 días corridos."),
+    ("f05", "El plazo para la firma del contrato será de 5 días corridos como máximo.",
+     "La firma ofrece entrega en 9 días corridos."),
+    ("f06", "Presentar la garantía de cumplimiento dentro de 5 días corridos de la orden de compra.",
+     "Entrega en 12 días corridos tras la orden de compra."),
+    ("f07", "La entrega se hará dentro de 30 días corridos de la orden de compra.",
+     "Pago a 60 días corridos desde la orden de compra."),
+    ("f08", "La impugnación se presentará dentro de 3 días corridos de la notificación.",
+     "La notificación de la adjudicación se hará en 10 días corridos."),
+    ("f01", "Plazo mínimo de entrega 30 días corridos, no mayor a 60 días corridos.",
+     "Entrega en 70 días corridos."),
+    ("rango", "La entrega será entre 10 y 30 días corridos.", "Entrega en 30 días corridos."),
+    ("vigencia-de-la-garantia", "El plazo de mantenimiento de la oferta no será menor a 60 días corridos.",
+     "La garantía de mantenimiento de oferta tendrá vigencia de 30 días corridos."),
+    ("dos-sujetos", "El plazo de entrega será de 30 días corridos como máximo.",
+     "Mantenemos la oferta y la entrega en 20 días corridos."),
+    ("dos-cifras", "El plazo de entrega será de 30 días corridos como máximo.",
+     "Entrega en 20 días corridos, o en 25 días corridos con pago anticipado."),
+    ("pago-contra-entrega", "El plazo de entrega será de 30 días corridos.", "Pago a 30 días corridos."),
+    ("e07", "El plazo será de 30 días corridos.", "Entrega en 30 días corridos."),
+]
+
+
+@pytest.mark.parametrize("case,requirement,offer_text", DAYS_CASES, ids=[c for c, _, _ in DAYS_CASES])
+def test_a_period_of_another_subject_is_never_calculated(offer, case, requirement, offer_text):
+    """REQ-210: solo se calculan dos sujetos (entrega y mantenimiento de la oferta), con la frase del
+    sujeto pegada a la única cifra de días de su oración, en el requisito y en la oferta y del mismo
+    sujeto. Garantía técnica, presentación, firma del contrato, orden de compra, notificación, vigencia
+    de la garantía, rangos, dos cifras en una oración y dos sujetos no se calculan: la regla no actúa."""
+    pair = pair_with(requirement, offer_text)
+    assert calculations.rule(pair, SimpleNamespace(offer=offer)) is None
+    assert pair.combined.outcome == "no_determinado" and "cuenta" not in pair.combined.facts
+
+
+def test_two_direction_expressions_in_the_requirement_are_not_calculated(offer):
+    """REQ-210 (f03): «entre un mínimo de 10 y un máximo de 30 días» trae dos expresiones de dirección:
+    no se calcula, ni siquiera con cifras iguales."""
+    text = "El plazo de entrega será de un mínimo de 10 y un máximo de 30 días corridos."
+    for offered in ("5", "30"):
+        done = run(text, offer, f"Entrega en {offered} días corridos.")
+        assert done.outcome == "no_determinado" and "máximo o" in done.explanation
+
+
+@pytest.mark.parametrize("offered,outcome", [("10 (diez)", "cumple"), ("20 (veinte)", "no_cumple")])
+def test_the_period_with_the_number_in_letters_is_read(offer, offered, outcome):
+    """REQ-210: «plazo máximo de entrega de 15 días corridos» contra «Plazo de entrega: 10 (diez) días
+    corridos» cumple y contra «20 (veinte)» no cumple."""
+    done = run("El plazo máximo de entrega será de 15 días corridos.", offer,
+               f"Plazo de entrega: {offered} días corridos.")
+    assert done.outcome == outcome
+    assert [f["fuente"] for f in done.facts["cuenta"]["cifras"]] == ["pliego", "oferta"]
+
+
+def test_the_same_subject_is_calculated_and_equal_figures_without_direction_cumple(offer):
+    """REQ-210 (decisión C): cifras iguales sin dirección cumplen solo con el mismo sujeto exacto."""
+    same = run("El plazo de entrega será de 30 días corridos.", offer, "Plazo de entrega: 30 días corridos.")
+    assert same.outcome == "cumple"
+    other = pair_with("El plazo de entrega será de 30 días corridos.", "Plazo de pago: 30 días corridos.")
+    assert calculations.rule(other, SimpleNamespace(offer=offer)) is None
+
+
+@pytest.mark.parametrize("requirement,offer_text,outcome", [
+    ("El plazo de mantenimiento de la oferta no será menor a 60 días corridos.",
+     "Mantenemos la oferta por 90 días corridos.", "cumple"),
+    ("La validez de la oferta no será menor a 60 días corridos.",
+     "Validez de la oferta: 45 días corridos.", "no_cumple"),
+    ("La vigencia de la oferta será de al menos 60 días corridos.",
+     "Vigencia de la oferta: 60 días corridos.", "cumple"),
+])
+def test_the_offer_maintenance_period_is_a_subject(offer, requirement, offer_text, outcome):
+    """REQ-210: mantenimiento, validez y vigencia de la oferta son el segundo sujeto."""
+    assert run(requirement, offer, offer_text).outcome == outcome

@@ -21,7 +21,7 @@ tolerancia de un centavo de `portal_facts`.
 
 **Identificación positiva (decisión del Coordinador, 2026-12-06).** Una cifra de la oferta entra a una
 cuenta solo si en su misma oración o renglón lleva un rótulo de una lista cerrada que dice qué es
-(`GUARANTEE_LABELS`, `PROMISSORY_LABELS`; para los plazos, `CONCEPTS`; para la dirección,
+(`GUARANTEE_LABELS`, `PROMISSORY_LABELS`; para los plazos, `SUBJECTS`; para la dirección,
 `MAXIMUM_EXPRESSIONS` y `MINIMUM_EXPRESSIONS`). Lo que no tiene rótulo positivo no es una cifra: no se
 toma por descarte. Ante la duda no se calcula. Si falta una cifra, hay más de una con valores distintos,
 o no se puede saber la dirección de un plazo o de un tope, no se calcula y `facts["cuenta"]` lo dice
@@ -95,20 +95,35 @@ OTHER_CONCEPT_WORDS = re.compile(
 # Lo que sigue a un número y lo vuelve una magnitud o una cantidad, no un importe.
 _MAGNITUDE_AFTER = re.compile(r"^\s*(?:millon|millones|mil\b|miles|billon|billones|mm\b)")
 
-# Conceptos de un plazo (cada uno con sus palabras). El «N días» de la oferta cuenta solo si su oración
-# nombra un concepto que también nombra la oración del requisito.
-CONCEPTS = {
-    "entrega o ejecución": r"\bentreg\w*|\bprovision\b|\bsuministro\b|\bprestacion\b|\bejecucion\b",
-    "mantenimiento o validez de la oferta":
-        r"\bmanten\w+|\bvalidez\b|\bvigencia de (?:la )?oferta\b",
-    "pago": r"\bpagos?\b|\bpagar\w*|\babonar\w*|\bfactura\w*",
-    "garantía": r"\bgarantia\b",
-    "presentación": r"\bpresent\w+",
-    "impugnación": r"\bimpugn\w+",
-    "consulta o aclaración": r"\bconsultas?\b|\baclaraci\w+|\breclamos?\b|\bobservaci\w+",
-    "contrato": r"\bcontrato\b|\bperfeccion\w+|\borden de compra\b|\bfirma\b",
-    "notificación o adjudicación": r"\badjudic\w+|\bnotific\w+",
+# Sujetos de un plazo en esta feature: solo dos, cada uno con su lista cerrada de frases. La frase del
+# sujeto tiene que estar pegada a la cifra de días (a no más de `SUBJECT_REACH` caracteres) en la misma
+# oración, tanto en el requisito como en la oferta, y las dos tienen que ser del MISMO sujeto. Todo otro
+# plazo (garantía técnica, pago, firma del contrato, presentación, impugnación, notificación...) no se
+# calcula en esta feature.
+SUBJECTS = {
+    "entrega": (r"\bentrega\w*", r"\bprovision\b", r"\bplazo de ejecucion\b",
+                r"\bprestacion del servicio\b"),
+    "mantenimiento de la oferta": (
+        r"\bmantenimiento de (?:la |su )?oferta\b", r"\bmanten\w+ (?:la |su )?oferta\b",
+        r"\bvalidez de (?:la |su )?oferta\b", r"\bvigencia de (?:la |su )?oferta\b"),
 }
+SUBJECT_REACH = 40
+# Una oración que nombra otro plazo u otro origen de cómputo junto al sujeto no es candidata: «garantía
+# de mantenimiento de oferta ... vigencia N días» es la vigencia del instrumento, no el mantenimiento de
+# la oferta.
+OTHER_PERIOD_WORDS = (
+    r"\bgarantias?\b", r"\bpagos?\b", r"\bpagar\w*", r"\babonar\w*", r"\bfactur\w*", r"\bfirma\b",
+    r"\bcontratos?\b", r"\borden de compra\b", r"\bpresent\w+", r"\bimpugn\w+", r"\bnotific\w+",
+    r"\badjudic\w+", r"\bconsultas?\b", r"\baclaraci\w+", r"\bperfeccion\w+", r"\breclamos?\b",
+    r"\bobservaci\w+", r"\bpoliza\b", r"\bcaucion\b",
+)
+# Las clases de garantía que un rótulo puede nombrar: si el rótulo nombra una que el requisito no
+# nombra, ese importe no es el de la garantía que pide el requisito.
+GUARANTEE_OTHER_CLASSES = (
+    r"\bde cumplimiento\b", r"\bde ejecucion\b", r"\bde adjudicacion\b", r"\bde anticipo\b",
+    r"\bde impugnacion\b", r"\bde contrato\b", r"\bcontragarantia\b", r"\bgarantia tecnica\b",
+    r"\bde fabrica\b", r"\bde los bienes\b",
+)
 # Dirección: solo una expresión explícita pegada al número (antes: hasta `DIRECTION_BEFORE` caracteres
 # sin otro número; después: pegada a la unidad). «Plazo de entrega» solo no es señal de máximo.
 MAXIMUM_EXPRESSIONS = (
@@ -125,6 +140,8 @@ MAXIMUM_AFTER = r"^\W{0,3}(?:como maximo|a lo sumo|o menos|maximo)\b"
 MINIMUM_AFTER = r"^\W{0,3}(?:como minimo|o mas|minimo|por lo menos|al menos)\b"
 DIRECTION_BEFORE = 45
 DIRECTION_FILLER = 12
+WORD_ONLY = (r"maximo", r"minimo")
+DIRECTION_WORD_FILLER = 30
 
 
 # --- Formato argentino ------------------------------------------------------------------------
@@ -246,11 +263,21 @@ def read_amounts(text):
 _WORDS_AMOUNT = re.compile(r"\b(?:pesos|dolares)\b[a-z ,]*?(?:con \d{1,2}/100\b)?[ ,]*\(?\s*$")
 
 
-def _guarantee_label(sentence, amount, labels):
+# Lo que sigue al importe y lo vuelve de otro concepto: «$ 52.000,00 de premio», «$ 52.000,00 (costo)».
+# Una palabra de otro concepto seguida de un número es el rótulo del importe siguiente, no de este.
+AFTER_REACH = 30
+_DESCRIPTOR_AFTER = re.compile(
+    r"^\s*[\(\[]?\s*(?:de |por |en concepto de |a titulo de )?" + OTHER_CONCEPT_WORDS.pattern
+    + r"(?!\s*[:\-]?\s*[\d$])")
+
+
+def _guarantee_label(sentence, amount, labels, requirement=""):
     """El rótulo positivo (de `labels`) que identifica a `amount` como el monto de la garantía, o
     `None`: el rótulo está en la misma oración, a no más de `LABEL_REACH` caracteres antes del importe,
     sin otro número ni otro concepto (premio, cuota, gastos...) entre ambos."""
     if _MAGNITUDE_AFTER.match(fold(sentence[amount.end:amount.end + 15])):
+        return None
+    if _DESCRIPTOR_AFTER.match(fold(sentence[amount.end:amount.end + AFTER_REACH])):
         return None
     prefix = _WORDS_AMOUNT.sub("", fold(sentence[:amount.start]).replace("u$s", "usd"))
     for pattern in labels:
@@ -258,6 +285,10 @@ def _guarantee_label(sentence, amount, labels):
             tail = prefix[match.end():]
             if len(tail) > LABEL_REACH or re.search(r"[\d$]", tail) or OTHER_CONCEPT_WORDS.search(tail):
                 continue
+            named = prefix[match.start():]
+            if any(re.search(c, named) and not re.search(c, requirement)
+                   for c in GUARANTEE_OTHER_CLASSES):
+                continue  # el rótulo nombra otra clase de garantía que la que pide el requisito
             return match.group(0)
     return None
 
@@ -265,11 +296,13 @@ def _guarantee_label(sentence, amount, labels):
 def _is_other_concept(sentence, amount):
     """Si el importe está rotulado como prima, premio, impuesto, etc. (explícito, aunque diga «total»)."""
     near = fold(sentence[max(amount.start - 40, 0):amount.start])
-    return amount.other or bool(OTHER_CONCEPT_WORDS.search(near))
+    after = fold(sentence[amount.end:amount.end + AFTER_REACH])
+    return (amount.other or bool(OTHER_CONCEPT_WORDS.search(near))
+            or bool(_DESCRIPTOR_AFTER.match(after)))
 
 
 def _offer_amount(pair, name, thing, *, labels=GUARANTEE_LABELS + PROMISSORY_LABELS, only_form=None,
-                  exclude=()):
+                  exclude=(), requirement=""):
     """El único monto de la oferta con rótulo de garantía en sus textos ubicados:
     `(cifra, moneda, motivo, forzado)`. La cifra es `None` si falta o si hay más de un valor; `motivo`
     dice por qué. `forzado` es `True` si lo único que hay son importes rotulados como otro concepto (un
@@ -281,12 +314,9 @@ def _offer_amount(pair, name, thing, *, labels=GUARANTEE_LABELS + PROMISSORY_LAB
             continue
         for sentence in _sentences(found.text):
             for amount in read_amounts(sentence):
-                label = _guarantee_label(sentence, amount, labels)
+                label = _guarantee_label(sentence, amount, labels, fold(requirement))
                 if label is None:
                     other_only = other_only or _is_other_concept(sentence, amount)
-                    continue
-                if _is_other_concept(sentence, amount):
-                    other_only = True
                     continue
                 if amount.value in exclude:
                     excluded = True
@@ -389,14 +419,27 @@ def _direction(folded, match):
     (`match` es la cifra en `folded`). Sin expresión, o con las dos, no hay dirección."""
     before = folded[max(match.start() - DIRECTION_BEFORE, 0):match.start()]
     after = folded[match.end():match.end() + 30]
-    tail = rf"[^\d]{{0,{DIRECTION_FILLER}}}$"
-    maximum = (any(re.search(p + tail, before) for p in MAXIMUM_EXPRESSIONS)
-               or bool(re.search(MAXIMUM_AFTER, after)))
-    minimum = (any(re.search(p + tail, before) for p in MINIMUM_EXPRESSIONS)
-               or bool(re.search(MINIMUM_AFTER, after)))
+    def before_hit(expressions):
+        # «máximo de entrega de 30 días»: la palabra «máximo» o «mínimo» admite el sujeto en el medio.
+        return any(re.search(p + rf"[^\d]{{0,{DIRECTION_WORD_FILLER if p in WORD_ONLY else DIRECTION_FILLER}}}$",
+                             before) for p in expressions)
+
+    maximum = before_hit(MAXIMUM_EXPRESSIONS) or bool(re.search(MAXIMUM_AFTER, after))
+    minimum = before_hit(MINIMUM_EXPRESSIONS) or bool(re.search(MINIMUM_AFTER, after))
     if maximum == minimum:
         return None
+    # Una expresión contraria en cualquier parte de la oración (un mínimo y un máximo, un rango) anula.
+    opposite = MINIMUM_EXPRESSIONS if maximum else MAXIMUM_EXPRESSIONS
+    if any(re.search(r"\b" + p + r"\b", folded) for p in opposite):
+        return None
     return "max" if maximum else "min"
+
+
+def _both_directions(folded):
+    """Si la oración trae una expresión de máximo y otra de mínimo (un rango, dos límites)."""
+    def has(expressions):
+        return any(re.search(r"\b" + p + r"\b", folded) for p in expressions)
+    return has(MAXIMUM_EXPRESSIONS) and has(MINIMUM_EXPRESSIONS)
 
 
 # --- Tipo 1: porcentaje de la garantía sobre el total -----------------------------------------
@@ -423,7 +466,7 @@ def _percent_rule(pair, ctx, text):
     else:
         figures.append(total[0])
     exclude = (Decimal(total[0]["valor"]),) if total else ()
-    amount, currency, why, forced = _offer_amount(pair, name, "garantía", exclude=exclude)
+    amount, currency, why, forced = _offer_amount(pair, name, "garantía", exclude=exclude, requirement=text)
     if amount is None:
         missing.append(why)
     else:
@@ -527,7 +570,8 @@ def _modules_rule(pair, ctx, text):
         amount = _figure(name, datum.value, ar(datum.value), SOURCE_PORTAL, datum.citation())
         portal_cites = [datum.citation()]
     else:
-        amount, currency, why, forced = _offer_amount(pair, name, "pagaré", only_form=_is_promissory_text)
+        amount, currency, why, forced = _offer_amount(pair, name, "pagaré", only_form=_is_promissory_text,
+                                                      requirement=text)
         found = None if amount is None else _located_of(pair, amount)
         if amount is None and len(portal) == 1:
             why += " La garantía que informa el Portal no es un pagaré."
@@ -561,15 +605,30 @@ def _modules_rule(pair, ctx, text):
 # --- Tipo 3: plazos en días -------------------------------------------------------------------
 
 _DAYS = re.compile(
-    r"(?<![\d.,])(\d{1,4})\s*\)?\s*dias(?:\s+(habiles administrativos|habiles|corridos|calendario"
+    r"(?<![\d.,])(\d{1,4})\s*\)?\s*(?:\(\s*[a-z ]+\s*\)\s*)?dias(?:\s+(habiles administrativos|habiles|corridos|calendario"
     r"|naturales|administrativos|laborables))?\b")
 _UNITS = {"habiles": "hábiles", "administrativos": "hábiles", "laborables": "hábiles",
           "habiles administrativos": "hábiles", "corridos": "corridos", "calendario": "corridos",
           "naturales": "corridos"}
 
 
-def _concepts(folded):
-    return {name for name, pattern in CONCEPTS.items() if re.search(pattern, folded)}
+def _subject_of(folded, match):
+    """El sujeto del plazo de una oración: el único de `SUBJECTS` cuya frase está pegada a la cifra
+    (`match`), sin ninguna palabra de otro plazo (`OTHER_PERIOD_WORDS`) y sin que otro sujeto aparezca en
+    la oración. `None` si no hay uno solo."""
+    if any(re.search(p, folded) for p in OTHER_PERIOD_WORDS):
+        return None
+    found = set()
+    for name, phrases in SUBJECTS.items():
+        for phrase in phrases:
+            for hit in re.finditer(phrase, folded):
+                gap = (match.start() - hit.end() if hit.end() <= match.start()
+                       else hit.start() - match.end())
+                if gap <= SUBJECT_REACH:
+                    found.add(name)
+    anywhere = {name for name, phrases in SUBJECTS.items()
+                if any(re.search(p, folded) for p in phrases)}
+    return next(iter(found)) if len(found) == 1 and anywhere == found else None
 
 
 def _days_in(sentence):
@@ -593,18 +652,23 @@ def _days_rule(pair, ctx, text):
     if len({(d, u) for d, u, *_ in required}) != 1:
         return None
     req_days, req_unit, _, req_match, req_sentence = required[0]
-    concepts = _concepts(req_sentence)
-    if not concepts:
-        return None  # no se sabe de qué es el plazo: no es una cuenta que el sistema pueda hacer
+    if len(_DAYS.findall(req_sentence)) != 1 or re.search(r"\bentre\b", req_sentence):
+        return None  # dos cifras de días en la oración (un mínimo y un máximo) o un rango «entre ... y ...»
+    subject = _subject_of(req_sentence, req_match)
+    if subject is None:
+        return None  # el plazo no es de uno de los dos sujetos que el sistema calcula
     combined = pair.combined
     figures = [_figure("plazo que fija el pliego", req_days, _days_literal(req_days, req_unit),
                        SOURCE_PLIEGO, _requirement_cite(text, r"\d+\s*\)?\s*d[ií]as"), unit=req_unit)]
     offered = {}
     for found in _offer_texts(pair):
         for part in _sentences(found.text):
-            for days, unit, _, _, folded in _days_in(part):
-                if _concepts(folded) & concepts:
-                    offered.setdefault((days, unit), found)
+            figures_here = _days_in(part)
+            if len(figures_here) != 1:
+                continue  # una sola cifra de días por oración
+            days, unit, _, match, folded = figures_here[0]
+            if _subject_of(folded, match) == subject:
+                offered.setdefault((days, unit), found)
     if not offered:
         # Sin un plazo de ese concepto en la oferta no hay cuenta ni se dice que falta una cifra: un plazo
         # que la oferta no dice lo rige el pliego («cumple por ausencia», `absence.py`, ADR-0058).
@@ -613,7 +677,7 @@ def _days_rule(pair, ctx, text):
         shown = "; ".join(_days_literal(d, u) for d, u in sorted(offered))
         return _not_calculated(
             pair, RULE_DAYS, TYPE_DAYS, figures,
-            f"hay más de un plazo del mismo concepto en los textos citados de la oferta ({shown}) y el "
+            f"hay más de un plazo del mismo sujeto en los textos citados de la oferta ({shown}) y el "
             "sistema no pudo saber cuál es.",
             f"El pliego fija {_days_literal(req_days, req_unit)}: ¿cuál de los plazos de la oferta "
             f"({shown}) es el que corresponde?")
@@ -630,7 +694,7 @@ def _days_rule(pair, ctx, text):
             f"Dicen: {reason}")
     operation = f"oferta {off_days} contra pliego {req_days} ({req_unit})"
     mine, theirs = _days_literal(off_days, off_unit), _days_literal(req_days, req_unit)
-    if off_days == req_days:
+    if off_days == req_days and not _both_directions(req_sentence):
         return _concluded(
             combined, RULE_DAYS, TYPE_DAYS, figures, operation, COINCIDE,
             f"El plazo ofrecido, {mine}, es el que fija el pliego, {theirs}.", offer=found)
