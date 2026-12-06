@@ -469,10 +469,16 @@ def _create_matrix(user, procedure, document, entries):
             # como la guarda la extracción (`Requirement.proposed["opcion"]`): con ella decide la
             # regla de la opción, nunca la marca del modelo.
             option = (entry.get("opcion") or "").strip()
+            # T-398 (feature 028): la lista puede traer la clase del requisito (`aplicabilidad`) y el
+            # tramo que pone la condición (`depende_de`); sin ellas, como siempre: «todos».
+            applicability = entry.get("aplicabilidad") or m.Applicability.TODOS
+            if applicability not in m.Applicability.values:
+                raise MeasurementRefused(f"{entry['id']}: `aplicabilidad` no es una clase válida.")
             requirement = m.Requirement.objects.create(
                 version=version, number=number, category=entry["clase"],
                 items=[entry["renglon"]] if technical else [],
                 origin=m.RequirementOrigin.AGREGADO, state=m.RequirementState.CONFIRMADO,
+                applicability=applicability, depends_on=(entry.get("depende_de") or "").strip(),
                 **({"proposed": {"opcion": option}} if option else {}))
             if technical:
                 header = next((item["key"] for item in reading.items

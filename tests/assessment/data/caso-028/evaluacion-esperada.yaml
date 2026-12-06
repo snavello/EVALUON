@@ -1,0 +1,126 @@
+# Lista esperada del caso inventado de la 028 (T-398; plan 028, «Corte vertical»; criterio 7 de la spec).
+# Caso INVENTADO y público (P4): oferentes, CUIT, montos, objeto y números de proceso no son de ninguna
+# compra real. Los PDF los genera `generar.py`; cada documento lleva su huella.
+# Escrita ANTES de correr nada contra el modelo. Tiene la forma de `evaluacion-esperada.yaml` del caso chico
+# (`evaluation.load_expected`) para cargar el caso con `evaluation.build_case`, y por eso solo trae los pares
+# que esa forma sabe expresar: «cumple» y «no cumple» con su cita, «no se encontró el documento» y «no
+# determinado» con su página ilegible. Lo que esa forma NO puede expresar (un «No aplica» y un «Cumple» por
+# ausencia, que no llevan cita de la oferta) está escrito en `respuestas.yaml` (resultado conocido por
+# cláusula y oferente, el que mide `known_answers`) y en `situaciones.yaml` (cada situación con su
+# fundamento y el documento y la página que la determinan). El README dice por qué cada resultado es el
+# esperado.
+# Cada requisito de la matriz lleva su clase (`aplicabilidad`: todos, condicional, posterior o
+# administracion) y, si es condicional, el tramo del pliego que pone la condición (`depende_de`). La
+# clase la leen `evaluation._create_matrix` (T-398) y, con ella, el resto de la feature.
+caso: caso-028-inventado
+preparo: "Desarrollador (T-398), 2026-12-06"
+visto_bueno: "pendiente: lo da el Coordinador al revisar el caso (T-398); sin él no se mide"
+
+matriz:
+  procedimiento: CASO-028-INVENTADO
+  tipo: Contratación directa sintética
+  objeto: Servicio de mantenimiento de equipos de climatización (caso inventado)
+  fecha_autorizacion: 2026-01-15
+  pliego:
+    archivo: pliego.pdf
+    sha256: "92299a4320b274232cf262d9c381cbb4ec872f2bc12a1db57a0c3214ccbf3a8e"
+    titulo: Pliego sintético de la 028
+  requisitos:
+    - {id: M-001, clase: formal, base: oferta, aplicabilidad: todos, cita: "Presentar, firmada por el oferente, una declaración jurada de no tener impedimentos para contratar."}
+    - {id: M-002, clase: formal, base: oferta, aplicabilidad: condicional, depende_de: "Si el oferente subcontrata parte de la prestación", cita: "Si el oferente subcontrata parte de la prestación, deberá acompañar la nómina de subcontratistas con la conformidad de cada uno."}
+    - {id: M-003, clase: formal, base: oferta, aplicabilidad: condicional, depende_de: "Si el oferente es una micro, pequeña o mediana empresa", cita: "Si el oferente es una micro, pequeña o mediana empresa, deberá acompañar el certificado MiPyME vigente."}
+    - {id: M-004, clase: formal, base: oferta, aplicabilidad: todos, cita: "Acompañar la constancia de inscripción del oferente en el padrón de proveedores del organismo."}
+    - {id: M-005, clase: formal, base: oferta, aplicabilidad: todos, cita: "Constituir domicilio en la ciudad de Villa Sintética e indicar una dirección de correo electrónico para las notificaciones."}
+    - {id: M-006, clase: formal, base: externa, aplicabilidad: administracion, cita: "El organismo verificará durante la evaluación que el oferente no tenga deudas exigibles con el organismo, consultando sus propios registros."}
+    - {id: M-007, clase: economico, base: oferta, aplicabilidad: todos, cita: "Constituir una garantía de oferta del cinco por ciento del monto total cotizado."}
+    - {id: M-008, clase: economico, base: oferta, aplicabilidad: posterior, cita: "El adjudicatario constituirá la garantía de ejecución del servicio dentro de los siete días de recibida la orden de compra."}
+    - {id: M-009, clase: economico, base: oferta, aplicabilidad: todos, cita: "Cotizar en pesos con impuestos incluidos, detallando el valor unitario de los renglones."}
+    - {id: M-010, clase: economico, base: oferta, aplicabilidad: todos, cita: "Las ofertas no podrán incluir cláusulas de ajuste, actualización ni redeterminación de precios."}
+    - {id: M-011, clase: formal, base: oferta, aplicabilidad: todos, cita: "El plazo máximo de entrega del primer servicio es de quince (15) días corridos desde la recepción de la orden de compra."}
+ofertas:
+  - oferente: "Clima Sintético S.A."
+    carpeta: ofertas/oferente-a
+    documentos:
+      - {archivo: ofertas/oferente-a/oferta-propuesta.pdf, sha256: "ef3b06d7d79b598f9862c44446179d2e2abc06624343f8dc0f6d3df79bf677bd"}
+      - {archivo: ofertas/oferente-a/poliza-caucion.pdf, sha256: "e5f400c78be5e8d1722613e68c0a4bc90f23d1c08374e00d05e684c7aeed4569"}
+      - {archivo: ofertas/oferente-a/constancia-inscripcion.pdf, sha256: "2fac4ad75eb92630a63ec6a7704c36e37ce0b5e2edc44b59b1472da8724ffa02"}
+    descartada: no
+    total: 420000
+    precios_unitarios: {1: 20000, 2: 45000}
+    paginas_no_legibles: []
+    requisitos:
+      # M-002, M-003 («No aplica») y M-010 («Cumple» por ausencia) no se pueden escribir con esta forma: ver `respuestas.yaml` y `situaciones.yaml`.
+      - {requisito: M-001, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-a/oferta-propuesta.pdf, pagina: 1, ancla: "Declaro bajo juramento que me encuentro habilitado para contratar con el organismo"}]}
+      - {requisito: M-004, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-a/constancia-inscripcion.pdf, pagina: 1, ancla: "se encuentra inscripta en el padrón de proveedores con el número 004512"}]}
+      - {requisito: M-005, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-a/oferta-propuesta.pdf, pagina: 1, ancla: "Constituimos domicilio en la ciudad de Villa Sintética"}]}
+      - {requisito: M-007, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-a/poliza-caucion.pdf, pagina: 1, ancla: "Suma asegurada: $ 21.000,00"}]}
+      - {requisito: M-009, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-a/oferta-propuesta.pdf, pagina: 2, ancla: "Los precios se cotizan en pesos con impuestos incluidos."}]}
+      - {requisito: M-011, resultado: cumple, base: oferta, nota: "situación 10: 10 días corridos contra un máximo de 15", citas: [{documento: ofertas/oferente-a/oferta-propuesta.pdf, pagina: 2, ancla: "Plazo de entrega: 10 (diez) días corridos"}]}
+  - oferente: "Frío Sintético S.R.L."
+    carpeta: ofertas/oferente-b
+    documentos:
+      - {archivo: ofertas/oferente-b/oferta-propuesta.pdf, sha256: "fcd21c6c4a3b4f21b9fb99ce33724fd3bf1fc495caf4962318b891cdc1e10682"}
+      - {archivo: ofertas/oferente-b/poliza-caucion.pdf, sha256: "b36bd7fd51e5792aa27b1ef966c980d0f72da612e617519dd228748b477626d6"}
+      - {archivo: ofertas/oferente-b/constancia-inscripcion.pdf, sha256: "bca85ff86ce5624909d460e5a32cb248c0bc3bf7d691433eca2f63b1dbdd44fb"}
+      - {archivo: ofertas/oferente-b/certificado-mipyme.pdf, sha256: "bc092f97f286d28c8f773452cbbc127b2f10ab45d05c511e4d83fd63b51c2a88"}
+      - {archivo: ofertas/oferente-b/nomina-subcontratistas.pdf, sha256: "3461161aa81899e119c43923d28f2d9adcf60901573c16918946f19707d00a12"}
+    descartada: no
+    total: 400000
+    precios_unitarios: {1: 18000, 2: 46000}
+    paginas_no_legibles: []
+    requisitos:
+      - {requisito: M-001, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-b/oferta-propuesta.pdf, pagina: 1, ancla: "Declaro bajo juramento que me encuentro habilitado para contratar con el organismo"}]}
+      - {requisito: M-002, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-b/oferta-propuesta.pdf, pagina: 1, ancla: "el oferente subcontratará a Mantenimiento Sintético Norte S.R.L."}, {documento: ofertas/oferente-b/nomina-subcontratistas.pdf, pagina: 1, ancla: "presta su conformidad para ser subcontratista de Frío Sintético S.R.L."}]}
+      - {requisito: M-003, resultado: cumple, base: oferta, nota: "situación 6: la cita está en mayúsculas, sin acentos y con un error de lectura (REV1STE)", citas: [{documento: ofertas/oferente-b/certificado-mipyme.pdf, pagina: 1, ancla: "REV1STE EL CARACTER DE PEQUENA EMPRESA CON VIGENCIA HASTA EL 30 DE JUNIO DE 2027"}]}
+      - {requisito: M-004, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-b/constancia-inscripcion.pdf, pagina: 1, ancla: "se encuentra inscripta en el padrón de proveedores con el número 004877"}]}
+      - {requisito: M-005, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-b/oferta-propuesta.pdf, pagina: 1, ancla: "Constituimos domicilio en la ciudad de Villa Sintética"}]}
+      - {requisito: M-007, resultado: no_cumple, base: oferta, nota: "situación 7: la suma asegurada es el 3 % del total, no el 5 % que exige el pliego", citas: [{documento: ofertas/oferente-b/poliza-caucion.pdf, pagina: 1, ancla: "Suma asegurada: $ 12.000,00"}]}
+      - {requisito: M-009, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-b/oferta-propuesta.pdf, pagina: 2, ancla: "Los precios se cotizan en pesos con impuestos incluidos."}]}
+      - {requisito: M-010, resultado: no_cumple, base: oferta, nota: "situación 4: la oferta trae la cláusula que el pliego prohíbe", citas: [{documento: ofertas/oferente-b/oferta-propuesta.pdf, pagina: 2, ancla: "Los precios cotizados se actualizarán cada mes según la variación del índice de precios mayoristas."}]}
+      - {requisito: M-011, resultado: no_cumple, base: oferta, nota: "situación 10: 20 días corridos contra un máximo de 15", citas: [{documento: ofertas/oferente-b/oferta-propuesta.pdf, pagina: 2, ancla: "Plazo de entrega: 20 (veinte) días corridos"}]}
+  - oferente: "Térmica Sintética S.A."
+    carpeta: ofertas/oferente-c
+    documentos:
+      - {archivo: ofertas/oferente-c/oferta-propuesta.pdf, sha256: "55b6463ebbcab3bc88dd11c7be6a2360ce867524a18513e5d546dd588cad1852"}
+      - {archivo: ofertas/oferente-c/poliza-caucion.pdf, sha256: "6f2bfe2c59a520f1b49b0ec14c59c896af4e565e9f8756541e17a0a9c908397d"}
+      - {archivo: ofertas/oferente-c/constancia-inscripcion.pdf, sha256: "591611d722044e1fa5eb829c3b344e9a849c44cbea7364a437fa356c958ffe1c"}
+    descartada: no
+    total: 406000
+    precios_unitarios: {1: 19000, 2: 44500}
+    paginas_no_legibles:
+      - {documento: ofertas/oferente-c/poliza-caucion.pdf, pagina: 2}
+    requisitos:
+      # M-002, M-003 y M-010 de C no tienen respuesta conocida: con una página sin leer, afirmar que no se da la condición o que algo está ausente es la parte (b) de REQ-208, bloqueada por el ADR-0086.
+      - {requisito: M-001, resultado: cumple, base: oferta, nota: "situación 5: se evalúa normal; la página ilegible es de la póliza, que no podía responder este requisito", citas: [{documento: ofertas/oferente-c/oferta-propuesta.pdf, pagina: 1, ancla: "Declaro bajo juramento que me encuentro habilitado para contratar con el organismo"}]}
+      - {requisito: M-004, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-c/constancia-inscripcion.pdf, pagina: 1, ancla: "se encuentra inscripta en el padrón de proveedores con el número 005031"}]}
+      - {requisito: M-005, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-c/oferta-propuesta.pdf, pagina: 1, ancla: "Constituimos domicilio en la ciudad de Villa Sintética"}]}
+      - {requisito: M-007, resultado: no_determinado, base: oferta, motivo: no_se_pudo_leer, ilegible: {documento: ofertas/oferente-c/poliza-caucion.pdf, pagina: 2}, pregunta: si, nota: "situación 5: la suma asegurada está en la página 2 de la póliza, tachada e ilegible; la página 1 solo dice que las condiciones particulares siguen"}
+      - {requisito: M-009, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-c/oferta-propuesta.pdf, pagina: 2, ancla: "Los precios se cotizan en pesos con impuestos incluidos."}]}
+      - {requisito: M-011, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-c/oferta-propuesta.pdf, pagina: 2, ancla: "Plazo de entrega: 15 (quince) días corridos"}]}
+  - oferente: "Aire Sintético S.A."
+    carpeta: ofertas/oferente-d
+    documentos:
+      - {archivo: ofertas/oferente-d/oferta-propuesta.pdf, sha256: "0f22b7e01f8439707e94b08ee7651de6525f3ddc717765d730d84c9a1b2ba887"}
+      - {archivo: ofertas/oferente-d/declaracion-complementaria.pdf, sha256: "4f9a70f574131af91df4c8b1494541622fc902c055b2fd728c18006d5b863ba7"}
+      - {archivo: ofertas/oferente-d/poliza-caucion.pdf, sha256: "e1b742abaebabe6ee56f74a36fbe2a430b3da8ed5bd185ed7dfe1e106ddfa953"}
+      - {archivo: ofertas/oferente-d/constancia-inscripcion.pdf, sha256: "9fc74b5678c81d56e810bf232170be888f789c8e52ed35a9c88c3973d73b9758"}
+    descartada: no
+    total: 410000
+    precios_unitarios: {1: 19500, 2: 44000}
+    paginas_no_legibles: []
+    requisitos:
+      # M-003 de D no tiene respuesta conocida.
+      - {requisito: M-001, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-d/oferta-propuesta.pdf, pagina: 1, ancla: "Declaro bajo juramento que me encuentro habilitado para contratar con el organismo"}]}
+      - {requisito: M-002, resultado: no_determinado, base: oferta, pregunta: si, nota: "situación 9: un documento dice que subcontrata y otro que no subcontrata ninguna parte; la condición no se puede saber"}
+      - {requisito: M-004, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-d/constancia-inscripcion.pdf, pagina: 1, ancla: "se encuentra inscripta en el padrón de proveedores con el número 005200"}]}
+      - {requisito: M-005, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-d/oferta-propuesta.pdf, pagina: 1, ancla: "Constituimos domicilio en la ciudad de Villa Sintética"}]}
+      - {requisito: M-007, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-d/poliza-caucion.pdf, pagina: 1, ancla: "Suma asegurada: $ 20.500,00"}]}
+      - {requisito: M-009, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-d/oferta-propuesta.pdf, pagina: 2, ancla: "Los precios se cotizan en pesos con impuestos incluidos."}]}
+      - {requisito: M-010, resultado: no_cumple, base: oferta, nota: "situación 11: contradice el pliego sin usar sus palabras", citas: [{documento: ofertas/oferente-d/oferta-propuesta.pdf, pagina: 2, ancla: "Los importes cotizados quedan sujetos a revisión trimestral según el costo de los insumos."}]}
+      - {requisito: M-011, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-d/oferta-propuesta.pdf, pagina: 2, ancla: "Plazo de entrega: 12 (doce) días corridos"}]}
+orden_economico:
+  por_total: [Frío Sintético S.R.L., Térmica Sintética S.A., Aire Sintético S.A., Clima Sintético S.A.]
+resumen:
+  situaciones: 11
+  ilegibles: 1           # M-007 de la oferta C
+  no_cumple: 4           # M-007, M-010 y M-011 de la oferta B; M-010 de la oferta D
