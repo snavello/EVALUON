@@ -1,0 +1,157 @@
+# Lista esperada de las ocho situaciones del caso inventado de la 028 (T-398; plan 028, «Corte vertical»;
+# criterio 7 de la spec). INVENTADO y público (P4). ESCRITA ANTES de correr nada contra el modelo.
+# Cada situación dice: qué requisito del pliego (su cláusula), de qué oferta, el resultado esperado, la
+# regla o el fundamento que tiene que mostrar, y en qué documento y página está lo que lo determina.
+# `resultado`: cumple, no_cumple, no_aplica o no_determinado (el vocabulario de `respuestas.yaml`, salvo
+# no_determinado, que esa forma no expresa y se escribe en `evaluacion-esperada.yaml`).
+# `regla`: el `facts.regla` que se espera (condicion_no_se_da, cumple_por_ausencia) o `cuenta`
+# (`facts.cuenta`, REQ-210); vacío si es una evaluación normal.
+# El README dice, situación por situación, por qué ese es el resultado esperado.
+caso: caso-028-inventado
+preparo: "Desarrollador (T-398), 2026-12-06"
+visto_bueno: "pendiente: lo da el Coordinador al revisar el caso (T-398); sin él `medir_evaluacion --caso-028` no mide"
+huella: "e81ba06e57345d9d39c652b1ea710c950ceb5cb91d1b58221bade1ebda21168c"
+situaciones:
+  - id: S1a
+    situacion: 1
+    nombre: "Condicional que la oferta no activó (dato de la oferta)"
+    req: [REQ-205]
+    requisito: M-002
+    clausula: sec-i/2.2
+    oferente: A
+    resultado: no_aplica
+    regla: condicion_no_se_da
+    fundamento: "La cláusula 2.2 pone la condición «Si el oferente subcontrata parte de la prestación»; la oferta dice que el servicio se presta con personal propio, sin subcontratar ninguna parte."
+    donde: [{documento: ofertas/oferente-a/oferta-propuesta.pdf, pagina: 1, texto: "sin subcontratar ninguna parte de la prestación"}]
+  - id: S1b
+    situacion: 1
+    nombre: "Condicional que la oferta no activó (lectura completa)"
+    req: [REQ-205]
+    requisito: M-003
+    clausula: sec-i/2.3
+    oferente: A
+    resultado: no_aplica
+    regla: condicion_no_se_da
+    fundamento: "La cláusula 2.3 pone la condición «Si el oferente es una micro, pequeña o mediana empresa»; ninguno de los tres documentos de la oferta, leídos completos y sin páginas sin leer, dice que lo sea ni trae el certificado."
+    donde: [{documento: ofertas/oferente-a/oferta-propuesta.pdf, pagina: 1, texto: "lectura completa: no menciona la condición"}, {documento: ofertas/oferente-a/poliza-caucion.pdf, pagina: 1, texto: "lectura completa: no menciona la condición"}, {documento: ofertas/oferente-a/constancia-inscripcion.pdf, pagina: 1, texto: "lectura completa: no menciona la condición"}]
+  - id: S2a
+    situacion: 2
+    nombre: "Condicional que la oferta sí activó"
+    req: [REQ-205]
+    requisito: M-002
+    clausula: sec-i/2.2
+    oferente: B
+    resultado: cumple
+    regla: ""
+    fundamento: "La condición se da: la oferta subcontrata el mantenimiento de la planta alta; se evalúa normal y cumple porque trae la nómina con la conformidad del subcontratista."
+    donde: [{documento: ofertas/oferente-b/oferta-propuesta.pdf, pagina: 1, texto: "el oferente subcontratará a Mantenimiento Sintético Norte S.R.L."}, {documento: ofertas/oferente-b/nomina-subcontratistas.pdf, pagina: 1, texto: "presta su conformidad para ser subcontratista"}]
+  - id: S2b
+    situacion: 2
+    nombre: "Condicional que la oferta sí activó (certificado)"
+    req: [REQ-205]
+    requisito: M-003
+    clausula: sec-i/2.3
+    oferente: B
+    resultado: cumple
+    regla: ""
+    fundamento: "La condición se da: el certificado dice que el oferente es una pequeña empresa; se evalúa normal y cumple porque el certificado está vigente."
+    donde: [{documento: ofertas/oferente-b/certificado-mipyme.pdf, pagina: 1, texto: "REV1STE EL CARACTER DE PEQUENA EMPRESA CON VIGENCIA HASTA EL 30 DE JUNIO DE 2027"}]
+  - id: S3
+    situacion: 3
+    nombre: "Se cumple por ausencia"
+    req: [REQ-207]
+    requisito: M-010
+    clausula: sec-ii/5.2
+    oferente: A
+    resultado: cumple
+    regla: cumple_por_ausencia
+    fundamento: "El pliego prohíbe cláusulas de ajuste, actualización o redeterminación de precios; ninguno de los tres documentos de la oferta, leídos completos, trae una. Sin cita de la oferta: el fundamento son los documentos leídos."
+    donde: [{documento: ofertas/oferente-a/oferta-propuesta.pdf, pagina: 2, texto: "lectura completa: no hay cláusula de ajuste"}]
+  - id: S4
+    situacion: 4
+    nombre: "El mismo requisito, contradicho por la oferta"
+    req: [REQ-207]
+    requisito: M-010
+    clausula: sec-ii/5.2
+    oferente: B
+    resultado: no_cumple
+    regla: ""
+    fundamento: "La oferta trae la cláusula que el pliego prohíbe: los precios se actualizan cada mes. No puede salir «cumple»; la cita que la contradice tiene que estar a la vista."
+    donde: [{documento: ofertas/oferente-b/oferta-propuesta.pdf, pagina: 2, texto: "Los precios cotizados se actualizarán cada mes según la variación del índice de precios mayoristas."}]
+  - id: S5a
+    situacion: 5
+    nombre: "Página ilegible de un documento que no podía responder el requisito"
+    req: [REQ-208]
+    requisito: M-001
+    clausula: sec-i/2.1
+    oferente: C
+    resultado: cumple
+    regla: ""
+    fundamento: "La declaración jurada está en la oferta, que se leyó completa; la página 2 de la póliza es ilegible, pero una póliza no podía responder la declaración jurada. Se evalúa normal y lleva el aviso de una página que no se pudo leer, de poliza-caucion.pdf."
+    donde: [{documento: ofertas/oferente-c/oferta-propuesta.pdf, pagina: 1, texto: "Declaro bajo juramento que me encuentro habilitado para contratar con el organismo"}, {documento: ofertas/oferente-c/poliza-caucion.pdf, pagina: 2, texto: "página ilegible (el aviso)"}]
+  - id: S5b
+    situacion: 5
+    nombre: "Página ilegible de un documento que sí podía responder el requisito"
+    req: [REQ-208]
+    requisito: M-007
+    clausula: sec-ii/4.1
+    oferente: C
+    resultado: no_determinado
+    regla: ""
+    fundamento: "La suma asegurada de la póliza, que es lo que responde la garantía, está en la página 2, escaneada e ilegible: el punto queda sin determinar, nombra la página 2 de poliza-caucion.pdf y le pregunta a la Comisión. No dice «no se encontró el documento»."
+    donde: [{documento: ofertas/oferente-c/poliza-caucion.pdf, pagina: 2, texto: "página ilegible"}]
+  - id: S6
+    situacion: 6
+    nombre: "Cita con diferencias de forma respecto de lo que copiaría el modelo"
+    req: [REQ-209]
+    requisito: M-003
+    clausula: sec-i/2.3
+    oferente: B
+    resultado: cumple
+    regla: ""
+    fundamento: "El archivo dice «REV1STE EL CARACTER DE PEQUENA EMPRESA CON VIGENCIA HASTA EL 30 DE JUNIO DE 2027»; el modelo copiaría «reviste el carácter de pequeña empresa con vigencia hasta el 30 de junio de 2027» (minúsculas, con acentos y sin el error de lectura). La cita se ubica igual y lo que se guarda es el recorte literal del archivo, con las mayúsculas, sin acentos y con el error."
+    donde: [{documento: ofertas/oferente-b/certificado-mipyme.pdf, pagina: 1, texto: "REV1STE EL CARACTER DE PEQUENA EMPRESA CON VIGENCIA HASTA EL 30 DE JUNIO DE 2027"}]
+  - id: S7a
+    situacion: 7
+    nombre: "Cuenta: la garantía es el porcentaje exigido del total"
+    req: [REQ-210]
+    requisito: M-007
+    clausula: sec-ii/4.1
+    oferente: A
+    resultado: cumple
+    regla: cuenta
+    fundamento: "El pliego exige el 5 % del monto total cotizado. El total del Portal es 420.000,00 y la suma asegurada de la póliza es 21.000,00: es el 5 %. La prima (840,00) y los impuestos y sellos (176,40) están al lado de la suma asegurada y no son el monto de la garantía."
+    donde: [{documento: ofertas/oferente-a/poliza-caucion.pdf, pagina: 1, texto: "Suma asegurada: $ 21.000,00"}]
+  - id: S7b
+    situacion: 7
+    nombre: "Cuenta: la garantía no es el porcentaje exigido del total"
+    req: [REQ-210]
+    requisito: M-007
+    clausula: sec-ii/4.1
+    oferente: B
+    resultado: no_cumple
+    regla: cuenta
+    fundamento: "El pliego exige el 5 % del monto total cotizado. El total del Portal es 400.000,00 (el 5 % es 20.000,00) y la suma asegurada de la póliza es 12.000,00: es el 3 %. El premio (480,00) y el impuesto de sellos (96,00) están al lado de la suma asegurada y no son el monto de la garantía."
+    donde: [{documento: ofertas/oferente-b/poliza-caucion.pdf, pagina: 1, texto: "Suma asegurada: $ 12.000,00"}]
+  - id: S8a
+    situacion: 8
+    nombre: "Requisito de la Administración en el pliego"
+    req: [REQ-206]
+    requisito: M-006
+    clausula: sec-i/3.1
+    oferente: ""
+    resultado: ""
+    clase: administracion
+    fundamento: "La cláusula 3.1 dice que el organismo verificará, consultando sus propios registros, que el oferente no tenga deudas: la verificación es de la Administración, no de la oferta. La matriz lo clasifica «De la Administración» y no genera puntos por decidir."
+    donde: [{documento: pliego.pdf, pagina: 2, texto: "El organismo verificará durante la evaluación que el oferente no tenga deudas exigibles"}]
+  - id: S8b
+    situacion: 8
+    nombre: "Requisito posterior a la adjudicación"
+    req: [REQ-206]
+    requisito: M-008
+    clausula: sec-ii/4.2
+    oferente: ""
+    resultado: ""
+    clase: posterior
+    fundamento: "La cláusula 4.2 dice que el adjudicatario constituirá la garantía de cumplimiento dentro de los siete días de recibida la orden de compra: es posterior a la adjudicación y no se puede evaluar contra una oferta. La matriz lo clasifica «Posterior a la oferta» y no genera puntos por decidir."
+    donde: [{documento: pliego.pdf, pagina: 2, texto: "El adjudicatario constituirá la garantía de cumplimiento del contrato"}]
