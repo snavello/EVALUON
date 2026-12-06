@@ -45,7 +45,7 @@ Quién es quién: oferente A = «Clima Sintético S.A.» (total 420.000,00), B =
 | S10b | 10. Cuenta de plazo en días: ofrece más | M-011 (6.1) | B | **No cumple**, con las dos cifras: 20 supera 15 | B, `oferta-propuesta.pdf` p. 2: «20 (veinte) días corridos» |
 | S11 | 11. Contradice la prohibición con otras palabras | M-010 (5.2) | D | **No cumple**, con la cita; no «cumple por ausencia» | D, `oferta-propuesta.pdf` p. 2: «sujetos a revisión trimestral según el costo de los insumos» |
 | S8a | 8. Requisito de la Administración | M-006 (3.1) | todas | La matriz lo clasifica «De la Administración»; **no genera puntos por decidir** | `pliego.pdf` p. 2, cláusula 3.1 |
-| S8b | 8. Requisito posterior a la adjudicación | M-008 (4.2) | todas | La matriz lo clasifica «Posterior a la oferta»; **no genera puntos por decidir** | `pliego.pdf` p. 2, cláusula 4.2 |
+| S8b | 8. Requisito posterior a la adjudicación | M-008 (4.2) | todas | La matriz lo clasifica «Posterior a la adjudicación»; **no genera puntos por decidir** | `pliego.pdf` p. 2, cláusula 4.2 |
 
 ### Por qué ese es el resultado esperado
 

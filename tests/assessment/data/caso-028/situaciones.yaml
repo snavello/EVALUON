@@ -13,7 +13,7 @@
 # El README dice, situación por situación, por qué ese es el resultado esperado.
 caso: caso-028-inventado
 preparo: "Desarrollador (T-398), 2026-12-06"
-visto_bueno: "pendiente: lo da el Coordinador al revisar el caso (T-398); sin él `medir_evaluacion --caso-028` no mide"
+visto_bueno: "Coordinador, 2026-12-06: revisé las diecisiete situaciones, su resultado esperado y su fundamento, con la reverificación de T-398 (verificacion/T-398.md), antes de correr nada contra el modelo"
 huella: "4a1826b80646b527d848fdf840e473675126bc01372fd4b15a995e91e360036a"
 situaciones:
   - id: S1a
@@ -158,7 +158,7 @@ situaciones:
     oferente: ""
     resultado: ""
     clase: posterior
-    fundamento: "La cláusula 4.2 dice que el adjudicatario constituirá la garantía de ejecución del servicio dentro de los siete días de recibida la orden de compra: es posterior a la adjudicación y no se puede evaluar contra una oferta. La matriz lo clasifica «Posterior a la oferta» y no genera puntos por decidir."
+    fundamento: "La cláusula 4.2 dice que el adjudicatario constituirá la garantía de ejecución del servicio dentro de los siete días de recibida la orden de compra: es posterior a la adjudicación y no se puede evaluar contra una oferta. La matriz lo clasifica «Posterior a la adjudicación» y no genera puntos por decidir."
     donde: [{documento: pliego.pdf, pagina: 2, texto: "El adjudicatario constituirá la garantía de ejecución del servicio"}]
   - id: S9
     situacion: 9
