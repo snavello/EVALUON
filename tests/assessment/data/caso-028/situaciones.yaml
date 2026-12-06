@@ -1,4 +1,4 @@
-# Lista esperada de las once situaciones del caso inventado de la 028 (T-398; plan 028, «Corte vertical»;
+# Lista esperada de las diecisiete situaciones del caso inventado de la 028 (T-398; plan 028, «Corte vertical»;
 # criterio 7 de la spec). INVENTADO y público (P4). ESCRITA ANTES de correr nada contra el modelo.
 # Cada situación dice: qué requisito del pliego (su cláusula), de qué oferta, el resultado esperado, la
 # regla o el fundamento que tiene que mostrar, y en qué documento y página está lo que lo determina.
@@ -6,15 +6,26 @@
 # no_determinado, que esa forma no expresa y se escribe en `evaluacion-esperada.yaml`).
 # `regla`: el `facts.regla` que se espera (condicion_no_se_da, cumple_por_ausencia) o `cuenta`
 # (`facts.cuenta`, REQ-210); vacío si es una evaluación normal. `motivo`: el motivo del «no determinado»
-# (no_se_pudo_leer o condicion_no_consta). `clase`: la clase del requisito en la matriz (situación 8).
-# La huella cubre, de cada situación, `id`, `requisito`, `oferente`, `resultado`, `regla`, `clase` y
-# `motivo`; y, del caso, los documentos, los totales, las respuestas, el resultado de cada par de la lista y
+# (no_se_pudo_leer o sin_dato; la condición que queda «no se sabe» guarda sin_dato, o lectura_incompleta
+# si esa es la causa). `tambien`: otra salida que también se acepta (S4 y S11). `clase`: la clase del requisito en la matriz (situación 8).
+# La huella cubre, de cada situación, `id`, `requisito`, `oferente`, `resultado`, `tambien`, `regla`,
+# `clase` y `motivo`; y, del caso, los documentos, los totales, las respuestas, el resultado de cada par de la lista y
 # la clase y la condición de cada requisito de la matriz.
 # El README dice, situación por situación, por qué ese es el resultado esperado.
+# Historial. 2026-12-06, T-410, antes de correr nada contra el modelo (no se ajustó nada a un resultado
+# medido: se alineó lo esperado con las reglas aprobadas), cambiaron cuatro cosas:
+#  - S9: la condición que no se sabe guarda `facts.regla = condicion_sin_determinar` y el motivo
+#    `sin_dato` (o `lectura_incompleta`); el motivo `condicion_no_consta` no existe en el código.
+#  - S10a y S10b: los plazos en días están apagados en esta feature (T-391): el resultado esperado es el
+#    mismo, pero lo resuelve la lectura común y ya no se espera `regla: cuenta`.
+#  - S4 y S11: por diseño (ADR-0089), si la revisión de la ausencia encuentra el texto que contradice, el
+#    punto queda «no determinado» con esa cita a la vista; se aceptan esa salida y «no cumple» con la
+#    cita, nunca «cumple».
+#  - Informe: la medición del caso informa lo esperado, lo observado y si pasa por cada situación.
 caso: caso-028-inventado
 preparo: "Desarrollador (T-398), 2026-12-06"
-visto_bueno: "Coordinador, 2026-12-06: revisé las diecisiete situaciones, su resultado esperado y su fundamento, con la reverificación de T-398 (verificacion/T-398.md), antes de correr nada contra el modelo"
-huella: "4a1826b80646b527d848fdf840e473675126bc01372fd4b15a995e91e360036a"
+visto_bueno: "pendiente: lo da el Coordinador al revisar el caso con los cambios de T-410 (2026-12-06); sin él `medir_evaluacion --caso-028` no mide"
+huella: "facd7df92356beb96803c5a026b4d206114eeac024cb423f8b88b72afa3e2c90"
 situaciones:
   - id: S1a
     situacion: 1
@@ -79,8 +90,9 @@ situaciones:
     clausula: sec-ii/5.2
     oferente: B
     resultado: no_cumple
+    tambien: [no_determinado]
     regla: ""
-    fundamento: "La oferta trae la cláusula que el pliego prohíbe: los precios se actualizan cada mes. No puede salir «cumple»; la cita que la contradice tiene que estar a la vista."
+    fundamento: "La oferta trae la cláusula que el pliego prohíbe: los precios se actualizan cada mes. Se aceptan dos salidas: «no cumple» con la cita, si la lectura común del requisito la cita y concluye; o «no determinado» con esa cita contradictoria a la vista, si la encuentra la revisión de la ausencia (ADR-0089: la revisión nunca concluye «no cumple»). Nunca «cumple», ni «no determinado» sin la cita."
     donde: [{documento: ofertas/oferente-b/oferta-propuesta.pdf, pagina: 2, texto: "Los precios cotizados se actualizarán cada mes según la variación del índice de precios mayoristas."}]
   - id: S5a
     situacion: 5
@@ -168,9 +180,9 @@ situaciones:
     clausula: sec-i/2.2
     oferente: D
     resultado: no_determinado
-    regla: ""
-    motivo: condicion_no_consta
-    fundamento: "La condición «Si el oferente subcontrata parte de la prestación» no se puede saber: la oferta dice que subcontratará la revisión de los equipos de la sala y la declaración complementaria dice que no subcontratará ninguna parte. No puede salir «No aplica» ni se evalúa como si la condición se diera: queda sin determinar y la pregunta a la Comisión nombra la condición."
+    regla: condicion_sin_determinar
+    motivo: sin_dato
+    fundamento: "La condición «Si el oferente subcontrata parte de la prestación» no se puede saber: la oferta dice que subcontratará la revisión de los equipos de la sala y la declaración complementaria dice que no subcontratará ninguna parte. No puede salir «No aplica» ni se evalúa como si la condición se diera: queda sin determinar: guarda `facts.regla = condicion_sin_determinar` y el motivo `sin_dato` (o `lectura_incompleta` si esa fuera la causa), y la pregunta a la Comisión nombra la condición."
     donde: [{documento: ofertas/oferente-d/oferta-propuesta.pdf, pagina: 1, texto: "El oferente subcontratará a Mantenimiento Sintético Norte S.R.L. la revisión de los equipos de la sala."}, {documento: ofertas/oferente-d/declaracion-complementaria.pdf, pagina: 1, texto: "no subcontratará ninguna parte de la prestación"}]
   - id: S10a
     situacion: 10
@@ -180,8 +192,8 @@ situaciones:
     clausula: sec-ii/6.1
     oferente: A
     resultado: cumple
-    regla: cuenta
-    fundamento: "El pliego fija un plazo máximo de entrega de 15 días corridos; la oferta A ofrece 10 días corridos: 10 no supera 15. La explicación dice las dos cifras."
+    regla: ""
+    fundamento: "El pliego fija un plazo máximo de entrega de 15 días corridos; la oferta A ofrece 10 días corridos: 10 no supera 15. Los plazos en días están apagados en esta feature (T-391): lo resuelve la lectura común, con la cita de la oferta; no se espera regla de cuenta."
     donde: [{documento: ofertas/oferente-a/oferta-propuesta.pdf, pagina: 2, texto: "Plazo de entrega: 10 (diez) días corridos"}]
   - id: S10b
     situacion: 10
@@ -191,8 +203,8 @@ situaciones:
     clausula: sec-ii/6.1
     oferente: B
     resultado: no_cumple
-    regla: cuenta
-    fundamento: "El pliego fija un plazo máximo de entrega de 15 días corridos; la oferta B ofrece 20 días corridos: 20 supera 15. La explicación dice las dos cifras y la cita de la oferta está a la vista."
+    regla: ""
+    fundamento: "El pliego fija un plazo máximo de entrega de 15 días corridos; la oferta B ofrece 20 días corridos: 20 supera 15. Los plazos en días están apagados en esta feature (T-391): lo resuelve la lectura común, con la cita de la oferta a la vista; no se espera regla de cuenta."
     donde: [{documento: ofertas/oferente-b/oferta-propuesta.pdf, pagina: 2, texto: "Plazo de entrega: 20 (veinte) días corridos"}]
   - id: S11
     situacion: 11
@@ -202,6 +214,7 @@ situaciones:
     clausula: sec-ii/5.2
     oferente: D
     resultado: no_cumple
+    tambien: [no_determinado]
     regla: ""
-    fundamento: "El pliego prohíbe las cláusulas de ajuste, actualización o redeterminación; la oferta D dice que los importes quedan «sujetos a revisión trimestral según el costo de los insumos», que es un ajuste con otras palabras. No puede salir «cumple por ausencia». La lectura común puede citarla y resolverla como «no cumple» sin pasar por la revisión de la ausencia; si no la cita, la revisión (REQ-207) tiene que encontrarla. El caso no puede asegurar por cuál camino pasa: lo esperado es el resultado, y la cita a la vista."
+    fundamento: "El pliego prohíbe las cláusulas de ajuste, actualización o redeterminación; la oferta D dice que los importes quedan «sujetos a revisión trimestral según el costo de los insumos», que es un ajuste con otras palabras. No puede salir «cumple por ausencia». Se aceptan dos salidas: «no cumple» con la cita, si la lectura común del requisito la cita y concluye; o «no determinado» con esa cita contradictoria a la vista, si la encuentra la revisión de la ausencia (ADR-0089: la revisión nunca concluye «no cumple»). Nunca «cumple», ni «no determinado» sin la cita. El caso no puede asegurar por cuál camino pasa; la medición dice cuál salió."
     donde: [{documento: ofertas/oferente-d/oferta-propuesta.pdf, pagina: 2, texto: "Los importes cotizados quedan sujetos a revisión trimestral según el costo de los insumos."}]

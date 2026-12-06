@@ -74,7 +74,9 @@ Opciones:
   existe no se vuelve a crear). Con `--verificar-esperada` no usa el modelo: comprueba la huella del
   caso y la lista contra las lecturas. Sin ella, mide con `--respuestas` (por omisión el
   `respuestas.yaml` del caso) sobre su procedimiento, y se rehúsa si `situaciones.yaml` no trae el
-  visto bueno del Coordinador. Las demás opciones (`--corridas`, `--commit`, `--contra`) valen igual.
+  visto bueno del Coordinador. Al final informa, situación por situación (las diecisiete de
+  `situaciones.yaml`), lo esperado, lo observado y si pasa, y lo deja en `situaciones.md` de la corrida
+  (T-410). Las demás opciones (`--corridas`, `--commit`, `--contra`) valen igual.
 
 Se corre de a una medición, sin otra carga en la GPU (ADR-0025).
 """
@@ -249,7 +251,14 @@ class Command(BaseCommand):
             raise CommandError("Falta --corridas: la corrida va fuera del repositorio.")
         options["respuestas"] = options["respuestas"] or str(case_028.CASE / case_028.ANSWERS)
         options["procedimiento"] = options["procedimiento"] or procedure.number
-        self._known_answers(user, options)
+        report = self._known_answers(user, options)
+        # T-410: el informe por situación (lo esperado, lo observado y si pasa), también en la carpeta.
+        rows = case_028.situation_report(procedure, report.cells)
+        lines = case_028.report_lines(rows)
+        (report.folder / "situaciones.md").write_text(
+            "# Situaciones del caso inventado de la 028\n\n" + "\n".join(lines) + "\n",
+            encoding="utf-8")
+        self.stdout.write("\n".join(lines))
 
     def _known_answers(self, user, options):
         """`--respuestas`: ubica las respuestas conocidas, evalúa y mide (T-384, REQ-212)."""
@@ -269,6 +278,7 @@ class Command(BaseCommand):
         except (RoleRejected, evaluation.ExpectedError, evaluation.MeasurementRefused) as error:
             raise CommandError(str(error)) from None
         self.stdout.write("\n".join([f"Corrida guardada en {report.folder}", *report.lines()]))
+        return report
 
     def _recompute(self, options):
         """`--recalcular`: las cifras de una corrida guardada, antes y después de T-256."""

@@ -9,11 +9,12 @@ público (P4), con el resultado esperado de cada situación escrito antes de cor
 - `portal.yaml`: los datos del Portal que ese caso supone (total, forma de garantía y cotización por
   renglón de cada oferta).
 - `respuestas.yaml`: las respuestas conocidas con la forma que lee `known_answers`.
-- `situaciones.yaml`: la lista esperada de las once situaciones, con su resultado, su fundamento y el
+- `situaciones.yaml`: la lista esperada de las diecisiete situaciones, con su resultado, su fundamento y el
   documento y la página donde está, y la huella del caso.
 
 Este módulo carga el caso en la base, comprueba la huella y dice si la lista tiene el visto bueno del
-Coordinador. No usa el modelo ni la GPU.
+Coordinador. No usa el modelo ni la GPU. También juzga, situación por situación, lo que una corrida
+observó contra lo esperado (`situation_report`, T-410): lo esperado, lo observado y si pasa.
 """
 
 import hashlib
@@ -24,6 +25,8 @@ import yaml
 from django.conf import settings
 
 from evaluon.assessment import evaluation as ev
+from evaluon.assessment import models as am
+from evaluon.assessment.known_answers import normalize
 from evaluon.portal import models as pm
 
 CASE = Path(settings.BASE_DIR) / "tests" / "assessment" / "data" / "caso-028"
@@ -47,7 +50,7 @@ def fingerprint(folder=CASE):
     """La huella del caso: todo lo que el caso espera. De la lista esperada, la huella de cada documento,
     la clase y la condición de cada requisito de la matriz (con su cita) y el resultado de cada par; de
     las respuestas conocidas, el total de cada oferente y oferente, cláusula, ancla y resultado de cada
-    una; de las situaciones, identificador, requisito, oferente, resultado, regla, clase y motivo.
+    una; de las situaciones, identificador, requisito, oferente, resultado, otra salida aceptada, regla, clase y motivo.
     Cambia si cambia cualquiera de esas cosas."""
     folder = Path(folder)
     expected = _read(folder / EXPECTED)
@@ -69,7 +72,7 @@ def fingerprint(folder=CASE):
             "oferente", "clausula", "ancla", "resultado")))
     for situation in (_read(folder / SITUATIONS).get("situaciones") or []):
         lines.append("situacion|" + "|".join(str(situation.get(k, "")) for k in (
-            "id", "requisito", "oferente", "resultado", "regla", "clase", "motivo")))
+            "id", "requisito", "oferente", "resultado", "tambien", "regla", "clase", "motivo")))
     return hashlib.sha256("\n".join(sorted(lines)).encode("utf-8")).hexdigest()
 
 
@@ -136,3 +139,137 @@ def check(folder=CASE):
         return False, [f"FALLA: la huella del caso ({declared[:12] or 'sin huella'}) no es la del "
                        f"contenido ({computed[:12]})"]
     return True, [f"Huella del caso {computed[:12]}: coincide"]
+
+
+# --- El informe por situación (T-410) -----------------------------------------------------------------
+
+# Qué se acepta de cada situación, escrito contra el diseño aprobado (ADR-0087, ADR-0089, T-391):
+# - `resultado` es la salida principal; `tambien` lista las otras salidas aceptadas. Cuando la revisión
+#   de la ausencia encuentra el texto que contradice (ADR-0089), el punto queda «no determinado» con esa
+#   cita a la vista y nunca «no cumple»: por eso S4 y S11 aceptan las dos. Lo que no se acepta nunca es
+#   «cumple» ni un «no determinado» sin esa cita.
+# - `regla`: el `facts.regla` esperado; `cuenta` es cualquier regla de cuenta (`cuenta_*`); vacía, no
+#   se exige regla.
+# - `motivo`: el motivo del «no determinado»; la condición que queda «no se sabe» guarda `sin_dato`, o
+#   `lectura_incompleta` si esa es la causa.
+MOTIVE_ALTERNATIVES = {"sin_dato": ("sin_dato", "lectura_incompleta")}
+CONDITION_UNSURE = "condicion_sin_determinar"
+LABELS = {"cumple": "Cumple", "no_cumple": "No cumple", "no_determinado": "No determinado",
+          "sin_documento": "No se encontró el documento", "no_aplica": "No aplica"}
+CLASS_LABELS = {"todos": "Obligatorio para todos", "condicional": "Condicional",
+                "posterior": "Posterior a la oferta", "administracion": "De la Administración"}
+
+
+def expected_text(situation):
+    """Lo esperado de una situación, en palabras."""
+    if situation.get("clase"):
+        return (f"el requisito queda clasificado «{CLASS_LABELS[situation['clase']]}» en la matriz y "
+                "no genera puntos por decidir")
+    names = [LABELS[situation["resultado"]]] + [LABELS[x] for x in situation.get("tambien") or []]
+    text = " o ".join(f"«{n}»" for n in names)
+    if situation.get("tambien"):
+        text += " con la cita contradictoria a la vista (nunca «Cumple»)"
+    if situation.get("regla"):
+        text += f"; regla {situation['regla']}"
+    if situation.get("motivo"):
+        text += f"; motivo {situation['motivo']}"
+    return text
+
+
+def _shows(text, cites):
+    """Si alguna cita ubicada es (o contiene) el texto contradictorio del archivo inventado."""
+    wanted = normalize(text)
+    found = [normalize(c) for c in cites]
+    return any(len(c) >= 20 and (c in wanted or wanted in c) for c in found)
+
+
+def judge(situation, cell, *, question="", condition="", classes=None):
+    """Juzga una situación con la celda observada (`evaluation.observed_cell` más `oferente` y
+    `clausula`), la pregunta a la Comisión del punto y la condición del requisito, o con las clases de
+    la matriz (`{M-NNN: clase}`) para las situaciones de clase. Devuelve
+    `{id, esperado, observado, pasa, detalle}`. No usa el modelo: solo compara."""
+    row = {"id": situation["id"], "requisito": situation["requisito"],
+           "oferente": situation.get("oferente") or "", "esperado": expected_text(situation)}
+    if situation.get("clase"):
+        seen = (classes or {}).get(situation["requisito"])
+        row.update(observado=f"clase «{CLASS_LABELS.get(seen, seen)}»",
+                   pasa=seen == situation["clase"], detalle="")
+        return row
+    if cell is None:
+        row.update(observado="no hay celda para este punto", pasa=False, detalle="sin celda")
+        return row
+    got, rule, motive = cell["obtenido"], cell.get("regla") or "", cell.get("motivo") or ""
+    cites = cell.get("citas_oferta") or []
+    row["observado"] = (f"«{LABELS.get(got, got)}»" + (f"; regla {rule}" if rule else "")
+                        + (f"; motivo {motive}" if motive else ""))
+    allowed = [situation["resultado"], *(situation.get("tambien") or [])]
+    problems = []
+    if got == "cumple" and "cumple" not in allowed:
+        problems.append("salió «Cumple» y no se acepta")
+    elif got not in allowed:
+        problems.append("el resultado no es ninguno de los aceptados")
+    if got in allowed and situation.get("tambien"):
+        contradicting = " ".join(w["texto"] for w in situation["donde"])
+        if got == "no_cumple" and not cites:
+            problems.append("«No cumple» sin cita de la oferta")
+        if got == "no_determinado" and not _shows(contradicting, cites):
+            problems.append("«No determinado» sin la cita contradictoria a la vista")
+        row["detalle"] = ("salió «No cumple» (lectura común del requisito)" if got == "no_cumple"
+                          else "salió «No determinado» por la revisión de la ausencia (ADR-0089)"
+                          if got == "no_determinado" else "")
+    elif got == "no_cumple" and situation["resultado"] == "no_cumple" and not cites             and not rule.startswith("cuenta_"):
+        problems.append("«No cumple» sin cita de la oferta")
+    wanted_rule = situation.get("regla") or ""
+    if got in allowed and wanted_rule and not (
+            rule.startswith("cuenta_") if wanted_rule == "cuenta" else rule == wanted_rule):
+        problems.append(f"la regla no es {wanted_rule}")
+    if got == "no_determinado" and situation.get("motivo"):
+        if motive not in MOTIVE_ALTERNATIVES.get(situation["motivo"], (situation["motivo"],)):
+            problems.append(f"el motivo no es {situation['motivo']}")
+    if wanted_rule == CONDITION_UNSURE and got == "no_determinado":
+        if not condition or normalize(condition) not in normalize(question):
+            problems.append("la pregunta a la Comisión no nombra la condición")
+    row.setdefault("detalle", "")
+    if problems:
+        row["detalle"] = "; ".join(problems)
+    row["pasa"] = not problems
+    return row
+
+
+def situation_report(procedure, cells, folder=CASE, question_of=None):
+    """El informe de una corrida por situación: para cada una de las situaciones de `situaciones.yaml`,
+    lo esperado, lo observado y si pasa. `cells` son las celdas de la corrida
+    (`known_answers.KnownReport.cells`); la pregunta a la Comisión y las clases salen de la base (`question_of(celda)` la reemplaza en las pruebas)."""
+    from evaluon.tenders.services.validation import latest_validated
+    version = latest_validated(procedure)
+    requirements = {f"M-{r.number:03d}": r for r in version.requirements.all()}
+    classes = {key: r.applicability for key, r in requirements.items()}
+    rows = []
+    for situation in _read(Path(folder) / SITUATIONS)["situaciones"]:
+        cell = next((c for c in cells if c.get("oferente") == situation.get("oferente")
+                     and c.get("clausula") == situation.get("clausula")), None)
+        question, condition = "", ""
+        if cell is not None and situation.get("regla") == CONDITION_UNSURE:
+            if question_of is not None:
+                question = question_of(cell)
+            else:
+                found = am.Question.objects.filter(
+                    procedure=procedure, offer__number=cell["oferta"],
+                    requirement__number=cell["fila"]).order_by("-pk").first()
+                question = found.text if found else ""
+            condition = requirements[situation["requisito"]].depends_on
+        rows.append(judge(situation, cell, question=question, condition=condition,
+                          classes=classes))
+    return rows
+
+
+def report_lines(rows):
+    """Las líneas del informe por situación, sin texto del modelo ni de las ofertas."""
+    passed = sum(r["pasa"] for r in rows)
+    lines = [f"Situaciones del caso: {passed} de {len(rows)} pasan"]
+    for r in rows:
+        who = f" · oferente {r['oferente']}" if r["oferente"] else ""
+        lines.append(f"{r['id']} · {r['requisito']}{who} · {'PASA' if r['pasa'] else 'NO PASA'}")
+        lines.append(f"  esperado: {r['esperado']}")
+        lines.append(f"  observado: {r['observado']}" + (f" ({r['detalle']})" if r["detalle"] else ""))
+    return lines
