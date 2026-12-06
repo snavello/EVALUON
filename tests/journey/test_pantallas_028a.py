@@ -276,7 +276,7 @@ def test_req211_la_accion_dice_a_cuantos_puntos_se_aplica_y_es_un_formulario_con
     botones = franja[franja.index('class="cu-botones"'):]
     assert botones.count("<form") == 2  # los dos botones, juntos en un mismo contenedor
     a, b = con_nse.offers
-    assert "No se pudieron evaluar 3 puntos." in _texto(franja)
+    assert "No se pudieron evaluar 3 puntos y siguen sin decidir." in _texto(franja)
     assert "Oferta 1 · Volver a evaluar 2 puntos" in _texto(franja)
     assert "Oferta 2 · Volver a evaluar 1 punto" in _texto(franja)
     assert franja.count('<form method="post"') == 2 and franja.count("csrfmiddlewaretoken") == 2
@@ -440,7 +440,7 @@ def test_req211_un_punto_decidido_no_se_ofrece_ni_en_la_franja_ni_en_el_detalle(
     a, f = c.offers[0], c.formal
     html = pagina(client, c, "cuadro")
     franja = _texto(html[html.index('id="cu-reevaluar"'):][:1500])
-    assert "No se pudieron evaluar 2 puntos." in franja
+    assert "No se pudieron evaluar 2 puntos y siguen sin decidir." in franja
     assert "Oferta 1 · Volver a evaluar 1 punto" in franja
     assert "Oferta 2 · Volver a evaluar 1 punto" in franja
     pk = c.procedure.pk

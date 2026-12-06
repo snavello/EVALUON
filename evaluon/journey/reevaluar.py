@@ -68,8 +68,10 @@ def of(page, user, procedure):
                for offer in page.offers if (ids := by_offer.get(offer.pk))]
     total = sum(b["n"] for b in buttons)
     one = total == 1
-    title = (f"No se pudo evaluar {por_hacer.puntos(total)}." if one
-             else f"No se pudieron evaluar {por_hacer.puntos(total)}.")
+    # La franja cuenta solo los que siguen sin decidir; el filtro, todos los de ese nombre: el título
+    # lo dice para que los dos números no parezcan la misma cuenta.
+    title = (f"No se pudo evaluar {por_hacer.puntos(total)} y sigue sin decidir." if one
+             else f"No se pudieron evaluar {por_hacer.puntos(total)} y siguen sin decidir.")
     return {"total": total, "title": title,
             "intro": ("El sistema no llegó a evaluarlo. Se puede volver a intentar solo con ese "
                       "punto; los demás no cambian." if one else
