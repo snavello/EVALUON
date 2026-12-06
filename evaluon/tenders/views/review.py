@@ -17,6 +17,7 @@ from evaluon.accounts.models import CommissionRole
 from evaluon.accounts.permissions import require_commission_role
 from evaluon.audit.models import Channel
 from evaluon.tenders.models import (
+    Applicability,
     ChangeAction,
     MatrixVersion,
     PendingItem,
@@ -131,13 +132,52 @@ def resolve(request, pending_id):
         request.user, pending_id, channel=Channel.SCREEN))
 
 
+def class_line(snapshot, *, always=True):
+    """La clase de un requisito guardada en un `snapshot` (REQ-206): su nombre (el de `Applicability`,
+    una sola definición) y, si es condicional, de qué depende. Vacía si el `snapshot` es de antes de
+    que existieran las clases (no trae la clave) y, con `always=False`, si es «Obligatorio para
+    todos»."""
+    if not snapshot or "applicability" not in snapshot:
+        return ""
+    value = snapshot["applicability"]
+    if not always and value == Applicability.TODOS:
+        return ""
+    text = service.APPLICABILITY_NAMES.get(value, str(value))
+    depends = snapshot.get("depends_on") or ""
+    return f"{text} · depende de «{depends}»" if depends else text
+
+
+def names_of(snapshot):
+    """`(tipo, estado)` de un `snapshot` con sus nombres, los mismos de «Como está ahora»; el que
+    no trae el dato queda vacío."""
+    if not snapshot:
+        return ("", "")
+    types = dict(Requirement._meta.get_field("category").choices)
+    states = dict(Requirement._meta.get_field("state").choices)
+    category, state = snapshot.get("category", ""), snapshot.get("state", "")
+    return (str(types.get(category, category)), str(states.get(state, state)) if state else "")
+
+
+def class_lines(before, after):
+    """`(antes, después)`: la clase de cada lado de un cambio. Si la clase no cambió y es «Obligatorio
+    para todos», no se repite (no dice nada); si cambió, se dicen las dos, para que un cambio solo de
+    clase no se lea igual antes que después."""
+    same = (class_line(before) == class_line(after))
+    return (class_line(before, always=not same), class_line(after, always=not same))
+
+
 @require_GET
 def history(request, requirement_id):
     try:
         page = service.history(request.user, requirement_id, channel=Channel.SCREEN)
     except Requirement.DoesNotExist:
         raise Http404("No hay un requisito con ese número.")
-    return render(request, HISTORY_TEMPLATE, {"page": page})
+    for change in page.changes:
+        change.before_class, change.after_class = class_lines(change.before, change.after)
+        change.before_names, change.after_names = names_of(change.before), names_of(change.after)
+    return render(request, HISTORY_TEMPLATE, {
+        "page": page, "proposed_names": names_of(page.proposed), "current_class": class_line(page.current, always=False),
+        "proposed_class": class_line(page.proposed, always=False)})
 
 
 @require_POST

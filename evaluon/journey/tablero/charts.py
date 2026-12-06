@@ -41,7 +41,7 @@ STACK_ORDER = ("ink", "mute", "s3", "ext", "ok", "nd")
 TIMELINE_STATES = ("past", "now", "future", "pending")
 # Los estados de una dona y su nombre: los de `por_hacer` (REQ-198: los tres sin determinar, cada
 # uno con su nombre). La leyenda va en dos columnas: a la izquierda los tres primeros de
-# `DONUT_COLUMNS`, a la derecha los tres sin determinar.
+# `DONUT_COLUMNS`, a la derecha los cuatro sin determinar.
 DONUT_STATES = (("ok", "Cumple"), ("no", "No cumple"),
                 *((clave, por_hacer.RESULTADOS[clave]) for clave in por_hacer.SIN_DETERMINAR),
                 ("pe", "Sin resultado"))
@@ -209,7 +209,7 @@ class Bars(Chart):
 
 @dataclass
 class DonutItem:
-    """Cumple, no cumple, los tres sin determinar (`ne`, `ei`, `df`; REQ-198) y sin resultado
+    """Cumple, no cumple, los cuatro sin determinar (`ne`, `ei`, `df`, `nse`; REQ-198, REQ-206) y sin resultado
     (`pe`) de una oferta (cantidades de requisitos). «Sin resultado» no es la columna «Pendiente» de
     la tabla de la propuesta (esa es «sin decidir por la Comisión»): es el requisito sin resultado
     vigente o a la espera del informe técnico."""
@@ -220,6 +220,7 @@ class DonutItem:
     ne: int = 0
     ei: int = 0
     df: int = 0
+    nse: int = 0
     pe: int = 0
 
     @property

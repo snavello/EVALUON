@@ -53,6 +53,7 @@ from evaluon.journey.temas import s4_propuesta
 from evaluon.journey.window import plain_reason
 from evaluon.offers.models import Document as OfferDocument
 from evaluon.offers.models import DocumentKind as OfferDocumentKind
+from evaluon.offers.services import sheets
 from evaluon.portal.models import ItemState, PortalOfferData
 from evaluon.tenders.models import DocumentKind, RequirementState, VersionStatus
 from evaluon.tenders.services import circular_version
@@ -156,10 +157,19 @@ def _paso2(c):
     if version is None:
         paso.dato = "Sin versión de la matriz"
     else:
-        n = (version.requirements.exclude(
-            state__in=(RequirementState.QUITADO, RequirementState.SUGERIDO)).count())
+        vigentes = version.requirements.exclude(
+            state__in=(RequirementState.QUITADO, RequirementState.SUGERIDO))
+        n = vigentes.count()
+        # Los posteriores a la adjudicación y los de la Administración no se evalúan contra las
+        # ofertas (REQ-206): el paso dice cuántos se evalúan, igual que las cuentas de puntos.
+        sin_evaluar = vigentes.filter(applicability__in=sheets.NOT_EVALUATED_CLASSES).count()
         validada = version.status == VersionStatus.VALIDATED
-        paso.dato = (f"{_plural(n, 'requisito', 'requisitos')} · versión {version.number} "
+        requisitos = _plural(n, 'requisito', 'requisitos')
+        if sin_evaluar:
+            requisitos += (f": {n - sin_evaluar} se evalúan contra las ofertas; "
+                           f"{sin_evaluar} {'es posterior' if sin_evaluar == 1 else 'son posteriores'} "
+                           "a la adjudicación o de la Administración")
+        paso.dato = (f"{requisitos} · versión {version.number} "
                      f"{'validada' if validada else 'en revisión'}")
     if _con_error(paso, etapa):
         return paso
