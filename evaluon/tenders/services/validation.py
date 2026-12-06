@@ -200,7 +200,8 @@ def _copy(source, new):
             version=new, number=old.number, category=old.category, items=old.items,
             origin=old.origin, state=old.state, proposed=old.proposed, previous=old,
             step=old.step, passes=old.passes, restored_from=old.restored_from,
-            doubt_reason=old.doubt_reason, doubt=old.doubt)
+            doubt_reason=old.doubt_reason, doubt=old.doubt,
+            applicability=old.applicability, depends_on=old.depends_on)
         count["requirements"] += 1
         for quote in old.quotes.order_by("order"):
             quote_map[quote.pk] = RequirementQuote.objects.create(

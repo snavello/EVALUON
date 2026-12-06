@@ -8,16 +8,17 @@ from django.core.management import call_command
 
 import evaluon
 
-# La última migración de cada app al empezar la 018 y cuántas hay. Una nueva rompe el test.
+# La última migración de cada app y cuántas hay. Una nueva rompe el test. T-386 (spec 028) agregó
+# la 0012 de `tenders` y la 0006 de `assessment`: la 018 no agregó ninguna.
 ULTIMAS = {
     "accounts": ("0003_tema_y_fotos", 3),
-    "assessment": ("0005_decisiones_de_descarte", 5),
+    "assessment": ("0006_clase_del_requisito_y_pasadas", 6),
     "audit": ("0009_externo", 9),
     "norms": ("0008_normas_subidas", 8),
     "offers": ("0007_historial_y_alta_desde_los_archivos", 7),
     "portal": ("0004_origen_en_documento", 4),
     "queries": ("0002_insert_only", 2),
-    "tenders": ("0011_motivos_de_descarte_nuevos", 11),
+    "tenders": ("0012_clase_del_requisito_y_pasadas", 12),
 }
 
 
