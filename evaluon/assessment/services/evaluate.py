@@ -57,7 +57,7 @@ from evaluon.assessment import absence
 from evaluon.assessment import citations as citing
 from evaluon.assessment import combine, criteria, documents, externals, grounds, portal_block
 from evaluon.assessment import condition as tender_condition
-from evaluon.assessment import not_applicable, prompting, rules, sizing
+from evaluon.assessment import not_applicable, prompting, reach, rules, sizing
 from evaluon.assessment import unreadable, verifier
 from evaluon.assessment.models import (
     Answer,
@@ -1020,7 +1020,8 @@ def _group_result(ctx, pair, group_index, pieces, relevance_note):
         # «No determinado» dice qué condición no se pudo determinar (REQ-104) y se lo pregunta a
         # la Comisión (REQ-105): falta el dato de una condición, que no es una duda sin razón.
         # Con partes de la oferta sin leer vale lo de `combine`: la duda pasa a lectura incompleta.
-        doubt = combine.DOUBT if ctx.offer_text.has_unread else combine.NO_DATA
+        doubt = (combine.DOUBT if ctx.offer_text.without_reading
+                 or _relevant_unread(ctx, pair) else combine.NO_DATA)
         if note not in explanation:
             explanation = f"{explanation} {note}".strip()
         if not question or combine.addresses_offeror(question):
@@ -1061,6 +1062,12 @@ def _group_result(ctx, pair, group_index, pieces, relevance_note):
         external=evaluation.external, unreadable=backed, portal=portal_record,
         found=found, seen=list(located) if derived == prompting.NO_CONSTA else [],
         option_use=evaluation.option_use)
+
+
+def _relevant_unread(ctx, pair):
+    """Las páginas sin leer de la oferta que podían responder el requisito del par (REQ-208 a)."""
+    return reach.relevant(pair.requirement.category, pair.text.text, ctx.offer_text.unread,
+                          reach.kinds_of(ctx.offer_text.documents))
 
 
 def _read_pair(ctx, pair):
@@ -1112,7 +1119,8 @@ def _read_pair_groups(ctx, pair):
     pair.combined = combine.combine(
         pair.groups, unread=offer_text.unread, without_reading=offer_text.without_reading,
         unread_groups=plan.unread_groups + too_long,
-        condition=pair.condition.condition.text if pair.condition is not None else "")
+        condition=pair.condition.condition.text if pair.condition is not None else "",
+        relevant_unread=_relevant_unread(ctx, pair))
     if too_long and TOO_LONG_NOTE not in pair.combined.explanation:
         pair.combined = replace(pair.combined, explanation=(
             f"{pair.combined.explanation} {TOO_LONG_NOTE}".strip()))
@@ -2019,6 +2027,12 @@ def evaluate_offer(request, offer, user, *, channel=RunChannel.SCREEN,
         # conclusión y el texto de la oferta, y la dirige a la Comisión.
         titles = [d.document.title for d in offer_text.documents]
         for pair in pairs:
+            # REQ-208 (a): el aviso por punto de las páginas sin leer, con datos del sistema (P6).
+            note = reach.record(pair.requirement.category, pair.text.text, offer_text.unread,
+                                offer_text.documents)
+            if note is not None:
+                pair.combined = replace(pair.combined, facts={
+                    **pair.combined.facts, "lectura": note})
             pair.combined = replace(pair.combined, question=combine.compose_question(
                 pair.requirement.number, pair.text.text, pair.combined, documents=titles,
                 unread=offer_text.unread, conditions=_pair_conditions(pair)))
