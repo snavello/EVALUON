@@ -65,6 +65,8 @@ Opciones:
   la corrida con las cifras de los umbrales 1, 2, 3 y 5 y cuántas respuestas no pudo ubicar y por
   qué (`evaluon.assessment.known_answers`). No usa `--esperada`. `--contra CARPETA`: otra corrida de
   esta misma medición; lista los «Cumple» y «No aplica» que no estaban en ella, para leerlos.
+  `--sin-evaluar` (T-407): con `--respuestas`, no evalúa ni usa el modelo; mide la última evaluación
+  guardada de cada oferta y lo deja dicho en el informe y en `parametros.json`.
 
 - `--caso-028` (T-398, feature 028; plan 028, «Corte vertical»): el caso inventado de
   `tests/assessment/data/caso-028/` (`evaluon.assessment.case_028`). Lo arma en la base (procedimiento,
@@ -103,6 +105,9 @@ class Command(BaseCommand):
         parser.add_argument("--respuestas", default=None,
                             help="Archivo de respuestas conocidas por cláusula y por oferente "
                                  "(con --procedimiento): ubica, evalúa y mide.")
+        parser.add_argument("--sin-evaluar", action="store_true", dest="sin_evaluar",
+                            help="Con --respuestas: no evalúa ni usa el modelo; mide la última "
+                                 "evaluación guardada de cada oferta.")
         parser.add_argument("--contra", default=None,
                             help="Carpeta de otra corrida de --respuestas: lista los «Cumple» y "
                                  "«No aplica» que no estaban en ella.")
@@ -150,8 +155,8 @@ class Command(BaseCommand):
         if options["caso_028"]:
             self._case_028(user, options)
             return
-        if options["contra"] and not options["respuestas"]:
-            raise CommandError("--contra va con --respuestas.")
+        if (options["contra"] or options["sin_evaluar"]) and not options["respuestas"]:
+            raise CommandError("--contra y --sin-evaluar van con --respuestas.")
         if options["respuestas"]:
             self._known_answers(user, options)
             return
@@ -259,7 +264,8 @@ class Command(BaseCommand):
             runs_dir = options["corridas"] or str(
                 Path(options["respuestas"]).resolve().parent / "corridas")
             report = known_answers.measure(user, procedure, known, runs_dir,
-                                           commit=options["commit"], contra=options["contra"])
+                                           commit=options["commit"], contra=options["contra"],
+                                           evaluate=not options["sin_evaluar"])
         except (RoleRejected, evaluation.ExpectedError, evaluation.MeasurementRefused) as error:
             raise CommandError(str(error)) from None
         self.stdout.write("\n".join([f"Corrida guardada en {report.folder}", *report.lines()]))
