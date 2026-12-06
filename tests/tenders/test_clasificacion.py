@@ -85,7 +85,7 @@ class ClassScript:
                   for alias, body in _BLOCK.findall(messages[-1]["content"])}
         self.requests.append((blocks, messages, schema))
         if self.failing:
-            self.fake.timeout()
+            getattr(self.fake, "input_too_long" if self.failing == "input_too_long" else "timeout")()
         elif self.queued:
             output = self.queued.pop(0)
             if isinstance(output, tuple):
@@ -658,3 +658,52 @@ def test_an_empty_object_leaves_every_row_todos_with_the_missing_row_anomaly(
     assert len(rows) == 4 and {r.applicability for r in rows} == {"todos"}
     assert all(r.proposed["clase"]["anomalias"] == ["clasificacion_fila_sin_propiedad"]
                for r in rows)
+
+
+@pytest.mark.parametrize("clase,frag,text", [("posterior", POST_FRAG, POST_TEXT),
+                                             ("administracion", ADMIN_FRAG, ADMIN_TEXT)])
+def test_an_invalid_shape_never_applies_the_class_it_carries(
+        operator_user, script, filt, cls, clase, frag, text):
+    """REQ-206 (P3, H-2): una respuesta con clase `posterior` o `administracion` pero de forma inválida
+    (una propiedad de más) no aplica esa clase: la fila queda `todos`, con su anomalía, y lo que dijo el
+    modelo queda en la salida cruda del pedido."""
+    script_rows(script)
+    cls.when(frag, {"motivo": "x", "depende_de": "", "clase": clase, "extra": 1})
+
+    run = run_with(operator_user, pliego(*ALL_CLAUSES))
+
+    row = by_text(run)[text]
+    assert (row.applicability, row.depends_on) == ("todos", "")
+    record = row.proposed["clase"]
+    assert record["origen"] == "por_defecto"
+    assert record["anomalias"] == ["clasificacion_salida_invalida"]
+    assert "modelo" not in record
+    [step] = class_steps(run)
+    assert any(v.get("clase") == clase and v.get("extra") == 1
+               for v in json.loads(step.raw_output).values())
+    assert step.parsed["filas"][next(a for a, q in cls.requests[0][0].items() if frag in q)][
+        "valida"] is False
+
+
+@pytest.mark.parametrize("failure", [True, "input_too_long"])
+def test_a_failed_request_keeps_the_option_rule_and_the_rest_todos(
+        operator_user, script, filt, cls, failure):
+    """REQ-206 (H-2): con el servicio caído o la entrada demasiado larga, todas las filas del lote quedan
+    `todos` con la anomalía del pedido, salvo la que trae `opcion`, que queda `condicional` por regla; la
+    propuesta termina bien."""
+    script_rows(script, option_for={OPTION_FRAG: "descuento"})
+    cls.failing = failure
+
+    run = run_with(operator_user, pliego(*ALL_CLAUSES, OPTION_TEXT))
+
+    rows = by_text(run)
+    assert len(rows) == 5
+    for text, row in rows.items():
+        expected = ("condicional", "") if text == OPTION_TEXT else ("todos", "")
+        assert (row.applicability, row.depends_on) == expected
+        assert "clasificacion_servicio" in row.proposed["clase"]["anomalias"]
+    assert rows[OPTION_TEXT].proposed["clase"]["origen"] == "opcion"
+    [step] = class_steps(run)
+    assert [a["type"] for a in step.anomalies] == ["clasificacion_servicio"]
+    assert step.anomalies[0]["reason"] == ("input_too_long" if failure == "input_too_long"
+                                           else "timeout")
