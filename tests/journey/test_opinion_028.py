@@ -323,6 +323,10 @@ def test_req210_la_cuenta_que_no_se_hizo_dice_que_falta_y_no_se_contradice(clien
     va una sola vez en «Qué encontró en la oferta», con su archivo y su página: nunca «Ningún texto»."""
     for pantalla, bloque in _vistas(client, nueve.procedure, nueve.cuenta_no_hecha).items():
         visto = visible(bloque)
+        assert ("No encontrado en la oferta — no se pudo hacer la cuenta: falta el total ofertado"
+                ) in visto or ("Evidencia insuficiente en la oferta — no se pudo hacer la cuenta: "
+                               "falta el total ofertado") in visto, pantalla
+        assert "la oferta no trae lo que pide" not in visto, pantalla
         assert f"Qué falta Para hacer la cuenta · {FALTANTE}" in visto, pantalla
         assert "Lo que pide este punto del pliego" not in visto, pantalla
         assert "La cuenta No la hizo el sistema." in visto, pantalla
@@ -823,3 +827,17 @@ def test_adr0083_el_nombre_cambia_igual_en_toda_pantalla_y_las_cuentas_suman(cli
         assert filas[(result.offer.number, result.requirement.number)].proposed == EI
     for result in dos:
         assert filas[(result.offer.number, result.requirement.number)].proposed == NE
+
+
+def test_req210_la_frase_de_la_cuenta_no_hecha_dice_que_no_se_pudo_hacer_y_que_falta():
+    """REQ-210: con `no_se_calculo`, la frase bajo el nombre es que no se pudo hacer la cuenta y lo que
+    falta en pocas palabras, sea cual sea el nombre; un punto cuya lectura concluyó no la lleva."""
+    ei = SimpleNamespace(outcome=Outcome.NO_DETERMINADO, doubt=Doubt.SIN_DATO, facts=facts_cuenta_no_hecha())
+    assert opinion.phrase_of(ei) == "no se pudo hacer la cuenta: falta el total ofertado"
+    varios = ("hay más de un importe con rótulo de garantía en los textos citados de la oferta "
+              "(18.000,00; 21.000,00) y el sistema no pudo saber cuál es.")
+    dos = SimpleNamespace(outcome=Outcome.SIN_DOCUMENTO, doubt="", facts=facts_cuenta_no_hecha(varios))
+    assert opinion.phrase_of(dos) == ("no se pudo hacer la cuenta: hay más de un importe con rótulo "
+                                      "de garantía en los textos citados de la oferta")
+    concluido = SimpleNamespace(outcome=Outcome.CUMPLE, doubt="", facts=facts_cuenta_no_hecha())
+    assert opinion.phrase_of(concluido, quoted=True) == ""

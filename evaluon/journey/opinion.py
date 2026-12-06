@@ -1336,6 +1336,10 @@ def causal_phrase(result):
         return f"no se pudo saber si se da la condición que pone el pliego: {short}"
     if clash_quotes(facts):
         return "se encontró en la oferta un texto que podría contradecir este punto"
+    cuenta = _dict(facts.get("cuenta"))
+    if cuenta.get("resultado") == calculations.NOT_CALCULATED:
+        missing = re.split(r",\s|\s\(|\.\s|\.$", str(cuenta.get("faltante") or "").strip(), 1)[0]
+        return f"no se pudo hacer la cuenta: {missing}" if missing else "no se pudo hacer la cuenta"
     return ""
 
 
