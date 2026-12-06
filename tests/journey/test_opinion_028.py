@@ -1,6 +1,10 @@
 """Las pantallas muestran la cuenta, el «No aplica» fundado, la ausencia y el aviso por punto de las
 páginas sin leer (feature 028, T-397; REQ-205, REQ-207, REQ-208, REQ-210; ADR-0083, ADR-0091).
 
+T-413: lo que la ficha dice a la vista son tres líneas como máximo (al final del módulo, las 18 frases
+aprobadas); lo que estos tests comprueban, los renglones de antes («Qué falta», «La cuenta», «Qué
+encontró en la oferta»…), sigue en la ficha pero plegado en «Ver el detalle».
+
 Nueve puntos INVENTADOS (3 ofertas × 3 requisitos), con resultados y `facts` guardados directo, sin el
 modelo (P4). Los `facts` se arman con los constructores reales de `calculations`, `condition`,
 `absence` y `reach`, para no adivinar su forma:
@@ -19,22 +23,27 @@ modelo (P4). Los `facts` se arman con los constructores reales de `calculations`
 """
 
 import dataclasses
+import os
 import re
+from html.parser import HTMLParser
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from django.template.loader import render_to_string
 from django.urls import reverse
 
 from evaluon.assessment import absence, calculations as calc, combine, condition, criteria, reach
 from evaluon.assessment import models as am
 from evaluon.assessment import not_applicable
 from evaluon.assessment.models import Doubt, Outcome
+from evaluon.assessment.signature import RULE as SIGNATURE_RULE
 from evaluon.assessment.services import export as export_service
 from evaluon.assessment.services import matrix as matrix_service
-from evaluon.journey import memo, opinion, por_hacer
+from evaluon.journey import memo, opinion, opinion_frases, por_hacer
 from tests.assessment.test_export import read_xlsx
+from tests.offers.conftest import make_offer
 from tests.journey.test_por_hacer import _detalle, _mosaicos, _texto  # noqa: F401
 from tests.assessment.test_matrix import open_matrix, requirement, three  # noqa: F401  (fixture)
 from tests.journey.test_opinion_fundada import (
@@ -261,6 +270,11 @@ def _vistas(client, procedure, result):
 def _en_las_dos(client, procedure, result, *textos):
     for pantalla, bloque in _vistas(client, procedure, result).items():
         visto = visible(bloque)
+        # T-413: los renglones de antes siguen en la ficha, pero plegados en «Ver el detalle»: a la vista
+        # no hay más de tres líneas ni ninguno de los rótulos viejos.
+        lineas, fuera, plegado, cerrado, filas = a_la_vista(bloque)
+        assert 1 <= len(lineas) <= 3 and filas == 0 and cerrado is True, (pantalla, lineas)
+        assert not any(rotulo in fuera for rotulo in ROTULOS_VIEJOS), (pantalla, fuera)
         for texto in textos:
             assert texto in visto, (pantalla, texto, visto)
         assert not JERGA.search(visto), (pantalla, JERGA.search(visto))
@@ -841,10 +855,10 @@ def test_adr0083_el_nombre_cambia_igual_en_toda_pantalla_y_las_cuentas_suman(cli
     assert "2 con evidencia insuficiente" in portada
     for result in tres:
         for bloque in _vistas(client, nueve.procedure, result).values():
-            assert visible(bloque).startswith(f"Opinión del sistema {EI} —")
+            assert visible(bloque).startswith(f"Opinión del sistema {EI}. ")
     for result in dos:
         for bloque in _vistas(client, nueve.procedure, result).values():
-            assert visible(bloque).startswith(f"Opinión del sistema {NE} —")
+            assert visible(bloque).startswith(f"Opinión del sistema {NE}. ")
     filas = _filas(export_service.collect(nueve.user, pk, names=por_hacer.export_names))
     for result in tres:
         assert filas[(result.offer.number, result.requirement.number)].proposed == EI
@@ -995,3 +1009,493 @@ def test_hallazgo_6_los_valores_sueltos_no_se_muestran():
     nova = SimpleNamespace(outcome=Outcome.CUMPLE, doubt="", facts=MALOS["documentos_leidos_con_nulos"])
     leida = opinion.ground_of(nova).reading
     assert "None" not in leida and "«" not in leida
+
+
+# --- T-413: las 18 frases aprobadas (REQ-205, REQ-207, REQ-208, REQ-210, REQ-213) ----------------------
+#
+# Lo que la ficha dice a la vista, en tres líneas como máximo, comparado literal con las frases que
+# aprobó el responsable (`entregables/2026-12-06/frases-de-la-opinion-para-revisar.html`). Todo lo demás
+# (los renglones de antes: «Qué falta», «Qué encontró en la oferta», «Dónde se buscó»…) va plegado en
+# «Ver el detalle», cerrado. Un oferente y un pliego inventados (un mantenimiento de equipos de aire
+# acondicionado); los resultados y los `facts` se guardan directo, con los constructores reales de cada
+# regla. Un test por situación, numeradas como en la página.
+
+ROTULOS_VIEJOS = ("Qué falta", "Qué encontró en la oferta", "Dónde se buscó", "Dónde se busca",
+                  "Con qué evidencia", "Por qué", "Qué le pregunta a la Comisión",
+                  "La condición del pliego", "La cuenta", "Ver la explicación completa")
+ARCHIVOS = {
+    "constancia.pdf": ["Constancia de inscripción. La firma comercial se encuentra inscripta en el "
+                       "padrón de proveedores con el número 004512."],
+    "declaracion.pdf": ["El oferente no subcontratará ninguna parte del servicio."],
+    "oferta.pdf": ["Declaro bajo juramento que me encuentro habilitado para contratar con el "
+                   "organismo. El servicio se prestará con personal propio, sin subcontratar "
+                   "ninguna parte. Se subcontratará la revisión de los equipos.",
+                   "Plazo de entrega: 20 (veinte) días corridos. Los importes quedan sujetos a "
+                   "revisión trimestral según el costo de los insumos. Los equipos cuentan con "
+                   "garantía de fábrica."],
+    "poliza.pdf": ["Póliza de seguro de caución. Suma asegurada: $ 21.000,00. Vigencia: 90 días.",
+                   "Cláusulas generales de la póliza."],
+}
+CONSTANCIA = "se encuentra inscripta en el padrón de proveedores con el número 004512"
+SUMA = "Suma asegurada: $ 21.000,00"
+JURO = "Declaro bajo juramento que me encuentro habilitado para contratar con el organismo"
+PERSONAL = "El servicio se prestará con personal propio, sin subcontratar ninguna parte"
+SUBCONTRATA = "Se subcontratará la revisión de los equipos"
+NO_SUBCONTRATA = "El oferente no subcontratará ninguna parte del servicio"
+PLAZO = "Plazo de entrega: 20 (veinte) días corridos"
+REVISION = "Los importes quedan sujetos a revisión trimestral según el costo de los insumos"
+FABRICA = "Los equipos cuentan con garantía de fábrica"
+# Lo que pide cada requisito del pliego inventado, como lo dicen las frases (punto y oración).
+DECLARACION_PIDE = ("el punto 2.1 del pliego («Presentar la declaración jurada de habilidad para contratar "
+                    "firmada por el oferente»)")
+CONSTANCIA_PIDE = ("el punto 2.2 del pliego («Acompañar la constancia de inscripción del oferente en el "
+                   "registro de proveedores»)")
+GARANTIA_PIDE = ("el punto 3.1 del pliego («Constituir una garantía de mantenimiento de la oferta del "
+                 "cinco por ciento del monto cotizado»)")
+PRECIOS_PIDE = ("el punto 4.1 del pliego («Cotizar en pesos con impuestos incluidos, indicando el "
+                "precio unitario de cada renglón»)")
+SITUACIONES = {
+    1: "El documento está y dice lo que pide el pliego", 2: "Hay que hacer una cuenta y da bien",
+    3: "El documento está, pero el pliego lo pide firmado",
+    4: "El pliego prohíbe algo y la oferta no trae ninguna condición que lo contradiga",
+    5: "La oferta dice algo contrario a lo que pide el pliego",
+    6: "Hay que hacer una cuenta y no da",
+    7: "El requisito rige solo si pasa algo, y la oferta dice que no pasa",
+    8: "El requisito rige solo si pasa algo, y la oferta no lo menciona",
+    9: "El pliego da a elegir entre formas y la oferta eligió otra",
+    10: "El documento no está", 11: "Hay algo, pero no alcanza para decidir",
+    12: "El pliego prohíbe algo y la oferta parece hacerlo",
+    13: "El requisito rige solo si pasa algo, y la oferta dice las dos cosas",
+    14: "No se pudo leer una página que podía tener la respuesta",
+    15: "Falta un dato para hacer la cuenta",
+    16: "La respuesta no está en la oferta sino en un registro",
+    17: "El sistema falló al evaluar este punto", 18: "Requisito técnico"}
+
+
+class _Vista(HTMLParser):
+    """Separa lo que la opinión muestra a la vista de lo plegado en `<details class="op-detalle">`."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.depth, self.lineas, self.fuera, self.plegado = 0, [], [], []
+        self.cerrado, self.rotulos, self._linea = None, 0, None
+
+    def handle_starttag(self, tag, attrs):
+        clases = (dict(attrs).get("class") or "").split()
+        if tag == "details" and (self.depth or "op-detalle" in clases):
+            self.depth += 1
+            if self.depth == 1:
+                self.cerrado = "open" not in dict(attrs)
+        if self.depth:
+            return
+        if "op-et" in clases or "op-fila" in clases:
+            self.rotulos += 1
+        if tag == "p" and "op-linea" in clases:
+            self._linea = []
+
+    def handle_endtag(self, tag):
+        if tag == "details" and self.depth:
+            self.depth -= 1
+        elif tag == "p" and self._linea is not None:
+            self.lineas.append(" ".join("".join(self._linea).split()))
+            self._linea = None
+
+    def handle_data(self, data):
+        (self.plegado if self.depth else self.fuera).append(data)
+        if self._linea is not None and not self.depth:
+            self._linea.append(data)
+
+
+def a_la_vista(bloque):
+    """`(líneas, texto de fuera del detalle, texto plegado, detalle cerrado, filas viejas a la vista)`."""
+    vista = _Vista()
+    vista.feed(bloque)
+    return (vista.lineas, " ".join(" ".join(vista.fuera).split()),
+            " ".join(" ".join(vista.plegado).split()), vista.cerrado, vista.rotulos)
+
+
+@pytest.fixture
+def caso(client, procedure, evaluator_user, operator_user):
+    """Un oferente inventado con cuatro archivos que parecen reales (la póliza con su página 2 sin leer)
+    y quien evalúa."""
+    open_matrix()
+    log_in(client, evaluator_user)
+    offer = make_offer(procedure, operator_user, "Climatización del Sur S. A.", ARCHIVOS,
+                       unread=[("poliza.pdf", 2)], kinds={"poliza.pdf": "garantia"})
+    return SimpleNamespace(offer=offer, procedure=procedure, user=evaluator_user, client=client)
+
+
+def doc(caso, name):
+    return caso.offer.documents.get(file_name=name)
+
+
+def pagina(caso, name, text):
+    return next(p.page for p in doc(caso, name).readings.get().passages.all() if text in p.text)
+
+
+def citar(caso, result, name, text, order=1):
+    """Una cita de la oferta del resultado: el archivo, su página y la frase tal cual está en ella."""
+    reading = doc(caso, name).readings.get()
+    start = reading.canonical_text.index(text)
+    am.Citation.objects.create(
+        result=result, order=order, kind=am.CitationKind.OFERTA, document=doc(caso, name),
+        reading=reading, page=pagina(caso, name, text), char_start=start,
+        char_end=start + len(text), text=text)
+    return result
+
+
+def lectura(caso, *, sin_leer=()):
+    """`Run.documents` y los pedidos de lectura de los archivos, leídos completos; `sin_leer` son pares
+    `(archivo, página)` que el informe de lectura dice que no se pudieron leer."""
+    documentos = list(caso.offer.documents.order_by("file_name"))
+    entradas = [{"document": d.pk, "title": d.file_name, "pages": len(ARCHIVOS[d.file_name]),
+                 "unread_pages": [p for f, p in sin_leer if f == d.file_name]} for d in documentos]
+    pasos = [[{"document": d.pk, "tokens": 9, "pages": [1, len(ARCHIVOS[d.file_name])]}
+              for d in documentos] + [{"relevance": {}, "query": "x"}]]
+    return entradas, pasos
+
+
+def punto(caso, needle, outcome, doubt="", *, citas=(), sin_leer=(), **kwargs):
+    """`point` de este oferente (los archivos leídos) con sus citas `(archivo, frase)`."""
+    docs, pasos = lectura(caso, sin_leer=sin_leer)
+    result = point(caso.procedure, caso.user, caso.offer, needle, outcome, doubt, documents=docs,
+                   steps=pasos, **kwargs)
+    for order, (name, text) in enumerate(citas, start=10):
+        citar(caso, result, name, text, order)
+    return result
+
+
+def cita(caso, name, text):
+    """`(la línea 2 de una cita, su enlace)`: «frase» · archivo, pág. N · ver."""
+    n = pagina(caso, name, text)
+    return (f"«{text}» · {name}, pág. {n} · ver",
+            reverse("offers:document_original", args=[doc(caso, name).pk]) + f"#page={n}")
+
+
+def ver(caso, numero, result, *lineas, enlaces=()):
+    """Las dos pantallas de la ficha (el panel del Cuadro y la página del punto): lo que se ve es
+    exactamente `lineas`, literal, y no son más de tres; ningún renglón viejo ni la jerga a la vista;
+    el resto de lo que había está plegado en «Ver el detalle», cerrado; los enlaces «ver» son los que se
+    piden; la situación es la `numero` de la página. Devuelve el bloque de la página del punto."""
+    assert 1 <= len(lineas) <= 3
+    bloques = _vistas(caso.client, caso.procedure, result)
+    for pantalla, bloque in bloques.items():
+        encontradas, fuera, plegado, cerrado, filas = a_la_vista(bloque)
+        assert encontradas == list(lineas), (pantalla, encontradas)
+        assert fuera == " ".join(["Opinión del sistema", *lineas]), (pantalla, fuera)
+        assert filas == 0 and not any(r in fuera for r in ROTULOS_VIEJOS), pantalla
+        assert cerrado is True and plegado.startswith("Ver el detalle"), pantalla  # cerrado, con todo adentro
+        assert not JERGA.search(fuera) and not re.search(r"\bD\d{1,3}\b|\b[0-9a-f]{12,}\b", fuera)
+        assert f'data-situacion="{numero}"' in bloque, pantalla
+        vistos = re.findall(r'<a href="([^"]+)"[^>]*>ver</a>',
+                            bloque.split('<details class="op-detalle">')[0])
+        assert vistos == list(enlaces), (pantalla, vistos)
+    guardar(numero, bloques["punto"])
+    return bloques["punto"]
+
+
+def guardar(numero, bloque):
+    """Si se pide (`FICHAS_T413`), deja la ficha rendida para que se lea: una carpeta con un archivo por
+    situación."""
+    carpeta = os.environ.get("FICHAS_T413")
+    if carpeta:
+        Path(carpeta).mkdir(parents=True, exist_ok=True)
+        (Path(carpeta) / f"{numero:02d}.html").write_text(
+            f'<h2>{numero} · {SITUACIONES[numero]}</h2>\n{bloque}', encoding="utf-8")
+
+
+def cuenta(*, monto, valor, total, total_valor, con_total=True):
+    """Las cifras de una cuenta de la garantía (5 % del total ofertado), con sus fuentes y sus citas."""
+    cifras = [calc._figure("porcentaje de la garantía", Decimal("5"), "5 %", calc.SOURCE_PLIEGO,
+                           calc._requirement_cite("La garantía será del 5 % del total ofertado.", r"%"))]
+    if con_total:
+        cifras.append(calc._figure(
+            "total ofertado", Decimal(total_valor), total, calc.SOURCE_PORTAL,
+            {"item": 1, "kind": "total", "label": "Total ofertado", "text": f"Total ofertado: {total}"}))
+    cifras.append(calc._figure("monto de la garantía", Decimal(valor), monto, calc.SOURCE_OFFER,
+                               {"documento": "poliza.pdf", "pagina": 1, "texto": f"Suma asegurada: {monto}"}))
+    return cifras
+
+
+def verdicto(texto, respuesta, fundamento, *, citas=(), leidos=(), por_que=""):
+    dado = condition.Condition(texto, condition.fold(texto))
+    return condition.Verdict(dado, respuesta, fundamento, por_que, list(citas), list(leidos))
+
+
+def de_oferta(archivo, pagina_, texto):
+    return {"tipo": "oferta", "documento": archivo, "pagina": pagina_, "texto": texto}
+
+
+def test_t413_s01_el_documento_esta_y_dice_lo_que_pide_el_pliego(caso):
+    """REQ-205 (frase 1): «Cumple.» y la primera oración de la lectura; la cita con su archivo, su
+    página y el enlace para verla."""
+    result = punto(caso, "constancia de inscripción", Outcome.CUMPLE, citas=[("constancia.pdf", CONSTANCIA)],
+                   explanation="La oferta trae la constancia de inscripción en el registro de "
+                               "proveedores. Está en el primer archivo, con su número.")
+    texto, enlace = cita(caso, "constancia.pdf", CONSTANCIA)
+    ver(caso, 1, result, "Cumple. La oferta trae la constancia de inscripción en el registro de "
+        "proveedores.", texto, enlaces=[enlace])
+
+
+def test_t413_s02_hay_que_hacer_una_cuenta_y_da_bien(caso):
+    """REQ-210 (frase 2): la garantía y el porcentaje del total ofertado, con la cita de la póliza."""
+    facts = calc._facts(
+        combine.Combined(outcome=combine.OUT_CUMPLE), calc.RULE_PERCENT, calc.TYPE_PERCENT,
+        cuenta(monto="$ 21.000,00", valor="21000.00", total="$ 420.000,00", total_valor="420000.00"),
+        "5 % de 420000.00 = 21000.0000", calc.COINCIDE)
+    result = punto(caso, "garantía de mantenimiento", Outcome.CUMPLE, citas=[("poliza.pdf", SUMA)],
+                   explanation="$ 21.000,00 es el 5 % de $ 420.000,00.", facts=facts)
+    texto, enlace = cita(caso, "poliza.pdf", SUMA)
+    ver(caso, 2, result, "Cumple. La garantía es de $ 21.000,00, que es el 5 % del total ofertado "
+        "($ 420.000,00).", texto, enlaces=[enlace])
+
+
+def test_t413_s03_el_documento_esta_pero_el_pliego_lo_pide_firmado(caso):
+    """REQ-213 (frase 3): «Cumple, falta mirar la firma.», la cita con su enlace y qué hacer."""
+    firma = {"condiciones": ["firmada por el oferente"], "documentos": [{"archivo": "oferta.pdf", "pagina": 1}],
+             "lectura": "La firma no se puede comprobar leyendo el texto."}
+    result = punto(caso, "declaración jurada", Outcome.CUMPLE, citas=[("oferta.pdf", JURO)],
+                   explanation="El documento está en la oferta, pero la firma no se puede comprobar "
+                               "leyendo el texto: hay que mirarla en el original.",
+                   facts={"regla": SIGNATURE_RULE, "firma": firma})
+    texto, enlace = cita(caso, "oferta.pdf", JURO)
+    ver(caso, 3, result,
+        f"Cumple, falta mirar la firma. Lo que pide {DECLARACION_PIDE} está en la oferta. La firma no se "
+        "puede comprobar leyendo el texto.", texto,
+        "Qué hacer: abra el original y mire si está firmada. Este punto no entra en la confirmación en "
+        "bloque.", enlaces=[enlace])
+
+
+def test_t413_s04_el_pliego_prohibe_algo_y_la_oferta_no_trae_ninguna_condicion(caso):
+    """REQ-207 (frase 4): «Cumple.», que nada de la oferta contradice el punto, y «Se leyeron completos los
+    N archivos de la oferta.» porque de verdad se leyeron completos."""
+    result = punto(caso, "Cotizar en pesos", Outcome.CUMPLE,
+                   explanation=criteria.absence_note(list(ARCHIVOS)), facts=facts_ausencia_cumple())
+    ver(caso, 4, result, f"Cumple. La oferta no trae nada que contradiga lo que pide {PRECIOS_PIDE}.",
+        "Se leyeron completos los 4 archivos de la oferta.")
+
+
+def test_t413_s05_la_oferta_dice_algo_contrario_a_lo_que_pide_el_pliego(caso):
+    """REQ-205 (frase 5): «No cumple.» y la primera oración de la lectura; la frase de la oferta."""
+    result = punto(caso, "validez de la oferta", Outcome.NO_CUMPLE, citas=[("oferta.pdf", PLAZO)],
+                   explanation="El pliego fija un plazo máximo de entrega de 15 días y la oferta "
+                               "ofrece 20. Por eso no cumple.")
+    texto, enlace = cita(caso, "oferta.pdf", PLAZO)
+    ver(caso, 5, result, "No cumple. El pliego fija un plazo máximo de entrega de 15 días y la oferta "
+        "ofrece 20.", texto, enlaces=[enlace])
+
+
+def test_t413_s06_hay_que_hacer_una_cuenta_y_no_da(caso):
+    """REQ-210 (frase 6): lo que es la garantía, lo que debería ser y cuánto falta."""
+    facts = calc._facts(
+        combine.Combined(outcome=combine.OUT_NO_CUMPLE), calc.RULE_PERCENT, calc.TYPE_PERCENT,
+        cuenta(monto="$ 12.000,00", valor="12000.00", total="$ 400.000,00", total_valor="400000.00"),
+        "5 % de 400000.00 = 20000.0000", calc.DIFIERE)
+    result = punto(caso, "garantía de mantenimiento", Outcome.NO_CUMPLE,
+                   citas=[("poliza.pdf", "Suma asegurada: $ 21.000,00")], explanation="No coincide.",
+                   facts=facts)
+    texto, enlace = cita(caso, "poliza.pdf", SUMA)
+    ver(caso, 6, result, "No cumple. La garantía es de $ 12.000,00; el 5 % del total ofertado "
+        "($ 400.000,00) son $ 20.000,00. Faltan $ 8.000,00.",
+        "«Suma asegurada: $ 12.000,00» · poliza.pdf, pág. 1 · ver", enlaces=[enlace])
+
+
+def test_t413_s07_rige_solo_si_pasa_algo_y_la_oferta_dice_que_no_pasa(caso):
+    """REQ-205 (frase 7): «No aplica.», la condición que pone el pliego y la frase de la oferta."""
+    texto = "el oferente subcontrata"
+    dado = verdicto(texto, condition.ANSWER_NOT_GIVEN, condition.BASIS_QUOTE,
+                    citas=[de_oferta("oferta.pdf", 1, PERSONAL)], leidos=list(ARCHIVOS))
+    result = punto(caso, "declaración jurada", Outcome.CUMPLE, explanation="No aplica: …",
+                   facts={"regla": not_applicable.CONDITION_RULE, "aplica": False,
+                          "condicion_verificada": dado.record(), "documentos_leidos": list(ARCHIVOS)})
+    linea, enlace = cita(caso, "oferta.pdf", PERSONAL)
+    ver(caso, 7, result, "No aplica. El pliego pide «Presentar la declaración jurada de habilidad para contratar firmada "
+        "por el oferente» solo si el oferente subcontrata, y en esta oferta no se da.", linea, enlaces=[enlace])
+
+
+def test_t413_s08_rige_solo_si_pasa_algo_y_la_oferta_no_lo_menciona(caso):
+    """REQ-208 (frase 8): «No aplica.», que nada de la oferta muestra que se dé, y «Se leyeron completos…»."""
+    dado = verdicto("el oferente es una MiPyME", condition.ANSWER_NOT_GIVEN, condition.BASIS_READING,
+                    leidos=list(ARCHIVOS))
+    result = punto(caso, "Cotizar en pesos", Outcome.CUMPLE, explanation="No aplica: …",
+                   facts={"regla": not_applicable.CONDITION_RULE, "aplica": False,
+                          "condicion_verificada": dado.record(), "documentos_leidos": list(ARCHIVOS)})
+    ver(caso, 8, result, "No aplica. El pliego pide «Cotizar en pesos con impuestos incluidos, indicando el precio "
+        "unitario de cada renglón» solo si el oferente es una MiPyME, y nada en la oferta muestra que se "
+        "dé.", "Se leyeron completos los 4 archivos de la oferta.")
+
+
+def test_t413_s09_el_pliego_da_a_elegir_entre_formas_y_la_oferta_eligio_otra(caso):
+    """REQ-205 (frase 9): «No aplica.», la forma que pide el requisito y la que eligió la oferta, y el dato
+    del Portal."""
+    result = punto(caso, "garantía de mantenimiento", Outcome.CUMPLE,
+                   explanation="No aplica: el requisito es de la garantía en pagaré y la oferta eligió "
+                               "otra forma (el Portal informa «Seguro de caución»). Fuente: Portal.",
+                   facts={"regla": not_applicable.GUARANTEE_RULE, "aplica": False,
+                          "forma_requisito": ["pagare"], "forma_oferta": ["poliza"]})
+    ver(caso, 9, result, "No aplica. Este requisito es para quien garantiza con pagaré; la oferta "
+        "garantizó con póliza de seguro de caución.",
+        "Dato del Portal de Compras: forma de garantía «Seguro de caución».")
+
+
+def test_t413_s10_el_documento_no_esta(caso):
+    """REQ-205 (frase 10): «No encontrado en la oferta.», que no está en ninguno de los archivos, y qué
+    hacer."""
+    result = punto(caso, "constancia de inscripción", Outcome.SIN_DOCUMENTO,
+                   explanation=combine.ALL_READ if hasattr(combine, "ALL_READ") else "Inventado.")
+    ver(caso, 10, result, f"No encontrado en la oferta. Lo que pide {CONSTANCIA_PIDE} no está en ninguno de los 4 "
+        "archivos de la oferta.", "Qué hacer: si la tiene por otra vía, cárguela; si no, decida si se intima a "
+        "presentarla.")
+
+
+def test_t413_s11_hay_algo_pero_no_alcanza_para_decidir(caso):
+    """REQ-205 (frase 11): «Evidencia insuficiente en la oferta.», la primera oración de la lectura, la
+    frase de la oferta y qué hacer."""
+    result = punto(caso, "garantía de mantenimiento", Outcome.NO_DETERMINADO, Doubt.DUDA,
+                   citas=[("oferta.pdf", FABRICA)],
+                   explanation="La oferta menciona la garantía de los equipos pero no dice por cuánto "
+                               "tiempo; el pliego pide 12 meses. No se pudo decidir.")
+    texto, enlace = cita(caso, "oferta.pdf", FABRICA)
+    ver(caso, 11, result, "Evidencia insuficiente en la oferta. La oferta menciona la garantía de los "
+        "equipos pero no dice por cuánto tiempo; el pliego pide 12 meses.", texto,
+        "Qué hacer: decida si alcanza o si se pide una aclaración.", enlaces=[enlace])
+
+
+def test_t413_s12_el_pliego_prohibe_algo_y_la_oferta_parece_hacerlo(caso):
+    """REQ-207 (frase 12): «Evidencia insuficiente en la oferta.», que la oferta trae un texto que podría
+    contradecir el punto, esa frase y qué hacer."""
+    cc = combined_ausencia_contradicha(caso.offer, "oferta.pdf", REVISION)
+    result = punto(caso, "Cotizar en pesos", cc.outcome, cc.doubt, citas=[("oferta.pdf", REVISION)],
+                   explanation=cc.explanation, facts=cc.facts)
+    texto, enlace = cita(caso, "oferta.pdf", REVISION)
+    ver(caso, 12, result, f"Evidencia insuficiente en la oferta. La oferta trae un texto que podría contradecir lo que pide "
+        f"{PRECIOS_PIDE}.", texto, "Qué hacer: decida si esa frase contradice el punto 4.1 del pliego.", enlaces=[enlace])
+
+
+def test_t413_s13_rige_solo_si_pasa_algo_y_la_oferta_dice_las_dos_cosas(caso):
+    """REQ-205 (frase 13): «Evidencia insuficiente en la oferta.», que un archivo dice que sí y otro que
+    no, las dos frases y qué hacer."""
+    texto = "el oferente subcontrata"
+    dado = verdicto(texto, condition.ANSWER_UNKNOWN, "", por_que="contradiccion",
+                    citas=[de_oferta("oferta.pdf", 1, SUBCONTRATA),
+                           de_oferta("declaracion.pdf", 1, NO_SUBCONTRATA)], leidos=list(ARCHIVOS))
+    pair = SimpleNamespace(combined=combine.Combined(outcome=combine.OUT_NO_DETERMINADO,
+                                                     doubt=combine.NO_DATA))
+    ss = condition._unsure(pair, dado, "contradiccion")
+    result = punto(caso, "declaración jurada", ss.outcome, ss.doubt, explanation=ss.explanation,
+                   facts=ss.facts)
+    uno, enlace_uno = cita(caso, "oferta.pdf", SUBCONTRATA)
+    otro, enlace_otro = cita(caso, "declaracion.pdf", NO_SUBCONTRATA)
+    ver(caso, 13, result, "Evidencia insuficiente en la oferta. No se puede saber si el oferente "
+        "subcontrata: un archivo dice que sí y otro que no.", f"{uno} {otro}",
+        f"Qué hacer: si el oferente subcontrata, falta lo que pide el punto 2.1 del pliego; si no, el "
+        "requisito no aplica.",
+        enlaces=[enlace_uno, enlace_otro])
+
+
+def test_t413_s14_no_se_pudo_leer_una_pagina_que_podia_tener_la_respuesta(caso):
+    """REQ-208 (frase 14): «No encontrado en la oferta.», qué página no se pudo leer y puede tener la
+    respuesta, y qué hacer con el enlace a esa página."""
+    document = doc(caso, "poliza.pdf")
+    archivo = SimpleNamespace(document=SimpleNamespace(pk=document.pk, kind="garantia", file_name="poliza.pdf"))
+    aviso = reach.record("formal", GUARANTEE, [{"document": document.pk, "title": "poliza.pdf", "page": 2}],
+                         [archivo])
+    result = punto(caso, "garantía de mantenimiento", Outcome.NO_DETERMINADO, Doubt.LECTURA_INCOMPLETA,
+                   sin_leer=[("poliza.pdf", 2)], facts={"lectura": aviso})
+    ver(caso, 14, result, f"No encontrado en la oferta. Lo que pide {GARANTIA_PIDE} no está en lo que se pudo leer. La "
+        "página 2 de «poliza.pdf» no se pudo leer y puede tenerlo.", "Qué hacer: abra esa página · ver",
+        enlaces=[reverse("offers:document_original", args=[document.pk]) + "#page=2"])
+
+
+def test_t413_s15_falta_un_dato_para_hacer_la_cuenta(caso):
+    """REQ-210 (frase 15): «Evidencia insuficiente en la oferta.», lo que hay y lo que falta para la
+    cuenta, la frase de la póliza y qué hacer."""
+    nh = calc._undetermined(
+        combine.Combined(outcome=combine.OUT_NO_DETERMINADO, doubt=combine.NO_DATA), calc.RULE_PERCENT,
+        calc.TYPE_PERCENT, cuenta(monto="$ 21.000,00", valor="21000.00", total="", total_valor="0",
+                                  con_total=False), FALTANTE,
+        "El pliego fija la garantía en el 5 % del total cotizado: ¿cuál es el monto y cuál el total?")
+    result = punto(caso, "garantía de mantenimiento", nh.outcome, nh.doubt, explanation=nh.explanation,
+                   facts=nh.facts)
+    texto, enlace = cita(caso, "poliza.pdf", SUMA)
+    ver(caso, 15, result, "Evidencia insuficiente en la oferta. La garantía es de $ 21.000,00, pero falta "
+        "el total ofertado para saber si es el 5 %.", texto, "Qué hacer: compare con el total ofertado.",
+        enlaces=[enlace])
+
+
+def test_t413_s16_la_respuesta_no_esta_en_la_oferta_sino_en_un_registro(caso):
+    """REQ-205 (frase 16): «Se resuelve con una consulta externa.», en qué registro se comprueba y qué
+    hacer."""
+    result = punto(caso, "certificado fiscal de libre deuda", Outcome.NO_DETERMINADO, Doubt.EXTERNO,
+                   explanation=combine.NO_REASON[combine.EXTERNAL],
+                   facts={"regla": "catalogo_externo", "externo": {
+                       "tipos": [], "consultas": ["Registro de Deudores Fiscales"]}})
+    ver(caso, 16, result, "Se resuelve con una consulta externa. Lo que pide el punto 2.3 del pliego («Acompañar el "
+        "certificado fiscal de libre deuda vigente») se comprueba en el Registro de Deudores Fiscales, "
+        "no en la oferta.", "Qué hacer: haga la consulta y cargue el resultado.")
+
+
+def test_t413_s17_el_sistema_fallo_al_evaluar_este_punto(caso):
+    """REQ-206 (frase 17): «No se pudo evaluar.», que el sistema no llegó a evaluar, y qué hacer."""
+    result = punto(caso, "validez de la oferta", Outcome.NO_DETERMINADO, Doubt.NO_SE_PUDO_EVALUAR,
+                   explanation=combine.NOT_EVALUATED_NOTE)
+    ver(caso, 17, result, "No se pudo evaluar. El sistema no llegó a evaluar este punto.",
+        "Qué hacer: volver a evaluar este punto.")
+
+
+def test_t413_s18_requisito_tecnico_espera_el_informe(caso):
+    """REQ-205 (frase 18): «Espera el informe técnico.» y que lo decide el área técnica."""
+    result = punto(caso, "validez de la oferta", Outcome.NO_DETERMINADO, Doubt.PENDIENTE_INFORME_TECNICO,
+                   explanation="Pendiente del informe técnico.")
+    ver(caso, 18, result, "Espera el informe técnico. Lo decide el área técnica; cuando cargue su "
+        "informe, el punto se completa.")
+
+
+def test_t413_no_dice_que_se_leyeron_completos_si_quedo_una_pagina_sin_leer(caso):
+    """REQ-207, REQ-208: «Se leyeron completos los N archivos de la oferta.» solo si de verdad se leyeron
+    completos: con una página sin leer en la corrida, ni la ausencia ni el «No aplica» lo dicen."""
+    ausencia = punto(caso, "Cotizar en pesos", Outcome.CUMPLE, sin_leer=[("poliza.pdf", 2)],
+                     explanation=criteria.absence_note(list(ARCHIVOS)), facts=facts_ausencia_cumple())
+    ver(caso, 4, ausencia, f"Cumple. La oferta no trae nada que contradiga lo que pide {PRECIOS_PIDE}.")
+    dado = verdicto("el oferente es una MiPyME", condition.ANSWER_NOT_GIVEN, condition.BASIS_READING,
+                    leidos=list(ARCHIVOS))
+    na = punto(caso, "validez de la oferta", Outcome.CUMPLE, sin_leer=[("poliza.pdf", 2)],
+               explanation="No aplica: …",
+               facts={"regla": not_applicable.CONDITION_RULE, "aplica": False,
+                      "condicion_verificada": dado.record(), "documentos_leidos": list(ARCHIVOS)})
+    for bloque in _vistas(caso.client, caso.procedure, na).values():
+        assert "Se leyeron completos" not in a_la_vista(bloque)[1]
+
+
+def test_t413_la_primera_oracion_de_la_lectura_es_una_sola_oracion_y_no_un_parrafo(caso):
+    """REQ-205: la línea 1 usa la primera oración de la explicación del modelo, nunca el párrafo; una
+    oración larguísima se corta en una palabra; sin una lectura del modelo (una frase fija del sistema)
+    dice lo que pide el punto."""
+    assert opinion_frases.first_sentence("Primera cosa. Segunda cosa. Tercera.") == "Primera cosa."
+    assert opinion_frases.first_sentence("Sin punto final") == "Sin punto final."
+    larga = opinion_frases.first_sentence("palabra " * 80)
+    assert len(larga) <= opinion_frases.SENTENCE_MAX + 1 and larga.endswith("…") and "  " not in larga
+    assert opinion_frases.first_sentence("Vale $ 21.000,00 en total. Y sigue.") == "Vale $ 21.000,00 en total."
+    parrafo = punto(caso, "constancia de inscripción", Outcome.CUMPLE,
+                    citas=[("constancia.pdf", CONSTANCIA)],
+                    explanation="Está la constancia. Además, la firma comercial figura inscripta. Y "
+                                "tiene número de padrón.")
+    visto = a_la_vista(_vistas(caso.client, caso.procedure, parrafo)["punto"])
+    assert visto[0][0] == "Cumple. Está la constancia."
+    assert "Además, la firma comercial" not in visto[1] and "Además, la firma comercial" in visto[2]
+    fija = punto(caso, "validez de la oferta", Outcome.NO_CUMPLE, citas=[("oferta.pdf", PLAZO)],
+                 explanation=combine.NO_REASON[combine.DOUBT])
+    visto = a_la_vista(_vistas(caso.client, caso.procedure, fija)["punto"])
+    assert visto[0][0].startswith("No cumple. La oferta no cumple lo que pide el punto")
+
+
+def test_t413_sin_el_original_no_ofrece_el_enlace_ver(caso):
+    """REQ-205: quien no puede abrir el archivo original (sin rol de la Comisión) ve la misma ficha sin
+    el enlace «ver»: el archivo y la página quedan escritos."""
+    result = punto(caso, "constancia de inscripción", Outcome.CUMPLE, citas=[("constancia.pdf", CONSTANCIA)],
+                   explanation="La oferta trae la constancia de inscripción.")
+    found = opinion.build([result])[result.pk]
+    con = render_to_string("journey/_opinion.html", {"o": found})
+    sin = render_to_string("journey/_opinion.html", {"o": found, "sin_original": True})
+    assert re.search(r">ver</a>", con) and not re.search(r">ver</a>", sin)
+    assert "constancia.pdf, pág. 1" in a_la_vista(sin)[1]

@@ -60,7 +60,8 @@ def test_operador_y_solo_lectura_ven_el_mismo_panel_salvo_el_enlace(
     caso = caso_varios_en_curso
     operador = panel_de(client, request, caso, "operator_user")
     lectura = panel_de(client, request, caso, "no_commission_user")
-    assert texto(operador).replace(" · ver el original", "") == texto(lectura)
+    assert texto(operador).replace(" · ver el original", "").replace(" · ver ", " ") == texto(
+        lectura)
     assert enlace_original(operador) and not enlace_original(lectura)
 
 

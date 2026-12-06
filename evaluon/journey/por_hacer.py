@@ -50,6 +50,7 @@ from functools import cached_property
 from evaluon.assessment import absence as absence_rule
 from evaluon.assessment import calculations, condition as condition_rule, not_applicable
 from evaluon.assessment.models import Action, Doubt, Outcome
+from evaluon.assessment.signature import RULE as SIGNATURE_RULE
 from evaluon.assessment.services import discards as discards_service
 from evaluon.assessment.services import matrix as matrix_service
 from evaluon.assessment.services import remedy as remedy_service
@@ -70,6 +71,9 @@ RESULTADOS = {OK: "Cumple", NO: "No cumple", NE: "No encontrado en la oferta",
               EI: "Evidencia insuficiente en la oferta", DF: "Se resuelve con una consulta externa",
               NSE: "No se pudo evaluar",
               NA: "No aplica", ESP: "Espera el informe técnico", PE: "Sin resultado"}
+# El «Cumple» al que solo le falta mirar la firma en el original (T-413, REQ-213, ADR-0093): no es un
+# resultado aparte, es el nombre de ese «Cumple» en la ficha del punto y en la exportación.
+NOMBRE_FIRMA = "Cumple, falta mirar la firma"
 # El tono de cada sin determinar (REQ-198), definido una sola vez: el mismo en la celda del Cuadro,
 # el mosaico de su causa, la dona, la caja «Opinión del sistema» y el ícono. Son tonos que ya existen
 # en `diseno/tokens.css`: `nd` (--nd), `mute` (--s2, la serie neutra) y `ext` (--ext, lo externo).
@@ -253,6 +257,12 @@ def quoted_of(page, cells=None):
     return basis.offer_quoted(ids)
 
 
+def is_signature_pending(result):
+    """Si `result` es el «Cumple» con aviso de firma (`facts.regla = cumple_firma_sin_comprobar`)."""
+    return (result is not None and result.outcome == Outcome.CUMPLE
+            and _dict(result.facts).get("regla") == SIGNATURE_RULE)
+
+
 def export_names(page):
     """El nombre de cada punto sin determinar para la exportación (T-397): la misma definición que las
     pantallas, sin que `assessment` conozca `journey`. Devuelve `name(cell, proposed=False)`: el nombre
@@ -272,6 +282,12 @@ def export_names(page):
         if result is None:
             return None
         key = (cell.offer.pk, cell.requirement.pk)
+        if is_signature_pending(result):
+            # T-413 (REQ-213): el «Cumple» que falta mirar en el original; ya decidido por la Comisión,
+            # el resultado vigente es un «Cumple» como cualquiera.
+            if proposed or (cell.state == matrix_service.PENDING
+                            and cell.effective_outcome == Outcome.CUMPLE):
+                return NOMBRE_FIRMA
         if not proposed:
             if cell.effective_outcome not in sin_resultado:
                 return None

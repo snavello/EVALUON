@@ -38,6 +38,7 @@ import re
 from collections import namedtuple
 from dataclasses import dataclass, field
 from decimal import Decimal
+from functools import cached_property
 
 from django.utils import timezone
 
@@ -458,6 +459,8 @@ def name_of(result, quoted=False):
         return NOT_APPLICABLE
     if is_waiting_report(result):
         return WAITING
+    if por_hacer.is_signature_pending(result):
+        return por_hacer.NOMBRE_FIRMA  # T-413 (REQ-213): «Cumple, falta mirar la firma»
     if result.outcome == Outcome.NO_DETERMINADO:
         return undetermined_name(result, quoted)
     return NAMES[result.outcome]
@@ -775,6 +778,14 @@ class Opinion:
     account: object = None  # `Account`: la cuenta que hizo el código (REQ-210), o que no pudo hacer
     ground: object = None  # `Ground`: el «No aplica» fundado por una condición que no se da (REQ-205)
     reach: object = None  # `Reach`: las páginas sin leer de este punto y si podían responderlo (REQ-208)
+
+    @cached_property
+    def summary(self):
+        """Lo que se ve de la ficha del punto: el resultado y su razón, la prueba y qué hacer, en tres
+        líneas como máximo (T-413; REQ-205, REQ-207, REQ-208, REQ-210, REQ-213). Todo lo demás de esta
+        opinión va plegado en «Ver el detalle»."""
+        from evaluon.journey import opinion_frases  # importa este módulo: se carga al usarlo
+        return opinion_frases.summary_of(self)
 
     @property
     def layout(self):
@@ -1394,6 +1405,7 @@ class Reach:
 
     files: list = field(default_factory=list)
     relevant: list = field(default_factory=list)  # `(archivo, [páginas])` de lo que podía responderlo
+    relevant_docs: list = field(default_factory=list)  # `(archivo, [páginas], id del archivo)` (T-413)
 
 
 def _unread_text(name, pages, can):
@@ -1412,7 +1424,7 @@ def _unread_text(name, pages, can):
 def reach_of(found):
     """El `Reach` de `facts.lectura`; `None` si no hay (queda como hasta ahora)."""
     files = _list(_dict(found).get("archivos"))
-    lines, relevant = [], []
+    lines, relevant, relevant_docs = [], [], []
     for item in files:
         name = _text(item.get("archivo"))
         if not name:
@@ -1424,7 +1436,8 @@ def reach_of(found):
                                  pages[0] if pages else None))
         if can and pages:
             relevant.append((name, pages))
-    return Reach(lines, relevant) if lines else None
+            relevant_docs.append((name, pages, _int(item.get("documento_id"))))
+    return Reach(lines, relevant, relevant_docs) if lines else None
 
 
 # La pregunta que el código arma cuando no hay dato («La lectura de la oferta no trae ese dato») no es
