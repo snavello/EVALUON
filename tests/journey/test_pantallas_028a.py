@@ -25,7 +25,7 @@ from evaluon.journey import reevaluar as datos
 from evaluon.tenders import models as m
 from evaluon.tenders.services import review
 from tests.accounts.test_session import TEST_PASSWORD
-from tests.assessment.test_matrix import open_matrix
+from tests.assessment.test_matrix import decide, open_matrix
 from tests.journey.proceso.conftest import (
     DUDA,
     PENDIENTE_INFORME,
@@ -410,6 +410,70 @@ def test_req211_el_punto_exige_el_rol_y_con_un_pedido_en_curso_no_se_ofrece(
     assert client.login(username=read_user.username, password=TEST_PASSWORD)
     assert client.post(_url_punto(con_nse, a, f[1])).status_code == 403
     assert len(_requests(con_nse.procedure)) == 1
+
+
+# --- REQ-211 (P3): un punto que la Comisión ya decidió no se ofrece para volver a evaluar -----------------
+
+
+@pytest.fixture
+def con_uno_decidido(con_nse):
+    """`con_nse` con el punto f0 de la oferta A confirmado por la Comisión: sigue llamándose «No se pudo
+    evaluar», pero ya no está por decidir."""
+    decide(con_nse.user, con_nse.ra[con_nse.formal[0].pk], am.Action.CONFIRMAR)
+    return con_nse
+
+
+def test_req211_un_punto_decidido_conserva_su_nombre_y_su_cuenta(con_uno_decidido):
+    """REQ-211: el punto decidido sigue «No se pudo evaluar» en las cuentas por resultado."""
+    with memo.scope():
+        cuentas = por_hacer.de(memo.matrix_page(con_uno_decidido.user,
+                                                con_uno_decidido.procedure.pk))
+    assert cuentas.por_resultado[por_hacer.NSE] == 3
+    assert cuentas.sin_determinar(sin_decidir=True)[por_hacer.NSE] == 2
+
+
+def test_req211_un_punto_decidido_no_se_ofrece_ni_en_la_franja_ni_en_el_detalle(
+        client, con_uno_decidido):
+    """REQ-211: la franja cuenta y ofrece solo los puntos sin decidir; el detalle del decidido no trae
+    «Volver a evaluar este punto» y el del otro sí."""
+    c = con_uno_decidido
+    a, f = c.offers[0], c.formal
+    html = pagina(client, c, "cuadro")
+    franja = _texto(html[html.index('id="cu-reevaluar"'):][:1500])
+    assert "No se pudieron evaluar 2 puntos." in franja
+    assert "Oferta 1 · Volver a evaluar 1 punto" in franja
+    assert "Oferta 2 · Volver a evaluar 1 punto" in franja
+    pk = c.procedure.pk
+    decidido = client.get(reverse("expedientes:s4_par", args=[pk, a.pk, f[0].pk])).content.decode()
+    assert "Volver a evaluar este punto" not in decidido
+    assert "Confirmado" in _texto(decidido)
+    sin_decidir = client.get(reverse("expedientes:s4_par", args=[pk, a.pk, f[1].pk]))
+    assert "Volver a evaluar este punto" in sin_decidir.content.decode()
+
+
+def test_req211_el_servidor_no_pide_un_punto_decidido_mandado_a_mano(client, con_uno_decidido):
+    """REQ-211: un POST a mano sobre el punto decidido no pide nada y avisa; el de la oferta pide solo
+    el punto sin decidir."""
+    c = con_uno_decidido
+    a, f = c.offers[0], c.formal
+    entrar(client, c.user)
+    respuesta = client.post(_url_punto(c, a, f[0]), follow=True)
+    assert _requests(c.procedure) == []
+    assert "la Comisión ya lo decidió" in _texto(respuesta.content.decode())
+    client.post(reverse("expedientes:cuadro_reevaluar", args=[c.procedure.pk, a.pk]))
+    pedidos = _requests(c.procedure)
+    assert len(pedidos) == 1 and pedidos[0].requirements == [f[1].pk]
+
+
+def test_req211_el_rol_va_antes_que_la_busqueda_de_la_oferta(client, con_nse, read_user):
+    """REQ-211: sin rol, una oferta ajena da 403 (no 404) en las dos vistas: el rol se exige antes de
+    buscar la oferta, aunque el servicio también lo exija."""
+    assert client.login(username=read_user.username, password=TEST_PASSWORD)
+    pk, f = con_nse.procedure.pk, con_nse.formal[0]
+    assert client.post(reverse("expedientes:cuadro_reevaluar", args=[pk, 999999])).status_code == 403
+    assert client.post(reverse("expedientes:punto_reevaluar",
+                               args=[pk, 999999, f.pk])).status_code == 403
+    assert _requests(con_nse.procedure) == []
 
 
 # --- REQ-206: la clase del requisito a la vista -------------------------------------------------------

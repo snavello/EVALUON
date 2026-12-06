@@ -38,10 +38,10 @@ def _back(procedure, text, ok=True):
 def _pedir(request, procedure_id, offer_id, requirement_id=None):
     """El pedido de la oferta con los requisitos de sus puntos «No se pudo evaluar» o, con
     `requirement_id`, solo con ese. Devuelve `(procedure, offer, ids, error o None)`."""
-    overview = portada.overview_of(request, procedure_id)
-    procedure = overview.procedure
+    # El rol antes que cualquier búsqueda: sin él, 403 también con una oferta ajena.
     require_commission_role(request.user, CommissionRole.OPERATOR, operation=OPERATION,
                             channel=Channel.SCREEN)
+    procedure = portada.overview_of(request, procedure_id).procedure
     offer = Offer.objects.filter(pk=offer_id, procedure=procedure).first()
     if offer is None:
         raise Http404("Esa oferta no es de este procedimiento.")
@@ -66,8 +66,8 @@ def reevaluar(request, procedure_id, offer_id):
     procedure, offer, ids, error = _pedir(request, procedure_id, offer_id)
     if not ids:
         return _back(procedure, f"La oferta {offer.number} no tiene puntos «"
-                     f"{por_hacer.RESULTADOS[por_hacer.NSE]}»: no hay nada para volver a evaluar.",
-                     ok=False)
+                     f"{por_hacer.RESULTADOS[por_hacer.NSE]}» sin decidir: no hay nada para volver "
+                     "a evaluar.", ok=False)
     if error:
         return _back(procedure, error, ok=False)
     return _back(procedure, (
@@ -85,8 +85,8 @@ def punto(request, procedure_id, offer_id, requirement_id):
     kwargs = ({"cuadro": (offer.pk, requirement_id, request.POST.get("filtro", ""))}
               if desde == "cuadro" else {"pair": (offer.pk, requirement_id)})
     if not ids:
-        return acciones.back(procedure, "Este punto no está «No se pudo evaluar»: no hay nada para "
-                             "volver a evaluar.", ok=False, **kwargs)
+        return acciones.back(procedure, "Este punto no está «No se pudo evaluar» o la Comisión ya "
+                             "lo decidió: no hay nada para volver a evaluar.", ok=False, **kwargs)
     if error:
         return acciones.back(procedure, error, ok=False, **kwargs)
     return acciones.back(procedure, (

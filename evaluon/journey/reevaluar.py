@@ -27,13 +27,16 @@ def can_request(user):
 
 def requirement_ids_by_offer(page):
     """`{id de la oferta: [id de cada requisito de sus puntos «No se pudo evaluar»]}`, en el orden
-    de la matriz y solo de ofertas evaluadas con alguno."""
+    de la matriz y solo de ofertas evaluadas con alguno. Solo los puntos SIN decisión de la Comisión
+    (los «por decidir»): uno que la Comisión ya confirmó o corrigió no se ofrece ni se pide (P3);
+    conserva su nombre y su cuenta."""
     found = por_hacer.de(page)
     out = {}
     for requirement in page.requirements:
         for offer in page.offers:
-            if offer.number in found.shown and found.estado(
-                    (offer.pk, requirement.pk)) == por_hacer.NSE:
+            key = (offer.pk, requirement.pk)
+            if (offer.number in found.shown and found.estado(key) == por_hacer.NSE
+                    and key in found.claves_por_decidir):
                 out.setdefault(offer.pk, []).append(requirement.pk)
     return out
 

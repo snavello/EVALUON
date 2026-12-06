@@ -42,6 +42,7 @@ pytestmark = pytest.mark.django_db
 NE = "No encontrado en la oferta"
 EI = "Evidencia insuficiente en la oferta"
 DF = "Se resuelve con una consulta externa"
+NSE = "No se pudo evaluar"
 OLD = re.compile(r"no determinad", re.I)  # «No determinado», «no determinados», «No determinada»
 OLD_MISSING = re.compile(r"No cumple\W+falta el documento", re.I)
 
@@ -239,7 +240,7 @@ def test_el_cuadro_celdas_filtros_y_pie_dan_los_tres_numeros(client, procedure, 
 
 @pytest.mark.parametrize("clave, names", [
     ("no-encontrado", {NE}), ("evidencia-insuficiente", {EI}), ("falta-documento", {DF}),
-    ("a-decidir", {NE, EI, DF}), ("no-se-pudo-evaluar", set())])
+    ("a-decidir", {NE, EI, DF})])
 def test_cada_filtro_deja_su_causa_y_la_clave_vieja_los_tres(client, procedure, causas, clave,
                                                             names):
     """REQ-198: el filtro de cada causa deja las filas que la tienen; la clave vieja `a-decidir`
@@ -254,10 +255,35 @@ def test_cada_filtro_deja_su_causa_y_la_clave_vieja_los_tres(client, procedure, 
     marked = {visible(a).rsplit(" ", 1)[0] for a in re.findall(r'<a [^>]*class="act"[^>]*>(.*?)</a>',
                                                                 nav, re.S)}
     wanted = {"No encontrados en la oferta": NE, "Evidencia insuficiente en la oferta": EI,
-              "Se resuelven con una consulta externa": DF, "No se pudieron evaluar": "nse"}
-    # La clave vieja marca también el filtro de «No se pudieron evaluar» (T-408); el procedimiento
-    # de este módulo no tiene ninguno de esos puntos.
-    assert {wanted[m] for m in marked} - {"nse"} == names
+              "Se resuelven con una consulta externa": DF, "No se pudieron evaluar": NSE}
+    # La clave vieja marca también el filtro de «No se pudieron evaluar» (T-408); este procedimiento
+    # no tiene puntos de ese nombre y se prueba con ellos en el test que sigue.
+    assert {wanted[m] for m in marked} - {NSE} == names
+
+
+@pytest.mark.parametrize("clave", ["no-se-pudo-evaluar", "a-decidir"])
+def test_el_filtro_de_los_que_no_se_pudieron_evaluar_con_puntos_reales(
+        client, three, procedure, evaluator, clave):  # noqa: F811
+    """REQ-211: con puntos «No se pudo evaluar» de verdad, su filtro y la clave vieja `a-decidir` dejan
+    las filas que los tienen, los marcan y los cuentan; la fila de otro resultado no entra."""
+    a, b, c = three
+    pedidos = [point(procedure, evaluator, a, DECLARATION, Outcome.NO_DETERMINADO,
+                     Doubt.NO_SE_PUDO_EVALUAR),
+               point(procedure, evaluator, c, DECLARATION, Outcome.NO_DETERMINADO,
+                     Doubt.NO_SE_PUDO_EVALUAR)]
+    otro = point(procedure, evaluator, b, GUARANTEE, Outcome.CUMPLE, quotes=1)
+    response = client.get(reverse("expedientes:cuadro", args=[procedure.pk]) + f"?filtro={clave}")
+    html = response.content.decode()
+    for result in pedidos:
+        assert cell_text(html, result) == f"{NSE} por decidir"
+    assert f'id="c-{otro.offer_id}-{otro.requirement_id}"' not in html
+    nav = _nav(html)
+    marcados = {visible(x).rsplit(" ", 1)[0] for x in re.findall(
+        r'<a [^>]*class="act"[^>]*>(.*?)</a>', nav, re.S)}
+    assert "No se pudieron evaluar" in marcados
+    cuenta = {visible(x).rsplit(" ", 1)[0]: int(visible(x).rsplit(" ", 1)[1])
+              for x in re.findall(r"<a [^>]*>(.*?)</a>", nav, re.S)}
+    assert cuenta["No se pudieron evaluar"] == 2
 
 
 def test_la_clave_vieja_sigue_al_siguiente_sin_determinar(client, procedure, causas):

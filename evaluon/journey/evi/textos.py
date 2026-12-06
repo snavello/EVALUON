@@ -131,7 +131,8 @@ PASOS = {
                 "cuándo."),
         sirve="Acá se resuelve lo que el sistema no puede decidir solo. La decisión es siempre de la Comisión.",
         hacer=("Abra el cuadro de cumplimiento y empiece por los puntos «No encontrado en la oferta», "
-               "«Evidencia insuficiente en la oferta» y «Se resuelve con una consulta externa».",
+               "«Evidencia insuficiente en la oferta», «Se resuelve con una consulta externa» y «No se "
+               "pudo evaluar».",
                "Revise los «no cumple» que propuso el sistema.",
                "Confirme los «cumple».",
                "Decida los puntos por decidir y resuelva las observaciones."),
