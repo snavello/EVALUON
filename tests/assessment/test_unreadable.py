@@ -95,7 +95,8 @@ def test_without_the_alias_the_pair_is_an_incomplete_reading(
     _, runs = run_all(operator_user, procedure, offers=[pagare])
     result = results_of(runs[0])[number_of(procedure, GUARANTEE)]
     assert (result.outcome, result.doubt) == ("no_determinado", "lectura_incompleta")
-    assert set(result.facts) <= {"condiciones"}   # ningún hecho de regla (T-237 suma las condiciones)
+    # ningún hecho de regla (T-237 suma las condiciones; T-391 deja `cuenta` si la cuenta no se hizo)
+    assert set(result.facts) <= {"condiciones", "cuenta"}
 
 
 def test_a_conclusion_with_a_located_citation_is_not_overridden(

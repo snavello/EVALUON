@@ -42,6 +42,7 @@ pytestmark = pytest.mark.django_db
 NE = "No encontrado en la oferta"
 EI = "Evidencia insuficiente en la oferta"
 DF = "Se resuelve con una consulta externa"
+NSE = "No se pudo evaluar"
 OLD = re.compile(r"no determinad", re.I)  # «No determinado», «no determinados», «No determinada»
 OLD_MISSING = re.compile(r"No cumple\W+falta el documento", re.I)
 
@@ -120,18 +121,18 @@ def test_espera_el_informe_y_no_aplica_no_cambian_y_no_cumple_es_solo_el_guardad
     assert opinion.look_of(fake(Outcome.SIN_DOCUMENTO)) == ("nodet", "r-nodet")
 
 
-def test_ocho_resultados_y_sus_cuentas_en_plural():
-    """REQ-198: ocho resultados con nombre, una sola definición; las cuentas en plural."""
+def test_nueve_resultados_y_sus_cuentas_en_plural():
+    """REQ-198, REQ-211: nueve resultados con nombre, una sola definición; las cuentas en plural."""
     assert list(por_hacer.RESULTADOS.values()) == [
-        "Cumple", "No cumple", NE, EI, DF, "No aplica", "Espera el informe técnico",
-        "Sin resultado"]
-    assert por_hacer.SIN_DETERMINAR == (por_hacer.NE, por_hacer.EI, por_hacer.DF)
+        "Cumple", "No cumple", NE, EI, DF, "No se pudo evaluar", "No aplica",
+        "Espera el informe técnico", "Sin resultado"]
+    assert por_hacer.SIN_DETERMINAR == (por_hacer.NE, por_hacer.EI, por_hacer.DF, por_hacer.NSE)
     assert [por_hacer.cuenta(c, 1) for c in por_hacer.SIN_DETERMINAR] == [
         "1 no encontrado en la oferta", "1 con evidencia insuficiente",
-        "1 se resuelve con una consulta externa"]
+        "1 se resuelve con una consulta externa", "1 no se pudo evaluar"]
     assert [por_hacer.cuenta(c, 3) for c in por_hacer.SIN_DETERMINAR] == [
         "3 no encontrados en la oferta", "3 con evidencia insuficiente",
-        "3 se resuelven con una consulta externa"]
+        "3 se resuelven con una consulta externa", "3 no se pudieron evaluar"]
 
 
 def test_corregir_nombra_el_no_determinado_por_la_causa_que_tendria_su_celda():
@@ -254,8 +255,35 @@ def test_cada_filtro_deja_su_causa_y_la_clave_vieja_los_tres(client, procedure, 
     marked = {visible(a).rsplit(" ", 1)[0] for a in re.findall(r'<a [^>]*class="act"[^>]*>(.*?)</a>',
                                                                 nav, re.S)}
     wanted = {"No encontrados en la oferta": NE, "Evidencia insuficiente en la oferta": EI,
-              "Se resuelven con una consulta externa": DF}
-    assert {wanted[m] for m in marked} == names
+              "Se resuelven con una consulta externa": DF, "No se pudieron evaluar": NSE}
+    # La clave vieja marca también el filtro de «No se pudieron evaluar» (T-408); este procedimiento
+    # no tiene puntos de ese nombre y se prueba con ellos en el test que sigue.
+    assert {wanted[m] for m in marked} - {NSE} == names
+
+
+@pytest.mark.parametrize("clave", ["no-se-pudo-evaluar", "a-decidir"])
+def test_el_filtro_de_los_que_no_se_pudieron_evaluar_con_puntos_reales(
+        client, three, procedure, evaluator, clave):  # noqa: F811
+    """REQ-211: con puntos «No se pudo evaluar» de verdad, su filtro y la clave vieja `a-decidir` dejan
+    las filas que los tienen, los marcan y los cuentan; la fila de otro resultado no entra."""
+    a, b, c = three
+    pedidos = [point(procedure, evaluator, a, DECLARATION, Outcome.NO_DETERMINADO,
+                     Doubt.NO_SE_PUDO_EVALUAR),
+               point(procedure, evaluator, c, DECLARATION, Outcome.NO_DETERMINADO,
+                     Doubt.NO_SE_PUDO_EVALUAR)]
+    otro = point(procedure, evaluator, b, GUARANTEE, Outcome.CUMPLE, quotes=1)
+    response = client.get(reverse("expedientes:cuadro", args=[procedure.pk]) + f"?filtro={clave}")
+    html = response.content.decode()
+    for result in pedidos:
+        assert cell_text(html, result) == f"{NSE} por decidir"
+    assert f'id="c-{otro.offer_id}-{otro.requirement_id}"' not in html
+    nav = _nav(html)
+    marcados = {visible(x).rsplit(" ", 1)[0] for x in re.findall(
+        r'<a [^>]*class="act"[^>]*>(.*?)</a>', nav, re.S)}
+    assert "No se pudieron evaluar" in marcados
+    cuenta = {visible(x).rsplit(" ", 1)[0]: int(visible(x).rsplit(" ", 1)[1])
+              for x in re.findall(r"<a [^>]*>(.*?)</a>", nav, re.S)}
+    assert cuenta["No se pudieron evaluar"] == 2
 
 
 def test_la_clave_vieja_sigue_al_siguiente_sin_determinar(client, procedure, causas):
@@ -474,7 +502,7 @@ def test_el_tono_se_define_una_vez_y_vale_en_todas_partes(client, procedure, cau
     Cuadro muestra los tres nombres con su tono."""
     from evaluon.journey.tablero import charts
     from evaluon.journey.views import cuadro as vista
-    assert por_hacer.TONOS == {"ne": "nd", "ei": "mute", "df": "ext"}
+    assert por_hacer.TONOS == {"ne": "nd", "ei": "mute", "df": "ext", "nse": "nd"}
     for clave, tone in por_hacer.TONOS.items():
         assert charts.DONUT_TONES[clave] == tone
         assert vista.TEXTO_CELDA[clave][1] == vista.SIN_LILA.get(tone, tone)

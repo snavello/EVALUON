@@ -30,15 +30,16 @@ FOUND = {"documento": "pagare.pdf", "documento_id": 1, "archivo": "pagare.pdf", 
 
 
 def test_the_rules_come_in_the_planned_order():
-    """REQ-103 (T-257, H-C2-1): la forma de garantía no elegida va primero (T-240), antes que la de
-    externos; después la opción no usada y la presentación física (T-257), el externo, el técnico
-    (T-167), la ilegible, la del Portal (T-169), el cumple por ausencia (T-257) y, al final, la de la
-    opción que marcó el modelo en una fila sin `opcion` (T-285, H-285-1: nunca «no aplica»)."""
-    from evaluon.assessment import absence, options, presentation
+    """REQ-103 (T-257, H-C2-1; actualizado en T-394): la forma de garantía no elegida va primero
+    (T-240), antes que la de externos; después la condición que no se da (T-394, REQ-205, en el lugar
+    de la opción no usada de T-257) y la presentación física (T-257), el externo, el técnico (T-167), la
+    ilegible, las cuentas (T-391), la del Portal (T-169) y el cumple por ausencia (T-257).
+    `options.marked_rule` (T-285) se retiró: el paso de la condición la cubre."""
+    from evaluon.assessment import absence, calculations, condition, presentation
 
-    assert rules.RULES == (guarantee_form.rule, options.rule, presentation.rule, externals.rule,
-                           technical.rule, unreadable.rule, portal_facts.rule, absence.rule,
-                           options.marked_rule)
+    assert rules.RULES == (guarantee_form.rule, condition.rule, presentation.rule, externals.rule,
+                           technical.rule, unreadable.rule, calculations.rule, portal_facts.rule,
+                           absence.rule)
 
 
 def test_a_pair_no_rule_covers_follows_the_normal_flow():

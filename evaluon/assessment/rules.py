@@ -14,20 +14,24 @@ Orden (cada regla es una función `(pair, ctx) -> Combined | None` en su módulo
    garantía no aplica a la oferta que eligió otra («Requisito de la forma elegida», decisión del
    2026-10-10). Va antes que la de externos (T-257, H-C2-1): un requisito de la póliza que el
    catálogo marca externo (la Superintendencia) no aplica a la oferta con pagaré;
-2. opción no usada (`options.py`, T-257): la condición de una opción que la oferta no usa no
-   aplica (la matriz nombra la opción en `Requirement.proposed["opcion"]`);
+2. condición que no se da (`condition.py`, T-394, REQ-205; antes la opción no usada de `options.py`,
+   T-257): el requisito condicional cuya condición el pliego pone y la oferta no cumple no aplica,
+   con la doble llave; si no se sabe si se da, «no determinado» con la pregunta que nombra la
+   condición;
 3. presentación física (`presentation.py`, T-257, decisión del 2026-10-12): lo que hay que
    presentar en la Mesa de Entrada y no consta es «no cumple», con el aviso de que puede faltar
    cargarlo;
 4. externo (`externals.py`, REQ-063): siempre "falta la hoja de compliance";
 5. técnico (`technical.py`, REQ-061): hechos y «pendiente del informe técnico» (T-167);
 6. no se pudo leer (`unreadable.py`, REQ-064);
-7. Portal (`portal_facts.py`, REQ-062): T-169, con los criterios del 2026-10-12 (T-257);
-8. cumple por ausencia (`absence.py`, T-257, decisión del 2026-10-12): el requisito negativo o
-   supletorio que nada de la oferta contradice;
-9. opción marcada por el modelo (`options.marked_rule`, T-285, H-285-1): la fila sin `opcion` que el
-   modelo marcó como condición de una opción que la oferta no usa queda «no determinado» con la
-   pregunta de si la Comisión lo confirma; nunca «no aplica».
+7. cuentas (`calculations.py`, REQ-210, T-391): porcentaje de la garantía sobre el total y tope en
+   módulos del pagaré, con las dos cifras citadas (los plazos en días están apagados:
+   `calculations.ACTIVE_TYPES`); va antes del Portal y no pisa lo que este compara con sus datos;
+8. Portal (`portal_facts.py`, REQ-062): T-169, con los criterios del 2026-10-12 (T-257);
+9. cumple por ausencia (`absence.py`, T-257, decisión del 2026-10-12): el requisito negativo o
+   supletorio que nada de la oferta contradice.
+
+`options.marked_rule` (T-285, H-285-1) se retiró en T-394: el paso de la condición la cubre.
 
 Una regla nueva se suma en su lugar de la lista, nada más.
 
@@ -43,9 +47,10 @@ from django.conf import settings
 
 from evaluon.assessment import (
     absence,
+    calculations,
+    condition,
     externals,
     guarantee_form,
-    options,
     portal_facts,
     presentation,
     technical,
@@ -54,14 +59,14 @@ from evaluon.assessment import (
 
 RULES = (
     guarantee_form.rule,
-    options.rule,
+    condition.rule,
     presentation.rule,
     externals.rule,
     technical.rule,
     unreadable.rule,
+    calculations.rule,
     portal_facts.rule,
     absence.rule,
-    options.marked_rule,
 )
 
 

@@ -610,3 +610,91 @@ def clauses_reasoning(content):
         return str(json.loads(content).get("razonamiento", "")).strip()
     except (ValueError, AttributeError):
         return ""
+
+
+# --- Condición del pliego (REQ-205; ADR-0087; T-394) ---------------------------------------------
+
+CONDITION_ANSWERS = ("si", "no", "no_consta")
+# Los topes de los campos de texto libre de `condicion-v1`: la instrucción dice 400 y 300 caracteres,
+# el esquema corta con el margen que ya admite el razonamiento (ADR-0055, regla 2).
+CONDITION_REASONING_MAX_CHARS = 500
+CONDITION_EXPLANATION_MAX_CHARS = 300
+CONDITION_CLOSING = ("Devolvé un objeto JSON con los campos pedidos, en este orden: razonamiento, "
+                     "citas (la oración completa), se_da y, al final, explicacion.")
+
+
+def condition_check_schema(doc_aliases, portal_aliases=()):
+    """Esquema de la salida de `condicion-v1`, en el orden de la instrucción: `razonamiento`, `citas`
+    (alias de un documento de la oferta o de un dato del Portal, y la oración), `se_da` y, al final,
+    `explicacion` (el veredicto va al final, ADR-0055)."""
+    return {
+        "type": "object", "additionalProperties": False,
+        "required": ["razonamiento", "citas", "se_da", "explicacion"],
+        "properties": {
+            "razonamiento": {"type": "string", "maxLength": CONDITION_REASONING_MAX_CHARS},
+            "citas": {"type": "array", "maxItems": settings.ASSESSMENT_MAX_CITATIONS, "items": {
+                "type": "object", "additionalProperties": False,
+                "required": ["documento", "texto"],
+                "properties": {
+                    "documento": {"type": "string", "enum": [*doc_aliases, *portal_aliases],
+                                  "description": "Alias del documento o del dato del Portal"},
+                    "texto": {"type": "string",
+                              "description": "Oración completa, letra por letra"}}}},
+            "se_da": {"type": "string", "enum": list(CONDITION_ANSWERS)},
+            "explicacion": {"type": "string", "maxLength": CONDITION_EXPLANATION_MAX_CHARS},
+        }}
+
+
+def build_condition_messages(system, documents_text, portal_text, condition, correction="",
+                             previous=""):
+    """El pedido de la condición: los documentos del grupo, los datos del Portal y, al final, la
+    condición del pliego entre `<<<` y `>>>`. El reintento suma la respuesta anterior y la corrección
+    como dos turnos y deja intacto el primer mensaje del usuario."""
+    block = f"Condición del pliego:\n<<<{condition}>>>"
+    parts = [documents_text, portal_text, block, CONDITION_CLOSING]
+    user = "\n\n".join(part for part in parts if part)
+    return _with_retry([{"role": "system", "content": system}, {"role": "user", "content": user}],
+                       correction, previous)
+
+
+@dataclass
+class ConditionAnswer:
+    """Lo que el modelo contestó sobre una condición, tal como lo escribió."""
+
+    reasoning: str
+    citations: list = field(default_factory=list)   # [(alias del documento o del Portal, texto)]
+    answer: str = ""                                # "si", "no" o "no_consta"
+    explanation: str = ""
+
+    def as_json(self):
+        return {"razonamiento": self.reasoning,
+                "citas": [{"documento": a, "texto": t} for a, t in self.citations],
+                "se_da": self.answer, "explicacion": self.explanation}
+
+
+def parse_condition(content):
+    """Interpreta la salida de `condicion-v1`. Lanza `InvalidOutput` si no es el objeto pedido: los
+    cuatro campos y nada más, `se_da` uno de los tres valores y cada cita con documento y texto. Un
+    alias que no existe se descarta al ubicar la cita (queda sin ubicar), no invalida la salida."""
+    try:
+        data = json.loads(content)
+    except ValueError as error:
+        raise InvalidOutput("la salida no es JSON") from error
+    if (not isinstance(data, dict)
+            or set(data) != {"razonamiento", "citas", "se_da", "explicacion"}):
+        raise InvalidOutput("la salida no tiene los campos pedidos")
+    if data["se_da"] not in CONDITION_ANSWERS:
+        raise InvalidOutput("se_da no es si, no ni no_consta")
+    if (not isinstance(data["razonamiento"], str) or not isinstance(data["explicacion"], str)
+            or not isinstance(data["citas"], list)):
+        raise InvalidOutput("razonamiento y explicacion son texto y citas es una lista")
+    citations = []
+    for cite in data["citas"]:
+        if (not isinstance(cite, dict) or set(cite) != {"documento", "texto"}
+                or not isinstance(cite["documento"], str) or not isinstance(cite["texto"], str)):
+            raise InvalidOutput("una cita no tiene documento y texto")
+        citations.append((cite["documento"], cite["texto"]))
+    return ConditionAnswer(
+        reasoning=data["razonamiento"].strip(),
+        citations=citations[:settings.ASSESSMENT_MAX_CITATIONS], answer=data["se_da"],
+        explanation=data["explicacion"].strip())

@@ -469,7 +469,7 @@ def test_posting_a_correction_and_reading_the_history(client, evaluator_user, ca
     assert requirement.quotes.get().quote_flag == ""
 
     history = page_text(client.get(reverse("tenders:history", args=[requirement.pk])))
-    assert "Propuesto originalmente" in history and "economico" in history
+    assert "Propuesto originalmente" in history and "Económico" in history
     assert "Corregir" in history and evaluator_user.username in history
     assert PAGO in history
 

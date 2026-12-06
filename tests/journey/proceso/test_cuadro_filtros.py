@@ -39,7 +39,7 @@ def test_a_decidir_deja_solo_las_filas_con_una_celda_a_decidir(client, caso_vari
     html = filtrada.content.decode()
     assert 'aria-current="true"' in html and "No encontrados en la oferta <b>6</b>" in html
     assert [f["clave"] for f in filtrada.context["filtros"] if f["act"]] == [
-        "no-encontrado", "evidencia-insuficiente", "falta-documento"]
+        "no-encontrado", "evidencia-insuficiente", "falta-documento", "no-se-pudo-evaluar"]
     propia = client.get(url_de(caso.procedure, "?filtro=no-encontrado"))
     assert len(_filas(propia)) == len(esperadas)
 
