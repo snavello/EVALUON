@@ -204,6 +204,16 @@ OPTION_NOTE = ("La condición vale solo para quien usa una opción y la lectura 
 # pregunta le pide a la Comisión que lo confirme.
 OPTION_QUESTION = ("El requisito parece la condición de una opción que la oferta no usa: ¿la Comisión "
                    "lo confirma? Si la oferta no usa la opción, el requisito no aplica a esta oferta.")
+# T-394 (REQ-205): la pregunta de la condición que no se pudo comprobar nombra la condición del pliego.
+CONDITION_QUESTION = ("¿La oferta cumple la condición «{condition}»? Si no la cumple, el requisito no "
+                      "aplica a esta oferta.")
+
+
+def condition_question(condition):
+    """La pregunta a la Comisión por una condición que el sistema no pudo comprobar: nombra la
+    condición del pliego (REQ-205). Sin condición, la pregunta de siempre de la opción."""
+    text = " ".join((condition or "").split()).strip(" «»\"")
+    return CONDITION_QUESTION.format(condition=text) if text else OPTION_QUESTION
 SEEN_NOTE = ("La lectura no identificó el documento que el pliego exige, pero señaló un texto de la "
              "oferta sobre el requisito: no se afirma que el documento falte.")
 SEEN_QUESTION = ("¿Está en la oferta el documento que exige este requisito? La lectura no lo "
@@ -524,10 +534,12 @@ def clause_supported(clause, requirement_text):
     return quotes.locate(requirement_text or "", text) is not None
 
 
-def combine(groups, *, unread, without_reading=(), unread_groups=0):
+def combine(groups, *, unread, without_reading=(), unread_groups=0, condition=""):
     """El resultado del par a partir de lo que dijo cada grupo (`GroupResult`). `unread` son
     las páginas sin leer de la oferta (`{"title", "page"}`), `without_reading` los
-    documentos sin lectura y `unread_groups` cuántos grupos pasaron del tope y no se leyeron."""
+    documentos sin lectura y `unread_groups` cuántos grupos pasaron del tope y no se leyeron.
+    `condition`: el texto de la condición del pliego de la que depende el requisito, si la tiene (T-394:
+    la pregunta por la opción marcada lo nombra)."""
     warning = bool(unread or without_reading or unread_groups)
     complete = not warning
     question = _first(groups, "question")
@@ -602,7 +614,7 @@ def combine(groups, *, unread, without_reading=(), unread_groups=0):
         # T-285 (D-283-5): la condición de una opción que la oferta no muestra usar no es un
         # documento faltante; si aplica o no lo decide la regla de la opción (`options.py`).
         return done(OUT_NO_DETERMINADO, NO_DATA, exigence=exigence, explanation=OPTION_NOTE,
-                    fallback_question=OPTION_QUESTION)
+                    fallback_question=condition_question(condition))
     if exigence == "documento" and seen:
         # T-285 (D-283-5): la lectura señaló un texto de la oferta sobre el documento exigido: no se
         # afirma que falte; se cita ese texto y se pregunta. Si no citó ninguno (concluyó sin cita),

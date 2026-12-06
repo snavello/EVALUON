@@ -170,6 +170,9 @@ OPTION_REASONS = (  # options._unsure
      "la lectura concluyó algo sobre una condición de la opción"),
     ("el modelo concluyó sobre la opción", "la lectura concluyó algo sobre la opción"),
 )
+# Textos de una regla que ya no existe (`options._unsure`, retirada en T-394): siguen en los resultados
+# evaluados antes y se siguen diciendo en llano, pero ya no están escritos en `assessment/`.
+RETIRED_ORIGINALS = frozenset(original for original, _ in OPTION_REASONS)
 FIXED = (
     (combine.NOT_EVALUATED_NOTE, ("No se pudo evaluar este requisito: el sistema no obtuvo "
                                   "respuesta a tiempo (dos intentos). Se puede volver a intentar.")),

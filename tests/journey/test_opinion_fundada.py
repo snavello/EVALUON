@@ -780,9 +780,12 @@ def test_los_literales_copiados_siguen_en_el_codigo_que_los_guarda():
     flat = " ".join(re.sub(r'"\s*\n\s*(?:f?r?)"', "", source).split())
     assert opinion.TOO_LONG_NOTE == evaluate.TOO_LONG_NOTE
     for original, _ in opinion.FIXED:
-        if original[:1].isupper() and original[:1].lower() + original[1:] in dict(
-                opinion.OPTION_REASONS):
-            continue  # la mayúscula la pone `options.rule` al armar la pregunta
+        if (original in opinion.RETIRED_ORIGINALS
+                or original[:1].lower() + original[1:] in opinion.RETIRED_ORIGINALS):
+            # La regla que los guardaba se retiró (T-394): quedan en resultados anteriores. Si el
+            # texto vuelve al código, deja de ser un texto retirado y este test lo dice.
+            assert original not in flat, original
+            continue
         assert original in flat, original
 
 
