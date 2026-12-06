@@ -69,7 +69,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (390)
+## Tareas (413)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -463,8 +463,31 @@ Qué significa cada prefijo:
 | **T-381** | 026 | Un punto sin determinar se llama por su causa (tres nombres en lugar de «No determinado») en todas las pantallas y en… | terminada |
 | **T-382** | 027 | La opinión que no afirma dice qué falta, qué encontró y dónde se buscó, y la consulta externa se llama por su nombre en… | pendiente |
 | **T-383** | 027 | Confirmar en bloque, por oferta, los puntos que el sistema propone «Cumple» o «No aplica» con fundamento, con el aviso… | pendiente |
+| **T-384** | 028 | La herramienta de medición lee las respuestas conocidas por cláusula y por oferente y dice cuántas no pudo ubicar | pendiente |
+| **T-385** | 028 | Tomar la línea de base: una corrida de la herramienta con el código actual sobre el caso-00 (Coordinador) | pendiente |
+| **T-386** | 028 | Esquema y configuración compartida: clase del requisito, motivo «no se pudo evaluar», propósitos y pasada nuevos… | pendiente |
+| **T-387** | 028 | Las cuatro instrucciones nuevas con su versión, su tabla de decisiones y su huella | pendiente |
+| **T-388** | 028 | La propuesta de la matriz clasifica cada requisito y guarda la clase | pendiente |
+| **T-389** | 028 | La Comisión ve y corrige la clase en la matriz y la valida con el resto | pendiente |
+| **T-390** | 028 | Ubicar las citas con comparación tolerante, largo mínimo y unicidad | pendiente |
+| **T-391** | 028 | Las cuentas las hace el código: garantía sobre el total, tope en módulos del pagaré y plazos en días | pendiente |
+| **T-392** | 028 | Un pedido que no responde se reintenta y deja solo ese punto sin determinar | pendiente |
+| **T-393** | 028 | La evaluación no pide los requisitos posteriores a la adjudicación ni los de la Administración | pendiente |
+| **T-394** | 028 | «No aplica» fundado para toda cláusula condicional | pendiente |
+| **T-395** | 028 | El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión | pendiente |
+| **T-396** | 028 | Página ilegible: aviso por punto y alcance por tipo de documento (parte a, sin enmienda) | pendiente |
+| **T-397** | 028 | Las pantallas muestran la cuenta, la clase, el «no se pudo evaluar», el «No aplica» fundado, la ausencia y el aviso por… | pendiente |
+| **T-398** | 028 | El caso chico inventado del corte vertical, con el resultado esperado de cada situación escrito antes | pendiente |
+| **T-399** | 028 | Corte vertical: correr el caso inventado de punta a punta con el modelo local | pendiente |
+| **T-400** | 028 | Medir el lote A contra las 48 respuestas conocidas del caso-00 (medición base del lote) | pendiente |
+| **T-401** | 028 | Corregir los hallazgos de T-400 en una sola tarea (ronda 1) | pendiente |
+| **T-402** | 028 | Medir de nuevo el lote A (ronda 1) | pendiente |
+| **T-403** | 028 | Solo si T-402 no llegó a un umbral: corregir (ronda 2, la última) | pendiente |
+| **T-404** | 028 | Solo si hubo T-403: medir de nuevo (ronda 2, la última) | pendiente |
+| **T-405** | 028 | Página ilegible: la lectura completa pasa a ser la de los documentos que pueden responder el requisito (parte b) | bloqueada |
+| **T-406** | 028 | Medir el lote B (parte b de REQ-208) | bloqueada |
 
-## Requisitos (168)
+## Requisitos (212)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -513,6 +536,10 @@ Qué significa cada prefijo:
 | **REQ-058** | 004 | El sistema debe mostrar, por oferta, el estado de la evaluación: requisitos por estado y preguntas abiertas. |  |
 | **REQ-059** | 004 | La evaluación se pide para todas las ofertas del procedimiento a la vez y se presenta como una matriz de evaluación… |  |
 | **REQ-060** | 004 | Cuando el pliego exige un documento que no está en la oferta, el resultado es "no se encontró el documento", con la… |  |
+| **REQ-061** | 004 | Filas técnicas por renglón |  |
+| **REQ-062** | 004 | Datos del Portal |  |
+| **REQ-063** | 004 | Externos |  |
+| **REQ-064** | 004 | Ilegible |  |
 | **REQ-109** | 007 | La aplicación se puede usar desde las computadoras de una lista de autorizadas que mantiene el responsable del sistema… |  |
 | **REQ-110** | 007 | Toda comunicación entre la computadora del usuario y EVALUON va cifrada. Un pedido sin cifrar no muestra contenido: se… |  |
 | **REQ-111** | 007 | Tras 5 intentos fallidos seguidos para un mismo usuario, ese usuario queda bloqueado durante 15 minutos, aunque después… |  |
@@ -542,6 +569,11 @@ Qué significa cada prefijo:
 | **REQ-067** | 013 | Mientras el sistema trabaja en segundo plano, la página muestra el avance en vivo (tarea, paso, porcentaje o cuenta… |  |
 | **REQ-068** | 013 | Cada etapa muestra cuántas decisiones esperan a la Comisión y enlaza a la pantalla existente donde se toman; el… |  |
 | **REQ-069** | 013 | El recorrido respeta los roles: el operador ve todo y prepara; solo el evaluador ve las acciones de decisión. |  |
+| **REQ-070** | 013 | Ventana del proceso |  |
+| **REQ-071** | 013 | El Portal primero |  |
+| **REQ-072** | 013 | Sugerencias y pendientes |  |
+| **REQ-073** | 013 | Hoja de compliance por oferta |  |
+| **REQ-074** | 013 | Informe técnico del área requirente |  |
 | **REQ-075** | 014 | Cada procedimiento se organiza en cinco secciones: 1 · Procedimiento de compra, 2 · Pliego y matriz, 3 · Ofertas, 4 ·… |  |
 | **REQ-076** | 014 | La sección 1 tiene un explorador y cargador inicial del Portal: se pega el enlace del proceso, el sistema muestra lo… |  |
 | **REQ-077** | 014 | Sin Portal, el procedimiento se da de alta subiendo el pliego: el sistema lee el archivo y propone los datos del… |  |
@@ -632,12 +664,47 @@ Qué significa cada prefijo:
 | **REQ-172** | 020 | La respuesta se apoya solo en los textos de la guía y en el estado del procedimiento abierto. Explica qué hay que… |  |
 | **REQ-173** | 020 | Las preguntas no deben afectar al resto: no cambian las instrucciones, la recuperación ni el modelo de la evaluación… |  |
 | **REQ-169** | 020 | Evi no decide ni recomienda: explica qué hay que completar y qué opciones existen. No escribe, no cambia ni guarda nada… |  |
+| **REQ-174** | 021 | La imagen del piloto es solo del piloto |  |
+| **REQ-175** | 021 | El clon y la demo siguen usando la imagen del piloto |  |
 | **REQ-176** | 022 | Un requisito del pliego que pide que la Comisión verifique, consulte o constate condenas por delitos dolosos o… |  |
 | **REQ-177** | 022 | La declaración jurada en la que el propio oferente dice no tener condenas ni causas penales sigue siendo un documento… |  |
 | **REQ-178** | 022 | Sanciones de ARCA (suspensión o inhabilitación) y REPSAL se reconocen como dos consultas distintas, cada una con su… |  |
 | **REQ-179** | 022 | Todo lo que hoy queda como «Falta la hoja de compliance» sigue quedando igual. |  |
+| **REQ-180** | 023 | Las cuatro columnas se ven sin desplazar |  |
+| **REQ-181** | 024 | Cada pregunta o pedido es una ficha con sus partes separadas |  |
+| **REQ-182** | 024 | Las tres partes se distinguen sin depender del color |  |
+| **REQ-183** | 024 | Nada se pierde y lo largo se pliega |  |
+| **REQ-184** | 024 | Las mismas marcas donde la Comisión decide |  |
+| **REQ-185** | 024 | El panel del par separa las mismas partes |  |
+| **REQ-186** | 024 | Las observaciones |  |
+| **REQ-187** | 025 | Una palabra para la unidad: «punto» |  |
+| **REQ-188** | 025 | Cada cosa tiene un solo nombre |  |
+| **REQ-189** | 025 | Cada cosa tiene un solo número |  |
+| **REQ-190** | 025 | La pregunta y la subsanación son parte de su punto |  |
+| **REQ-191** | 025 | Una sola lista «Por hacer», con una sola ficha |  |
+| **REQ-192** | 026 | El requisito se lee entero |  |
+| **REQ-193** | 026 | Lo leído se dice con archivos |  |
+| **REQ-194** | 026 | «Decide la Comisión» se dice una vez |  |
+| **REQ-195** | 026 | La opinión fundada va primero |  |
+| **REQ-196** | 026 | Los motivos se dicen en lenguaje llano |  |
+| **REQ-197** | 026 | El mismo resultado se llama igual en el Cuadro y en el detalle |  |
+| **REQ-198** | 026 | «No determinado» se nombra por su causa |  |
+| **REQ-199** | 027 | La opinión que no afirma dice qué falta |  |
+| **REQ-200** | 027 | La frase del resultado nombra lo que falta |  |
+| **REQ-201** | 027 | Dónde se buscó, siempre |  |
+| **REQ-202** | 027 | Las frases fijas no reemplazan lo que encontró la lectura |  |
+| **REQ-203** | 027 | La consulta externa se llama por su nombre |  |
+| **REQ-204** | 027 | Confirmar en bloque |  |
+| **REQ-205** | 028 | «No aplica» fundado para toda cláusula condicional |  |
+| **REQ-206** | 028 | La matriz clasifica cada requisito |  |
+| **REQ-207** | 028 | El cumplimiento por ausencia lo propone la lectura y lo confirma una revisión |  |
+| **REQ-208** | 028 | Una página ilegible afecta solo a lo que podía responder |  |
+| **REQ-209** | 028 | Las citas se ubican aunque difieran en la forma |  |
+| **REQ-210** | 028 | Las cuentas las hace el sistema |  |
+| **REQ-211** | 028 | Un pedido que no responde no hace caer la oferta |  |
+| **REQ-212** | 028 | La medición lee las respuestas conocidas por cláusula y por oferente |  |
 
-## Decisiones (ADR) (85)
+## Decisiones (ADR) (92)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -726,6 +793,13 @@ Qué significa cada prefijo:
 | **ADR-0083** |  | «No determinado» se nombra por su causa: tres nombres | aceptado |
 | **ADR-0084** |  | Plan de mejoras de la lógica de evaluación: el sistema propone con fundamento y se abstiene solo cuando no se… | aceptado |
 | **ADR-0085** |  | Una sola base limpia en el piloto: primero los cambios, después una carga de cero | aceptado |
+| **ADR-0086** |  | Enmienda de P3: la ausencia se verifica en los documentos que pueden responder el requisito | propuesto |
+| **ADR-0087** |  | «No aplica» fundado para toda cláusula condicional: un paso propio por condición y doble llave | aceptado |
+| **ADR-0088** |  | La clase de aplicación del requisito: columna propia en la matriz y una pasada propia que la propone | aceptado |
+| **ADR-0089** |  | Cumplimiento por ausencia: lo propone el modelo una vez por requisito y una revisión por oferta comprueba que… | aceptado |
+| **ADR-0090** |  | Ubicar las citas del modelo con comparación tolerante por niveles, largo mínimo y unicidad | aceptado |
+| **ADR-0091** |  | Las cuentas entre cifras las hace el código, con las dos cifras citadas | aceptado |
+| **ADR-0092** |  | Un pedido al modelo que no responde se reintenta una vez y, si vuelve a fallar, deja solo ese punto sin… | aceptado |
 
 ## Decisiones y definiciones de las instrucciones (D-NN) (68)
 
