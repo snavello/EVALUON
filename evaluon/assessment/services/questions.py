@@ -19,6 +19,7 @@ Comisión" y "Roles"; ADR-0009, ADR-0040; T-154).
 from dataclasses import dataclass, field
 
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 
 from evaluon.accounts.models import CommissionRole
 from evaluon.accounts.permissions import require_commission_role
@@ -31,7 +32,7 @@ from evaluon.assessment.models import (
     Request,
     Result,
 )
-from evaluon.assessment.services import evaluate, review
+from evaluon.assessment.services import evaluate, grid, review
 from evaluon.audit import services as audit
 from evaluon.audit.models import Channel, EventType
 from evaluon.audit.models import Outcome as EventOutcome
@@ -77,7 +78,12 @@ def question_list(user, procedure, *, channel=Channel.SCREEN):
     grupo de la más nueva a la más antigua."""
     require_commission_role(user, CommissionRole.OPERATOR, operation=LIST_OPERATION,
                             channel=channel)
-    questions = list(Question.objects.filter(procedure=procedure).select_related(
+    # REQ-206 (T-409): una pregunta abierta de un requisito que la grilla ya no evalúa (versión
+    # anterior, «posterior» o «de la Administración») no se lista; sigue guardada. Las
+    # respondidas se listan siempre: son el historial. Todo en la misma consulta.
+    questions = list(Question.objects.filter(procedure=procedure).filter(
+        Exists(Answer.objects.filter(question=OuterRef("pk")))
+        | grid.in_grid(procedure.offers.all())).select_related(
         "offer", "requirement", "result").order_by("-created_at", "-pk"))
     by_question = {}
     for answer in (Answer.objects.filter(question__in=questions)
@@ -140,10 +146,13 @@ def _answer(user, question_id, text, scope, channel):
 # --- Evaluar de nuevo --------------------------------------------------------------------------
 
 
-def _current_results(offer):
+def _current_results(offer, evaluated=None):
+    """Los resultados vigentes de la oferta; con `evaluated` (ids), solo los de esos requisitos."""
     latest = {}
-    for result in (Result.objects.filter(offer=offer).select_related("requirement", "run")
-                   .order_by("run__number", "pk")):
+    results = Result.objects.filter(offer=offer).select_related("requirement", "run")
+    if evaluated is not None:
+        results = results.filter(requirement__in=evaluated)
+    for result in results.order_by("run__number", "pk"):
         latest[result.requirement_id] = result
     return list(latest.values())
 
@@ -155,13 +164,17 @@ def _scope_pairs(answer):
     if answer.scope == AnswerScope.PAR:
         return [(question.offer, question.requirement)]
     pairs = []
-    for offer in question.procedure.offers.order_by("number"):
+    offers = list(question.procedure.offers.order_by("number"))
+    evaluated = {r.pk for r in grid.grid_requirements(question.procedure, offers)}
+    for offer in offers:
         if answer.scope == AnswerScope.REQUISITO:
             requirements = [question.requirement]
         else:
-            requirements = [r.requirement for r in _current_results(offer)
+            requirements = [r.requirement for r in _current_results(offer, evaluated)
                             if r.outcome == Outcome.NO_DETERMINADO]
         for requirement in requirements:
+            if requirement.pk not in evaluated:
+                continue
             if evaluate.current_result(offer, requirement) is not None:
                 pairs.append((offer, requirement))
     return pairs
@@ -293,7 +306,7 @@ def answered_pairs(procedure):
         return AnsweredPairs([])
     offers = list(procedure.offers.order_by("number"))
     by_offer = {o.pk: o for o in offers}
-    results = evaluate.current_results(offers)
+    results = evaluate.current_results(offers, grid.grid_requirements(procedure, offers))
     decisions = review.current_decisions(results.values())
     requirements = {r.requirement_id: r.requirement for r in results.values()}
     found = {}
