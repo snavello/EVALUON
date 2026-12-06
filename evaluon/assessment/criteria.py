@@ -25,7 +25,6 @@ condición ni ningún grupo concluyó «no cumple» (P3, constitución 1.4).
 """
 
 import re
-import unicodedata
 
 from django.conf import settings
 
@@ -46,6 +45,56 @@ NOTES = {
 # El impuesto que el pliego pide incluido en el precio.
 TAX = re.compile(r"\biva\b|alicuotas?|impuestos?|tributos?")
 
+# T-257, reverificación (decisión del Coordinador, estricta): la ausencia rige solo si la ORACIÓN
+# ENTERA del requisito es una de estas formas cerradas (patrones de oración completa sobre el texto
+# sin acentos, sin el número de la cláusula y sin el punto final), nunca por palabras sueltas:
+# - la prohibición de condicionar la oferta;
+# - el plazo de mantenimiento de la oferta, con su cómputo y su prórroga automática.
+_LEGAL = r"(?:(?:de acuerdo con|conforme(?: a| con)?|segun) [^.]*?, )?"
+_SUBJECT = r"(?:(?:los|las|el|la) (?:oferentes?|proponentes?) )?"
+# Tercera pasada (Q1, Q2, Q13): el complemento de «condicionadas a …» no admite otra exigencia
+# (sin coma, sin «y»/«e», sin otro verbo de lo que pide el pliego, hasta 80 caracteres), y el plazo es
+# un número (en letras o en cifras), no un texto libre.
+_OTHER_VERB = (r"(?:cotiz|deber|debe|presentar|indic|inform|acompan|adjunt|ofrec|ofert|inclu|expres"
+               r"|mantener|mantendr|establez|fij|consign|detall|suscrib|firm|entreg|acredit)\w*")
+_COMPLEMENT = (r"(?: a (?=[a-z ]{1,80}$)(?!(?:.*\s)?(?:y|e)\s)(?!(?:.*\s)?" + _OTHER_VERB + r"\b)"
+               r"[a-z ]+?)?")
+_NUMBER = (r"(?:(?:uno|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece"
+           r"|catorce|quince|veinte|veinticinco|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta"
+           r"|noventa|cien|ciento|y) ){1,4}(?:\(\d+\) )?|\d+ ")
+_DAYS = (r"(?:(?:un |el )?(?:plazo|termino|lapso) de )?(?:" + _NUMBER + r")dias"
+         r"(?: corridos| habiles(?: administrativos)?)?")
+_FROM = (r"(?:,? (?:contados?|computados?) (?:a partir|desde) (?:de )?(?:la fecha (?:del|de) |el |la )?"
+         r"(?:acto de )?apertura(?: de (?:las )?ofertas)?|,? desde (?:la fecha (?:del|de) |el |la )?"
+         r"(?:acto de )?apertura(?: de (?:las )?ofertas)?)?")
+ABSENCE_FORMS = {
+    "condicionar": [
+        re.compile(r"no se (?:aceptaran|admitiran|consideraran|tomaran en cuenta)(?: las)? ofertas"
+                   r"(?: que (?:esten|se encuentren))? condicionadas" + _COMPLEMENT),
+        re.compile(r"(?:la|las) ofertas? no (?:podra|podran|debera|deberan) (?:estar|ser|encontrarse)"
+                   r" condicionadas?" + _COMPLEMENT),
+        re.compile(r"(?:el|los) (?:oferentes?|proponentes?) no (?:podra|podran) condicionar (?:su|sus|la"
+                   r"|las) ofertas?" + _COMPLEMENT),
+    ],
+    "mantenimiento": [
+        # el plazo de mantenimiento con su cómputo
+        re.compile(_LEGAL + _SUBJECT + r"(?:(?:debera|deberan) )?(?:mantener|mantendra|mantendran)"
+                   r"(?: y garantizar)?(?:, en (?:el|los) casos? que corresponda,)? (?:la validez de )?"
+                   r"(?:su|sus|la|las) ofertas? (?:por|durante) " + _DAYS + _FROM),
+        re.compile(r"(?:la validez de )?(?:la|las) ofertas? se mantendr(?:a|an) (?:por|durante) "
+                   + _DAYS + _FROM),
+        re.compile(r"el dia de (?:la )?apertura quedara excluido del computo del plazo"),
+        # su prórroga automática, y la voluntad de no renovarla (que solo usa quien quiere)
+        re.compile(r"(?:la|las) ofertas? se considerar(?:a|an) prorrogadas? automaticamente(?: por un"
+                   r" (?:lapso|plazo|periodo) igual(?: al inicial)?)?(?: y asi sucesivamente)?"),
+        re.compile(r"(?:si el oferente no manifestara [a-z ,]+?, )?se producira la prorroga"
+                   r" automatica(?: por un (?:lapso|plazo|periodo) igual al inicial)?"),
+        re.compile(r"si el oferente (?:quisiera|deseara|decidiera) manifestar su voluntad de no renovar"
+                   r" [a-z0-9 ,()]+"),
+    ],
+}
+_CLAUSE_NUMBER = re.compile(r"^\s*(?:\d+(?:\.\d+)*\.?\s*)+")
+_SENTENCES = re.compile(r"(?<!\d)\.\s+(?=[a-z0-9])")
 # Lo que nunca es ausencia (D-257-1): un documento pedido en negativo («no se aceptarán ofertas sin
 # la constancia», «que carezcan de», «que omitan», «desprovistas de», «que no incluyan»), un tope o
 # un mínimo de un valor («no podrá superar»), que se compara con un dato, y la garantía (se evalúa
@@ -148,141 +197,13 @@ def names_tax(text):
     return bool(TAX.search(fold(text)))
 
 
-# T-395, identificación positiva por plantillas (R1 a R8 de las reverificaciones; decisión del Coordinador,
-# última ronda): una lista de lo que se excluye siempre tiene fugas, así que el requisito ENTERO tiene que
-# estar hecho de oraciones de forma conocida. Un requisito puede cumplirse por ausencia solo si CADA oración
-# (separada por punto, punto y coma, dos puntos, salto de línea o inciso «a)», «1.») es de una de tres
-# plantillas y, quitado su marcador, queda «limpia»:
-#   - prohibición: trae un marcador de `_PROHIBITION`;
-#   - supletoria: trae un marcador de `_SUPPLETORY`;
-#   - mantenimiento de la oferta (R62 de T-257): `_MAINTENANCE` («deberá(n) mantener [y garantizar]» la
-#     oferta, «quedará excluido del cómputo del plazo»).
-# Una oración que no es de ninguna plantilla (un pedido con cualquier verbo, una frase sin verbo, lo que sea)
-# hace que el requisito entero NO sea de ausencia: no hace falta una lista de verbos de pedido.
-# «Limpia» (sobre la oración con el marcador quitado; el futuro, sobre el texto con acentos):
-#   1. ningún verbo en futuro (`_FUTURE`: -ará, -arán, -erá, -erán, -irá, -irán y los irregulares);
-#   2. ninguna obligación en presente (`_PRESENT_OBLIGATION`: «debe», «tiene que», «corresponde»…);
-#   3. ningún infinitivo coordinado (`_COORDINATED_INFINITIVE`: «… y cotizar», «… o declarar»);
-#   4. en una prohibición, ninguna segunda negación que la vuelva un pedido (`_SECOND_NEGATION`: «sin»,
-#      «prescindir», «omitir», «dejar de», «carecer», «faltar», «que no»);
-#   5. el veto de documentos de T-257 (`_NOT_ABSENCE`) sobre la oración.
-# 6. Un texto de más de 40 caracteres sin ningún acento no es de ausencia (sin acentos no se distingue el
-#    futuro de otras formas). Se pierden prohibiciones legítimas escritas de forma rara: es el lado
-#    conservador (P3).
-#
-# Los marcadores (sobre el texto sin acentos; los que se quitan son los de la propia frase):
-_PROHIBITION = re.compile(
-    r"\bno (?:se )?(?:debera|deberan|podra|podran|aceptara|aceptaran|admitira|admitiran|considerara"
-    r"|consideraran|tomara|tomaran|reconocera|reconoceran|permitira|permitiran)\b"
-    r"|\bse prohibe\b|\bprohibid[oa]s?\b|\bqueda(?:n)? prohibid\w*")
-_SUPPLETORY = re.compile(
-    r"\bse entendera\b|\bse entiende\b|\bse entenderan\b|\bse considera(?:ra|n|ran)? prorrogad\w*|\bprorrog\w*"
-    r"|\bsalvo (?:manifestacion|indicacion|pacto|disposicion|prevision|estipulacion) (?:expresa )?en contrario\b"
-    r"|\bde no (?:indic|manifest|expres|mencion|consign)\w*"
-    r"|\ba falta de (?:indicacion|manifestacion|mencion)\b"
-    r"|\bsi (?:la oferta|el oferente) no (?:indic|manifest|expres|dice|menciona)\w*")
-_MAINTENANCE = re.compile(
-    r"\b(?:se )?deber(?:a|an) mantener(?: y garantizar)?\b|\bquedara excluido del computo del plazo\b")
-_INDIC = re.compile(r"\bindic\w*")
-_FALTA = re.compile(r"\ba falta de (?:indicacion|manifestacion|mencion)\b")
-# 1. El futuro, sobre el texto con acentos.
-_FUTURE = re.compile(
-    r"\b\w+(?:ará|arán|erá|erán|irá|irán)\b"
-    r"|\b(?:tendrá|tendrán|hará|harán|pondrá|pondrán|podrá|podrán|deberá|deberán|será|serán|habrá"
-    r"|habrán|dirá|dirán|vendrá|vendrán|saldrá|saldrán|querrá|querrán|sabrá|sabrán|valdrá|valdrán"
-    r"|cabrá|cabrán)\b")
-# 2 a 4. Sobre el texto sin acentos.
-_PRESENT_OBLIGATION = re.compile(
-    r"\bdeb(?:e|en)\b|\btien(?:e|en) que\b|\bcorresponde(?:n)?\b|\b(?:es|son) (?:obligatori\w*|requisito|necesari\w*)"
-    r"|\bobligatori\w*|\bse (?:exige|exigen|requiere|requieren|solicita|solicitan)\b|\bexigid\w*|\ba cargo del?\b")
-_COORDINATED_INFINITIVE = re.compile(r"\b(?:y|e|o|ni) \w+(?:ar|er|ir)\b")
-_SECOND_NEGATION = re.compile(
-    r"\bsin\b|\bprescind\w*|\bomit\w*|\bdej\w* de\b|\bcarec\w*|\bcarez\w*|\bfalt\w*|\bque no\b")
-_ACCENTED = re.compile(r"[áéíóú]")
-_SPLIT = re.compile(r"(?<!\d)[.;:]\s+|\s(?=[a-z]\)\s)")
-_LEADING = re.compile(r"^(?:(?:[a-z]|\d+)\)\s*|\d+(?:\.\d+)*\.?\s+)")
-
-
-def _plain(text):
-    """El texto en minúsculas, con los espacios colapsados y los saltos de línea como fin de oración."""
-    return " ".join(unicodedata.normalize("NFC", text or "").lower().replace("\n", " . ").split())
-
-
-def _base(text):
-    """El texto sin acentos letra por letra: mismo largo que el original, para mapear posiciones."""
-    return "".join(unicodedata.normalize("NFKD", ch)[0] for ch in text)
-
-
-def _pieces(text):
-    """Las oraciones del texto (minúsculas con acentos), sin incisos ni numeración al comienzo."""
-    out = []
-    for piece in _SPLIT.split(_plain(text)):
-        piece = _LEADING.sub("", piece.strip(" .;:,"))
-        piece = piece.strip(" .;:,")
-        if re.search(r"\w", piece):
-            out.append(piece)
-    return out
-
-
-def _template(piece):
-    """`(marcador de prohibición, oración sin marcadores con acentos, la misma sin acentos)` si la oración es
-    de una plantilla, o `None`."""
-    folded = _base(piece)
-    spans, prohibits, found = [], False, False
-    for rx in (_PROHIBITION, _SUPPLETORY, _MAINTENANCE):
-        for match in rx.finditer(folded):
-            spans.append(match.span())
-            found = True
-            prohibits = prohibits or rx is _PROHIBITION
-    if not found:
-        return None
-    clean = list(piece)
-    for a, b in spans:
-        clean[a:b] = " " * (b - a)
-    clean = "".join(clean)
-    return prohibits, clean, _base(clean)
-
-
-def marked_sentences(text):
-    """Las oraciones del requisito que son de una plantilla (sin acentos ni mayúsculas): donde puede caer la
-    cita de la propuesta."""
-    return [_base(piece) for piece in _pieces(text) if _template(piece) is not None]
-
-
-def in_marked_sentence(quote, text):
-    """Si `quote` (la cita de la propuesta de ausencia) está dentro de una oración de plantilla del requisito
-    (condición 3)."""
-    needle = fold(quote).strip(" .;,")
-    return bool(needle) and any(needle in sentence for sentence in marked_sentences(text))
-
-
 def vetoed(text):
-    """Si el texto del requisito nunca se cumple por ausencia, aunque el modelo lo proponga (REQ-207; plan 028,
-    «Ausencia»): alguna oración no es de una plantilla (prohibición, supletoria o mantenimiento de la
-    oferta), o no queda limpia (futuro, obligación en presente, infinitivo coordinado, segunda negación en
-    una prohibición, documento o dato de `_NOT_ABSENCE`), o el texto no tiene acentos."""
-    plain = _plain(text)
-    if len(plain) > 40 and not _ACCENTED.search(plain):
-        return True
-    pieces = _pieces(text)
-    if not pieces:
-        return True
-    for piece in pieces:
-        found = _template(piece)
-        if found is None:
-            return True
-        prohibits, clean, folded = found
-        sentence = _base(piece)
-        supplied = bool(_SUPPLETORY.search(sentence))
-        if _NOT_ABSENCE.search(_INDIC.sub(" ", _FALTA.sub(" ", sentence)) if supplied else sentence):
-            return True
-        if _FUTURE.search(clean) or _PRESENT_OBLIGATION.search(folded):
-            return True
-        if _COORDINATED_INFINITIVE.search(folded):
-            return True
-        if prohibits and _SECOND_NEGATION.search(folded):
-            return True
-    return False
+    """Si el texto del requisito no puede cumplirse por ausencia: no es una de las formas cerradas de
+    `ABSENCE_FORMS` (oración completa, sin documento ni dato: `_NOT_ABSENCE`). Desde la tercera
+    reverificación de T-395 la lista cerrada de T-257 es la compuerta (decisión del Coordinador): ella decide
+    QUÉ requisitos pueden ser de ausencia; el modelo y la revisión (REQ-207) solo pueden frenar, nunca
+    ampliar. La ampliación a formas nuevas pasa a la lista de revisión."""
+    return not by_absence(text)
 
 
 # La cita de la propuesta de ausencia tiene al menos tres palabras (H2 de la verificación de T-395): una
@@ -297,6 +218,45 @@ def literal_in(quote, text):
     needle = " ".join((quote or "").split())
     return (len(re.findall(r"\w+", needle)) >= MIN_QUOTE_WORDS
             and needle in " ".join((text or "").split()))
+
+
+def _sentences(text):
+    """Las oraciones del texto, sin acentos, sin el número de cláusula, sin comillas y sin el punto
+    final."""
+    folded = fold(text).replace("«", "").replace("»", "").replace('"', "")
+    out = []
+    for part in _SENTENCES.split(folded):
+        part = _CLAUSE_NUMBER.sub("", part).strip().rstrip(".;").strip()
+        if part:
+            out.append(" ".join(part.split()))
+    return out
+
+
+def absence_form(text):
+    """El nombre de la forma cerrada (`ABSENCE_FORMS`) que tiene **cada** oración del texto, o `""`
+    si alguna oración no es una forma de la lista, si mezcla dos formas, o si nombra un documento o
+    un dato (`_NOT_ABSENCE`). Patrones de oración completa, no palabras sueltas."""
+    folded = fold(text)
+    if _NOT_ABSENCE.search(folded):
+        return ""
+    found = set()
+    sentences = _sentences(text)
+    if not sentences:
+        return ""
+    for sentence in sentences:
+        names = [name for name, patterns in ABSENCE_FORMS.items()
+                 if any(pattern.fullmatch(sentence) for pattern in patterns)]
+        if not names:
+            return ""
+        found.add(names[0])
+    return found.pop() if len(found) == 1 else ""
+
+
+def by_absence(text):
+    """Si el texto (del requisito o de una condición) es negativo o supletorio de la lista cerrada:
+    se cumple si la oferta no dice algo en contra (decisión del 2026-10-12)."""
+    return bool(absence_form(text))
+
 
 
 def offer_citations(pair):

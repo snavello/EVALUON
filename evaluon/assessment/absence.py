@@ -10,14 +10,14 @@ contra. Hasta T-394 lo decidía una lista cerrada de formas; desde T-395 lo **pr
 1. **Propuesta** (`ausencia-v1`, una vez por requisito y por pedido de evaluación; `services/evaluate.py`
    la reutiliza para las demás ofertas con el paso de origen registrado): el modelo ve solo el
    requisito, sin documentos, y dice `motivo`, `cita` y `por_defecto`. El sistema comprueba que la
-   `cita` esté letra por letra en el texto del requisito (`criteria.literal_in`, al menos tres palabras)
-   y dentro de una oración marcada de prohibición o supletoria (`criteria.in_marked_sentence`); si no,
-   o si el modelo dice «no», **no hay propuesta**.
+   `cita` esté letra por letra en el texto del requisito (`criteria.literal_in`, al menos tres palabras);
+   si no, o si el modelo dice «no», **no hay propuesta**.
 2. **Candidato**: el punto no tiene conclusión del modelo ni citas de la oferta, su exigencia es
    «condición», la lectura fue completa (`criteria.complete`), ninguna condición lo contradice y el
-   veto `criteria.vetoed` no lo excluye: identificación positiva, oración por oración (tiene una oración
-   de prohibición o supletoria, ninguna oración obliga a hacer o traer algo ni nombra un documento o un
-   dato); sin una oración marcada no hay ausencia, lo proponga o no el modelo.
+   compuerta `criteria.vetoed` lo deja pasar: solo un requisito hecho de oraciones de la lista cerrada de
+   T-257 (`criteria.ABSENCE_FORMS`, sin documento ni dato: `_NOT_ABSENCE`) puede ser de ausencia (decisión
+   del Coordinador, tercera reverificación de T-395). La lista decide QUÉ requisitos; el modelo y la
+   revisión solo pueden frenar, nunca ampliar.
 3. **Revisión** (`ausencia-revision-v1`, por oferta y candidato): el modelo lee el primer grupo de
    documentos por relevancia y dice si algo lo contradice, con sus citas. El sistema las ubica en el
    archivo (`citations.locate_quote`).
@@ -50,7 +50,6 @@ FACTS_KEY = "ausencia"
 # Por qué no hay propuesta.
 NO_PROPOSAL_NOT_DEFAULT = "no_por_defecto"
 NO_PROPOSAL_QUOTE = "cita_no_literal"
-NO_PROPOSAL_OUTSIDE = "cita_fuera_de_oracion_de_plantilla"
 NO_PROPOSAL_INVALID = "salida_invalida"
 NO_PROPOSAL_UNANSWERED = "sin_respuesta"
 # Por qué la revisión no deja «Cumple».
@@ -126,8 +125,6 @@ def proposal_of(requirement, text, parsed, *, origin=None, instruction=None):
         problem = NO_PROPOSAL_NOT_DEFAULT
     elif not criteria.literal_in(parsed.quote, text):
         problem = NO_PROPOSAL_QUOTE
-    elif not criteria.in_marked_sentence(parsed.quote, text):
-        problem = NO_PROPOSAL_OUTSIDE
     else:
         problem = ""
     return Proposal(requirement, parsed.reason, parsed.quote, parsed.default, problem,
