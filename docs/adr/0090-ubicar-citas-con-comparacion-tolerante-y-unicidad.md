@@ -41,3 +41,15 @@ El cuarto nivel pasa a ser un pliegue determinista seguido de una coincidencia e
 
 Se gana: nunca se muestra como fundamento un texto de sentido distinto, y el tiempo deja de depender del largo de la cita. Se pierde: se recuperan menos citas que con la comparación aproximada. Los parámetros `ASSESSMENT_CITATION_FUZZY_RATIO` y `ASSESSMENT_CITATION_FUZZY_SEED_CHARS` dejan de existir.
 
+## Segunda enmienda del 2026-12-06 · Sin equivalencia entre «l» e «i», y sin cifras cortadas
+
+Decidió: Coordinador, dentro del plan de la feature 028, al recibir la reverificación de T-390. Queda a la vista para que el responsable la pueda objetar.
+
+La reverificación midió, sobre la normativa cargada y sobre los documentos del proyecto, cuántas palabras reales distintas iguala cada clase de la lista de confusiones. La equivalencia entre una `l` y una `i` que son letras en los dos lados igualaba 60 pares de palabras de sentido distinto (había y habla, regla y regia, verla y vería). Las demás clases igualan, entre todas, unos 11 pares poco frecuentes.
+
+- Una `l` y una `i` que son letras en los dos lados ya no se pliegan entre sí. Los caracteres de escaneo `1`, `|` y `!` pegados a una letra se prueban como `l` y como `i`, y la cita se ubica solo si hay un único candidato.
+- Quedan `0` por `o`, `5` por `s`, `8` por `b`, `rn` por `m`, `vv` por `w` y `cl` por `d`. Las citas ubicadas por `rn` o `cl` se leen una por una en la medición del lote.
+- En todos los niveles, una coincidencia que empieza o termina en una cifra y cuyo vecino en el archivo también es una cifra no vale como ubicación: «500» no se ubica dentro de «1500».
+
+Se pierde: alguna cita con una `l` leída como `i` deja de ubicarse y el punto queda sin determinar. Se gana: no se muestra como fundamento un texto con otra palabra u otro número.
+

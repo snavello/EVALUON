@@ -69,7 +69,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (414)
+## Tareas (415)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -464,20 +464,20 @@ Qué significa cada prefijo:
 | **T-382** | 027 | La opinión que no afirma dice qué falta, qué encontró y dónde se buscó, y la consulta externa se llama por su nombre en… | terminada |
 | **T-383** | 027 | Confirmar en bloque, por oferta, los puntos que el sistema propone «Cumple» o «No aplica» con fundamento, con el aviso… | terminada |
 | **T-384** | 028 | La herramienta de medición lee las respuestas conocidas por cláusula y por oferente y dice cuántas no pudo ubicar | terminada |
-| **T-385** | 028 | Tomar la línea de base: una corrida de la herramienta con el código actual sobre el caso-00 (Coordinador) | en curso |
+| **T-385** | 028 | Tomar la línea de base: una corrida de la herramienta con el código actual sobre el caso-00 (Coordinador) | terminada |
 | **T-386** | 028 | Esquema y configuración compartida: clase del requisito, motivo «no se pudo evaluar», propósitos y pasada nuevos… | terminada |
 | **T-387** | 028 | Las cuatro instrucciones nuevas con su versión, su tabla de decisiones y su huella | terminada |
-| **T-388** | 028 | La propuesta de la matriz clasifica cada requisito y guarda la clase | pendiente |
-| **T-389** | 028 | La Comisión ve y corrige la clase en la matriz y la valida con el resto | pendiente |
-| **T-390** | 028 | Ubicar las citas con comparación tolerante, largo mínimo y unicidad | en curso |
+| **T-388** | 028 | La propuesta de la matriz clasifica cada requisito y guarda la clase | en verificación |
+| **T-389** | 028 | La Comisión ve y corrige la clase en la matriz y la valida con el resto | terminada |
+| **T-390** | 028 | Ubicar las citas con comparación tolerante, largo mínimo y unicidad | en verificación |
 | **T-391** | 028 | Las cuentas las hace el código: garantía sobre el total, tope en módulos del pagaré y plazos en días | en verificación |
 | **T-392** | 028 | Un pedido que no responde se reintenta y deja solo ese punto sin determinar | terminada |
-| **T-393** | 028 | La evaluación no pide los requisitos posteriores a la adjudicación ni los de la Administración | en curso |
+| **T-393** | 028 | La evaluación no pide los requisitos posteriores a la adjudicación ni los de la Administración | en verificación |
 | **T-394** | 028 | «No aplica» fundado para toda cláusula condicional | pendiente |
 | **T-395** | 028 | El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión | pendiente |
 | **T-396** | 028 | Página ilegible: aviso por punto y alcance por tipo de documento (parte a, sin enmienda) | pendiente |
-| **T-397** | 028 | Las pantallas muestran la cuenta, la clase, el «no se pudo evaluar», el «No aplica» fundado, la ausencia y el aviso por… | pendiente |
-| **T-398** | 028 | El caso chico inventado del corte vertical, con el resultado esperado de cada situación escrito antes | en curso |
+| **T-397** | 028 | Las pantallas muestran la cuenta, el «No aplica» fundado, la ausencia y el aviso por punto (segunda parte de las… | pendiente |
+| **T-398** | 028 | El caso chico inventado del corte vertical, con el resultado esperado de cada situación escrito antes | terminada |
 | **T-399** | 028 | Corte vertical: correr el caso inventado de punta a punta con el modelo local | pendiente |
 | **T-400** | 028 | Medir el lote A contra las 48 respuestas conocidas del caso-00 (medición base del lote) | pendiente |
 | **T-401** | 028 | Corregir los hallazgos de T-400 en una sola tarea (ronda 1) | pendiente |
@@ -487,6 +487,7 @@ Qué significa cada prefijo:
 | **T-405** | 028 | Página ilegible: la lectura completa pasa a ser la de los documentos que pueden responder el requisito (parte b) | bloqueada |
 | **T-406** | 028 | Medir el lote B (parte b de REQ-208) | bloqueada |
 | **T-407** | 028 | La herramienta de medición ubica el ancla contenida en la cita y mide la evaluación guardada, punto por punto, sin… | terminada |
+| **T-408** | 028 | Las pantallas muestran «No se pudo evaluar» con su nombre y su acción, la clase del requisito y su cambio en el… | pendiente |
 
 ## Requisitos (212)
 
