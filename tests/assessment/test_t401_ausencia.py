@@ -68,3 +68,42 @@ def test_a_datum_that_says_something_still_stops_the_absence(dato):
     frenando la regla."""
     record = {"resultado_modelo": "no_consta", "resultado": "no_consta", "dato": dato, "cita": None}
     assert not criteria.only_says_nothing(record, CTX)
+
+
+# --- De punta a punta con el doble del modelo ----------------------------------------------------
+
+from tests.assessment.fakes import proposes, says  # noqa: E402
+from tests.assessment.test_ausencia import (  # noqa: E402,F401 - `clean` y `waits` son fixtures
+    clean, point, waits, with_requirement_text)
+from tests.assessment.fakes import model  # noqa: E402,F401
+from tests.assessment.test_evaluate import run_all  # noqa: E402
+
+pytestmark = pytest.mark.django_db
+
+WITH_TAIL = ("No se aceptarán ofertas condicionadas a variaciones del tipo de cambio o a cualquier otra "
+             "circunstancia" + TAIL)
+
+
+def test_a_prohibition_with_its_consequence_and_a_datum_of_nothing_found_is_met_by_absence(
+        clean, operator_user, procedure, model):
+    """REQ-207 (H1): el requisito entero con su «bajo apercibimiento…», con dos condiciones cuyo dato
+    cuenta que no se encontró nada («no se encontraron …»), pasa la compuerta, el modelo lo propone, la
+    revisión no halla nada y sale «Cumple» por ausencia."""
+    number = with_requirement_text(procedure, operator_user, WITH_TAIL)
+
+    def reading(call):
+        if "variaciones del tipo de cambio" not in call.requirement:
+            return None
+        return says("no_consta", exigence="condicion", conditions=[
+            ("No se aceptarán ofertas condicionadas a variaciones del tipo de cambio",
+             "No se encontraron menciones a variaciones en los documentos ni en el Portal.", 0,
+             "no_consta"),
+            ("No se aceptarán ofertas condicionadas a cualquier otra circunstancia",
+             "No se detectan condiciones adicionales en la oferta.", 0, "no_consta")])
+
+    model.evaluates(reading)
+    model.absences(lambda call: proposes("No se aceptarán ofertas condicionadas")
+                   if "variaciones del tipo de cambio" in call.requirement else None)
+    _, runs = run_all(operator_user, procedure, offers=[clean])
+    result = point(runs, number)
+    assert result.outcome == "cumple" and result.facts["regla"] == "cumple_por_ausencia"
