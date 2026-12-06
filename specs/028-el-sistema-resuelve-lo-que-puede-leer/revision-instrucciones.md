@@ -4,7 +4,7 @@ Spec 028 (REQ-205, REQ-206, REQ-207) · ADR-0087, ADR-0088, ADR-0089 · ADR-0070
 
 Este archivo es el resumen para el repositorio: **no lleva texto ni cifras de los casos** (P4). Tiene dos partes:
 
-1. **Tabla de decisiones.** Cada decisión que una de las cuatro instrucciones nuevas aplica, con su fuente (spec 028, ADR-0087, ADR-0088, ADR-0089, constitución y decisiones de las specs anteriores que ya están en la tabla de `specs/016-calidad-medible/revision-instrucciones.md`). Siguen la numeración de la 016 (D-69 en adelante). Las filas marcadas «definición derivada» no son una decisión literal: las redacta el desarrollador a partir de una decisión y quedan pendientes hasta que el responsable las confirma (D-81 a D-84); cada una dice «pendiente de confirmación del responsable» y nombra su origen, y `tests/test_instrucciones_revisadas.py` las compara con su tabla de control `DERIVED`: confirmar una o cambiar su origen pide cambiar esa tabla en el mismo commit.
+1. **Tabla de decisiones.** Cada decisión que una de las cuatro instrucciones nuevas aplica, con su fuente (spec 028, ADR-0087, ADR-0088, ADR-0089, constitución y decisiones de las specs anteriores que ya están en la tabla de `specs/016-calidad-medible/revision-instrucciones.md`). Siguen la numeración de la 016 (D-69 en adelante). Las filas marcadas «definición derivada» no son una decisión literal: las redacta el desarrollador a partir de una decisión y quedan pendientes hasta que el responsable las confirma (D-81 a D-87); cada una dice «pendiente de confirmación del responsable» y nombra su origen, y `tests/test_instrucciones_revisadas.py` las compara con su tabla de control `DERIVED`: confirmar una o cambiar su origen pide cambiar esa tabla en el mismo commit.
 2. **Oración → decisión, por instrucción.** Por cada instrucción, una tabla con cada oración y la decisión de la que sale (`D-NN`). El responsable controla la instrucción contra esta tabla.
 
 Lo prueba `tests/test_instrucciones_revisadas.py`: cada versión de `SIMPLIFIED` tiene su sección `### <versión>` con una fila por oración, y cada fila nombra una decisión de la tabla. El largo y el no calco los prueban `tests/test_instrucciones_largo.py` y `tests/test_instrucciones_sin_casos.py`. La abstención es una salida válida y explícita en cada instrucción: «no consta» (condición), «no» (ausencia), citar el texto que podría contradecir (revisión) y «obligatorio para todos» (clase); y lo que el sistema no ubica letra por letra no cuenta (P3).
@@ -26,9 +26,12 @@ Lo prueba `tests/test_instrucciones_revisadas.py`: cada versión de `SIMPLIFIED`
 | D-79 | «lo del pagare es ilegible se informa asi y ese si lo chequea la comision». REQ-064: una página ilegible que podía traer la respuesta no se da por leída; lo que no se pudo comprobar no se afirma (D-22 de la 016). | Spec 004, 2026-10-06, «Ilegible» y REQ-064 | condicion, revisión de la ausencia |
 | D-80 | ADR-0038: el modelo devuelve las citas con el alias del documento y el texto; la página y las posiciones las pone el sistema al ubicar el texto (D-41 de la 016). | ADR-0038, regla 1; spec 004, REQ-053 | condicion, revisión de la ausencia |
 | D-81 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: las cuatro clases en términos generales: «obligatorio para todos» es lo que toda oferta tiene que presentar, ofrecer o comprometer al presentarse; «condicional» rige solo para la oferta que está en una situación o usa una opción que otra puede no tener (una opción que el oferente puede no usar, una forma elegida, una cualidad del oferente); «posterior a la adjudicación» es lo que el adjudicatario cumple en la ejecución del contrato (lo que entrega, hace, garantiza o paga una vez adjudicado); «de la Administración» es lo que hace, decide o debe el organismo y no el oferente; lo que se acredita al ofertar es «todos» aunque se mantenga durante el contrato. | Derivada de D-72 (REQ-206), de D-01 de la 016 («no son requisitos de la oferta la ejecución y el control del contrato», las obligaciones del organismo) y de D-13 de la 016 (la forma elegida y las opciones); origen: T-387, redacción de `matriz-clasificacion-v1` | clasificación |
-| D-82 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la condición, un «si» o un «no» vale solo con una oración que lo sostenga y, sin ella, la respuesta es «no consta»; que los documentos recibidos no mencionen la condición, que la oferta calle sobre una opción o que el pliego la permita no es respuesta «no» ni «si»; si la oferta y el Portal dicen cosas distintas, se citan los dos y la respuesta es «no consta». | Derivada de D-70, D-71 y D-76 (ADR-0087, doble llave; P3); origen: T-387, redacción de `condicion-v1` | condicion |
+| D-82 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la condición, un «si» o un «no» vale solo con una oración que lo sostenga y, sin ella, la respuesta es «no consta»; que los documentos recibidos no mencionen la condición, que la oferta calle sobre una opción o que el pliego la permita no es respuesta «no» ni «si»; si dos textos, o un texto y un dato del Portal, dicen cosas distintas, la respuesta es «no consta» y se citan los dos; con «no consta» por cualquier otra causa, las citas van vacías. | Derivada de D-70, D-71 y D-76 (ADR-0087, doble llave; P3); origen: T-387, redacción de `condicion-v1` | condicion |
 | D-83 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la ausencia, ante la duda la propuesta es «no»; en su revisión, ante un texto que podría contradecir, aunque no se esté seguro, la respuesta es «si» con la cita, y una página ilegible donde podía estar el tema cuenta como una posible contradicción; el motivo de la propuesta no es evidencia en la revisión. | Derivada de D-74, D-75 y D-76 (ADR-0089: si no puede comprobarlo, el punto no sale «Cumple»; P3); origen: T-387, redacción de `ausencia-v1` y `ausencia-revision-v1` | ausencia, revisión de la ausencia |
-| D-84 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la clasificación, ante la duda entre dos clases, o si no se puede copiar el tramo que pone la condición, la clase es «obligatorio para todos»: un requisito que queda en esa clase sigue evaluándose y a la vista. | Derivada de D-73 y D-76 (ADR-0088: salida inválida o fila no devuelta, «todos» con anomalía; P3); origen: T-387, redacción de `matriz-clasificacion-v1` | clasificación |
+| D-84 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la clasificación, una fila con opción marcada es siempre «condicional» (su `depende_de` va vacío si no se puede copiar el tramo, y el sistema lo resuelve por regla); en una fila sin opción marcada, ante la duda entre dos clases, o si no se puede copiar el tramo que pone la condición, la clase es «obligatorio para todos»: una clase equivocada «posterior» o «de la Administración» deja el requisito sin evaluar contra ninguna oferta, y «todos» lo sigue evaluando. | Derivada de D-73 y D-76 (ADR-0088: salida inválida o fila no devuelta, «todos» con anomalía; P3); origen: T-387, redacción de `matriz-clasificacion-v1` | clasificación |
+| D-85 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la condición, «si» quiere decir que un texto de la oferta o un dato del Portal muestra que la oferta está en lo que la condición describe (la usa, la elige o la cumple) y «no» que muestra lo contrario (la oferta declara otra cosa, o elige o usa otra opción incompatible con la condición). | Derivada de D-69 y D-71 (REQ-205; ADR-0087: el paso contesta `si`, `no` o `no_consta`, que no define); origen: T-387, redacción de `condicion-v1`; H-4 de la verificación de T-387 | condicion |
+| D-86 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la ausencia, un requisito «se cumple por defecto» si prohíbe algo a la oferta o fija lo que rige si la oferta no dice otra cosa; no lo es el que nombra algo que la oferta tiene que traer: un documento, una declaración, un dato, un monto, una garantía o una característica del bien. Nombrar un monto, una garantía, una declaración o una característica del bien como lo que no es «por defecto» va más allá del veto del ADR-0058, que solo nombra un documento o un dato. | Derivada de D-74 (REQ-207; ADR-0089 conserva el veto del ADR-0058 para un requisito que nombra un documento o un dato); origen: T-387, redacción de `ausencia-v1`; H-4 de la verificación de T-387 | ausencia |
+| D-87 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la revisión de la ausencia, algo contradice el requisito si trae lo que el requisito prohíbe, fija otro valor que el que rige por defecto, limita, condiciona o rechaza lo que rige, o puede leerse así. | Derivada de D-75 y D-83 (ADR-0089: la revisión busca algo que lo contradiga, sin decir en qué consiste contradecir); origen: T-387, redacción de `ausencia-revision-v1`; H-4 de la verificación de T-387 | revisión de la ausencia |
 
 ## Oración → decisión, por instrucción
 
@@ -46,10 +49,10 @@ Lo prueba `tests/test_instrucciones_revisadas.py`: cada versión de `SIMPLIFIED`
 | Son datos oficiales: valen como fundamento igual que el texto de la oferta. | D-78 |
 | "razonamiento": una o dos oraciones, de hasta 400 caracteres: qué hecho tendría que mostrar la oferta para que la condición se dé y qué dicen sobre ese hecho los documentos y el Portal. | D-77 |
 | "citas": cada una con el alias del documento o del dato del Portal donde lo viste y la oración completa, copiada letra por letra, sin resumir ni cambiar palabras. | D-76, D-80 |
-| Con "no_consta", vacía. | D-82 |
-| "si" si un texto de la oferta o un dato del Portal muestra que la oferta está en lo que la condición describe: la usa, la elige o la cumple. | D-69, D-82 |
-| "no" si un texto o un dato muestra lo contrario: la oferta declara otra cosa, o elige o usa otra opción incompatible con la condición. | D-69, D-82 |
-| "no_consta" si los documentos que recibiste no muestran ni una cosa ni la otra, si se contradicen entre sí o si el dato podría estar en una página ilegible. | D-70, D-79, D-82 |
+| Con "no_consta", vacía, salvo que lo sea porque se contradicen dos textos o un texto y un dato del Portal: en ese caso se citan los dos. | D-70, D-82 |
+| "si" si un texto de la oferta o un dato del Portal muestra que la oferta está en lo que la condición describe: la usa, la elige o la cumple. | D-69, D-82, D-85 |
+| "no" si un texto o un dato muestra lo contrario: la oferta declara otra cosa, o elige o usa otra opción incompatible con la condición. | D-69, D-82, D-85 |
+| "no_consta" si los documentos que recibiste no muestran ni una cosa ni la otra, si dos textos se contradicen entre sí o si el dato podría estar en una página ilegible. | D-70, D-79, D-82 |
 | "explicacion": una o dos oraciones, de hasta 300 caracteres, que dicen qué hecho muestra la cita. | D-77 |
 | Con "no_consta", nombra el dato que falta o el texto que se contradice. | D-70 |
 | Cada respuesta "si" o "no" lleva su cita. | D-76, D-82 |
@@ -63,7 +66,7 @@ Lo prueba `tests/test_instrucciones_revisadas.py`: cada versión de `SIMPLIFIED`
 | Una duda no es una respuesta; "no_consta" es una respuesta válida y preferible a una afirmación sin cita. | D-76, D-82 |
 | Un dato del Portal que dice lo que la condición describe vale como un texto de la oferta. | D-78 |
 | El Portal informa solo lo que trae su bloque. | D-78 |
-| Si el texto de la oferta y el dato del Portal dicen cosas distintas, citá los dos y respondé "no_consta". | D-78, D-82 |
+| Si dos textos de la oferta, o el texto de la oferta y un dato del Portal, dicen cosas distintas, respondé "no_consta" y citá los dos. | D-78, D-82 |
 
 ### ausencia-v1
 
@@ -73,10 +76,10 @@ Lo prueba `tests/test_instrucciones_revisadas.py`: cada versión de `SIMPLIFIED`
 | No evaluás ninguna oferta. | D-74 |
 | Proponés; la decisión final es de una persona de la Comisión. | D-76 |
 | El requisito con su punto completo: lo que se evalúa es la oración entre <<< y >>>, y el resto es contexto. | D-74 |
-| Es el que prohíbe algo a la oferta o fija lo que rige si la oferta no dice otra cosa. | D-74 |
+| Es el que prohíbe algo a la oferta o fija lo que rige si la oferta no dice otra cosa. | D-74, D-86 |
 | Una oferta que no trae lo prohibido ni se aparta de lo que rige lo cumple sin presentar nada. | D-74 |
-| No lo es el que nombra algo que la oferta tiene que traer: un documento, una declaración, un dato, un monto, una garantía o una característica del bien. | D-74 |
-| Cumplirlo exige que la oferta lo traiga, aunque la oración esté dicha en negativo. | D-74 |
+| No lo es el que nombra algo que la oferta tiene que traer: un documento, una declaración, un dato, un monto, una garantía o una característica del bien. | D-74, D-86 |
+| Cumplirlo exige que la oferta lo traiga, aunque la oración esté dicha en negativo. | D-74, D-86 |
 | "motivo": una oración, de hasta 300 caracteres: qué prohíbe o qué fija supletoriamente el requisito y por qué la oferta lo cumple si no dice lo contrario. | D-74, D-77 |
 | Si no se cumple por defecto, qué tiene que traer la oferta. | D-74 |
 | "cita": el tramo del requisito que lo hace prohibición o regla supletoria, copiado letra por letra de la oración entre <<< y >>>. | D-74, D-76 |
@@ -102,7 +105,7 @@ Lo prueba `tests/test_instrucciones_revisadas.py`: cada versión de `SIMPLIFIED`
 | Si los hay, los datos del Portal de esa oferta ([P1], [P2]…): valen como fundamento igual que el texto de la oferta. | D-78 |
 | "citas": cada una con el alias del documento o del dato del Portal donde lo viste y la oración completa, copiada letra por letra, sin resumir ni cambiar palabras. | D-76, D-80 |
 | Vacía si nada contradice. | D-75 |
-| "si" si algún texto o dato contradice el requisito: trae lo que el requisito prohíbe, fija otro valor que el que rige por defecto, limita, condiciona o rechaza lo que rige, o puede leerse así. | D-75, D-83 |
+| "si" si algún texto o dato contradice el requisito: trae lo que el requisito prohíbe, fija otro valor que el que rige por defecto, limita, condiciona o rechaza lo que rige, o puede leerse así. | D-75, D-83, D-87 |
 | "no" si leíste los documentos que recibiste y ninguno dice algo en contra de lo que el requisito prohíbe o fija. | D-75 |
 | "explicacion": una o dos oraciones, de hasta 300 caracteres. | D-77 |
 | Con "si", qué dice cada cita y por qué contradice o podría contradecir. | D-75 |
@@ -134,8 +137,7 @@ Lo prueba `tests/test_instrucciones_revisadas.py`: cada versión de `SIMPLIFIED`
 | El sistema lo comprueba contra la cita: lo que no esté letra por letra se descarta. | D-73 |
 | "clase": "todos", "condicional", "posterior" o "administracion". | D-72 |
 | Decidís por lo que dice la cita y su encabezado, no por el tema ni por lo que suele pasar. | D-84 |
-| Ante la duda entre dos clases, o si no podés copiar el tramo que pone la condición, la clase es "todos": una clase equivocada que no se evalúa deja un requisito sin revisar sin que nadie lo vea; "todos" lo deja a la vista. | D-84 |
-| Una fila con opción marcada es "condicional". | D-73 |
-| Su "depende_de" es el tramo que nombra esa opción o su condición. | D-73 |
+| Una fila con opción marcada es siempre "condicional": su "depende_de" es el tramo que nombra esa opción y, si no podés copiarlo, va vacío; el sistema lo resuelve por regla. | D-73 |
+| En una fila sin opción marcada, ante la duda entre dos clases, o si no podés copiar el tramo que pone la condición, la clase es "todos": una clase equivocada "posterior" o "administracion" deja el requisito sin evaluar contra ninguna oferta; "todos" lo sigue evaluando. | D-84, D-76 |
 | Un requisito que se acredita al ofertar es "todos", aunque se mantenga durante el contrato. | D-81 |
-| Salida, un objeto JSON con una propiedad por alias de requisito, y el esqueleto de la salida con marcadores | D-73 |
+| Salida, un objeto JSON con una propiedad por alias de requisito: | D-73 |

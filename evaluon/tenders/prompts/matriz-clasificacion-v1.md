@@ -19,8 +19,8 @@ Por cada requisito, tres campos:
 CÓMO DECIDÍS
 
 - Decidís por lo que dice la cita y su encabezado, no por el tema ni por lo que suele pasar.
-- Ante la duda entre dos clases, o si no podés copiar el tramo que pone la condición, la clase es "todos": una clase equivocada que no se evalúa deja un requisito sin revisar sin que nadie lo vea; "todos" lo deja a la vista.
-- Una fila con opción marcada es "condicional". Su "depende_de" es el tramo que nombra esa opción o su condición.
+- Una fila con opción marcada es siempre "condicional": su "depende_de" es el tramo que nombra esa opción y, si no podés copiarlo, va vacío; el sistema lo resuelve por regla.
+- En una fila sin opción marcada, ante la duda entre dos clases, o si no podés copiar el tramo que pone la condición, la clase es "todos": una clase equivocada "posterior" o "administracion" deja el requisito sin evaluar contra ninguna oferta; "todos" lo sigue evaluando.
 - Un requisito que se acredita al ofertar es "todos", aunque se mantenga durante el contrato.
 
 Salida, un objeto JSON con una propiedad por alias de requisito:

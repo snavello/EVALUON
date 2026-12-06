@@ -132,6 +132,24 @@ def evaluation_output_schema():
     return prompting.evaluation_schema(["D1"], ["N1"], ["P1"])
 
 
+# T-387 (H-6 de la verificación): los topes de los campos de texto libre de las cuatro instrucciones nuevas,
+# `{versión: {campo: (lo que dice la instrucción, lo que corta el esquema)}}`. Los esquemas de prueba de
+# abajo salen de esta tabla; cuando T-388 (clasificación), T-394 (condición) y T-395 (ausencia y su
+# revisión) escriban los esquemas reales, apuntan `SIMPLIFIED_SCHEMAS` a ellos y
+# `test_the_free_text_limits_of_the_028_instructions_are_the_ones_of_the_table` los compara con esta tabla:
+# cambiar un tope pide cambiar la instrucción (versión nueva) y esta tabla en el mismo commit.
+FREE_TEXT_LIMITS_028 = {
+    "condicion-v1": {"razonamiento": (400, 500), "explicacion": (300, 300)},
+    "ausencia-v1": {"motivo": (300, 300)},
+    "ausencia-revision-v1": {"explicacion": (300, 300)},
+    "matriz-clasificacion-v1": {"motivo": (200, 200)},
+}
+
+
+def _max(version, field):
+    return FREE_TEXT_LIMITS_028[version][field][1]
+
+
 def _quote_schema_028():
     return {"type": "array", "maxItems": 4, "items": {
         "type": "object", "additionalProperties": False, "required": ["documento", "texto"],
@@ -146,17 +164,18 @@ def condition_schema_028():
     `explicacion`, en ese orden."""
     return {"type": "object", "additionalProperties": False,
             "required": ["razonamiento", "citas", "se_da", "explicacion"],
-            "properties": {"razonamiento": {"type": "string", "maxLength": 500},
+            "properties": {"razonamiento": {"type": "string", "maxLength": _max("condicion-v1", "razonamiento")},
                            "citas": _quote_schema_028(),
                            "se_da": {"type": "string", "enum": ["si", "no", "no_consta"]},
-                           "explicacion": {"type": "string", "maxLength": 300}}}
+                           "explicacion": {"type": "string",
+                                           "maxLength": _max("condicion-v1", "explicacion")}}}
 
 
 def absence_schema_028():
     """El de `ausencia-v1` (plan 028, REQ-207): `motivo`, `cita` y `por_defecto`, en ese orden."""
     return {"type": "object", "additionalProperties": False,
             "required": ["motivo", "cita", "por_defecto"],
-            "properties": {"motivo": {"type": "string", "maxLength": 300,
+            "properties": {"motivo": {"type": "string", "maxLength": _max("ausencia-v1", "motivo"),
                                       "description": "Qué prohíbe o fija el requisito"},
                            "cita": {"type": "string", "description": "Tramo del requisito"},
                            "por_defecto": {"type": "string", "enum": ["si", "no"]}}}
@@ -168,7 +187,8 @@ def absence_review_schema_028():
             "required": ["citas", "contradice", "explicacion"],
             "properties": {"citas": _quote_schema_028(),
                            "contradice": {"type": "string", "enum": ["si", "no"]},
-                           "explicacion": {"type": "string", "maxLength": 300}}}
+                           "explicacion": {"type": "string",
+                                           "maxLength": _max("ausencia-revision-v1", "explicacion")}}}
 
 
 def classification_schema_028():
@@ -176,7 +196,8 @@ def classification_schema_028():
     `depende_de` y `clase`, en ese orden."""
     row = {"type": "object", "additionalProperties": False,
            "required": ["motivo", "depende_de", "clase"],
-           "properties": {"motivo": {"type": "string", "maxLength": 200},
+           "properties": {"motivo": {"type": "string",
+                                     "maxLength": _max("matriz-clasificacion-v1", "motivo")},
                           "depende_de": {"type": "string",
                                          "description": "Tramo de la cita que pone la condición"},
                           "clase": {"type": "string",
@@ -679,7 +700,7 @@ def test_every_028_output_value_has_a_stated_way_out(version):
         "condicion-v1": ('"no_consta"', "Sin una oración que la sostenga", "no ubica no cuenta"),
         "ausencia-v1": ('Ante la duda, "no"', "letra por letra", "no se propone por defecto"),
         "ausencia-revision-v1": ("podría contradecir", "respondé \"si\" y citalo", "letra por letra"),
-        "matriz-clasificacion-v1": ("Ante la duda entre dos clases", "la clase es \"todos\"",
+        "matriz-clasificacion-v1": ("ante la duda entre dos clases", "la clase es \"todos\"",
                                     "letra por letra"),
     }[version]
     for phrase in required:
@@ -695,3 +716,43 @@ def test_the_classification_defines_its_four_classes():
     schema = load_schema(SIMPLIFIED_SCHEMAS["matriz-clasificacion-v1"])
     assert schema["properties"]["F1"]["properties"]["clase"]["enum"] == [
         "todos", "condicional", "posterior", "administracion"]
+
+
+def _said_limit_of(text, field):
+    match = re.search(rf'"{field}"[^\n]*?de hasta (\d+) caracteres', text)
+    return int(match.group(1)) if match else None
+
+
+@pytest.mark.parametrize("version", sorted(FREE_TEXT_LIMITS_028))
+def test_the_free_text_limits_of_the_028_instructions_are_the_ones_of_the_table(version):
+    """REQ-205, REQ-206, REQ-207 (ADR-0055, regla 2; H-6 de la verificación de T-387): el tope de cada
+    campo de texto libre que dice la instrucción es el de `FREE_TEXT_LIMITS_028`, y el del esquema al que
+    apunta `SIMPLIFIED_SCHEMAS` (hoy el de prueba; después el real) es el de la tabla, con el margen de
+    0 a 100 caracteres que ya admite el razonamiento."""
+    text = _read(ROOT / SIMPLIFIED[version]["path"])
+    schema = load_schema(SIMPLIFIED_SCHEMAS[version])
+    if version == "matriz-clasificacion-v1":
+        schema = schema["properties"]["F1"]
+    for field, (said, schema_limit) in FREE_TEXT_LIMITS_028[version].items():
+        assert _said_limit_of(text, field) == said, (version, field)
+        assert schema["properties"][field]["maxLength"] == schema_limit, (version, field)
+        assert reasoning_problem(f"{version}.{field}", said, schema_limit) == "", (version, field)
+
+
+def test_condition_citations_have_one_rule():
+    """REQ-205 (H-2 de la verificación de T-387): `condicion-v1` dice una sola regla para las citas con
+    «no_consta»: vacías, salvo que lo sea por una contradicción, y entonces se citan los dos textos."""
+    text = _read(ROOT / SIMPLIFIED["condicion-v1"]["path"])
+    assert 'Con "no_consta", vacía, salvo que lo sea porque se contradicen' in text
+    assert 'respondé "no_consta" y citá los dos' in text
+    assert 'Con "no_consta", vacía.' not in text
+
+
+def test_a_classification_row_with_an_option_is_always_conditional():
+    """REQ-206 (H-3 y H-5 de la verificación de T-387): la regla de la duda vale para las filas sin
+    opción marcada, y la instrucción dice qué pasa con una clase equivocada."""
+    text = _read(ROOT / SIMPLIFIED["matriz-clasificacion-v1"]["path"])
+    assert 'Una fila con opción marcada es siempre "condicional"' in text
+    assert "En una fila sin opción marcada, ante la duda" in text
+    assert "deja el requisito sin evaluar contra ninguna oferta" in text
+    assert "sin que nadie lo vea" not in text

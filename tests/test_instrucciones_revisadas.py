@@ -697,6 +697,18 @@ DERIVED = {
     "D-84": ("pendiente", (
         "Derivada de D-73 y D-76 (ADR-0088: salida inválida o fila no devuelta, «todos» con "
         "anomalía; P3); origen: T-387, redacción de `matriz-clasificacion-v1`")),
+    "D-85": ("pendiente", (
+        "Derivada de D-69 y D-71 (REQ-205; ADR-0087: el paso contesta `si`, `no` o "
+        "`no_consta`, que no define); origen: T-387, redacción de `condicion-v1`; H-4 de la "
+        "verificación de T-387")),
+    "D-86": ("pendiente", (
+        "Derivada de D-74 (REQ-207; ADR-0089 conserva el veto del ADR-0058 para un requisito "
+        "que nombra un documento o un dato); origen: T-387, redacción de `ausencia-v1`; H-4 "
+        "de la verificación de T-387")),
+    "D-87": ("pendiente", (
+        "Derivada de D-75 y D-83 (ADR-0089: la revisión busca algo que lo contradiga, sin "
+        "decir en qué consiste contradecir); origen: T-387, redacción de "
+        "`ausencia-revision-v1`; H-4 de la verificación de T-387")),
 }
 PENDING_MARK = "pendiente de confirmación del responsable"
 CONFIRMED_MARK = re.compile(r"confirmada por el responsable el (\d{4}-\d{2}-\d{2})\b[^«“]*[«“][^»”]+[»”]")
@@ -798,14 +810,14 @@ def test_the_028_report_has_its_decisions_and_a_table_for_each_new_instruction()
 
 
 def test_the_028_derived_definitions_are_pending_and_in_the_control_table():
-    """REQ-205, REQ-206, REQ-207: las definiciones derivadas del informe de la 028 (D-81 a D-84) están
+    """REQ-205, REQ-206, REQ-207: las definiciones derivadas del informe de la 028 (D-81 a D-87) están
     pendientes de confirmación del responsable y en la tabla de control `DERIVED`, con su fuente."""
     report = read_report_028()
 
     assert derived_problems(report) == []
     found = [key for key, row in decisions_of(report).items()
              if row[1].startswith("Definición derivada")]
-    assert found == ["D-81", "D-82", "D-83", "D-84"]
+    assert found == ["D-81", "D-82", "D-83", "D-84", "D-85", "D-86", "D-87"]
     assert all(DERIVED[key][0] == "pendiente" for key in found)
     # La 016 no se mezcla: sus derivadas no se piden al informe de la 028 ni al revés.
     assert not [p for p in derived_problems(read_report_016()) if "D-8" in p]

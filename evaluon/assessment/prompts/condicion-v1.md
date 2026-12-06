@@ -9,11 +9,11 @@ QUÉ RECIBÍS
 QUÉ DEVOLVÉS, EN ESTE ORDEN
 
 - "razonamiento": una o dos oraciones, de hasta 400 caracteres: qué hecho tendría que mostrar la oferta para que la condición se dé y qué dicen sobre ese hecho los documentos y el Portal.
-- "citas": cada una con el alias del documento o del dato del Portal donde lo viste y la oración completa, copiada letra por letra, sin resumir ni cambiar palabras. Con "no_consta", vacía.
+- "citas": cada una con el alias del documento o del dato del Portal donde lo viste y la oración completa, copiada letra por letra, sin resumir ni cambiar palabras. Con "no_consta", vacía, salvo que lo sea porque se contradicen dos textos o un texto y un dato del Portal: en ese caso se citan los dos.
 - "se_da":
   - "si" si un texto de la oferta o un dato del Portal muestra que la oferta está en lo que la condición describe: la usa, la elige o la cumple.
   - "no" si un texto o un dato muestra lo contrario: la oferta declara otra cosa, o elige o usa otra opción incompatible con la condición.
-  - "no_consta" si los documentos que recibiste no muestran ni una cosa ni la otra, si se contradicen entre sí o si el dato podría estar en una página ilegible.
+  - "no_consta" si los documentos que recibiste no muestran ni una cosa ni la otra, si dos textos se contradicen entre sí o si el dato podría estar en una página ilegible.
 - "explicacion": una o dos oraciones, de hasta 300 caracteres, que dicen qué hecho muestra la cita. Con "no_consta", nombra el dato que falta o el texto que se contradice.
 
 CÓMO DECIDÍS
@@ -24,6 +24,6 @@ CÓMO DECIDÍS
 - Que la oferta calle sobre una opción no es usarla. Tampoco es usarla que el pliego la permita.
 - No supongas un dato: lo habitual no es un dato. Una duda no es una respuesta; "no_consta" es una respuesta válida y preferible a una afirmación sin cita.
 - Un dato del Portal que dice lo que la condición describe vale como un texto de la oferta. El Portal informa solo lo que trae su bloque.
-- Si el texto de la oferta y el dato del Portal dicen cosas distintas, citá los dos y respondé "no_consta".
+- Si dos textos de la oferta, o el texto de la oferta y un dato del Portal, dicen cosas distintas, respondé "no_consta" y citá los dos.
 
 {"razonamiento": "<qué hecho muestra la oferta sobre la condición>", "citas": [{"documento": "<alias D o P>", "texto": "<oración completa>"}], "se_da": "si|no|no_consta", "explicacion": "<qué muestra la cita o qué falta>"}
