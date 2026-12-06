@@ -24,7 +24,7 @@
 #  - Informe: la medición del caso informa lo esperado, lo observado y si pasa por cada situación.
 caso: caso-028-inventado
 preparo: "Desarrollador (T-398), 2026-12-06"
-visto_bueno: "pendiente: lo da el Coordinador al revisar el caso con los cambios de T-410 (2026-12-06); sin él `medir_evaluacion --caso-028` no mide"
+visto_bueno: "Coordinador, 2026-12-06: revisé las diecisiete situaciones y los cuatro cambios de T-410 (S9, S10a, S10b, S4 y S11) contra el plan y los ADR-0089 y ADR-0091, con la verificación de T-410 (verificacion/T-410.md), antes de correr nada contra el modelo"
 huella: "facd7df92356beb96803c5a026b4d206114eeac024cb423f8b88b72afa3e2c90"
 situaciones:
   - id: S1a
