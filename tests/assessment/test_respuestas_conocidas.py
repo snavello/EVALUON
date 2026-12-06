@@ -101,6 +101,13 @@ def test_the_file_is_read_with_only_what_the_tool_uses(known):
     lambda d: d["respuestas"][0].pop("ancla"),
     lambda d: d["respuestas"][0].update(resultado="quizas"),
     lambda d: d["oferentes"].append(dict(d["oferentes"][0])),
+    lambda d: d["respuestas"][0].update(resultado=["cumple"]),
+    lambda d: d["oferentes"][0].update(total_ofertado="no es un número"),
+    lambda d: d["oferentes"][0].update(total_ofertado=[1]),
+    lambda d: d["oferentes"][0].update(total_ofertado="NaN"),
+    lambda d: d["oferentes"][0].pop("total_ofertado"),
+    lambda d: d["oferentes"].append({"total_ofertado": "1.00"}),
+    lambda d: d["respuestas"].append("no es una fila"),
 ])
 def test_a_file_without_the_expected_shape_is_refused(tmp_path, mutate):
     """REQ-212: sin la forma esperada, la herramienta no mide (y no adivina)."""
@@ -125,6 +132,7 @@ QUOTE = "Acompañar la constancia de inscripción del oferente en el registro de
     ("Cláusula 2.2. " + QUOTE, True),                            # el ancla contiene la cita
     ("Acompañar el certificado fiscal", False),                  # otro texto
     ("", False),
+    ("Acompañar", False),                                         # ancla de menos de 10 caracteres
 ])
 def test_the_anchor_rule_accepts_either_one_starting_with_the_other_or_containing_the_quote(
         anchor, expected):
@@ -450,3 +458,110 @@ def test_an_offer_without_portal_total_keys_by_its_number_and_the_report_says_so
     report = ka.measure(operator_user, case.procedure, known, tmp_path)
     assert any(c["clave"].startswith(f"oferta {case.offers['B'].number}|") for c in report.cells)
     assert "Aviso · 1 oferta(s) sin total del Portal" in "\n".join(report.lines())
+
+
+def lines_of(report):
+    return chr(10).join(report.lines())
+
+
+def test_a_malformed_file_says_which_row_and_which_field(tmp_path):
+    """REQ-212 (H4): un `resultado` que es una lista o un `total_ofertado` inválido dan el error
+    esperado con la fila y el campo, no un traceback."""
+    data = yaml.safe_load(ANSWERS.read_text(encoding="utf-8"))
+    data["respuestas"][2]["resultado"] = ["cumple"]
+    path = tmp_path / "r.yaml"
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    with pytest.raises(ev.ExpectedError, match="respuesta 3: `resultado`"):
+        ka.load(path)
+    data["respuestas"][2]["resultado"] = "cumple"
+    data["oferentes"][1]["total_ofertado"] = "doce"
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    with pytest.raises(ev.ExpectedError, match="oferente «B»: `total_ofertado`"):
+        ka.load(path)
+
+
+def test_the_command_answers_a_malformed_file_with_a_command_error(
+        case, operator_user, tmp_path, monkeypatch):
+    """REQ-212 (H4): por el comando, un archivo mal formado termina con `CommandError` y dice el
+    campo."""
+    data = yaml.safe_load(ANSWERS.read_text(encoding="utf-8"))
+    data["oferentes"][0]["total_ofertado"] = [1]
+    path = tmp_path / "r.yaml"
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    with pytest.raises(CommandError, match="total_ofertado"):
+        _run(operator_user, monkeypatch, "--respuestas", str(path),
+             "--procedimiento", case.procedure.number)
+
+
+def test_a_short_anchor_is_not_located_and_says_why(case, known):
+    """REQ-212: un ancla de menos de 10 caracteres normalizados no ubica, con su motivo."""
+    short = dataclasses.replace(known, answers=[dataclasses.replace(known.answers[0],
+                                                                    anchor="Presentar")])
+    location = ka.locate(case.procedure, short)
+    assert location.located == [] and location.motives() == {ka.SHORT_ANCHOR: 1}
+
+
+def test_a_cumple_by_absence_where_the_known_answer_is_cumple_is_not_flagged():
+    """REQ-212 (H2, umbral 3): el «Cumple» por ausencia donde la respuesta conocida es «cumple» no se
+    marca; donde no es «cumple», sí."""
+    cell = _cell(1, am.Outcome.CUMPLE, rule=absence.RULE)
+    assert ka.figures([cell], {(1, 1): am.Outcome.CUMPLE})["absence_where_not_cumple"] == []
+    assert ka.figures([cell], {(1, 1): am.Outcome.NO_CUMPLE})["absence_where_not_cumple"] == [
+        (1, 1, am.Outcome.NO_CUMPLE, am.Outcome.CUMPLE)]
+
+
+def test_a_located_answer_without_a_cell_is_reported_everywhere(
+        case, known, operator_user, model, tmp_path, monkeypatch):
+    """REQ-212 (H1): una respuesta ubicada cuyo requisito no tiene celda en la evaluación se dice en
+    el informe, en `resumen.md` y en `parametros.json`, con la lista (oferente, cláusula, motivo) y
+    sobre cuántas se midió cada umbral; no trae texto de las ofertas."""
+    original = ev.observed_cells
+    monkeypatch.setattr(ev, "observed_cells", lambda run, number, *a: [
+        c for c in original(run, number, *a)
+        if not (number == case.offers["A"].number and c["fila"] == 4)])
+    model.evaluates(declaration_only)
+    report = ka.measure(operator_user, case.procedure, known, tmp_path)
+    assert report.figures["without_cell"] == [(case.offers["A"].number, 4)]
+    text = lines_of(report)
+    assert "Respuestas ubicadas sin celda en la evaluación: 1" in text
+    assert "  - oferente A · sec-i/4.1 · sin_celda" in text
+    assert text.count("medidas 5 de 6 ubicadas") == 4
+    assert "Respuestas ubicadas sin celda en la evaluación: 1" in (
+        report.folder / "resumen.md").read_text(encoding="utf-8")
+    parameters = json.loads((report.folder / "parametros.json").read_text(encoding="utf-8"))
+    assert parameters["ubicadas_sin_celda"] == [
+        {"oferente": "A", "clausula": "sec-i/4.1", "motivo": "sin_celda"}]
+    assert DECLARATION not in text
+
+
+def test_with_no_point_to_measure_the_thresholds_do_not_say_no_cumple(
+        case, known, operator_user, model, tmp_path, monkeypatch):
+    """REQ-212 (denominador cero): sin celdas sobre las que medir, las líneas dicen que no hay puntos
+    sobre los que medir y no «no cumple»."""
+    monkeypatch.setattr(ev, "observed_cells", lambda *a, **k: [])
+    model.evaluates(declaration_only)
+    report = ka.measure(operator_user, case.procedure, known, tmp_path)
+    umbrales = [line for line in report.lines() if line.startswith(("Umbral 1 · sin", "Umbral 2",
+                                                                    "Umbral 3"))]
+    assert len(umbrales) == 4
+    assert all("no hay puntos sobre los que medir" in line and "· no cumple" not in line
+               for line in umbrales)
+    assert "Respuestas ubicadas sin celda en la evaluación: 6" in lines_of(report)
+
+
+def test_two_offers_with_the_same_portal_total_do_not_share_the_key_of_a_cell(
+        case, known, operator_user, model, tmp_path):
+    """REQ-212 (H3): con un total del Portal repetido entre ofertas, la clave de esas ofertas suma su
+    número y el informe lo avisa; ninguna celda pisa a otra."""
+    third = make_offer(case.procedure, operator_user, "Oferente C inventado", DOCUMENTS)
+    item = pm.PortalItem.objects.first()
+    pm.PortalOfferData.objects.create(offer=third, cuit="30-00000000-0", item=item,
+                                      total=Decimal(TOTALS["B"]))
+    model.evaluates(lambda call: None)
+    report = ka.measure(operator_user, case.procedure, known, tmp_path)
+    keys = [c["clave"] for c in report.cells]
+    assert len(keys) == len(set(keys)) == 3 * case.version.requirements.count()
+    assert any(k.startswith(f"612000.50|oferta {case.offers['B'].number}|") for k in keys)
+    assert any(k.startswith(f"612000.50|oferta {third.number}|") for k in keys)
+    assert any(k.startswith("535000.00|sec-i/") for k in keys)
+    assert "Aviso · 2 oferta(s) con un total del Portal repetido" in lines_of(report)

@@ -25,6 +25,6 @@ respuestas:
   - {oferente: A, clausula: sec-i/9.9, ancla: "Una cláusula que el pliego no tiene.", resultado: cumple, accion: corregir, nota: "inventada", origen: {oferta: 1, fila: 14, evaluacion: 8}}
   - {oferente: A, clausula: sec-i/2.3, ancla: "Un texto que no es el de esa cláusula.", resultado: cumple, accion: corregir, nota: "inventada", origen: {oferta: 1, fila: 15, evaluacion: 9}}
   # El ancla coincide con dos requisitos del grupo sec-i/2 (2.2 y 2.3).
-  - {oferente: A, clausula: sec-i/2, ancla: "Acompañar", resultado: cumple, accion: corregir, nota: "inventada", origen: {oferta: 1, fila: 16, evaluacion: 10}}
+  - {oferente: A, clausula: sec-i/2, ancla: "Acompañar la constancia de inscripción del oferente en el registro de proveedores. Acompañar el certificado fiscal de libre deuda vigente.", resultado: cumple, accion: corregir, nota: "inventada", origen: {oferta: 1, fila: 16, evaluacion: 10}}
 excluidas:   # no se cuentan
   - {oferente: B, clausula: sec-i/2.2, ancla: "Acompañar la constancia", resultado: cumple, accion: corregir, nota: "inventada", origen: {oferta: 2, fila: 12, evaluacion: 11}, motivo: "inventado: excluida de la medida"}

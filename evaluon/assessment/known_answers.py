@@ -28,7 +28,7 @@ adivina, se informa con su motivo y no se mide):
 **Regla de coincidencia del ancla.** El ancla es el comienzo de la cita del pliego de la fila de
 origen: puede ser más larga o más corta que la cita del requisito que se mide. Las dos se
 normalizan (sin acentos ni mayúsculas, espacios colapsados) y coinciden si una empieza con la otra,
-o si el ancla contiene la cita del requisito. Un ancla vacía no coincide con nada.
+o si el ancla contiene la cita del requisito. Un ancla de menos de 10 caracteres normalizados no ubica (`ancla_corta`).
 
 **Cómo se mide.** Con las respuestas ubicadas evalúa con `evaluation.run_evaluation`, arma las
 celdas con `evaluation.observed_cells`, compara con `evaluation.cell_accuracy` y escribe la corrida
@@ -91,9 +91,10 @@ MANY_OFFERS = "oferta_ambigua"
 NO_CLAUSE = "clausula_inexistente"
 NO_ANCHOR = "ancla_sin_coincidencia"
 AMBIGUOUS = "ambigua"
+SHORT_ANCHOR = "ancla_corta"
 REPEATED = "celda_repetida"
 MOTIVES = (UNKNOWN_BIDDER, NO_TOTAL, NO_OFFER, MANY_OFFERS, NO_CLAUSE, NO_ANCHOR, AMBIGUOUS,
-           REPEATED)
+           SHORT_ANCHOR, REPEATED)
 
 
 
@@ -145,21 +146,28 @@ def load(path):
             or not isinstance(data.get("respuestas"), list) or not data["respuestas"]):
         raise ev.ExpectedError("el archivo de respuestas no trae `oferentes` y `respuestas`")
     totals = {}
-    for entry in data["oferentes"]:
+    for number, entry in enumerate(data["oferentes"], start=1):
         ident = str(entry.get("id") or "").strip() if isinstance(entry, dict) else ""
         if not ident:
-            raise ev.ExpectedError("un oferente del archivo no trae `id`")
+            raise ev.ExpectedError(f"oferente {number}: falta `id`")
         if ident in totals:
             raise ev.ExpectedError(f"oferente «{ident}» repetido")
         try:
-            totals[ident] = Decimal(str(entry.get("total_ofertado")).strip())
+            raw_total = entry.get("total_ofertado")
+            if isinstance(raw_total, (list, dict, bool)) or raw_total is None:
+                raise InvalidOperation
+            totals[ident] = Decimal(str(raw_total).strip())
+            if not totals[ident].is_finite():
+                raise InvalidOperation
         except InvalidOperation:
-            totals[ident] = None
+            raise ev.ExpectedError(f"oferente «{ident}»: `total_ofertado` no es un número "
+                                   "válido") from None
     answers = []
     for number, entry in enumerate(data["respuestas"], start=1):
         where = f"respuesta {number}"
         name = entry.get("resultado") if isinstance(entry, dict) else None
-        if name not in ev.COMMISSION_RESULTS or name == "no_determinado":
+        if not isinstance(name, str) or name not in ev.COMMISSION_RESULTS \
+                or name == "no_determinado":
             raise ev.ExpectedError(f"{where}: `resultado` es cumple, no_cumple, no_aplica o "
                                    "no_se_encontro_documento")
         answers.append(Answer(
@@ -183,11 +191,14 @@ def normalize(text):
     return " ".join(plain.casefold().split())
 
 
+MIN_ANCHOR = 10     # largo mínimo del ancla, normalizada: una más corta no ubica
+
+
 def anchors_match(anchor, quote):
     """La regla de coincidencia del ancla con la cita de un requisito (ver el módulo): una empieza
     con la otra, o el ancla contiene la cita. Un ancla o una cita vacías no coinciden."""
     a, q = normalize(anchor), normalize(quote)
-    if not a or not q:
+    if len(a) < MIN_ANCHOR or not q:
         return False
     return a.startswith(q) or q.startswith(a) or q in a
 
@@ -234,6 +245,8 @@ def candidates_of(version):
 
 def locate_requirement(candidates, clause, anchor):
     """`(requisito, None)` o `(None, motivo)` para una cláusula y un ancla."""
+    if len(normalize(anchor)) < MIN_ANCHOR:
+        return None, SHORT_ANCHOR
     in_clause = [(r, keys) for r, keys in candidates
                  if any(review.in_group(key, clause) for key, _ in keys)]
     if not in_clause:
@@ -407,6 +420,11 @@ class KnownReport:
     new: list | None = None   # `--contra`: las celdas nuevas, o None sin `--contra`
     labels: dict = field(default_factory=dict)
     without_total: int = 0    # ofertas cuya clave de `--contra` usa el número (sin total del Portal)
+    shared_total: int = 0     # ofertas con un total del Portal repetido: la clave suma su número
+
+    def without_cell(self):
+        """Las respuestas ubicadas cuyo requisito no tiene celda en la evaluación."""
+        return [self.labels[key] for key in self.figures["without_cell"] if key in self.labels]
 
     def _where(self, key):
         item = self.labels.get(key)
@@ -424,13 +442,18 @@ class KnownReport:
             lines.append(f"No ubicadas · {motive}: {count}")
         lines += [f"  - oferente {u.answer.bidder} · {u.answer.clause} · {u.motive}"
                   for u in self.location.unlocated]
+        lines.append(f"Respuestas ubicadas sin celda en la evaluación: {len(fig['without_cell'])}")
+        lines += [f"  - oferente {i.answer.bidder} · {i.answer.clause} · sin_celda"
+                  for i in self.without_cell()]
         text = ev.proportion_text
         und = fig["undetermined_known"]
+        base = f"medidas {fig['measured']} de {fig['located']} ubicadas"
+        none = fig["measured"] == 0
         lines += [
             f"Umbral 1 · sin determinar sobre las respuestas ubicadas que no esperan el informe "
             f"técnico ni una consulta externa: {text(und)} · "
-            f"{_verdict(und['rate'] is not None and und['rate'] <= UNDETERMINED_MAXIMUM)} "
-            f"(máximo {UNDETERMINED_MAXIMUM:.0%})",
+            f"{_verdict(und['rate'] is not None and und['rate'] <= UNDETERMINED_MAXIMUM, und['rate'] is None)} "
+            f"(máximo {UNDETERMINED_MAXIMUM:.0%}; {base})",
             f"Umbral 1 · la misma cuenta sobre todos los puntos del procedimiento: "
             f"{text(fig['undetermined_all'])}",
             f"Umbral 1 · puntos excluidos del denominador: sobre las respuestas ubicadas "
@@ -439,17 +462,17 @@ class KnownReport:
             f"técnico y {fig['excluded_all'][1]} por consulta externa",
             f"Umbral 2 · erradas (propuesta contraria a la respuesta conocida): "
             f"{len(fig['wrong_cells'])} de {fig['measured']} · "
-            f"{_verdict(len(fig['wrong_cells']) <= WRONG_MAXIMUM)}"]
+            f"{_verdict(len(fig['wrong_cells']) <= WRONG_MAXIMUM, none)} ({base})"]
         lines += [f"  - {self._where(k[:2])}: esperado {k[2]}, obtenido {k[3]}"
                   for k in fig["wrong_cells"]]
         lines.append("Umbral 3 · «No aplica» donde la respuesta conocida es «cumple» o «no "
                      f"cumple»: {len(fig['not_applicable_where_concluded'])} · "
-                     f"{_verdict(not fig['not_applicable_where_concluded'])}")
+                     f"{_verdict(not fig['not_applicable_where_concluded'], none)} ({base})")
         lines += [f"  - {self._where(k[:2])}: esperado {k[2]}" for k in
                   fig["not_applicable_where_concluded"]]
         lines.append("Umbral 3 · «Cumple» por ausencia donde la respuesta conocida no es «cumple»: "
                      f"{len(fig['absence_where_not_cumple'])} · "
-                     f"{_verdict(not fig['absence_where_not_cumple'])}")
+                     f"{_verdict(not fig['absence_where_not_cumple'], none)} ({base})")
         lines += [f"  - {self._where(k[:2])}: esperado {k[2]}" for k in
                   fig["absence_where_not_cumple"]]
         lines.append(f"Umbral 5 · citas de la oferta con texto que no es el recorte de su "
@@ -462,11 +485,16 @@ class KnownReport:
         if self.without_total:
             lines.append(f"Aviso · {self.without_total} oferta(s) sin total del Portal: su clave "
                          "de comparación usa el número de la oferta")
+        if self.shared_total:
+            lines.append(f"Aviso · {self.shared_total} oferta(s) con un total del Portal repetido: "
+                         "su clave de comparación suma el número de la oferta")
         lines.append(f"Tiempo total de la evaluación: {self.seconds} s")
         return lines
 
 
-def _verdict(ok):
+def _verdict(ok, empty=False):
+    if empty:
+        return "no hay puntos sobre los que medir"
     return "cumple" if ok else "no cumple"
 
 
@@ -490,6 +518,8 @@ def _write(report, procedure, commit, started_at, runs):
         "modelos": [run.models_used for run in runs[:1]],
         "segundos": report.seconds,
         "cifras": {k: v for k, v in report.figures.items() if k != "without_cell"},
+        "ubicadas_sin_celda": [{"oferente": i.answer.bidder, "clausula": i.answer.clause,
+                                "motivo": "sin_celda"} for i in report.without_cell()],
         "citas": {"total": report.cites[0], "no_literales": report.cites[1]},
     }
     (folder / "parametros.json").write_text(_dumps(parameters, indent=2), encoding="utf-8")
@@ -543,12 +573,18 @@ def measure(user, procedure, known, runs_dir, *, commit=None, contra=None,
     numbers = {r.number: keys for r, keys in by_requirement.values()}
     portal_totals = {d.offer_id: d.total for d in PortalOfferData.objects.filter(
         offer__in=[run.offer for run in runs]) if d.total is not None}
-    without_total = 0
+    without_total = shared_total = 0
+    repeated = {t for t, n in Counter(portal_totals.values()).items() if n > 1}
     for run in runs:
         offer_id = portal_totals.get(run.offer_id)
         if offer_id is None:
             without_total += 1
-        offer_id = f"{offer_id:.2f}" if offer_id is not None else f"oferta {run.offer.number}"
+            offer_id = f"oferta {run.offer.number}"
+        elif offer_id in repeated:
+            shared_total += 1
+            offer_id = f"{offer_id:.2f}|oferta {run.offer.number}"
+        else:
+            offer_id = f"{offer_id:.2f}"
         seen = Counter()
         for cell in (c for c in observed if c["oferta"] == run.offer.number):
             keys = numbers.get(cell["fila"], [])
@@ -564,7 +600,7 @@ def measure(user, procedure, known, runs_dir, *, commit=None, contra=None,
         folder=ev._folder(runs_dir, started_at, commit), known=known, location=location,
         figures=figures(observed, known_cells), cites=non_literal(runs),
         seconds=round(elapsed, 3), cells=cells, version_number=version.number, labels=labels,
-        without_total=without_total,
+        without_total=without_total, shared_total=shared_total,
         new=new_conclusions(cells, previous) if previous is not None else None)
     _write(report, procedure, commit, started_at, runs)
     return report
