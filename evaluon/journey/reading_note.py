@@ -103,13 +103,19 @@ class ReadDocuments:
 
     Feature 026 (T-380, REQ-193): lo mismo por archivo, para decirlo con archivos: `files` son
     `(título, páginas)` («páginas 1 a 3», o vacío si no se conocen) y `gaps` son `(título, [páginas
-    sin leer])`."""
+    sin leer])`.
+
+    Feature 027 (T-382, REQ-201): `gap_documents` es el id del archivo de cada `gaps` (en el mismo
+    orden), para ofrecer el original de lo que no se pudo leer; `partial` son los títulos de los
+    archivos de los que se leyeron solo algunas páginas (la ventana que se le mostró al modelo)."""
 
     items: list = field(default_factory=list)
     exact: bool = True
     unread: list = field(default_factory=list)
     files: list = field(default_factory=list)
     gaps: list = field(default_factory=list)
+    gap_documents: list = field(default_factory=list)  # el id del archivo de cada uno de `gaps`
+    partial: list = field(default_factory=list)  # títulos de los archivos leídos solo en parte
 
 
 def steps_for(results):
@@ -155,9 +161,10 @@ def _list_for(run, steps):
             read[entry["document"]].append(tuple(pages) if pages else None)
     unread = _unread(record.values())
     gaps = _gaps(record.values())
+    gap_documents = [entry["document"] for entry in record.values() if _numbers(entry)]
     missing = {entry["document"]: set(numbers) for entry in record.values()
                for numbers in [_numbers(entry)] if numbers}
-    items, files = [], []
+    items, files, partial = [], [], []
     # Un archivo del que no se pudo leer ninguna página no cuenta como leído: va solo en lo que
     # quedó sin leer. Uno leído en parte dice qué páginas se leyeron (feature 026, REQ-193).
     if read:
@@ -178,7 +185,11 @@ def _list_for(run, steps):
                 where = _range_text(known) if known else ""
             items.append(f"«{title}»" + (f" ({where})" if where else ""))
             files.append((title, where))
-        return ReadDocuments(items=items, exact=True, unread=unread, files=files, gaps=gaps)
+            readable = _whole(entry) - lost
+            if pages and readable and not readable <= pages:
+                partial.append(title)
+        return ReadDocuments(items=items, exact=True, unread=unread, files=files, gaps=gaps,
+                             gap_documents=gap_documents, partial=partial)
     for entry in record.values():
         count = entry.get("pages")
         lost = missing.get(entry["document"], set())
@@ -190,7 +201,8 @@ def _list_for(run, steps):
             where = f"{count} página{'' if count == 1 else 's'}" if count else ""
         items.append(f"«{entry.get('title', '')}»" + (f" ({where})" if where else ""))
         files.append((entry.get("title", ""), where))
-    return ReadDocuments(items=items, exact=False, unread=unread, files=files, gaps=gaps)
+    return ReadDocuments(items=items, exact=False, unread=unread, files=files, gaps=gaps,
+                         gap_documents=gap_documents)
 
 
 def _numbers(entry):

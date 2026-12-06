@@ -328,6 +328,9 @@ def _cell_views(page, user, sentences=None):
     technical = _technical_cells(page)
     por_hacer_now = por_hacer.de(page)  # qué puntos están por decidir: los de «Por hacer»
     results = [cell.result for cell in page.cells.values() if cell.result is not None]
+    for cell in page.cells.values():  # la oferta de cada resultado, sin una consulta más (T-382)
+        if cell.result is not None:
+            cell.result.offer = cell.offer
     ids = [result.pk for result in results]
     # La opinión de todos los pares de una vez (citas, lo leído y la oración del pliego):
     # `journey/opinion.py`.

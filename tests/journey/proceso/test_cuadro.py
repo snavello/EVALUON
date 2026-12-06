@@ -240,7 +240,7 @@ def test_los_ocho_textos_y_su_clave():
     clase; los tres sin determinar, con la de siempre."""
     assert {k: v[0] for k, v in vista.TEXTO_CELDA.items()} == {
         "ok": "Cumple", "no": "No cumple", "ne": "No encontrado en la oferta",
-        "ei": "Evidencia insuficiente en la oferta", "df": "Se resuelve con un documento que falta",
+        "ei": "Evidencia insuficiente en la oferta", "df": "Se resuelve con una consulta externa",
         "esp": "Espera el informe técnico", "pe": "Sin resultado", "na": "No aplica"}
     # Cada sin determinar con el tono de su causa; sin el lila de lo externo (REQ-157).
     assert [vista.TEXTO_CELDA[k][1] for k in ("ne", "ei", "df")] == ["nd", "mute", "nd"]
@@ -322,16 +322,16 @@ def test_la_hoja_y_la_plantilla_no_traen_colores_sueltos_ni_estilos_en_linea():
 
 def test_la_linea_secundaria_del_pie_dice_cada_cifra_en_su_lugar(client, caso_varios_en_curso):
     """REQ-152, REQ-198: «No cumple N · No encontrado en la oferta N · Evidencia insuficiente en la
-    oferta N · Se resuelve con un documento que falta N · Espera el informe técnico N» de cada
+    oferta N · Se resuelve con una consulta externa N · Espera el informe técnico N» de cada
     oferta, con cada cifra en su lugar (Oferta 1: 1, 2, 0, 0, 3; Oferta 2: 0, 4, 0, 0, 3); si se
     cruzan dos, falla."""
     caso = caso_varios_en_curso
     entrar(client, caso.user)
     html = client.get(url_de(caso.procedure)).content.decode()
     assert ("No cumple 1 · No encontrado en la oferta 2 · Evidencia insuficiente en la oferta 0 · "
-            "Se resuelve con un documento que falta 0 · Espera el informe técnico 3") in html
+            "Se resuelve con una consulta externa 0 · Espera el informe técnico 3") in html
     assert ("No cumple 0 · No encontrado en la oferta 4 · Evidencia insuficiente en la oferta 0 · "
-            "Se resuelve con un documento que falta 0 · Espera el informe técnico 3") in html
+            "Se resuelve con una consulta externa 0 · Espera el informe técnico 3") in html
     assert "Sin resultado" not in html[html.index("<tfoot>"):]  # ninguna oferta tiene puntos sin resultado
 
 

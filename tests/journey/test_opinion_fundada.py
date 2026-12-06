@@ -129,7 +129,7 @@ def evaluation(client, procedure):
 
 def opinion_block(html, start=0):
     at = html.index('<section class="op ', start)
-    return html[at:html.index("</section>", html.index('class="op-ev"', at)) + len("</section>")]
+    return html[at:html.index("</section>", at) + len("</section>")]
 
 
 def cell_text(html, result):
@@ -146,13 +146,14 @@ def cell_text(html, result):
 # que las reemplaza para un punto sin determinar): (resultado, motivo, con texto de la oferta, frase).
 # Todas sus filas están en `tests/journey/test_t381_causas.py`.
 SPEC_TABLE = [
+    # T-382 (REQ-200): sin punto ni parte marcada guardados, la frase no nombra el documento.
     (Outcome.SIN_DOCUMENTO, "", False,
-     "No encontrado en la oferta — falta el documento que pide el pliego"),
+     "No encontrado en la oferta — la oferta no trae lo que pide este punto del pliego"),
     (Outcome.NO_DETERMINADO, Doubt.DUDA, True,
      "Evidencia insuficiente en la oferta — con lo que encontró no pudo decidir"),
     (Outcome.NO_DETERMINADO, Doubt.SIN_CORROBORAR, True,
-     "Evidencia insuficiente en la oferta — hay un texto, pero al revisarlo de nuevo no alcanza "
-     "para afirmarlo"),
+     "Evidencia insuficiente en la oferta — hay un texto, pero al revisarlo no alcanza para "
+     "afirmar lo que pide este punto del pliego"),
     (Outcome.NO_DETERMINADO, Doubt.CONTRADICCION, True,
      "Evidencia insuficiente en la oferta — dos archivos de la oferta dicen cosas opuestas"),
     (Outcome.NO_DETERMINADO, Doubt.LECTURA_INCOMPLETA, True,
@@ -162,12 +163,12 @@ SPEC_TABLE = [
      "No encontrado en la oferta — no está en lo que se leyó, y una parte de la oferta quedó sin "
      "leer"),
     (Outcome.NO_DETERMINADO, Doubt.SIN_DATO, False,
-     "No encontrado en la oferta — la oferta no trae el dato que pide el pliego"),
+     "No encontrado en la oferta — la oferta no trae lo que pide este punto del pliego"),
     (Outcome.NO_DETERMINADO, Doubt.SIN_CITA, False,
      "Evidencia insuficiente en la oferta — la frase en que se apoyaba no se encontró tal cual en "
      "los archivos"),
     (Outcome.NO_DETERMINADO, Doubt.EXTERNO, False,
-     "Se resuelve con un documento que falta — falta cargar la hoja de compliance"),
+     "Se resuelve con una consulta externa — se verifica fuera de la oferta"),
     (Outcome.NO_DETERMINADO, Doubt.NO_SE_PUDO_LEER, False,
      "No encontrado en la oferta — no se pudo leer el archivo de la oferta"),
 ]
@@ -198,8 +199,8 @@ def test_todo_motivo_tiene_su_frase_y_la_duda_depende_de_la_cita():
             assert doubt.value not in phrase
     duda = fake(Outcome.NO_DETERMINADO, Doubt.DUDA)
     assert opinion.phrase_of(duda, quoted=True) == "con lo que encontró no pudo decidir"
-    assert opinion.phrase_of(duda, quoted=False) == ("ningún archivo leído trae un texto que lo "
-                                                     "responda")
+    assert opinion.phrase_of(duda, quoted=False) == (
+        "la oferta no trae lo que pide este punto del pliego")  # T-382 (REQ-200)
 
 
 def test_cumple_y_no_cumple_con_cita_no_llevan_frase_y_no_aplica_tiene_la_suya():
@@ -343,9 +344,10 @@ def test_sin_cita_dice_cuantos_archivos_se_leyeron_y_los_lista(client, three, pr
                    documents=record(b), steps=both_read(b))
     html = par_page(client, procedure, result)
     block = visible(opinion_block(html))
-    assert ("De la oferta : se leyeron 2 archivos y en ninguno se encontró un texto que responda a "
-            "este requisito.") in block
-    assert "Ver los 2 archivos leídos" in block
+    # T-382 (REQ-201): «Dónde se buscó» dice cuántos archivos se leyeron y los lista a la vista (hasta
+    # cinco); con más, la cantidad y la lista plegada (`test_t382_opiniones.py`).
+    assert "Dónde se buscó En los 2 archivos de la oferta, completos." in block
+    assert "Ver los 2 archivos leídos" not in block
     assert b.documents.first().title in block and "anexo-inventado.pdf" in block
     assert "En los 2 archivos leídos no hay un texto que responda a este requisito." in visible(html)
     assert "Se leyó:" not in visible(html)
@@ -376,10 +378,10 @@ def test_lo_que_quedo_sin_leer_se_nombra_con_archivo_y_pagina(client, three, pro
                      Doubt.LECTURA_INCOMPLETA, documents=record(a, unread=[4]),
                      steps=both_read(a))
     text = visible(opinion_block(par_page(client, procedure, doubtful)))
-    assert ("Quedó sin leer: la página 4 del archivo «anexo-inventado.pdf». Lo que falta podría "
-            "estar ahí.") in text
-    assert ("No encontrado en la oferta — no está en lo que se leyó, y una parte de la oferta "
-            "quedó sin leer") in text
+    # T-382 (REQ-200, REQ-201): la frase del resultado y «Dónde se buscó» nombran lo que no se leyó.
+    assert "No se pudo leer: la página 4 del archivo «anexo-inventado.pdf»" in text
+    assert ("No encontrado en la oferta — no está en lo que se leyó, y quedó sin leer la página 4 "
+            "del archivo «anexo-inventado.pdf»") in text
     met = point(procedure, evaluator, b, DECLARATION, Outcome.CUMPLE, quotes=1,
                 documents=record(b, unread=[2, 3]), steps=both_read(b))
     text = visible(opinion_block(par_page(client, procedure, met)))
@@ -394,10 +396,12 @@ def test_externo_no_lista_lo_leido(client, three, procedure, evaluator):
                    explanation=combine.NO_REASON[combine.EXTERNAL], documents=record(a),
                    steps=both_read(a))
     text = visible(opinion_block(par_page(client, procedure, result)))
-    assert "No se resuelve leyendo la oferta: se verifica con la hoja de compliance." in text
-    assert "archivos leídos" not in text
-    assert ("Este requisito se verifica fuera de la oferta: falta cargar la hoja de compliance."
-            in text)
+    # T-382 (REQ-203): «Dónde se busca» en lugar de lo leído.
+    assert "Dónde se busca No sale de los archivos de la oferta" in text
+    assert "archivos leídos" not in text and "Dónde se buscó" not in text
+    # La explicación guardada es una frase fija: no hay «Por qué» ni explicación completa; «Qué falta»
+    # lo dice (T-382, REQ-199, REQ-203).
+    assert "falta cargar la hoja de compliance" not in text and "Qué falta" in text
 
 
 # --- REQ-196: ninguna pantalla con nombres internos, «contraste» ni alias ---------------------------
@@ -490,7 +494,11 @@ def test_el_aviso_de_que_decide_la_comision_va_una_vez_por_pantalla(client, proc
 
 def assert_order(html, start=0):
     """Opinión (resultado, por qué, evidencia, pregunta) → texto completo → decisión → estado."""
-    marks = ['<section class="op ', 'class="op-et">Por qué', 'class="op-et">Con qué evidencia',
+    # T-382: un punto que no afirma abre con «Qué falta» y cierra con «Dónde se buscó» (o «se busca»).
+    why = 'class="op-et">Por qué' if 'class="op-et">Por qué' in html[start:] else 'class="op-et">Qué falta'
+    evidence = ('class="op-et">Con qué evidencia' if 'class="op-et">Con qué evidencia' in html[start:]
+                else 'class="op-et">Dónde se busc')
+    marks = ['<section class="op ', why, evidence,
              '<details class="op-puro">', "Decisión de la Comisión",
              "Estado, historial y registro"]
     places = [html.index(mark, start) for mark in marks]
@@ -603,8 +611,10 @@ def test_la_celda_y_el_detalle_dicen_el_mismo_resultado(client, procedure, every
     assert cell_text(html, missing) == "No encontrado en la oferta falta el documento por decidir"
     assert ('<small class="cu-nota">falta el documento</small><small class="cu-nota">por decidir'
             '</small>') in html
-    assert ("No encontrado en la oferta — falta el documento que pide el pliego"
-            in visible(opinion_block(panel(html))))
+    # T-382 (REQ-200): la frase dice qué falta y de qué punto del pliego.
+    assert re.search(r"No encontrado en la oferta — (?:falta «[^»]+» · punto [\d.]+ del pliego"
+                     r"|la oferta no trae lo que pide el punto [\d.]+ del pliego)",
+                     visible(opinion_block(panel(html))))
 
 
 def test_corregir_y_la_propuesta_usan_los_mismos_nombres(client, procedure, every_result,
@@ -690,21 +700,20 @@ def test_un_archivo_sin_ninguna_pagina_leida_no_cuenta_como_leido(client, three,
     html = par_page(client, procedure, doubt)
     block = opinion_block(html)
     text = visible(block)
-    assert ("De la oferta : se leyeron 2 archivos y en ninguno se encontró un texto que responda a "
-            "este requisito.") in text
-    assert "Ver los 2 archivos leídos" in text
+    # T-382 (REQ-201): lo que no se pudo leer va primero, y los archivos leídos se listan a la vista
+    # (el leído en parte, con sus páginas; el que no se pudo leer ni una página, no).
+    assert ("No se pudo leer: la página 4 del archivo «anexo-inventado.pdf» · ver el original "
+            "No se pudo leer: la página 1 del archivo «pagare-inventado.pdf» · ver el original "
+            "Se leyó completo el otro archivo de la oferta.") in text
     assert "anexo-inventado.pdf · páginas 1 a 3 y 5" in text
-    listed = re.search(r'<details class="fte-mas"><summary>Ver los 2 archivos leídos</summary>'
-                       r"(.*?)</details>", block, re.S).group(1)
-    assert "pagare-inventado.pdf" not in listed
-    assert ("Quedó sin leer: la página 4 del archivo «anexo-inventado.pdf»; la página 1 del archivo "
-            "«pagare-inventado.pdf». Lo que falta podría estar ahí.") in text
+    listed = block[block.index('<ul class="op-arch">'):]
+    listed = listed[:listed.index("</ul>")]
+    assert "pagare-inventado.pdf" not in listed and "anexo-inventado.pdf" in listed
     missing = point(procedure, evaluator, b, DECLARATION, Outcome.SIN_DOCUMENTO,
                     explanation=opinion.ALL_READ, documents=record_with_unread(b),
                     steps=three_read(b))
     text = visible(opinion_block(par_page(client, procedure, missing)))
-    assert ("Se leyeron los 2 archivos de la oferta y ninguno es el documento que pide este punto "
-            "del pliego.") in text
+    assert "Dónde se buscó No se pudo leer: la página 4" in text  # T-382: la frase fija ya no va
 
 
 def test_el_texto_completo_va_plegado_y_no_repite_la_lista(client, three, procedure, evaluator):
@@ -720,7 +729,10 @@ def test_el_texto_completo_va_plegado_y_no_repite_la_lista(client, three, proced
         box = box[:box.index("</section>")]
         assert "En los 2 archivos leídos no hay un texto que responda a este requisito." in box
         assert "Ver los" not in box and "anexo-inventado.pdf" not in box
-        assert html.count("Ver los 2 archivos leídos") == 1
+        # T-382 (REQ-201): «Dónde se buscó» lista los archivos a la vista (son dos); la lista no se
+        # repite en el texto completo.
+        assert html.count('<ul class="op-arch">') == 1
+        assert html.count("anexo-inventado.pdf") == 1
 
 
 def test_la_propuesta_no_repite_el_pliego_en_la_evidencia(client, three, procedure, evaluator):
