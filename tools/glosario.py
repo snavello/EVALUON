@@ -82,6 +82,9 @@ def task_rows(root: Path) -> list[dict]:
     return rows
 
 
+REQ_BULLET = re.compile(r"^- \*\*(REQ-\d{3}) · (.+?)\*\*")
+
+
 def req_rows(root: Path) -> list[dict]:
     rows = []
     for folder in feature_folders(root):
@@ -96,7 +99,19 @@ def req_rows(root: Path) -> list[dict]:
                 c = cells(line)
                 rows.append({"codigo": c[0], "tipo": "Requisito", "feature": folder.name[:3],
                              "que": plain(c[idx], 120), "estado": ""})
-    return rows
+                continue
+            # Las specs del carril liviano (y las del núcleo desde la 028) no usan tabla: cada
+            # requisito es una viñeta «- **REQ-NNN · Título.** texto».
+            bullet = REQ_BULLET.match(line)
+            if bullet:
+                rows.append({"codigo": bullet[1], "tipo": "Requisito", "feature": folder.name[:3],
+                             "que": plain(bullet[2].rstrip("."), 120), "estado": ""})
+    seen, unique = set(), []
+    for row in rows:  # un requisito se lista una vez: la primera spec que lo define
+        if row["codigo"] not in seen:
+            seen.add(row["codigo"])
+            unique.append(row)
+    return unique
 
 
 def adr_rows(root: Path) -> list[dict]:
