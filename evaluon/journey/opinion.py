@@ -111,6 +111,8 @@ DOUBT_PHRASES = {
     Doubt.EN_PORTAL: ("el documento está en el Portal de Compras y falta confirmar si responde a lo "
                       "que pide el pliego",) * 2,
     Doubt.FALTA_COINCIDENCIA: ("el dato del Portal de Compras y la oferta no coinciden",) * 2,
+    Doubt.NO_SE_PUDO_EVALUAR: ("el sistema no obtuvo respuesta al evaluar este punto; se puede "
+                               "volver a evaluar",) * 2,
 }
 # Sin motivo guardado: como la duda (tabla de la enmienda, «duda o sin motivo»).
 UNDETERMINED = DOUBT_PHRASES[Doubt.DUDA]
@@ -169,6 +171,8 @@ OPTION_REASONS = (  # options._unsure
     ("el modelo concluyó sobre la opción", "la lectura concluyó algo sobre la opción"),
 )
 FIXED = (
+    (combine.NOT_EVALUATED_NOTE, ("No se pudo evaluar este requisito: el sistema no obtuvo "
+                                  "respuesta a tiempo (dos intentos).")),
     (INVALID_OUTPUT, ("El sistema no obtuvo una respuesta utilizable al leer la oferta para este "
                       "requisito.")),
     (CLAUSE_INVALID, "la revisión no dio un resultado utilizable"),
