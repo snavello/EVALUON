@@ -1,0 +1,30 @@
+# Datos del Portal del caso inventado de la 028 (T-398). INVENTADOS (P4): ninguno es de una compra
+# real. Tienen la forma de lo que trae el Portal de Compras: por oferta, el total ofertado, el CUIT,
+# la forma de la garantía y la cotización por renglón. La garantía NO trae monto: el monto está
+# solo en la póliza de cada oferta (así la cuenta de REQ-210 sale del texto de la oferta y no de un
+# dato del Portal). Cada total es la suma de cantidad por precio unitario de sus dos renglones.
+procedimiento: CASO-028-INVENTADO
+renglones:
+  - {numero: 1, descripcion: "Mantenimiento mensual de equipos split", cantidad: 12, unidad: meses}
+  - {numero: 2, descripcion: "Revisión trimestral de la sala", cantidad: 4, unidad: visitas}
+ofertas:
+  - oferente: "Clima Sintético S.A."
+    cuit: "30-00000001-0"
+    total: "420000.00"      # 12 x 20.000 + 4 x 45.000
+    garantias: [{tipo: "Garantía de oferta", forma: "Seguro de caución (póliza)"}]
+    cotizaciones: {1: "20000.00", 2: "45000.00"}
+  - oferente: "Frío Sintético S.R.L."
+    cuit: "30-00000002-0"
+    total: "400000.00"      # 12 x 18.000 + 4 x 46.000
+    garantias: [{tipo: "Garantía de oferta", forma: "Seguro de caución (póliza)"}]
+    cotizaciones: {1: "18000.00", 2: "46000.00"}
+  - oferente: "Térmica Sintética S.A."
+    cuit: "30-00000004-0"
+    total: "406000.00"      # 12 x 19.000 + 4 x 44.500
+    garantias: [{tipo: "Garantía de oferta", forma: "Seguro de caución (póliza)"}]
+    cotizaciones: {1: "19000.00", 2: "44500.00"}
+  - oferente: "Aire Sintético S.A."
+    cuit: "30-00000005-0"
+    total: "410000.00"      # 12 x 19.500 + 4 x 44.000
+    garantias: [{tipo: "Garantía de oferta", forma: "Seguro de caución (póliza)"}]
+    cotizaciones: {1: "19500.00", 2: "44000.00"}

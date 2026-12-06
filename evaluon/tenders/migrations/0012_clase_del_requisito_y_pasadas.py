@@ -25,7 +25,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='requirement',
             name='applicability',
-            field=models.CharField(choices=[('todos', 'Obligatorio para todos'), ('condicional', 'Condicional'), ('posterior', 'Posterior a la oferta'), ('administracion', 'De la Administración')], default='todos', max_length=15, verbose_name='clase'),
+            field=models.CharField(choices=[('todos', 'Obligatorio para todos'), ('condicional', 'Condicional'), ('posterior', 'Posterior a la adjudicación'), ('administracion', 'De la Administración')], default='todos', max_length=15, verbose_name='clase'),
         ),
         migrations.AddField(
             model_name='requirement',

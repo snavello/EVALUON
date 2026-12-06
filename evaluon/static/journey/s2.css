@@ -80,3 +80,13 @@ details.comunes-det > summary { cursor: pointer; font-weight: 600; font-size: va
 details.comunes-det > summary .suave { font-weight: 400; font-size: var(--ev-t-xs); }
 .comunes-lista { margin-top: 6px; }
 .comunes-lista .comun + .comun { margin-top: 8px; }
+
+/* Clase del requisito (T-389, REQ-206): un dato más de la fila, debajo del requisito. Las tres que
+   no son «Obligatorio para todos» se destacan con un chip; el aviso de las dos que no se evalúan va
+   una sola vez, arriba de la tabla. */
+.matriz .clase { display: block; margin-top: 4px; font-size: var(--ev-t-xs); color: var(--ev-texto-suave); overflow-wrap: break-word; }
+.matriz .clase-condicional, .matriz .clase-posterior, .matriz .clase-administracion {
+  display: inline-block; max-width: 100%; padding: 1px 7px; border: 1px solid var(--ev-borde);
+  border-radius: var(--ev-radio-chip); background: var(--ev-beige-100); color: var(--ev-texto); font-weight: 600; word-break: normal;
+}
+.aviso-clase { padding-left: 10px; border-left: 3px solid var(--ev-beige-400); color: var(--ev-texto); }

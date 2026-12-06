@@ -65,6 +65,16 @@ Opciones:
   la corrida con las cifras de los umbrales 1, 2, 3 y 5 y cuántas respuestas no pudo ubicar y por
   qué (`evaluon.assessment.known_answers`). No usa `--esperada`. `--contra CARPETA`: otra corrida de
   esta misma medición; lista los «Cumple» y «No aplica» que no estaban en ella, para leerlos.
+  `--sin-evaluar` (T-407): con `--respuestas`, no evalúa ni usa el modelo; mide la última evaluación
+  guardada de cada oferta y lo deja dicho en el informe y en `parametros.json`.
+
+- `--caso-028` (T-398, feature 028; plan 028, «Corte vertical»): el caso inventado de
+  `tests/assessment/data/caso-028/` (`evaluon.assessment.case_028`). Lo arma en la base (procedimiento,
+  pliego, matriz validada con la clase de cada requisito, cuatro ofertas leídas y el Portal; lo que ya
+  existe no se vuelve a crear). Con `--verificar-esperada` no usa el modelo: comprueba la huella del
+  caso y la lista contra las lecturas. Sin ella, mide con `--respuestas` (por omisión el
+  `respuestas.yaml` del caso) sobre su procedimiento, y se rehúsa si `situaciones.yaml` no trae el
+  visto bueno del Coordinador. Las demás opciones (`--corridas`, `--commit`, `--contra`) valen igual.
 
 Se corre de a una medición, sin otra carga en la GPU (ADR-0025).
 """
@@ -76,7 +86,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from evaluon.accounts import permissions
 from evaluon.accounts.permissions import RoleRejected
-from evaluon.assessment import evaluation, known_answers
+from evaluon.assessment import case_028, evaluation, known_answers
 from evaluon.tenders.models import Procedure
 
 CASO_CHICO = Path(settings.BASE_DIR) / "tests" / "assessment" / "data" / "caso-chico"
@@ -89,10 +99,15 @@ class Command(BaseCommand):
         permissions.add_user_argument(parser)
         parser.add_argument("--caso-chico", action="store_true", dest="caso_chico",
                             help="Arma y mide el caso chico y público.")
+        parser.add_argument("--caso-028", action="store_true", dest="caso_028",
+                            help="Arma y mide el caso inventado del corte vertical de la 028.")
         parser.add_argument("--procedimiento", default=None, help="Número del procedimiento.")
         parser.add_argument("--respuestas", default=None,
                             help="Archivo de respuestas conocidas por cláusula y por oferente "
                                  "(con --procedimiento): ubica, evalúa y mide.")
+        parser.add_argument("--sin-evaluar", action="store_true", dest="sin_evaluar",
+                            help="Con --respuestas: no evalúa ni usa el modelo; mide la última "
+                                 "evaluación guardada de cada oferta.")
         parser.add_argument("--contra", default=None,
                             help="Carpeta de otra corrida de --respuestas: lista los «Cumple» y "
                                  "«No aplica» que no estaban en ella.")
@@ -137,8 +152,11 @@ class Command(BaseCommand):
         if options["recalcular"]:
             self._recompute(options)
             return
-        if options["contra"] and not options["respuestas"]:
-            raise CommandError("--contra va con --respuestas.")
+        if options["caso_028"]:
+            self._case_028(user, options)
+            return
+        if (options["contra"] or options["sin_evaluar"]) and not options["respuestas"]:
+            raise CommandError("--contra y --sin-evaluar van con --respuestas.")
         if options["respuestas"]:
             self._known_answers(user, options)
             return
@@ -208,6 +226,31 @@ class Command(BaseCommand):
 
         self._report(report)
 
+    def _case_028(self, user, options):
+        """`--caso-028`: arma el caso inventado y lo comprueba o lo mide (T-398, feature 028)."""
+        try:
+            expected, procedure, offers = case_028.build(user)
+            if options["verificar_esperada"]:
+                ok, lines = case_028.check()
+                verification = evaluation.verify_expected(expected, offers)
+                self.stdout.write("\n".join([*lines, *verification.lines]))
+                if not (ok and verification.ok):
+                    raise CommandError("La comprobación del caso encontró fallas.")
+                return
+            ok, lines = case_028.check()
+            if not ok:
+                raise CommandError("; ".join(lines))
+            if not case_028.approval():
+                raise CommandError("El caso no tiene el visto bueno del Coordinador en "
+                                   "situaciones.yaml: no se mide.")
+        except (RoleRejected, evaluation.ExpectedError, evaluation.MeasurementRefused) as error:
+            raise CommandError(str(error)) from None
+        if not options["corridas"]:
+            raise CommandError("Falta --corridas: la corrida va fuera del repositorio.")
+        options["respuestas"] = options["respuestas"] or str(case_028.CASE / case_028.ANSWERS)
+        options["procedimiento"] = options["procedimiento"] or procedure.number
+        self._known_answers(user, options)
+
     def _known_answers(self, user, options):
         """`--respuestas`: ubica las respuestas conocidas, evalúa y mide (T-384, REQ-212)."""
         if not options["procedimiento"]:
@@ -221,7 +264,8 @@ class Command(BaseCommand):
             runs_dir = options["corridas"] or str(
                 Path(options["respuestas"]).resolve().parent / "corridas")
             report = known_answers.measure(user, procedure, known, runs_dir,
-                                           commit=options["commit"], contra=options["contra"])
+                                           commit=options["commit"], contra=options["contra"],
+                                           evaluate=not options["sin_evaluar"])
         except (RoleRejected, evaluation.ExpectedError, evaluation.MeasurementRefused) as error:
             raise CommandError(str(error)) from None
         self.stdout.write("\n".join([f"Corrida guardada en {report.folder}", *report.lines()]))
