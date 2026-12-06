@@ -48,7 +48,7 @@ from django.utils import timezone
 
 from evaluon.accounts.models import CommissionRole
 from evaluon.accounts.permissions import require_commission_role
-from evaluon.ai import InputTooLongError, generation
+from evaluon.ai import InputTooLongError, ServiceTimeoutError, ServiceUnavailableError, generation
 from evaluon.assessment import citations as citing
 from evaluon.assessment import combine, documents, externals, grounds, portal_block
 from evaluon.assessment import not_applicable, prompting, rules, sizing
@@ -104,6 +104,8 @@ ANOMALY_UNREADABLE_NOT_BACKED = unreadable.ANOMALY_NOT_BACKED
 ANOMALY_SPLIT = "pedido_partido"
 ANOMALY_TOO_LONG = "pedido_fuera_de_contexto"
 ANOMALY_RETRY_TOO_LONG = "reintento_fuera_de_contexto"
+# REQ-211 (ADR-0092): un pedido al modelo que no respondió (tiempo vencido o servicio caído).
+ANOMALY_NO_RESPONSE = "pedido_sin_respuesta"
 # El motivo del «no determinado» de un requisito con una parte que no se pudo pedir.
 TOO_LONG_NOTE = ("El pedido no entra en el contexto del modelo: una parte de los documentos de la "
                  "oferta no se pudo leer para este requisito.")
@@ -137,6 +139,9 @@ CONVERSIONS = {
                        "pregunta por defecto",
     "conclusion_sin_cita": "«no determinado» `sin_cita` con la explicación del modelo y la pregunta "
                            "por el texto que muestra lo exigido",
+    "pedido_sin_respuesta": "«no determinado» `no_se_pudo_evaluar` con la explicación de que el "
+                            "pedido al modelo no respondió en dos intentos y la pregunta a la "
+                            "Comisión (REQ-211)",
     "clausulas": "«no determinado» `sin_dato` con las cláusulas no confirmadas nombradas en la "
                  "explicación y en la pregunta (`combine.apply_clauses`)",
 }
@@ -455,6 +460,9 @@ class Context:
         self._fixed_tokens = None
         self.budgets = {}
         self.within = {}
+        # REQ-211: cuántos puntos seguidos quedaron sin respuesta del modelo (el motor puede estar
+        # caído); un pedido que responde lo vuelve a cero.
+        self.unanswered_streak = 0
 
     def portal_block(self):
         """`(texto, {alias: dato})` del Portal de esta oferta, armado una sola vez (T-235)."""
@@ -482,10 +490,62 @@ class Context:
             jobs.report(self.job, step, done, total, self.scope)
 
 
+class RequestUnanswered(Exception):
+    """El pedido al modelo no respondió en ninguno de los intentos (REQ-211). `cause` es la falla
+    del último intento; `positions`, los pasos de la evaluación que dejó cada intento."""
+
+    def __init__(self, cause, positions, attempts):
+        super().__init__(str(cause))
+        self.cause = cause
+        self.positions = positions
+        self.attempts = attempts
+
+
+def _wait(seconds):
+    """La espera entre dos intentos de un pedido sin respuesta. Las pruebas la sustituyen."""
+    if seconds and seconds > 0:
+        time.sleep(seconds)
+
+
 def _generate(messages, schema, step, ctx, max_tokens=None, reasoning_step=None):
-    """El pedido al motor de lotes; anota en `step` lo que se envió y lo que volvió.
-    `reasoning_step` es el paso (`evaluation` o `contrast`) cuyo razonamiento propio del modelo se
-    enciende en `settings.GENERATION_BATCH_REASONING` (T-253)."""
+    """El pedido al motor de lotes; anota en `step` lo que se envió y lo que volvió. Si no
+    responde (`ServiceTimeoutError`, `ServiceUnavailableError`), espera y lo repite hasta
+    `ASSESSMENT_RETRY_ATTEMPTS` veces en total; cada intento fallido queda como un paso con la
+    anomalía `pedido_sin_respuesta` y, si fallan todos, se lanza `RequestUnanswered` (REQ-211)."""
+    attempts = max(1, settings.ASSESSMENT_RETRY_ATTEMPTS)
+    positions = []
+    for attempt in range(1, attempts + 1):
+        started = ctx.clock()
+        try:
+            result = _generate_once(messages, schema, step, ctx, max_tokens, reasoning_step)
+        except (ServiceTimeoutError, ServiceUnavailableError) as error:
+            last = attempt == attempts
+            # El último intento fallido queda en el paso del pedido; los anteriores, en uno propio.
+            failed = step if last else StepData(
+                step.purpose, step.requirement, group_index=step.group_index,
+                documents=step.documents)
+            failed.request = generation.build_batch_request(
+                messages, schema, max_tokens or settings.ASSESSMENT_MAX_OUTPUT_TOKENS,
+                reasoning_step)
+            failed.timings["generation_seconds"] = round(ctx.clock() - started, 3)
+            failed.anomalies.append({"type": ANOMALY_NO_RESPONSE, "attempt": attempt,
+                                     "attempts": attempts, "reason": error.reason,
+                                     "message": str(error)})
+            positions.append(ctx.add(failed) if failed is not step else _position(ctx, step))
+            if last:
+                raise RequestUnanswered(error, positions, attempts) from error
+            _wait(settings.ASSESSMENT_RETRY_WAIT_SECONDS)
+        else:
+            ctx.unanswered_streak = 0
+            return result
+
+
+def _position(ctx, step):
+    """La posición de `step` en la lista de pasos de la evaluación (por identidad)."""
+    return next(i for i, other in enumerate(ctx.steps) if other is step)
+
+
+def _generate_once(messages, schema, step, ctx, max_tokens, reasoning_step):
     started = ctx.clock()
     result = generation.generate_batch(
         messages, schema, max_tokens=max_tokens or settings.ASSESSMENT_MAX_OUTPUT_TOKENS,
@@ -497,6 +557,30 @@ def _generate(messages, schema, step, ctx, max_tokens=None, reasoning_step=None)
     step.completion_tokens = result.completion_tokens
     step.reasoning = result.reasoning_record()
     return result
+
+
+def _not_evaluated(ctx, pair, error, phase):
+    """El par queda «no determinado» con el motivo `no_se_pudo_evaluar` (REQ-211): su explicación y
+    su pregunta, la anomalía del punto y qué se había propuesto. Tres puntos seguidos así cortan la
+    oferta como hoy: se vuelve a lanzar la falla del servicio."""
+    ctx.unanswered_streak += 1
+    if ctx.unanswered_streak >= max(1, settings.ASSESSMENT_CONSECUTIVE_FAILURES_CUT):
+        # La marca le dice a `execute` que el motor no responde: las ofertas que faltan no se
+        # intentan (cantidad de pedidos que quedaron sin respuesta).
+        error.cause.engine_cut = ctx.unanswered_streak * error.attempts
+        raise error.cause
+    before = pair.combined
+    pair.anomalies.append({"type": ANOMALY_NO_RESPONSE, "requirement": pair.requirement.number,
+                           "phase": phase, "attempts": error.attempts,
+                           "reason": error.cause.reason, "steps": error.positions,
+                           "message": str(error.cause)})
+    pair.combined = combine.Combined(
+        outcome=combine.OUT_NO_DETERMINADO, doubt=combine.NOT_EVALUATED,
+        explanation=combine.NOT_EVALUATED_NOTE, ask=True,
+        unread_warning=ctx.offer_text.has_unread,
+        facts={"no_se_pudo_evaluar": {
+            "paso": phase, "intentos": error.attempts, "motivo": error.cause.reason,
+            "pasos": error.positions, "propuesta": before.outcome if before else ""}})
 
 
 def _with_reasoning(parsed, reasoning):
@@ -937,7 +1021,15 @@ def _group_result(ctx, pair, group_index, pieces, relevance_note):
 
 
 def _read_pair(ctx, pair):
-    """Lee los grupos que le tocan al requisito y deja `pair.combined` sin el contraste."""
+    """Lee los grupos que le tocan al requisito y deja `pair.combined` sin el contraste. Un pedido
+    que no responde en ningún intento deja solo este par sin evaluar (REQ-211)."""
+    try:
+        _read_pair_groups(ctx, pair)
+    except RequestUnanswered as error:
+        _not_evaluated(ctx, pair, error, "lectura")
+
+
+def _read_pair_groups(ctx, pair):
     started = ctx.clock()
     offer_text = ctx.offer_text
     if not pair.text.quotes:
@@ -1163,7 +1255,15 @@ def _clauses_pair(ctx, pair):
 
 
 def _contrast_pair(ctx, pair):
-    """El pedido corto del contraste de un "cumple" o un "no cumple"."""
+    """El pedido corto del contraste de un "cumple" o un "no cumple". Un pedido que no responde en
+    ningún intento deja solo este par sin evaluar (REQ-211)."""
+    try:
+        _contrast_pair_requests(ctx, pair)
+    except RequestUnanswered as error:
+        _not_evaluated(ctx, pair, error, "contraste")
+
+
+def _contrast_pair_requests(ctx, pair):
     combined = pair.combined
     if combined is None or not combined.needs_contrast:
         return
@@ -1299,6 +1399,11 @@ def _counts(pairs, steps):
             "retries": sum(1 for s in steps if s.retry_of is not None),
             "contrasts": sum(1 for s in steps if s.purpose == Purpose.CONTRASTE),
             "questions": sum(1 for p in pairs if p.combined.question),
+            # REQ-211: los puntos cuyo pedido al modelo no respondió (P6).
+            "no_se_pudo_evaluar": {
+                "pairs": sum(1 for p in pairs if p.combined.doubt == combine.NOT_EVALUATED),
+                "requirements": [p.requirement.number for p in pairs
+                                 if p.combined.doubt == combine.NOT_EVALUATED]},
             # Cuántos pares decidió cada regla (P6); `sin_regla` sigue el flujo de la 004.
             "by_rule": by_rule,
             # El origen de las citas del Portal (`portal_item`) de cada par (REQ-062; P6).
@@ -1525,6 +1630,16 @@ def execute(request, user, *, channel=RunChannel.SCREEN, audit_channel=Channel.C
                                        position=(index, total)))
         except Exception as error:  # noqa: BLE001 - ya quedó el hecho fallido de la oferta
             failures.append(f"oferta {offer.number}: {type(error).__name__}: {error}")
+            cut = getattr(error, "engine_cut", None)
+            if cut:
+                # REQ-211: el motor no responde; insistir con las demás tardaría otro tanto.
+                rest = [Offer.objects.get(pk=pk).number for pk in request.offers[index:]]
+                if rest:
+                    failures.append(
+                        f"El motor de IA no responde: se cortó la evaluación después de {cut} "
+                        f"pedidos seguidos sin respuesta en la oferta {offer.number}; las ofertas "
+                        f"que faltaban no se intentaron ({', '.join(str(n) for n in rest)})")
+                break
     if failures:
         raise EvaluationFailed("; ".join(failures))
     return runs

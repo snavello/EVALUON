@@ -79,6 +79,7 @@ UNREADABLE = "no_se_pudo_leer"
 PENDING_REPORT = "pendiente_informe_tecnico"
 MISMATCH = "falta_coincidencia"
 IN_PORTAL = "en_portal"
+NOT_EVALUATED = "no_se_pudo_evaluar"
 
 # Dudas que siempre llevan una pregunta a la Comisión (REQ-055). `externo` ya no: falta la hoja
 # de compliance y la acción es subirla (REQ-063).
@@ -226,6 +227,12 @@ NO_REASON = {
     CONTRADICTION: "Distintos documentos de la oferta dicen cosas opuestas sobre este requisito.",
     EXTERNAL: "Falta la hoja de compliance: este requisito se verifica fuera de la oferta.",
 }
+
+# REQ-211 (ADR-0092): la explicación del punto cuyo pedido al modelo no respondió en dos intentos.
+# No va en `NO_REASON`: `journey/opinion.py` exige una frase llana por cada clave de esa tabla y la
+# agrega T-397 (las pantallas), no esta tarea.
+NOT_EVALUATED_NOTE = ("No se pudo evaluar este requisito: el pedido al modelo no respondió a "
+                      "tiempo (dos intentos).")
 
 
 def _plain(text):
@@ -397,6 +404,10 @@ def _default_ask(combined, conditions=()):
                 "debe revisar el original.")
     if combined.doubt == PENDING_REPORT:
         return "¿La Comisión da el ok del informe técnico del área para este requisito?"
+    if combined.doubt == NOT_EVALUATED:
+        return ("¿Qué determina la Comisión sobre este requisito? El sistema no pudo evaluarlo "
+                "porque el pedido al modelo no respondió; también puede volver a evaluarse solo "
+                "este punto.")
     if combined.citations or combined.portal:
         return "¿Cómo resuelve la Comisión este requisito con el texto citado?"
     return ("¿Qué determina la Comisión sobre este requisito? El sistema no pudo decidirlo con "
