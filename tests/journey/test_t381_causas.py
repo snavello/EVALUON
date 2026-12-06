@@ -2,7 +2,7 @@
 REQ-198, ADR-0083).
 
 «No determinado» deja de ser un nombre: «No encontrado en la oferta», «Evidencia insuficiente en la
-oferta» o «Se resuelve con un documento que falta», según el motivo guardado y si el resultado tiene
+oferta» o «Se resuelve con una consulta externa», según el motivo guardado y si el resultado tiene
 una cita de la oferta; «no se encontró el documento» también es «No encontrado en la oferta»
 (ampliación del mismo día). Las cuentas dan los tres números donde antes daban uno, y son los mismos
 en todas las pantallas. Resultados y citas guardados directo, sin el modelo; todo el material es
@@ -41,7 +41,7 @@ pytestmark = pytest.mark.django_db
 
 NE = "No encontrado en la oferta"
 EI = "Evidencia insuficiente en la oferta"
-DF = "Se resuelve con un documento que falta"
+DF = "Se resuelve con una consulta externa"
 OLD = re.compile(r"no determinad", re.I)  # «No determinado», «no determinados», «No determinada»
 OLD_MISSING = re.compile(r"No cumple\W+falta el documento", re.I)
 
@@ -55,20 +55,21 @@ def fake(outcome, doubt="", pk=1, facts=None):
 # (resultado, motivo, tiene cita de la oferta, nombre, frase): la tabla «Los textos» de la enmienda
 # de la spec 026, literal, más la fila de la ampliación («no se encontró el documento»).
 AMENDMENT_TABLE = [
+    # T-382 (REQ-200): sin punto ni parte marcada guardados, la frase dice «lo que pide este punto».
     (Outcome.NO_DETERMINADO, Doubt.DUDA, False, NE,
-     "ningún archivo leído trae un texto que lo responda"),
-    (Outcome.NO_DETERMINADO, "", False, NE, "ningún archivo leído trae un texto que lo responda"),
+     "la oferta no trae lo que pide este punto del pliego"),
+    (Outcome.NO_DETERMINADO, "", False, NE, "la oferta no trae lo que pide este punto del pliego"),
     (Outcome.NO_DETERMINADO, Doubt.LECTURA_INCOMPLETA, False, NE,
      "no está en lo que se leyó, y una parte de la oferta quedó sin leer"),
     (Outcome.NO_DETERMINADO, Doubt.SIN_DATO, False, NE,
-     "la oferta no trae el dato que pide el pliego"),
+     "la oferta no trae lo que pide este punto del pliego"),
     (Outcome.NO_DETERMINADO, Doubt.SIN_DATO, True, NE,
-     "la oferta no trae el dato que pide el pliego"),
+     "la oferta no trae lo que pide este punto del pliego"),
     (Outcome.NO_DETERMINADO, Doubt.NO_SE_PUDO_LEER, False, NE,
      "no se pudo leer el archivo de la oferta"),
-    (Outcome.SIN_DOCUMENTO, "", False, NE, "falta el documento que pide el pliego"),
+    (Outcome.SIN_DOCUMENTO, "", False, NE, "la oferta no trae lo que pide este punto del pliego"),
     (Outcome.NO_DETERMINADO, Doubt.SIN_CORROBORAR, True, EI,
-     "hay un texto, pero al revisarlo de nuevo no alcanza para afirmarlo"),
+     "hay un texto, pero al revisarlo no alcanza para afirmar lo que pide este punto del pliego"),
     (Outcome.NO_DETERMINADO, Doubt.SIN_CITA, False, EI,
      "la frase en que se apoyaba no se encontró tal cual en los archivos"),
     (Outcome.NO_DETERMINADO, Doubt.CONTRADICCION, True, EI,
@@ -82,7 +83,7 @@ AMENDMENT_TABLE = [
      "pliego"),
     (Outcome.NO_DETERMINADO, Doubt.FALTA_COINCIDENCIA, True, EI,
      "el dato del Portal de Compras y la oferta no coinciden"),
-    (Outcome.NO_DETERMINADO, Doubt.EXTERNO, False, DF, "falta cargar la hoja de compliance"),
+    (Outcome.NO_DETERMINADO, Doubt.EXTERNO, False, DF, "se verifica fuera de la oferta"),
 ]
 
 
@@ -127,10 +128,10 @@ def test_ocho_resultados_y_sus_cuentas_en_plural():
     assert por_hacer.SIN_DETERMINAR == (por_hacer.NE, por_hacer.EI, por_hacer.DF)
     assert [por_hacer.cuenta(c, 1) for c in por_hacer.SIN_DETERMINAR] == [
         "1 no encontrado en la oferta", "1 con evidencia insuficiente",
-        "1 se resuelve con un documento que falta"]
+        "1 se resuelve con una consulta externa"]
     assert [por_hacer.cuenta(c, 3) for c in por_hacer.SIN_DETERMINAR] == [
         "3 no encontrados en la oferta", "3 con evidencia insuficiente",
-        "3 se resuelven con un documento que falta"]
+        "3 se resuelven con una consulta externa"]
 
 
 def test_corregir_nombra_el_no_determinado_por_la_causa_que_tendria_su_celda():
@@ -182,7 +183,7 @@ def causas(three, procedure, evaluator):  # noqa: F811
 EXPECTED = {NE: 2, EI: 1, DF: 1}
 PLURAL = {NE: ("no encontrado en la oferta", "no encontrados en la oferta"),
           EI: ("con evidencia insuficiente", "con evidencia insuficiente"),
-          DF: ("se resuelve con un documento que falta", "se resuelven con un documento que falta")}
+          DF: ("se resuelve con una consulta externa", "se resuelven con una consulta externa")}
 
 
 def cuentas_de(user, procedure):
@@ -192,7 +193,7 @@ def cuentas_de(user, procedure):
 
 def test_las_cuentas_del_procedimiento_inventado(procedure, causas, evaluator):
     """REQ-198: dos «No encontrado en la oferta» (la duda sin cita y el documento que no se
-    encontró), una «Evidencia insuficiente» y una «Se resuelve con un documento que falta»; «No
+    encontró), una «Evidencia insuficiente» y una «Se resuelve con una consulta externa»; «No
     cumple» es solo el guardado."""
     found = cuentas_de(evaluator, procedure)
     by_name = {por_hacer.RESULTADOS[k]: n for k, n in found.por_resultado.items()}
@@ -225,7 +226,7 @@ def test_el_cuadro_celdas_filtros_y_pie_dan_los_tres_numeros(client, procedure, 
                for m in re.finditer(r"<a [^>]*>(.*?)</a>", nav, re.S)}
     assert filters["No encontrados en la oferta"] == EXPECTED[NE]
     assert filters["Evidencia insuficiente en la oferta"] == EXPECTED[EI]
-    assert filters["Se resuelven con un documento que falta"] == EXPECTED[DF]
+    assert filters["Se resuelven con una consulta externa"] == EXPECTED[DF]
     assert filters["No cumple"] == 1
     foot = visible(html[html.index("<tfoot>"):html.index("</tfoot>")])
     sums = Counter()
@@ -253,7 +254,7 @@ def test_cada_filtro_deja_su_causa_y_la_clave_vieja_los_tres(client, procedure, 
     marked = {visible(a).rsplit(" ", 1)[0] for a in re.findall(r'<a [^>]*class="act"[^>]*>(.*?)</a>',
                                                                 nav, re.S)}
     wanted = {"No encontrados en la oferta": NE, "Evidencia insuficiente en la oferta": EI,
-              "Se resuelven con un documento que falta": DF}
+              "Se resuelven con una consulta externa": DF}
     assert {wanted[m] for m in marked} == names
 
 
@@ -433,12 +434,12 @@ def test_el_mosaico_de_pliego_y_matriz_da_los_tres_numeros(client, procedure, ca
     tile = visible(tile[tile.index(">") + 1:tile.index("</a>")])
     assert not OLD.search(tile), tile
     assert ("1 no cumple · 2 no encontrados en la oferta · 1 con evidencia insuficiente · "
-            "1 se resuelve con un documento que falta · ") in tile, tile
+            "1 se resuelve con una consulta externa · ") in tile, tile
 
 
 def test_la_hoja_de_compliance_nombra_el_resultado_como_el_cuadro(client, procedure, causas):
     """REQ-198: mientras falte la hoja de compliance, los requisitos externos quedan como «Se
-    resuelve con un documento que falta» (el nombre de `por_hacer`), en el detalle «Hojas de
+    resuelve con una consulta externa» (el nombre de `por_hacer`), en el detalle «Hojas de
     compliance» y en el bloque de la oferta."""
     response = client.get(reverse("expedientes:ofertas", args=[procedure.pk]))
     assert response.status_code == 200
@@ -454,7 +455,7 @@ def test_cada_causa_lleva_su_tono_en_la_celda_la_opinion_y_el_icono(client, proc
                                                                     name, tone, cell):
     """REQ-198: un tono por causa, definido una vez (`por_hacer.TONOS`), en la celda del Cuadro, la
     caja «Opinión del sistema» y el ícono de estado. En la celda del Cuadro, el lila de lo externo
-    no se usa (REQ-157): «Se resuelve con un documento que falta» queda con el tono de «No
+    no se usa (REQ-157): «Se resuelve con una consulta externa» queda con el tono de «No
     encontrado en la oferta» (decisión del Coordinador del 2026-12-05)."""
     icon, css = {"nd": ("nodet", "r-nodet"), "mute": ("nodet-mute", "r-mute"),
                  "ext": ("nodet-ext", "r-ext")}[tone]

@@ -461,8 +461,8 @@ Qué significa cada prefijo:
 | **T-379** | 026 | El requisito se muestra con la oración completa del pliego y su número de punto en todas las pantallas | terminada |
 | **T-380** | 026 | Cada punto abre con la opinión del sistema (resultado, por qué, con qué evidencia), con los archivos nombrados, el… | terminada |
 | **T-381** | 026 | Un punto sin determinar se llama por su causa (tres nombres en lugar de «No determinado») en todas las pantallas y en… | terminada |
-| **T-382** | 027 | La opinión que no afirma dice qué falta, qué encontró y dónde se buscó, y la consulta externa se llama por su nombre en… | pendiente |
-| **T-383** | 027 | Confirmar en bloque, por oferta, los puntos que el sistema propone «Cumple» o «No aplica» con fundamento, con el aviso… | pendiente |
+| **T-382** | 027 | La opinión que no afirma dice qué falta, qué encontró y dónde se buscó, y la consulta externa se llama por su nombre en… | terminada |
+| **T-383** | 027 | Confirmar en bloque, por oferta, los puntos que el sistema propone «Cumple» o «No aplica» con fundamento, con el aviso… | terminada |
 | **T-384** | 028 | La herramienta de medición lee las respuestas conocidas por cláusula y por oferente y dice cuántas no pudo ubicar | pendiente |
 | **T-385** | 028 | Tomar la línea de base: una corrida de la herramienta con el código actual sobre el caso-00 (Coordinador) | pendiente |
 | **T-386** | 028 | Esquema y configuración compartida: clase del requisito, motivo «no se pudo evaluar», propósitos y pasada nuevos… | pendiente |

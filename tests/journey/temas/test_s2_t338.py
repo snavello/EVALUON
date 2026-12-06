@@ -141,7 +141,7 @@ def counts_of(sub):
     found = {}
     for key, pattern in (("no", r"(\d+) no cumple"), ("ne", r"(\d+) no encontrados? en la oferta"),
                          ("ei", r"(\d+) con evidencia insuficiente"),
-                         ("df", r"(\d+) se resuelven? con un documento que falta"),
+                         ("df", r"(\d+) se resuelven? con una consulta externa"),
                          ("pe", r"(\d+) sin resultado")):
         match = re.search(pattern, sub)
         found[key] = int(match.group(1)) if match else 0

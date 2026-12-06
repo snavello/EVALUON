@@ -85,7 +85,7 @@ def test_req146_la_nota_de_puntos_suma_con_cualquier_reparto():
         nota = vista.nota_de_puntos(dado)
         total = int(re.match(r"De (\d+)", nota).group(1))
         patron = (r"(\d+) (?:cumple|cumplen|no cumple|no cumplen|no encontrados? en la oferta"
-                  r"|con evidencia insuficiente|se resuelven? con un documento que falta"
+                  r"|con evidencia insuficiente|se resuelven? con una consulta externa"
                   r"|no aplica|no aplican|espera|esperan|sin resultado)")
         assert sum(int(n) for n in re.findall(patron, nota)) == total == dado.total_puntos
     assert "no aplica" not in vista.nota_de_puntos(cuentas(1, 1, 1, 0, 1, 0))

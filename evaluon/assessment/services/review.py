@@ -9,6 +9,9 @@
   confirmar, corregir y rechazar sobre el resultado vigente; pedir la subsanación y subsanar
   (T-154) son recorrido y no cambian el estado. Es la única definición de "estado".
 - `history`: todo el recorrido del par (propuestas, decisiones, autor, fecha).
+- `block_checks` y `confirm_many` (feature 027, T-383, REQ-204): confirmar en bloque los puntos de una
+  oferta que el sistema propone «Cumple» o «No aplica» con fundamento y nadie decidió. Cada punto
+  pasa por `_decide`, igual que `confirm`; todos o ninguno, en una transacción.
 
 Solo el evaluador decide (P3). El rol se comprueba antes de toda transacción, para que el
 hecho `rejected` del rol no se pierda; todo lo demás se valida antes de escribir, y una
@@ -32,7 +35,7 @@ from evaluon.assessment.models import (
     Outcome,
     Result,
 )
-from evaluon.assessment.services.evaluate import current_result
+from evaluon.assessment.services.evaluate import current_result, current_results
 from evaluon.audit import services as audit
 from evaluon.audit.models import Channel, EventType
 from evaluon.audit.models import Outcome as EventOutcome
@@ -150,7 +153,7 @@ def decide(user, result_id, action, *, outcome_after="", note="", channel=Channe
         raise
 
 
-def _decide(user, result_id, action, outcome_after, note, channel):
+def _decide(user, result_id, action, outcome_after, note, channel, extra_detail=None):
     if action not in STATE_ACTIONS:
         raise ReviewRefused("Elija confirmar, corregir o rechazar.", "unknown_action",
                             "action")
@@ -188,7 +191,7 @@ def _decide(user, result_id, action, outcome_after, note, channel):
         detail={"result": result.pk, "offer": result.offer_id,
                 "requirement": result.requirement_id, "action": action,
                 "outcome_before": result.outcome, "outcome_after": outcome_after,
-                "note": note})
+                "note": note, **(extra_detail or {})})
     decision = Decision.objects.create(
         result=result, action=action, outcome_after=outcome_after, note=note, user=user,
         event=event)
@@ -197,6 +200,178 @@ def _decide(user, result_id, action, outcome_after, note, channel):
 
 def confirm(user, result_id, *, note="", channel=Channel.SCREEN):
     return decide(user, result_id, Action.CONFIRMAR, note=note, channel=channel)
+
+
+# --- Confirmar en bloque (feature 027, T-383, REQ-204) -------------------------------------------
+
+BLOCK_OPERATION = "evaluon.assessment.services.review.confirm_many"
+
+# Con qué se apoya un punto confirmable en bloque (`BlockCheck.ground`).
+GROUND_OFFER, GROUND_PORTAL, GROUND_RULE = "oferta", "portal", "regla"
+
+# Por qué un punto no se confirma en bloque: código y frase llana (se le antepone el requisito).
+BLOCK_REASONS = {
+    "not_found": "no hay un resultado con ese número",
+    "other_offer": "no es de esta oferta",
+    "replaced": "hay una evaluación más nueva de este requisito: revise la propuesta nueva",
+    "decided": "ya tiene una decisión de la Comisión",
+    "technical_row": ("es una fila técnica: la resuelve el informe técnico del área, no una "
+                      "confirmación"),
+    "not_proposed": "el sistema no propone «Cumple» ni «No aplica»",
+    "no_ground": ("no tiene una cita de la oferta, un dato del Portal ni una regla que lo "
+                  "apoye"),
+}
+
+
+@dataclass(frozen=True)
+class BlockCheck:
+    """Si un resultado se puede confirmar en bloque. `reason` vacío: sí, y `ground` dice con qué se
+    apoya (`GROUND_*`); si no, `reason` es el código de `BLOCK_REASONS`."""
+
+    result: Result | None
+    result_id: int
+    reason: str = ""
+    ground: str = ""
+
+    @property
+    def confirmable(self):
+        return not self.reason
+
+    @property
+    def message(self):
+        if not self.reason:
+            return ""
+        number = (f"requisito {self.result.requirement.number}" if self.result is not None
+                  else f"resultado {self.result_id}")
+        return f"el {number} {BLOCK_REASONS[self.reason]}"
+
+
+def block_checks(results, *, offer_id=None):
+    """`{id del resultado: BlockCheck}`: **la única definición de «confirmable en bloque»**, la que usa
+    el servicio (`confirm_many`) y la que usa la pantalla del Cuadro. Un punto lo es si:
+
+    - es el resultado vigente del par (no lo reemplazó una evaluación más nueva) y es de `offer_id`,
+      si se dice;
+    - la Comisión no decidió nada sobre él (ni confirmó, ni corrigió, ni rechazó);
+    - no es una fila técnica por renglón (la decide el ok del informe técnico);
+    - el sistema propone «Cumple» (que incluye el «No aplica»: es un «Cumple» con `facts.aplica`
+      falso, `not_applicable`); y
+    - tiene fundamento: una cita de la oferta, un dato del Portal o `facts["regla"]` (la regla que
+      lo decidió y guarda en qué se apoya: cumplimiento por ausencia, forma de garantía u opción no
+      usada).
+
+    Con una consulta por cada cosa que hay que mirar (vigentes, decisiones y citas), no una por
+    punto. Solo lee."""
+    results = list(results)
+    vigentes = current_results({r.offer_id for r in results},
+                               {r.requirement_id for r in results}) if results else {}
+    decisions = current_decisions(results)
+    cited = {}
+    for result_id, kind in (Citation.objects
+                            .filter(result__in=[r.pk for r in results],
+                                    kind__in=(CitationKind.OFERTA, CitationKind.PORTAL))
+                            .values_list("result_id", "kind").order_by("order")):
+        cited.setdefault(result_id, set()).add(kind)
+    found = {}
+    for result in results:
+        reason, ground = "", ""
+        kinds = cited.get(result.pk, set())
+        regla = (result.facts or {}).get("regla")
+        if offer_id is not None and result.offer_id != offer_id:
+            reason = "other_offer"
+        elif vigentes.get((result.offer_id, result.requirement_id)) is None or (
+                vigentes[(result.offer_id, result.requirement_id)].pk != result.pk):
+            reason = "replaced"
+        elif result.pk in decisions:
+            reason = "decided"
+        elif sheets.is_item_row(result.requirement):
+            reason = "technical_row"
+        elif result.outcome != Outcome.CUMPLE:
+            reason = "not_proposed"
+        elif CitationKind.OFERTA in kinds:
+            ground = GROUND_OFFER
+        elif CitationKind.PORTAL in kinds:
+            ground = GROUND_PORTAL
+        elif regla:
+            ground = GROUND_RULE
+        else:
+            reason = "no_ground"
+        found[result.pk] = BlockCheck(result, result.pk, reason, ground)
+    return found
+
+
+@dataclass(frozen=True)
+class BlockDecided:
+    decided: list  # los `Decided`, uno por punto, en el orden pedido
+
+    @property
+    def count(self):
+        return len(self.decided)
+
+
+def _block_ids(result_ids):
+    """Los ids pedidos como números, sin repetir y en orden; `ReviewRefused` si no hay ninguno o si
+    alguno no es un número."""
+    ids = []
+    for raw in result_ids or ():
+        try:
+            number = int(raw)
+        except (TypeError, ValueError):
+            raise ReviewRefused("No hay un resultado con ese número.", "result_not_found",
+                                "result")
+        if number not in ids:
+            ids.append(number)
+    if not ids:
+        raise ReviewRefused("Elija al menos un punto para confirmar.", "nothing_chosen",
+                            "result")
+    return ids
+
+
+def confirm_many(user, result_ids, *, offer_id, channel=Channel.SCREEN):
+    """Confirma en bloque los resultados `result_ids` de la oferta `offer_id` (REQ-204): todos o
+    ninguno, en una sola transacción. Pide el mismo rol que `confirm` (evaluador) y vuelve a
+    comprobar acá, en el servidor, que cada punto es confirmable en bloque (`block_checks`): si
+    alguno no lo es, no confirma ninguno y dice cuál y por qué (`ReviewRefused`, con el rechazo
+    registrado). Cada punto pasa por el mismo camino que la confirmación de a uno (`_decide`): su
+    propia decisión, con su usuario y su hora, y su propio hecho de auditoría, que además dice que
+    vino de un bloque y de cuántos puntos (`block`, `block_points`)."""
+    require_commission_role(user, CommissionRole.EVALUATOR, operation=BLOCK_OPERATION,
+                            channel=channel)
+    detail = {"offer": offer_id, "results": [str(r) for r in (result_ids or ())][:200]}
+    try:
+        ids = _block_ids(result_ids)
+        with transaction.atomic():
+            return _confirm_many(user, ids, offer_id, channel)
+    except ReviewRefused as error:
+        _refuse_record(error, "confirmar_en_bloque", channel, user, detail)
+        raise
+
+
+def _confirm_many(user, ids, offer_id, channel):
+    # Se bloquean las filas para que dos pedidos a la vez no confirmen dos veces el mismo punto.
+    found = {r.pk: r for r in (Result.objects.select_for_update(of=("self",))
+                               .select_related("requirement").filter(pk__in=ids))}
+    missing = [i for i in ids if i not in found]
+    if missing:
+        raise ReviewRefused(f"No se confirmó ningún punto: no hay un resultado con el número "
+                            f"{missing[0]}.", "block_refused", "result",
+                            detail={"refused": [{"result": i, "reason": "not_found"}
+                                                for i in missing]})
+    try:
+        wanted = int(offer_id)
+    except (TypeError, ValueError):
+        wanted = None
+    checks = block_checks([found[i] for i in ids], offer_id=wanted if wanted is not None else -1)
+    refused = [c for c in checks.values() if not c.confirmable]
+    if refused:
+        raise ReviewRefused(
+            "No se confirmó ningún punto: " + "; ".join(c.message for c in refused[:5])
+            + ("; y otros más." if len(refused) > 5 else "."), "block_refused", "result",
+            detail={"refused": [{"result": c.result_id, "reason": c.reason}
+                                for c in refused]})
+    extra = {"block": True, "block_points": len(ids)}
+    return BlockDecided(decided=[
+        _decide(user, i, Action.CONFIRMAR, "", "", channel, extra_detail=extra) for i in ids])
 
 
 def correct(user, result_id, outcome_after, note, *, channel=Channel.SCREEN):
