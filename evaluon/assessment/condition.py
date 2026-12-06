@@ -314,6 +314,13 @@ def shows_topic(pair, verdict):
         return True
     if combined.doubt in (combine.NO_CITATION, combine.UNCORROBORATED, combine.CONTRADICTION):
         return True
+    # La marca `usa_opcion = si` de la lectura del requisito (la regla anterior la respetaba).
+    if "si" in (getattr(pair, "option_use", None) or {}).values():
+        return True
+    # La lectura del propio requisito no se hizo (no respondió o no dio una salida utilizable): no hay
+    # nada que mostrar que no muestre su tema, y «No aplica» necesita esa segunda llave (P3).
+    if combined.doubt in (combine.NOT_EVALUATED, combine.DOUBT):
+        return True
     if any(_concluded(getattr(g, "result", "")) for g in groups):
         return True
     # Las condiciones de todos los grupos, no solo las del grupo que sostiene el resultado.

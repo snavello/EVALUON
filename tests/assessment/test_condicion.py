@@ -17,7 +17,7 @@ import pytest
 from django.utils import timezone
 
 from evaluon.ai import ServiceTimeoutError
-from evaluon.assessment import combine, condition, not_applicable, prompting, rules
+from evaluon.assessment import combine, condition, documents, not_applicable, prompting, rules
 from evaluon.assessment import models as am
 from evaluon.assessment.services import evaluate
 from evaluon.audit.models import AuditEvent, EventType
@@ -183,7 +183,7 @@ NOT_GIVEN = verdict("no_se_da", "cita", quotes=[{"tipo": "oferta", "documento": 
 
 
 @pytest.mark.parametrize("combined", [SILENCE, NO_DATA,
-                                      combine.Combined(outcome="no_determinado", doubt="duda")])
+                                      combine.Combined(outcome="no_determinado")])
 def test_a_condition_that_is_not_given_leaves_the_requirement_not_applicable(combined):
     """REQ-205: con la condición que no se da y sin nada propio del requisito en la oferta, «No aplica»:
     «cumple» con `aplica` falso, la regla, la condición verificada con su cita, la explicación con la
@@ -904,3 +904,81 @@ def test_the_skeleton_of_the_instruction_matches_the_real_schema_value_by_value(
     changed = json.loads(json.dumps(schema))
     changed["properties"]["se_da"]["enum"] = ["si", "no"]
     assert shape_problems(skeleton_of(prompting.load_prompt("condicion")), changed, "condicion")
+
+
+# --- Hallazgos H1 a H3 de la verificación de T-394 ---------------------------------------------------
+
+
+def test_the_mark_of_the_requirement_reading_saying_the_option_is_used_stops_not_applicable():
+    """REQ-205, P3 (H1): la marca `usa_opcion = si` de la lectura del propio requisito es la segunda
+    llave: con ella y el paso diciendo «no se da» (con cita o por silencio), la regla no decide y el
+    requisito se evalúa normal. La regla anterior ya la respetaba."""
+    for verdict_ in (NOT_GIVEN, verdict("no_se_da", "lectura_completa")):
+        pair = pair_of(SILENCE, verdict_)
+        pair.option_use = {0: "si"}
+        assert condition.rule(pair, ctx_of()) is None and pair.combined is SILENCE
+    for mark in ("no", "no_consta"):
+        pair = pair_of(SILENCE, NOT_GIVEN)
+        pair.option_use = {0: mark}
+        assert condition.rule(pair, ctx_of()) is not None
+
+
+@pytest.mark.parametrize("silent_offer", [True, False], ids=["silencio", "no con cita"])
+def test_a_requirement_whose_own_reading_did_not_answer_is_never_not_applicable(
+        silent_offer, own_staff, offer, operator_user, procedure, model):
+    """REQ-205, REQ-211, P3, P6 (H2): si el pedido de lectura del propio requisito no respondió, el
+    punto queda «no se pudo evaluar» aunque la condición no se dé (con cita o por silencio de toda la
+    oferta), y la cuenta de la corrida lo trae."""
+    number = condition_of(procedure, operator_user)
+    if not silent_offer:
+        model.conditions(says_no)
+
+    def reading(call):
+        if UNDERSTAND in call.requirement:
+            raise TIMEOUT
+        return None
+
+    model.evaluates(reading)
+    _, runs = run_all(operator_user, procedure, offers=[offer if silent_offer else own_staff])
+    run = runs[0]
+    result = results_of(run)[number]
+    assert result.outcome == "no_determinado" and result.doubt == "no_se_pudo_evaluar"
+    assert not not_applicable.is_not_applicable(result)
+    assert result.facts.get("regla") != "condicion_no_se_da"
+    assert run.counts["no_se_pudo_evaluar"]["pairs"] == 1
+    assert run.counts["no_se_pudo_evaluar"]["requirements"] == [number]
+    assert result.facts["condicion_verificada"]["respuesta"] == "no_se_da"
+
+
+def test_an_invalid_reading_of_the_requirement_is_never_not_applicable():
+    """REQ-205, P3 (H2): la duda `duda` (la lectura del requisito no dio una salida utilizable) tampoco
+    deja «No aplica»."""
+    pair = pair_of(combine.Combined(outcome="no_determinado", doubt="duda"), NOT_GIVEN)
+    assert condition.rule(pair, ctx_of()) is None
+
+
+@pytest.mark.parametrize("silent_offer", [True, False], ids=["silencio", "no con cita"])
+def test_a_group_of_the_condition_plan_that_was_skipped_leaves_the_condition_unknown(
+        silent_offer, own_staff, offer, operator_user, procedure, model, monkeypatch):
+    """REQ-205, P3 (H3): si un grupo de documentos del plan de la condición se salteó (no se leyó), la
+    condición queda «no se sabe» y el punto sin determinar, con el silencio y con un `no` con cita:
+    `complete` del paso cuenta los grupos salteados. La lectura del requisito, con su propio plan,
+    queda completa."""
+    number = condition_of(procedure, operator_user)
+    original = evaluate._condition_plan
+
+    def skipping(ctx, text, budget):
+        plan = original(ctx, text, budget)
+        return documents.GroupPlan(groups=plan.groups, skipped=[plan.groups[0][0]])
+
+    monkeypatch.setattr(evaluate, "_condition_plan", skipping)
+    if not silent_offer:
+        model.conditions(says_no)
+    _, runs = run_all(operator_user, procedure, offers=[offer if silent_offer else own_staff])
+    result = results_of(runs[0])[number]
+    assert not result.unread_pages_warning
+    assert result.outcome == "no_determinado" and not not_applicable.is_not_applicable(result)
+    assert result.facts["regla"] == "condicion_sin_determinar"
+    assert result.facts["condicion_verificada"]["por_que_no_se_sabe"] == "lectura_incompleta"
+    assert result.doubt == "lectura_incompleta"
+    assert f"«{SUBCONTRACT}»" in am.Question.objects.get(result=result).text
