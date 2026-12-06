@@ -610,3 +610,223 @@ def clauses_reasoning(content):
         return str(json.loads(content).get("razonamiento", "")).strip()
     except (ValueError, AttributeError):
         return ""
+
+
+# --- Condición del pliego (REQ-205; ADR-0087; T-394) ---------------------------------------------
+
+CONDITION_ANSWERS = ("si", "no", "no_consta")
+# Los topes de los campos de texto libre de `condicion-v1`: la instrucción dice 400 y 300 caracteres,
+# el esquema corta con el margen que ya admite el razonamiento (ADR-0055, regla 2).
+CONDITION_REASONING_MAX_CHARS = 500
+CONDITION_EXPLANATION_MAX_CHARS = 300
+CONDITION_CLOSING = ("Devolvé un objeto JSON con los campos pedidos, en este orden: razonamiento, "
+                     "citas (la oración completa), se_da y, al final, explicacion.")
+
+
+def condition_check_schema(doc_aliases, portal_aliases=()):
+    """Esquema de la salida de `condicion-v1`, en el orden de la instrucción: `razonamiento`, `citas`
+    (alias de un documento de la oferta o de un dato del Portal, y la oración), `se_da` y, al final,
+    `explicacion` (el veredicto va al final, ADR-0055)."""
+    return {
+        "type": "object", "additionalProperties": False,
+        "required": ["razonamiento", "citas", "se_da", "explicacion"],
+        "properties": {
+            "razonamiento": {"type": "string", "maxLength": CONDITION_REASONING_MAX_CHARS},
+            "citas": {"type": "array", "maxItems": settings.ASSESSMENT_MAX_CITATIONS, "items": {
+                "type": "object", "additionalProperties": False,
+                "required": ["documento", "texto"],
+                "properties": {
+                    "documento": {"type": "string", "enum": [*doc_aliases, *portal_aliases],
+                                  "description": "Alias del documento o del dato del Portal"},
+                    "texto": {"type": "string",
+                              "description": "Oración completa, letra por letra"}}}},
+            "se_da": {"type": "string", "enum": list(CONDITION_ANSWERS)},
+            "explicacion": {"type": "string", "maxLength": CONDITION_EXPLANATION_MAX_CHARS},
+        }}
+
+
+def build_condition_messages(system, documents_text, portal_text, condition, correction="",
+                             previous=""):
+    """El pedido de la condición: los documentos del grupo, los datos del Portal y, al final, la
+    condición del pliego entre `<<<` y `>>>`. El reintento suma la respuesta anterior y la corrección
+    como dos turnos y deja intacto el primer mensaje del usuario."""
+    block = f"Condición del pliego:\n<<<{condition}>>>"
+    parts = [documents_text, portal_text, block, CONDITION_CLOSING]
+    user = "\n\n".join(part for part in parts if part)
+    return _with_retry([{"role": "system", "content": system}, {"role": "user", "content": user}],
+                       correction, previous)
+
+
+@dataclass
+class ConditionAnswer:
+    """Lo que el modelo contestó sobre una condición, tal como lo escribió."""
+
+    reasoning: str
+    citations: list = field(default_factory=list)   # [(alias del documento o del Portal, texto)]
+    answer: str = ""                                # "si", "no" o "no_consta"
+    explanation: str = ""
+
+    def as_json(self):
+        return {"razonamiento": self.reasoning,
+                "citas": [{"documento": a, "texto": t} for a, t in self.citations],
+                "se_da": self.answer, "explicacion": self.explanation}
+
+
+def parse_condition(content):
+    """Interpreta la salida de `condicion-v1`. Lanza `InvalidOutput` si no es el objeto pedido: los
+    cuatro campos y nada más, `se_da` uno de los tres valores y cada cita con documento y texto. Un
+    alias que no existe se descarta al ubicar la cita (queda sin ubicar), no invalida la salida."""
+    try:
+        data = json.loads(content)
+    except ValueError as error:
+        raise InvalidOutput("la salida no es JSON") from error
+    if (not isinstance(data, dict)
+            or set(data) != {"razonamiento", "citas", "se_da", "explicacion"}):
+        raise InvalidOutput("la salida no tiene los campos pedidos")
+    if data["se_da"] not in CONDITION_ANSWERS:
+        raise InvalidOutput("se_da no es si, no ni no_consta")
+    if (not isinstance(data["razonamiento"], str) or not isinstance(data["explicacion"], str)
+            or not isinstance(data["citas"], list)):
+        raise InvalidOutput("razonamiento y explicacion son texto y citas es una lista")
+    citations = []
+    for cite in data["citas"]:
+        if (not isinstance(cite, dict) or set(cite) != {"documento", "texto"}
+                or not isinstance(cite["documento"], str) or not isinstance(cite["texto"], str)):
+            raise InvalidOutput("una cita no tiene documento y texto")
+        citations.append((cite["documento"], cite["texto"]))
+    return ConditionAnswer(
+        reasoning=data["razonamiento"].strip(),
+        citations=citations[:settings.ASSESSMENT_MAX_CITATIONS], answer=data["se_da"],
+        explanation=data["explicacion"].strip())
+
+
+# --- Ausencia propuesta y revisada (REQ-207; ADR-0089; T-395) ------------------------------------
+
+ABSENCE_ANSWERS = ("si", "no")
+# Los topes de los campos de texto libre de `ausencia-v1` y `ausencia-revision-v1`: los de las
+# instrucciones (300 caracteres cada uno).
+ABSENCE_REASON_MAX_CHARS = 300
+ABSENCE_EXPLANATION_MAX_CHARS = 300
+ABSENCE_CLOSING = ("Devolvé un objeto JSON con los campos pedidos, en este orden: motivo, cita (el "
+                   "tramo copiado letra por letra) y, al final, por_defecto.")
+ABSENCE_REVIEW_CLOSING = ("Devolvé un objeto JSON con los campos pedidos, en este orden: citas (la "
+                          "oración completa), contradice y explicacion.")
+
+
+def absence_schema():
+    """Esquema de la salida de `ausencia-v1`, en el orden de la instrucción: `motivo`, `cita` (tramo
+    del requisito) y, al final, `por_defecto` (el veredicto va al final, ADR-0055)."""
+    return {
+        "type": "object", "additionalProperties": False,
+        "required": ["motivo", "cita", "por_defecto"],
+        "properties": {
+            "motivo": {"type": "string", "maxLength": ABSENCE_REASON_MAX_CHARS,
+                       "description": "Qué prohíbe o fija el requisito"},
+            "cita": {"type": "string", "description": "Tramo del requisito"},
+            "por_defecto": {"type": "string", "enum": list(ABSENCE_ANSWERS)},
+        }}
+
+
+def absence_review_schema(doc_aliases, portal_aliases=()):
+    """Esquema de la salida de `ausencia-revision-v1`, en el orden de la instrucción: `citas` (alias de
+    un documento de la oferta o de un dato del Portal, y la oración), `contradice` y `explicacion`."""
+    return {
+        "type": "object", "additionalProperties": False,
+        "required": ["citas", "contradice", "explicacion"],
+        "properties": {
+            "citas": {"type": "array", "maxItems": settings.ASSESSMENT_MAX_CITATIONS, "items": {
+                "type": "object", "additionalProperties": False,
+                "required": ["documento", "texto"],
+                "properties": {
+                    "documento": {"type": "string", "enum": [*doc_aliases, *portal_aliases],
+                                  "description": "Alias del documento o del dato del Portal"},
+                    "texto": {"type": "string",
+                              "description": "Oración completa, letra por letra"}}}},
+            "contradice": {"type": "string", "enum": list(ABSENCE_ANSWERS)},
+            "explicacion": {"type": "string", "maxLength": ABSENCE_EXPLANATION_MAX_CHARS},
+        }}
+
+
+def build_absence_messages(system, requirement_block, correction="", previous=""):
+    """El pedido de la propuesta de ausencia: solo el requisito con su punto, sin documentos."""
+    user = "\n\n".join(part for part in (requirement_block, ABSENCE_CLOSING) if part)
+    return _with_retry([{"role": "system", "content": system}, {"role": "user", "content": user}],
+                       correction, previous)
+
+
+def build_absence_review_messages(system, documents_text, portal_text, requirement_block, reason,
+                                  correction="", previous=""):
+    """El pedido de la revisión: los documentos del grupo, los datos del Portal, el requisito con su
+    punto y el motivo de la propuesta, que no es evidencia."""
+    block = f"Motivo por el que se propuso cumplido por defecto:\n{reason}"
+    parts = [documents_text, portal_text, requirement_block, block, ABSENCE_REVIEW_CLOSING]
+    user = "\n\n".join(part for part in parts if part)
+    return _with_retry([{"role": "system", "content": system}, {"role": "user", "content": user}],
+                       correction, previous)
+
+
+@dataclass
+class AbsenceAnswer:
+    """Lo que el modelo propuso sobre un requisito, tal como lo escribió."""
+
+    reason: str
+    quote: str
+    default: str   # "si" o "no"
+
+    def as_json(self):
+        return {"motivo": self.reason, "cita": self.quote, "por_defecto": self.default}
+
+
+def parse_absence(content):
+    """Interpreta la salida de `ausencia-v1`. Lanza `InvalidOutput` si no es el objeto pedido: los tres
+    campos y nada más, `motivo` y `cita` texto y `por_defecto` «si» o «no»."""
+    try:
+        data = json.loads(content)
+    except ValueError as error:
+        raise InvalidOutput("la salida no es JSON") from error
+    if not isinstance(data, dict) or set(data) != {"motivo", "cita", "por_defecto"}:
+        raise InvalidOutput("la salida no tiene los campos pedidos")
+    if data["por_defecto"] not in ABSENCE_ANSWERS:
+        raise InvalidOutput("por_defecto no es si ni no")
+    if not isinstance(data["motivo"], str) or not isinstance(data["cita"], str):
+        raise InvalidOutput("motivo y cita son texto")
+    return AbsenceAnswer(reason=data["motivo"].strip(), quote=data["cita"].strip(),
+                         default=data["por_defecto"])
+
+
+@dataclass
+class AbsenceReviewAnswer:
+    """Lo que el modelo contestó en la revisión de la ausencia, tal como lo escribió."""
+
+    citations: list = field(default_factory=list)   # [(alias del documento o del Portal, texto)]
+    contradicts: str = ""                           # "si" o "no"
+    explanation: str = ""
+
+    def as_json(self):
+        return {"citas": [{"documento": a, "texto": t} for a, t in self.citations],
+                "contradice": self.contradicts, "explicacion": self.explanation}
+
+
+def parse_absence_review(content):
+    """Interpreta la salida de `ausencia-revision-v1`. Lanza `InvalidOutput` si no es el objeto pedido:
+    los tres campos y nada más, `contradice` «si» o «no» y cada cita con documento y texto. Un alias
+    que no existe se descarta al ubicar la cita (queda sin ubicar), no invalida la salida."""
+    try:
+        data = json.loads(content)
+    except ValueError as error:
+        raise InvalidOutput("la salida no es JSON") from error
+    if not isinstance(data, dict) or set(data) != {"citas", "contradice", "explicacion"}:
+        raise InvalidOutput("la salida no tiene los campos pedidos")
+    if data["contradice"] not in ABSENCE_ANSWERS:
+        raise InvalidOutput("contradice no es si ni no")
+    if not isinstance(data["explicacion"], str) or not isinstance(data["citas"], list):
+        raise InvalidOutput("explicacion es texto y citas es una lista")
+    citations = []
+    for cite in data["citas"]:
+        if (not isinstance(cite, dict) or set(cite) != {"documento", "texto"}
+                or not isinstance(cite["documento"], str) or not isinstance(cite["texto"], str)):
+            raise InvalidOutput("una cita no tiene documento y texto")
+        citations.append((cite["documento"], cite["texto"]))
+    return AbsenceReviewAnswer(citations=citations[:settings.ASSESSMENT_MAX_CITATIONS],
+                               contradicts=data["contradice"],
+                               explanation=data["explicacion"].strip())

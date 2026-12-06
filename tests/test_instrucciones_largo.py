@@ -115,11 +115,11 @@ SIMPLIFIED_SCHEMAS = {
     # T-299: el del verificador externo de citas (sin largos: los valida el código).
     "verificador-v3": "evaluon.assessment.verifier:OUTPUT_SCHEMA",
     # T-387: los de las cuatro instrucciones de la 028, definidos acá con las claves del plan 028
-    # («Flujo de IA»). T-388 ya apunta el de la clasificación al real (`classification.py`); los de la
-    # condición, la ausencia y su revisión los escriben T-394 y T-395 en `prompting.py`.
-    "condicion-v1": "tests.test_instrucciones_largo:condition_schema_028",
-    "ausencia-v1": "tests.test_instrucciones_largo:absence_schema_028",
-    "ausencia-revision-v1": "tests.test_instrucciones_largo:absence_review_schema_028",
+    # («Flujo de IA»). T-388 ya apunta el de la clasificación al real (`classification.py`) y T-394 el de
+    # la condición (`prompting.condition_check_schema`) y T-395 los de la ausencia y su revisión (`prompting`).
+    "condicion-v1": "tests.test_instrucciones_largo:condition_output_schema",  # T-394
+    "ausencia-v1": "evaluon.assessment.prompting:absence_schema",  # T-395
+    "ausencia-revision-v1": "tests.test_instrucciones_largo:absence_review_output_schema",  # T-395
     "matriz-clasificacion-v1": "evaluon.tenders.proposal.classification:example_schema",  # T-388
 }
 
@@ -146,49 +146,20 @@ FREE_TEXT_LIMITS_028 = {
 }
 
 
-def _max(version, field):
-    return FREE_TEXT_LIMITS_028[version][field][1]
+def condition_output_schema():
+    """El esquema real de un pedido de la condición con un documento y un dato del Portal
+    (`prompting.condition_check_schema`, T-394): `razonamiento`, `citas`, `se_da` y `explicacion`."""
+    from evaluon.assessment import prompting
+
+    return prompting.condition_check_schema(["D1"], ["P1"])
 
 
-def _quote_schema_028():
-    return {"type": "array", "maxItems": 4, "items": {
-        "type": "object", "additionalProperties": False, "required": ["documento", "texto"],
-        "properties": {"documento": {"type": "string", "enum": ["D1", "P1"],
-                                     "description": "Alias del documento o del dato del Portal"},
-                       "texto": {"type": "string",
-                                 "description": "Oración completa, letra por letra"}}}}
+def absence_review_output_schema():
+    """El esquema real de un pedido de la revisión de la ausencia con un documento y un dato del Portal
+    (`prompting.absence_review_schema`, T-395): `citas`, `contradice` y `explicacion`."""
+    from evaluon.assessment import prompting
 
-
-def condition_schema_028():
-    """El esquema de `condicion-v1` (plan 028, REQ-205): `razonamiento`, `citas`, `se_da` y
-    `explicacion`, en ese orden."""
-    return {"type": "object", "additionalProperties": False,
-            "required": ["razonamiento", "citas", "se_da", "explicacion"],
-            "properties": {"razonamiento": {"type": "string", "maxLength": _max("condicion-v1", "razonamiento")},
-                           "citas": _quote_schema_028(),
-                           "se_da": {"type": "string", "enum": ["si", "no", "no_consta"]},
-                           "explicacion": {"type": "string",
-                                           "maxLength": _max("condicion-v1", "explicacion")}}}
-
-
-def absence_schema_028():
-    """El de `ausencia-v1` (plan 028, REQ-207): `motivo`, `cita` y `por_defecto`, en ese orden."""
-    return {"type": "object", "additionalProperties": False,
-            "required": ["motivo", "cita", "por_defecto"],
-            "properties": {"motivo": {"type": "string", "maxLength": _max("ausencia-v1", "motivo"),
-                                      "description": "Qué prohíbe o fija el requisito"},
-                           "cita": {"type": "string", "description": "Tramo del requisito"},
-                           "por_defecto": {"type": "string", "enum": ["si", "no"]}}}
-
-
-def absence_review_schema_028():
-    """El de `ausencia-revision-v1` (plan 028, REQ-207): `citas`, `contradice` y `explicacion`."""
-    return {"type": "object", "additionalProperties": False,
-            "required": ["citas", "contradice", "explicacion"],
-            "properties": {"citas": _quote_schema_028(),
-                           "contradice": {"type": "string", "enum": ["si", "no"]},
-                           "explicacion": {"type": "string",
-                                           "maxLength": _max("ausencia-revision-v1", "explicacion")}}}
+    return prompting.absence_review_schema(["D1"], ["P1"])
 
 
 def sheet_schema():
@@ -712,7 +683,7 @@ def _said_limit_of(text, field):
 def test_the_free_text_limits_of_the_028_instructions_are_the_ones_of_the_table(version):
     """REQ-205, REQ-206, REQ-207 (ADR-0055, regla 2; H-6 de la verificación de T-387): el tope de cada
     campo de texto libre que dice la instrucción es el de `FREE_TEXT_LIMITS_028`, y el del esquema al que
-    apunta `SIMPLIFIED_SCHEMAS` (hoy el de prueba; después el real) es el de la tabla, con el margen de
+    apunta `SIMPLIFIED_SCHEMAS` (para la condición, el real de `prompting.condition_check_schema`) es el de la tabla, con el margen de
     0 a 100 caracteres que ya admite el razonamiento."""
     text = _read(ROOT / SIMPLIFIED[version]["path"])
     schema = load_schema(SIMPLIFIED_SCHEMAS[version])
