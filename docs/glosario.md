@@ -69,7 +69,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (417)
+## Tareas (420)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -490,8 +490,11 @@ Qué significa cada prefijo:
 | **T-408** | 028 | Las pantallas muestran «No se pudo evaluar» con su nombre y su acción, la clase del requisito y su cambio en el… | terminada |
 | **T-409** | 028 | Las consultas externas pendientes y las preguntas abiertas cuentan solo los requisitos que se evalúan en la versión… | terminada |
 | **T-410** | 028 | El caso inventado se alinea con lo decidido en el desarrollo, antes de correr el modelo, y la medición informa… | en verificación |
+| **T-411** | 028 | La regla de la condición: la cita que prueba que la condición no se da no cuenta como tema mostrado, y la condición que… | en curso |
+| **T-412** | 028 | Cumple con aviso cuando lo único que falta es ver la firma, y esos puntos no entran en la confirmación en bloque | en curso |
+| **T-413** | 028 | Las pantallas dicen que la firma hay que mirarla en el original, con el enlace | pendiente |
 
-## Requisitos (212)
+## Requisitos (213)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -707,8 +710,9 @@ Qué significa cada prefijo:
 | **REQ-210** | 028 | Las cuentas las hace el sistema |  |
 | **REQ-211** | 028 | Un pedido que no responde no hace caer la oferta |  |
 | **REQ-212** | 028 | La medición lee las respuestas conocidas por cláusula y por oferente |  |
+| **REQ-213** | 028 | Cumple con aviso cuando lo único que falta es ver la firma |  |
 
-## Decisiones (ADR) (92)
+## Decisiones (ADR) (93)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -804,6 +808,7 @@ Qué significa cada prefijo:
 | **ADR-0090** |  | Ubicar las citas del modelo con comparación tolerante por niveles, largo mínimo y unicidad | aceptado |
 | **ADR-0091** |  | Las cuentas entre cifras las hace el código, con las dos cifras citadas | aceptado |
 | **ADR-0092** |  | Un pedido al modelo que no responde se reintenta una vez y, si vuelve a fallar, deja solo ese punto sin… | aceptado |
+| **ADR-0093** |  | Cumple con aviso cuando lo único que falta es ver la firma | aceptado |
 
 ## Decisiones y definiciones de las instrucciones (D-NN) (68)
 

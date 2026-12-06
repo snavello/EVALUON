@@ -63,7 +63,7 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 | T-396 | Página ilegible: aviso por punto y alcance por tipo de documento (parte a, sin enmienda) | REQ-208 | T-395 | en verificación |
 | T-397 | Las pantallas muestran la cuenta, el «No aplica» fundado, la ausencia y el aviso por punto (segunda parte de las pantallas) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-210, REQ-211 | T-408, T-391, T-394, T-395, T-396, T-382, T-383 | en curso |
 | T-398 | El caso chico inventado del corte vertical, con el resultado esperado de cada situación escrito antes | REQ-205, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211, REQ-212 | T-384 | terminada |
-| T-399 | Corte vertical: correr el caso inventado de punta a punta con el modelo local | REQ-205, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-385, T-388, T-390, T-397, T-398, T-409, T-410 | pendiente |
+| T-399 | Corte vertical: correr el caso inventado de punta a punta con el modelo local | REQ-205, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-385, T-388, T-390, T-397, T-398, T-409, T-410, T-411, T-412 | pendiente |
 | T-400 | Medir el lote A contra las 48 respuestas conocidas del caso-00 (medición base del lote) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211, REQ-212 | T-399 | pendiente |
 | T-401 | Corregir los hallazgos de T-400 en una sola tarea (ronda 1) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-400 | pendiente |
 | T-402 | Medir de nuevo el lote A (ronda 1) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-401 | pendiente |
@@ -75,6 +75,9 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 | T-408 | Las pantallas muestran «No se pudo evaluar» con su nombre y su acción, la clase del requisito y su cambio en el historial, y cuentan los mismos puntos en todas (primera parte de las pantallas) | REQ-206, REQ-211 | T-389, T-392, T-393 | terminada |
 | T-409 | Las consultas externas pendientes y las preguntas abiertas cuentan solo los requisitos que se evalúan en la versión vigente de la matriz | REQ-206 | T-393 | terminada |
 | T-410 | El caso inventado se alinea con lo decidido en el desarrollo, antes de correr el modelo, y la medición informa situación por situación | REQ-212 | T-398, T-391, T-394 | en verificación |
+| T-411 | La regla de la condición: la cita que prueba que la condición no se da no cuenta como tema mostrado, y la condición que no se pudo saber lo dice aunque la lectura tenga citas (ajustes del ensayo) | REQ-205 | T-394, T-410 | en curso |
+| T-412 | Cumple con aviso cuando lo único que falta es ver la firma, y esos puntos no entran en la confirmación en bloque | REQ-213 | T-391, T-394 | en curso |
+| T-413 | Las pantallas dicen que la firma hay que mirarla en el original, con el enlace | REQ-213 | T-412, T-397 | pendiente |
 
 **Qué tareas se pueden hacer a la vez** (no dependen entre sí y no comparten archivos):
 
@@ -316,6 +319,32 @@ Tarea abierta por el Coordinador el 2026-12-06. Nada se midió todavía: se corr
 - **Archivos:** `tests/assessment/data/caso-028/` (sin tocar los documentos), `evaluon/assessment/case_028.py`, `evaluon/assessment/management/commands/medir_evaluacion.py`, `tests/assessment/test_caso_028_forma.py`.
 - **Verificación:** `verificacion/T-410.md`.
 - **No tocar:** las reglas de evaluación, las pantallas, el esquema.
+
+### T-411 · Ajustes de la regla de la condición tras el ensayo
+
+El primer ensayo del caso inventado con el modelo (2026-12-06, sobre el código integrado hasta ese momento) dio 12 de 17 situaciones. Dos fallas son de esta regla.
+
+- **Requisitos:** REQ-205
+- **Nivel:** plena (lógica de evaluación).
+- **Qué hay que hacer:** (A) cuando la condición no se da con cita, las citas de la lectura propia del requisito que son ese mismo texto no cuentan como «tema mostrado», y si todas lo son tampoco cuenta su conclusión: el punto sale «No aplica (condición que no se da)» (en el ensayo salió «Cumple»); (B) cuando la condición no se pudo saber, el punto queda `condicion_sin_determinar` con la pregunta que nombra la condición aunque la lectura propia tenga citas, salvo un «cumple» con cita; un «no cumple» de la lectura con la condición sin saber no queda firme.
+- **Archivos:** `evaluon/assessment/condition.py`, `tests/assessment/test_condicion.py`.
+- **No tocar:** `decide`, el pedido al modelo, las instrucciones, lo demás.
+
+### T-412 · Cumple con aviso cuando solo falta ver la firma
+
+- **Requisitos:** REQ-213 (ADR-0093)
+- **Nivel:** plena (lógica de evaluación y decisiones de la Comisión).
+- **Qué hay que hacer:** `assessment/signature.py` (nuevo) con la regla, antes de `absence.rule` en `rules.py`: un punto sin determinar por falta de dato cuyas condiciones están todas en la oferta con su cita ubicada salvo las de firma (lista cerrada de formas) pasa a «Cumple» con `facts.regla = cumple_firma_sin_comprobar` y `facts.firma` (las condiciones de firma y el archivo y la página del documento), con una explicación que dice qué se comprobó y qué no. No rige si falta otra cosa, si la lectura dice que no está firmado o si concluyó «no cumple». En `services/review.py`, `block_checks` deja esos puntos fuera de la confirmación en bloque, con su motivo.
+- **Archivos:** `evaluon/assessment/signature.py` (nuevo), `evaluon/assessment/rules.py`, `evaluon/assessment/services/review.py`, `tests/assessment/test_firma.py` (nuevo).
+- **No tocar:** las pantallas (T-413), las instrucciones, el esquema.
+
+### T-413 · Las pantallas del aviso de firma
+
+- **Requisitos:** REQ-213
+- **Nivel:** plena (muestra fundamentos de P3).
+- **Qué hay que hacer:** la opinión de un punto con esa regla dice «Cumple» y, a la vista, que la firma no se puede comprobar leyendo y que hay que mirarla en el original, con el enlace al archivo y la página; la lista de «Confirmar en bloque» dice cuántos puntos quedan fuera por esa causa; la exportación lo dice. El Coordinador abre las pantallas antes de aceptar.
+- **Archivos:** `evaluon/journey/opinion.py`, `_opinion.html`, la pantalla de confirmar en bloque, `tests/journey/test_firma_pantallas.py` (nuevo).
+- **No tocar:** `evaluon/assessment/`.
 
 ### T-405 · Página ilegible: la lectura de los documentos que pueden responder (parte b)
 
