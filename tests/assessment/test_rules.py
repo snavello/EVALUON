@@ -34,10 +34,11 @@ def test_the_rules_come_in_the_planned_order():
     externos; después la opción no usada y la presentación física (T-257), el externo, el técnico
     (T-167), la ilegible, la del Portal (T-169), el cumple por ausencia (T-257) y, al final, la de la
     opción que marcó el modelo en una fila sin `opcion` (T-285, H-285-1: nunca «no aplica»)."""
-    from evaluon.assessment import absence, options, presentation
+    from evaluon.assessment import absence, calculations, options, presentation
 
     assert rules.RULES == (guarantee_form.rule, options.rule, presentation.rule, externals.rule,
-                           technical.rule, unreadable.rule, portal_facts.rule, absence.rule,
+                           technical.rule, unreadable.rule, calculations.rule, portal_facts.rule,
+                           absence.rule,
                            options.marked_rule)
 
 
