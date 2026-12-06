@@ -1,0 +1,394 @@
+"""La medición contra las respuestas conocidas por cláusula y por oferente (REQ-212; plan 028,
+«REQ-212 · Respuestas conocidas por cláusula y oferente»; ADR-0085; T-384). Caso chico y
+respuestas INVENTADAS (P4: `data/respuestas-inventadas.yaml`); el modelo es un guion (`fakes.py`):
+las pruebas comprueban la herramienta, no al modelo."""
+
+import dataclasses
+import json
+from decimal import Decimal
+from io import StringIO
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import yaml
+from django.core.management import call_command
+from django.core.management.base import CommandError
+
+from evaluon.accounts import permissions
+from evaluon.assessment import absence, not_applicable
+from evaluon.assessment import evaluation as ev
+from evaluon.assessment import known_answers as ka
+from evaluon.assessment import models as am
+from evaluon.assessment.management.commands.medir_evaluacion import Command
+from evaluon.portal import models as pm
+from tests.assessment.fakes import model, says  # noqa: F401 - `model` es fixture
+from tests.offers.conftest import make_offer
+
+pytestmark = pytest.mark.django_db
+
+ANSWERS = Path(__file__).resolve().parent / "data" / "respuestas-inventadas.yaml"
+DECLARATION = "Declaro bajo juramento que me encuentro habilitado para contratar"
+TOTALS = {"A": "535000.00", "B": "612000.50"}
+BIDDER_NAMES = {"A": "Oferente A inventado", "B": "Oferente B inventado"}
+DOCUMENTS = {"oferta.pdf": [DECLARATION + ". La oferta mantiene su validez por sesenta días."]}
+
+
+def add_portal_totals(user, procedure, offers):
+    """El total del Portal de cada oferta (`{id: oferta}`), inventado."""
+    link = pm.PortalLink.objects.create(url="https://portal.invalid/proceso",
+                                        procedure=procedure, created_by=user)
+    page = pm.PortalPage.objects.create(link=link, exploration=1, kind="cuadro",
+                                        url="https://portal.invalid/cuadro", sha256="a" * 64,
+                                        content=b"x")
+    proposal = pm.PortalProposal.objects.create(link=link, exploration=1, origin="importacion")
+    item = pm.PortalItem.objects.create(proposal=proposal, kind="oferta", key="o", payload={},
+                                        content_sha256="b" * 64, page=page)
+    for ident, offer in offers.items():
+        pm.PortalOfferData.objects.create(offer=offer, cuit="30-00000000-0",
+                                          total=Decimal(TOTALS[ident]), item=item)
+
+
+def build(user, procedure, order="AB"):
+    offers = {i: make_offer(procedure, user, BIDDER_NAMES[i], DOCUMENTS) for i in order}
+    add_portal_totals(user, procedure, offers)
+    return offers
+
+
+@pytest.fixture
+def case(matrix, operator_user, fake_ai):
+    offers = build(operator_user, matrix.procedure)
+    return SimpleNamespace(procedure=matrix.procedure, version=matrix.version, offers=offers)
+
+
+@pytest.fixture
+def known():
+    return ka.load(ANSWERS)
+
+
+def declaration_only(call):
+    """Un guion: la declaración jurada cumple y cita su texto; el resto, «no consta»."""
+    if "declaración jurada" in call.requirement:
+        return says("cumple", call.quote(DECLARATION), exigence="condicion")
+    return None
+
+
+def placed(location):
+    """`{(oferente, cláusula): texto de la cita del requisito}` de las respuestas ubicadas."""
+    return {(i.answer.bidder, i.answer.clause): i.requirement.quotes.first().text
+            for i in location.located}
+
+
+# --- El archivo -----------------------------------------------------------------------------------
+
+
+def test_the_file_is_read_with_only_what_the_tool_uses(known):
+    """REQ-212: lee `oferentes` (id y total) y de cada respuesta oferente, cláusula, ancla y
+    resultado; cuenta las excluidas y no las usa."""
+    assert known.totals == {"A": Decimal("535000.00"), "B": Decimal("612000.50"),
+                            "C": Decimal("999999.99")}
+    assert len(known.answers) == 10 and known.excluded == 1
+    first = known.answers[0]
+    assert (first.bidder, first.clause, first.result_name) == ("A", "sec-i/2.1", "cumple")
+    assert {a.result_name for a in known.answers} == {"cumple", "no_aplica",
+                                                       "no_se_encontro_documento"}
+    assert [a for a in known.answers if a.result_name == "no_aplica"][0].result == \
+        not_applicable.KEY
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda d: d.pop("respuestas"), lambda d: d.pop("oferentes"),
+    lambda d: d["respuestas"][0].pop("ancla"),
+    lambda d: d["respuestas"][0].update(resultado="quizas"),
+    lambda d: d["oferentes"].append(dict(d["oferentes"][0])),
+])
+def test_a_file_without_the_expected_shape_is_refused(tmp_path, mutate):
+    """REQ-212: sin la forma esperada, la herramienta no mide (y no adivina)."""
+    data = yaml.safe_load(ANSWERS.read_text(encoding="utf-8"))
+    mutate(data)
+    path = tmp_path / "r.yaml"
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    with pytest.raises(ev.ExpectedError):
+        ka.load(path)
+
+
+# --- La regla del ancla ---------------------------------------------------------------------------
+
+QUOTE = "Acompañar la constancia de inscripción del oferente en el registro de proveedores."
+
+
+@pytest.mark.parametrize("anchor, expected", [
+    (QUOTE, True),                                               # igual
+    (QUOTE + " Quien no esté inscripto lo hará antes de la apertura.", True),   # ancla más larga
+    ("Acompañar la constancia de inscripción", True),            # ancla más corta
+    ("ACOMPANAR  la constancia   de INSCRIPCION", True),         # sin acentos, mayúsculas ni espacios
+    ("Cláusula 2.2. " + QUOTE, True),                            # el ancla contiene la cita
+    ("Acompañar el certificado fiscal", False),                  # otro texto
+    ("", False),
+])
+def test_the_anchor_rule_accepts_either_one_starting_with_the_other_or_containing_the_quote(
+        anchor, expected):
+    """REQ-212: una de las dos empieza con la otra, o el ancla contiene la cita del requisito,
+    después de normalizar (sin acentos ni mayúsculas, espacios colapsados)."""
+    assert ka.anchors_match(anchor, QUOTE) is expected
+
+
+def test_an_empty_quote_matches_nothing():
+    """REQ-212: sin texto en la cita del requisito no hay coincidencia (no se adivina)."""
+    assert ka.anchors_match("Acompañar", "") is False
+
+
+# --- Ubicación ------------------------------------------------------------------------------------
+
+
+def test_good_answers_are_located_and_the_rest_are_reported_with_their_motive(case, known):
+    """REQ-212: se ubican las respuestas buenas (el ancla igual, más larga, más corta y con
+    prefijo); un oferente cuyo total no coincide, una cláusula inexistente, un ancla que no
+    coincide y un ancla que coincide con dos requisitos quedan no ubicadas con su motivo."""
+    location = ka.locate(case.procedure, known)
+    assert set(placed(location)) == {
+        ("A", "sec-i/2.1"), ("A", "sec-i/2.2"), ("A", "sec-i/4.1"), ("A", "sec-i/4.2"),
+        ("B", "sec-i/2.1"), ("B", "sec-i/3.1")}
+    assert len(location.located) == 6 and len(location.unlocated) == 4
+    assert location.motives() == {ka.NO_OFFER: 1, ka.NO_CLAUSE: 1, ka.NO_ANCHOR: 1,
+                                  ka.AMBIGUOUS: 1}
+    by_motive = {u.motive: (u.answer.bidder, u.answer.clause) for u in location.unlocated}
+    assert by_motive == {ka.NO_OFFER: ("C", "sec-i/2.1"), ka.NO_CLAUSE: ("A", "sec-i/9.9"),
+                         ka.NO_ANCHOR: ("A", "sec-i/2.3"), ka.AMBIGUOUS: ("A", "sec-i/2")}
+    a, b = case.offers["A"], case.offers["B"]
+    assert {(i.answer.bidder, i.offer.pk) for i in location.located} == {("A", a.pk),
+                                                                         ("B", b.pk)}
+
+
+def test_a_clause_group_reaches_the_requirement_inside_it(case, known):
+    """REQ-212: la cláusula del archivo puede ser el grupo del tramo del pliego (`review.in_group`):
+    `sec-i/2` con el ancla de la declaración jurada ubica el requisito de `sec-i/2.1`."""
+    extra = dataclasses.replace(known, answers=[dataclasses.replace(
+        known.answers[0], clause="sec-i/2")])
+    location = ka.locate(case.procedure, extra)
+    assert [i.requirement.quotes.first().segment.key for i in location.located] == ["sec-i/2.1"]
+
+
+@pytest.mark.parametrize("order", ["AB", "BA"])
+def test_no_answer_is_located_by_the_number_of_a_row_or_of_an_offer(
+        matrix, operator_user, fake_ai, known, order):
+    """REQ-212: ni el número de la fila ni el de la oferta de origen ubican nada: cambiar el orden en
+    que se cargan las ofertas (su numeración) y los números de origen del archivo no cambia el
+    resultado."""
+    offers = build(operator_user, matrix.procedure, order)
+    assert offers["A"].number == order.index("A") + 1
+    scrambled = [dataclasses.replace(a) for a in reversed(known.answers)]
+    location = ka.locate(matrix.procedure, dataclasses.replace(known, answers=scrambled))
+    assert len(location.located) == 6
+    assert {(i.answer.bidder, i.answer.clause): i.offer.bidder for i in location.located} == {
+        ("A", "sec-i/2.1"): BIDDER_NAMES["A"], ("A", "sec-i/2.2"): BIDDER_NAMES["A"],
+        ("A", "sec-i/4.1"): BIDDER_NAMES["A"], ("A", "sec-i/4.2"): BIDDER_NAMES["A"],
+        ("B", "sec-i/2.1"): BIDDER_NAMES["B"], ("B", "sec-i/3.1"): BIDDER_NAMES["B"]}
+    assert location.motives() == {ka.NO_OFFER: 1, ka.NO_CLAUSE: 1, ka.NO_ANCHOR: 1,
+                                  ka.AMBIGUOUS: 1}
+
+
+def test_a_total_shared_by_two_bidders_or_an_undeclared_bidder_is_not_located(case, known):
+    """REQ-212: un total repetido entre dos oferentes del archivo no identifica una oferta; un
+    oferente que el archivo no declara tampoco."""
+    shared = dataclasses.replace(
+        known, totals={**known.totals, "B": known.totals["A"]},
+        answers=[*known.answers, dataclasses.replace(known.answers[0], bidder="Z")])
+    location = ka.locate(case.procedure, shared)
+    assert location.located == []
+    assert location.motives()[ka.MANY_OFFERS] == 9 and location.motives()[ka.UNKNOWN_BIDDER] == 1
+
+
+def test_two_offers_with_the_same_portal_total_are_not_located(case, known):
+    """REQ-212: dos ofertas del procedimiento con el mismo total del Portal: no se adivina cuál es."""
+    pm.PortalOfferData.objects.filter(offer=case.offers["B"]).update(total=Decimal(TOTALS["A"]))
+    location = ka.locate(case.procedure, known)
+    assert {i.answer.bidder for i in location.located} == set()
+    assert location.motives()[ka.MANY_OFFERS] >= 6
+
+
+def test_a_second_answer_on_the_same_cell_is_reported_as_repeated(case, known):
+    """REQ-212: dos respuestas que caen en la misma oferta y el mismo requisito: vale la primera."""
+    twice = dataclasses.replace(known, answers=[known.answers[0], known.answers[0]])
+    location = ka.locate(case.procedure, twice)
+    assert len(location.located) == 1 and location.motives() == {ka.REPEATED: 1}
+
+
+# --- Cifras ---------------------------------------------------------------------------------------
+
+
+def _cell(row, outcome, doubt="", rule=""):
+    return ev.observed_cell(1, row, outcome, doubt=doubt, rule=rule)
+
+
+def test_the_figures_of_each_threshold_are_counted_on_their_own_cells():
+    """REQ-212: sin determinar sobre las respuestas que no esperan informe técnico ni consulta
+    externa (y la misma cuenta sobre todos los puntos), erradas, «No aplica» donde se concluye y
+    «Cumple» por ausencia donde no es «cumple»."""
+    cumple, no_aplica = am.Outcome.CUMPLE, not_applicable.KEY
+    observed = [
+        _cell(1, cumple),                                              # exacta
+        _cell(2, am.Outcome.NO_DETERMINADO, am.Doubt.SIN_DATO),        # sin determinar
+        _cell(3, am.Outcome.NO_DETERMINADO, am.Doubt.PENDIENTE_INFORME_TECNICO),   # espera
+        _cell(4, no_aplica),                       # «No aplica» donde la respuesta es «cumple»
+        _cell(5, cumple, rule=absence.RULE),       # ausencia donde la respuesta no es «cumple»
+        _cell(6, am.Outcome.SIN_DOCUMENTO),        # errada
+        _cell(7, am.Outcome.NO_DETERMINADO, am.Doubt.SIN_DATO),        # sin respuesta conocida
+    ]
+    known = {(1, 1): cumple, (1, 2): cumple, (1, 3): cumple, (1, 4): cumple,
+             (1, 5): am.Outcome.SIN_DOCUMENTO, (1, 6): cumple}
+    out = ka.figures(observed, known)
+    assert (out["located"], out["measured"]) == (6, 6)
+    assert out["undetermined_known"] == {"ok": 1, "total": 5, "rate": 0.2}
+    assert out["undetermined_all"] == {"ok": 2, "total": 6, "rate": 2 / 6}
+    assert out["wrong_cells"] == [(1, 4, cumple, no_aplica),
+                                  (1, 5, am.Outcome.SIN_DOCUMENTO, cumple),
+                                  (1, 6, cumple, am.Outcome.SIN_DOCUMENTO)]
+    assert out["not_applicable_where_concluded"] == [(1, 4, cumple, no_aplica)]
+    assert out["absence_where_not_cumple"] == [(1, 5, am.Outcome.SIN_DOCUMENTO, cumple)]
+
+
+def test_a_known_no_aplica_answered_no_aplica_is_not_flagged():
+    """REQ-212: «No aplica» donde la respuesta conocida es «no aplica» no es una falla."""
+    out = ka.figures([_cell(1, not_applicable.KEY)], {(1, 1): not_applicable.KEY})
+    assert out["not_applicable_where_concluded"] == [] and out["wrong_cells"] == []
+
+
+def test_a_quote_altered_in_the_base_is_detected_as_not_literal(rows):
+    """REQ-212: una cita de la oferta cuyo texto no es el recorte de su lectura se detecta."""
+    result = rows.result
+    cut = rows.reading.canonical_text[:10]
+    am.Citation.objects.create(
+        result=result, order=2, kind=am.CitationKind.OFERTA, document=rows.document,
+        reading=rows.reading, page=1, char_start=0, char_end=10, text=cut.upper() + "!")
+    total, bad = ka.non_literal([rows.run])
+    assert total == 2 and bad == [(rows.run.offer.number, rows.requirement.number)]
+
+
+def test_literal_quotes_are_not_flagged(rows):
+    """REQ-212: la cita guardada como el recorte no se marca."""
+    assert ka.non_literal([rows.run]) == (1, [])
+
+
+# --- La corrida -----------------------------------------------------------------------------------
+
+
+def test_a_run_without_any_located_answer_does_not_use_the_model(
+        case, known, operator_user, model, tmp_path):
+    """REQ-212: si ninguna respuesta se ubica, no se evalúa (no se gasta la GPU) y se dice por qué."""
+    nothing = dataclasses.replace(known, totals={k: Decimal("1.00") for k in known.totals})
+    with pytest.raises(ev.MeasurementRefused) as error:
+        ka.measure(operator_user, case.procedure, nothing, tmp_path)
+    assert ka.NO_OFFER in str(error.value) and not model.calls
+
+
+def test_a_run_with_a_scripted_model_reports_located_and_unlocated_without_offer_text(
+        case, known, operator_user, model, tmp_path):
+    """REQ-212: corrida a mano sobre el caso chico con un doble del modelo: ubica 6 de 10, mide solo
+    esas, escribe la corrida y el informe no trae texto de las ofertas."""
+    model.evaluates(declaration_only)
+    report = ka.measure(operator_user, case.procedure, known, tmp_path, commit="abc1234")
+    text = "\n".join(report.lines())
+    assert "Respuestas conocidas: 10 en el archivo (1 excluidas, no se cuentan); ubicadas 6; " \
+           "no ubicadas 4" in text
+    for motive in (ka.NO_OFFER, ka.NO_CLAUSE, ka.NO_ANCHOR, ka.AMBIGUOUS):
+        assert f"No ubicadas · {motive}: 1" in text
+    for label in ("Umbral 1", "Umbral 2", "Umbral 3", "Umbral 5"):
+        assert label in text
+    assert DECLARATION not in text and "sesenta días" not in text
+    figures = report.figures
+    assert figures["measured"] == 6 and figures["without_cell"] == []
+    # La declaración jurada (sec-i/2.1) de A y de B cumple con su cita literal: al menos esas dos
+    # son exactas (la garantía de B, que el doble no encuentra, también).
+    assert figures["exact"]["ok"] >= 2 and report.cites == (report.cites[0], [])
+    assert report.cites[0] >= 2
+    assert report.folder.name.endswith("-abc1234")
+    assert sorted(p.name for p in report.folder.iterdir()) == sorted(ka.RESULT_FILES)
+    parameters = json.loads((report.folder / "parametros.json").read_text(encoding="utf-8"))
+    assert parameters["respuestas"]["ubicadas"] == 6 and parameters["respuestas"]["total"] == 10
+    assert parameters["respuestas"]["huella"] == known.sha256
+    assert len(parameters["evaluaciones"]) == 2
+    summary = (report.folder / "resumen.md").read_text(encoding="utf-8")
+    assert DECLARATION not in summary and "No ubicadas · ambigua: 1" in summary
+    cells = [json.loads(line) for line in
+             (report.folder / ka.CELLS_FILE).read_text(encoding="utf-8").splitlines()]
+    assert len(cells) == 2 * case.version.requirements.count()
+    declared = [c for c in cells if c["clausula"] == "sec-i/2.1"]
+    assert {c["oferente"] for c in declared} == {"A", "B"}
+    assert all(c["obtenido"] == "cumple" and c["esperado"] == "cumple" for c in declared)
+    assert any(DECLARATION in " ".join(c["citas_oferta"]) for c in declared)
+
+
+def test_the_run_is_reproducible_in_its_figures(case, known, operator_user, model, tmp_path):
+    """REQ-212: dos corridas con el mismo guion dan las mismas cifras."""
+    model.evaluates(declaration_only)
+    first = ka.measure(operator_user, case.procedure, known, tmp_path)
+    second = ka.measure(operator_user, case.procedure, known, tmp_path)
+    assert first.folder != second.folder
+    assert first.figures == second.figures
+
+
+def test_against_a_previous_run_lists_the_new_cumple_and_no_aplica_to_read(
+        case, known, operator_user, model, tmp_path):
+    """REQ-212 (umbral 4): `--contra` lista los «Cumple» y «No aplica» que no estaban en la corrida
+    indicada, con su explicación y sus citas; con la misma conducta no hay nuevos."""
+    model.evaluates(lambda call: None)
+    base = ka.measure(operator_user, case.procedure, known, tmp_path)
+    assert base.new is None and not (base.folder / ka.CONTRA_FILE).exists()
+    model.evaluates(declaration_only)
+    later = ka.measure(operator_user, case.procedure, known, tmp_path, contra=base.folder)
+    assert later.new and all(c["obtenido"] in ("cumple", "no_aplica") for c in later.new)
+    assert {(c["oferente"], c["clausula"]) for c in later.new} >= {("A", "sec-i/2.1"),
+                                                                    ("B", "sec-i/2.1")}
+    file_text = (later.folder / ka.CONTRA_FILE).read_text(encoding="utf-8")
+    assert DECLARATION in file_text and "Explicación:" in file_text
+    assert f"{len(later.new)} (en {ka.CONTRA_FILE})" in "\n".join(later.lines())
+    again = ka.measure(operator_user, case.procedure, known, tmp_path, contra=later.folder)
+    assert again.new == []
+    with pytest.raises(ev.MeasurementRefused):
+        ka.read_cells(tmp_path)
+
+
+# --- El comando -----------------------------------------------------------------------------------
+
+
+def _run(operator_user, monkeypatch, *args):
+    from tests.tenders.conftest import TEST_PASSWORD
+    monkeypatch.setattr(permissions, "read_password", lambda prompt: TEST_PASSWORD)
+    out = StringIO()
+    call_command("medir_evaluacion", "--usuario", operator_user.username, *args, stdout=out)
+    return out.getvalue()
+
+
+def test_the_command_has_the_new_options_and_measures_the_answers(
+        case, operator_user, model, tmp_path, monkeypatch):
+    """REQ-212: `medir_evaluacion --respuestas ARCHIVO --procedimiento NUMERO [--contra CARPETA]`
+    guarda la corrida en `--corridas` y escribe el informe; las demás opciones siguen."""
+    help_text = Command().create_parser("manage.py", "medir_evaluacion").format_help()
+    for option in ("--respuestas", "--procedimiento", "--contra", "--esperada", "--corridas"):
+        assert option in help_text
+    model.evaluates(declaration_only)
+    text = _run(operator_user, monkeypatch, "--respuestas", str(ANSWERS),
+                "--procedimiento", case.procedure.number, "--corridas", str(tmp_path),
+                "--commit", "abc1234")
+    assert text.startswith(f"Corrida guardada en {tmp_path}")
+    assert "ubicadas 6; no ubicadas 4" in text and "Umbral 2" in text
+    folder = next(tmp_path.iterdir())
+    text = _run(operator_user, monkeypatch, "--respuestas", str(ANSWERS),
+                "--procedimiento", case.procedure.number, "--corridas", str(tmp_path),
+                "--contra", str(folder))
+    assert "Umbral 4" in text
+
+
+def test_the_command_refuses_what_it_cannot_measure(case, operator_user, model, tmp_path,
+                                                    monkeypatch):
+    """REQ-212: sin `--procedimiento`, con un procedimiento que no existe o con `--contra` sin
+    `--respuestas`, el comando termina con error y no usa el modelo."""
+    with pytest.raises(CommandError):
+        _run(operator_user, monkeypatch, "--respuestas", str(ANSWERS))
+    with pytest.raises(CommandError):
+        _run(operator_user, monkeypatch, "--respuestas", str(ANSWERS), "--procedimiento", "NO-EXISTE")
+    with pytest.raises(CommandError):
+        _run(operator_user, monkeypatch, "--contra", str(tmp_path))
+    assert not model.calls
+
