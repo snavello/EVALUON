@@ -275,7 +275,7 @@ def test_d283_6_b_a_datum_that_is_not_in_a_located_citation_is_still_without_its
         if "declaración jurada" in call.requirement:
             return says("cumple", call.quote(DECLARATION), exigence="documento", conditions=[
                 ("Presentar la declaración.", DECLARATION, 1, "cumple"),
-                ("Que esté firmada.", datum, 0, "cumple")])
+                ("Que indique la fecha.", datum, 0, "cumple")])
         return None
 
     model.evaluates(function)
