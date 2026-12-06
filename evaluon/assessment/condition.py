@@ -227,7 +227,7 @@ def decide(answers, *, complete):
         return ANSWER_UNKNOWN, "", failed.problem
     if any(a.raw == "si" for a in answers):
         return ANSWER_UNKNOWN, "", "si_sin_cita"
-    if any(a.raw == "no_consta" and a.wrote >= 2 for a in answers):
+    if sum(a.wrote for a in answers if a.raw == "no_consta") >= 2:
         # La instrucción pide citar los dos textos de una contradicción (T-401, H4): con uno solo no lo es.
         return ANSWER_UNKNOWN, "", "contradiccion"
     if any(a.raw == "no_consta" and a.wrote for a in answers):

@@ -95,8 +95,12 @@ ABSENCE_FORMS = {
 }
 # Lo que le pasa a la oferta que no cumple, dicho al final de la prohibición («, bajo apercibimiento de
 # desestimar …»): es la consecuencia, no otro pedido, y no se mira al comparar con la forma (T-401).
-_CONSEQUENCE = re.compile(r",? (?:bajo apercibimiento|so pena) de (?:desestim|rechaz|descart|desech)"
-                          r"[a-z ]*$")
+# Lista CERRADA de cierres: el verbo (o el sustantivo) de desestimar, su objeto y nada más; cualquier otra
+# palabra después, y no se quita.
+_CONSEQUENCE = re.compile(
+    r",? (?:bajo apercibimiento|so pena) de (?:desestimar|desestimacion|rechazar|rechazo|descartar|descarte"
+    r"|desechar)(?: por esa causal)?(?: de)?(?: la oferta| la propuesta| la presentacion)?"
+    r"(?: en cuestion)?(?: sin mas tramite)?$")
 _CLAUSE_NUMBER = re.compile(r"^\s*(?:\d+(?:\.\d+)*\.?\s*)+")
 _SENTENCES = re.compile(r"(?<!\d)\.\s+(?=[a-z0-9])")
 # Lo que nunca es ausencia (D-257-1): un documento pedido en negativo («no se aceptarán ofertas sin
@@ -178,6 +182,19 @@ _SAYS_SOMETHING = re.compile(
     r"modific\w*|reserv\w*|exced\w*)")
 
 
+# T-401 (G2): un dato solo «no dice nada» si TODA la oración es la forma negativa: cualquier adversativa,
+# segunda cláusula, segunda oración o «y» seguido de un verbo dice algo. Ante la duda, dice algo.
+_SECOND_CLAUSE = re.compile(
+    r"\b(?:pero|sin embargo|aunque|salvo|excepto|si bien|no obstante|sino|ademas|aun asi|mientras|"
+    r"si|donde|que si|con excepcion)\b|[;:]|[.!?] +\w|\by (?:\w+ ){0,2}?\w+(?:a|an|e|en|o|as|ar|er|ir|ando"
+    r"|iendo|ara|aran|ia|ian|ria|rian|ira|iran)\b")
+
+
+def _pure_negative(folded):
+    """Si la oración (sin acentos ni mayúsculas) es solo la forma negativa, sin segunda cláusula."""
+    return not _SECOND_CLAUSE.search(folded.strip())
+
+
 def only_says_nothing(record, ctx):
     """Si el «dato» de la condición `record` cuenta solo que la oferta no dice nada sobre ella
     (T-285, D-283-6 d y H-285-3): la condición vino «no_consta» del modelo, el dato es una frase de
@@ -186,7 +203,7 @@ def only_says_nothing(record, ctx):
     text = record.get("dato") or ""
     model = record.get("resultado_modelo") or record.get("resultado")
     folded = fold(text)
-    return (model == "no_consta" and bool(_SAYS_NOTHING.search(folded))
+    return (model == "no_consta" and bool(_SAYS_NOTHING.search(folded)) and _pure_negative(folded)
             and not _SAYS_SOMETHING.search(folded) and not offer_says(text, ctx))
 
 
@@ -206,7 +223,7 @@ def says_no_content(record, ctx):
     folded = fold(text)
     return (model not in ("cumple", "no_cumple") and bool(text.strip())
             and bool(_SAYS_NOTHING.search(folded) or _NOT_BROUGHT.search(folded))
-            and not _SAYS_SOMETHING.search(folded) and not offer_says(text, ctx))
+            and _pure_negative(folded) and not _SAYS_SOMETHING.search(folded) and not offer_says(text, ctx))
 
 
 # Las dudas que frenan la ausencia y el IVA (D-257-2, D-257-3): el contraste no corroboró, partes sin
