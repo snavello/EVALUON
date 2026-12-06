@@ -67,7 +67,7 @@ def test_the_rules_version_is_v18():
 
 def test_the_new_parameters_exist_with_their_first_values():
     """REQ-211, REQ-209: los parámetros nuevos tienen su valor inicial (ADR-0090, ADR-0092);
-    ninguno nombra un archivo de instrucción."""
+    las instrucciones nuevas las registra T-387."""
     assert settings.ASSESSMENT_RETRY_WAIT_SECONDS == 5
     assert settings.ASSESSMENT_RETRY_ATTEMPTS == 2
     assert settings.ASSESSMENT_CONSECUTIVE_FAILURES_CUT == 3
@@ -79,8 +79,10 @@ def test_the_new_parameters_exist_with_their_first_values():
                  "MATRIX_CLASSIFICATION_MAX_OUTPUT_TOKENS"):
         assert getattr(settings, name) > 0
     assert settings.MATRIX_CLASSIFICATION_BATCH_ROWS > 0
-    assert not any("condicion-v" in str(v) or "ausencia-v" in str(v)
-                   for v in settings.ASSESSMENT_PROMPT_VERSIONS.values())
+    # T-387 registró las instrucciones nuevas (la T-386 todavía no las nombraba).
+    assert {v for v in settings.ASSESSMENT_PROMPT_VERSIONS.values()
+            if "condicion-v" in v or "ausencia" in v} == {
+        "condicion-v1", "ausencia-v1", "ausencia-revision-v1"}
 
 
 def _definition(cursor, name):

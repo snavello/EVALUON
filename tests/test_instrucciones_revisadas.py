@@ -42,6 +42,8 @@ from tests.test_instrucciones_sin_casos import (SIZE, corpus_shingles, shingles,
 ROOT = Path(__file__).resolve().parent.parent
 REPORT = ROOT / "specs" / "015-uso-y-eleccion-del-modelo" / "revision-instrucciones.md"
 REPORT_016 = ROOT / "specs" / "016-calidad-medible" / "revision-instrucciones.md"
+REPORT_028 = (ROOT / "specs" / "028-el-sistema-resuelve-lo-que-puede-leer"
+              / "revision-instrucciones.md")
 FROZEN = Path(__file__).resolve().parent / "fixtures" / "instrucciones.sha256"
 PROMPT_DIRS = [
     ROOT / "evaluon" / "tenders" / "prompts",
@@ -112,7 +114,7 @@ def test_the_review_report_names_every_current_instruction():
     sección del informe de la 016 (su tabla la comprueba
     `test_every_simplified_version_has_its_table_in_the_016_report`)."""
     report = read_report()
-    report_016 = read_report_016()
+    report_016 = read_reports()
 
     missing = [version for version in current_versions() if version not in report
                and not (version in SIMPLIFIED
@@ -183,6 +185,20 @@ def read_report_016():
     return REPORT_016.read_text(encoding="utf-8")
 
 
+def read_report_028():
+    """El informe de la 028 (T-387: las tablas de `condicion-v1`, `ausencia-v1`,
+    `ausencia-revision-v1` y `matriz-clasificacion-v1`). Se salta si `specs/` no está montada."""
+    if not REPORT_028.is_file():
+        pytest.skip("specs/ no está montada en este entorno: montarla para comprobar el informe")
+    return REPORT_028.read_text(encoding="utf-8")
+
+
+def read_reports():
+    """Los informes de las tablas «oración → decisión»: el de la 016 y el de la 028, juntos (cada
+    versión de `SIMPLIFIED` tiene su sección en uno de los dos)."""
+    return read_report_016() + "\n" + read_report_028()
+
+
 def table_rows(block):
     """Las filas de datos de las tablas Markdown de `block`: `[[celda, ...]]` (sin el encabezado
     ni la línea de separación)."""
@@ -246,7 +262,7 @@ def test_the_016_report_has_the_table_of_decisions_with_its_sources():
 def test_every_simplified_version_has_its_table_in_the_016_report():
     """REQ-119: toda versión de `SIMPLIFIED` tiene en el informe de la 016 su tabla «oración →
     decisión» completa, con cada oración atada a una decisión de la tabla."""
-    report = read_report_016()
+    report = read_reports()
 
     problems = [problem for version in SIMPLIFIED for problem in sentence_problems(report, version)]
 
@@ -309,7 +325,7 @@ def test_a_simplified_version_without_a_table_fails_the_report_check(monkeypatch
     """REQ-119: con una versión de prueba en `SIMPLIFIED` que el informe no tiene, la comprobación
     de las tablas devuelve el fallo."""
     monkeypatch.setitem(SIMPLIFIED, "matriz-prueba-v0", {"path": "no-importa"})
-    report = read_report_016()
+    report = read_reports()
 
     problems = [problem for version in SIMPLIFIED for problem in sentence_problems(report, version)]
 
@@ -398,7 +414,7 @@ def test_every_sentence_of_a_simplified_instruction_has_its_row():
     """REQ-119 (H-279-5 de la verificación de T-279): cada oración de cada instrucción de
     `SIMPLIFIED` tiene su fila en la tabla «oración → decisión» del informe de la 016; borrar una
     fila, o agregar una oración sin su fila, hace fallar la prueba."""
-    report = read_report_016()
+    report = read_reports()
 
     missing = {version: uncovered_sentences(report, version, _raw(entry))
                for version, entry in SIMPLIFIED.items()}
@@ -409,7 +425,7 @@ def test_every_sentence_of_a_simplified_instruction_has_its_row():
 def test_the_sentences_without_a_row_are_in_their_instruction():
     """REQ-119: las oraciones que no llevan fila a propósito están en su instrucción (la excepción no
     queda vieja ni tapa otra cosa) y el informe dice por qué."""
-    report = read_report_016()
+    report = read_reports()
     for version, sentences in WITHOUT_ROW.items():
         text = _raw(SIMPLIFIED[version])
         for sentence in sentences:
@@ -488,7 +504,7 @@ def test_every_sentence_of_the_real_instructions_fails_with_a_clause_added():
     """REQ-119 (H-280-4, a): sobre las instrucciones reales de `SIMPLIFIED`, agregar una cláusula al
     final de cualquier oración que tiene fila la deja sin fila (se prueba con la primera y la última
     oración de cada instrucción)."""
-    report = read_report_016()
+    report = read_reports()
     for version, entry in SIMPLIFIED.items():
         text = _raw(entry)
         exempt = {_norm(sentence) for sentence in WITHOUT_ROW.get(version, ())}
@@ -664,6 +680,23 @@ DERIVED = {
     "D-68": ("confirmada", (
         'Derivada de D-43 (el texto citado se juzga solo contra lo que el requisito pide) y de '
         'D-41 (ADR-0038); origen: T-301, hallazgo D-301-2')),
+    # T-387 (spec 028): las derivadas de las cuatro instrucciones nuevas; siguen pendientes de
+    # confirmación del responsable (`specs/028-el-sistema-resuelve-lo-que-puede-leer/
+    # revision-instrucciones.md`). Confirmar una pide cambiar su estado y su fuente acá, en el mismo commit.
+    "D-81": ("pendiente", (
+        "Derivada de D-72 (REQ-206), de D-01 de la 016 («no son requisitos de la oferta la "
+        "ejecución y el control del contrato», las obligaciones del organismo) y de D-13 de "
+        "la 016 (la forma elegida y las opciones); origen: T-387, redacción de "
+        "`matriz-clasificacion-v1`")),
+    "D-82": ("pendiente", (
+        "Derivada de D-70, D-71 y D-76 (ADR-0087, doble llave; P3); origen: T-387, redacción "
+        "de `condicion-v1`")),
+    "D-83": ("pendiente", (
+        "Derivada de D-74, D-75 y D-76 (ADR-0089: si no puede comprobarlo, el punto no sale "
+        "«Cumple»; P3); origen: T-387, redacción de `ausencia-v1` y `ausencia-revision-v1`")),
+    "D-84": ("pendiente", (
+        "Derivada de D-73 y D-76 (ADR-0088: salida inválida o fila no devuelta, «todos» con "
+        "anomalía; P3); origen: T-387, redacción de `matriz-clasificacion-v1`")),
 }
 PENDING_MARK = "pendiente de confirmación del responsable"
 CONFIRMED_MARK = re.compile(r"confirmada por el responsable el (\d{4}-\d{2}-\d{2})\b[^«“]*[«“][^»”]+[»”]")
@@ -672,8 +705,14 @@ CONFIRMED_MARK = re.compile(r"confirmada por el responsable el (\d{4}-\d{2}-\d{2
 def derived_problems(report, expected=None):
     """Lo que no coincide entre las derivadas del informe y la tabla de control: lista de textos,
     vacía si cada derivada tiene su marca y su fuente, y si están todas y solo ellas."""
-    expected = DERIVED if expected is None else expected
-    found = {row[0]: row for row in decisions_of(report).values()
+    decisions = decisions_of(report)
+    if expected is None:
+        # La tabla de control reúne las derivadas de todos los informes (la 016, D-01 a D-68, y la
+        # 028, D-69 en adelante): cada informe se compara con las que caen en su rango de ids.
+        numbers = sorted(int(key[2:]) for key in decisions)
+        expected = {key: value for key, value in DERIVED.items()
+                    if numbers and numbers[0] <= int(key[2:]) <= numbers[-1]}
+    found = {row[0]: row for row in decisions.values()
              if row[1].startswith("Definición derivada")}
     problems = [f"{key}: es derivada y no está en la tabla de control" for key in found
                 if key not in expected]
@@ -734,3 +773,70 @@ def test_the_derived_check_finds_a_lost_mark_or_a_changed_origin():
     # (o al revés) hace fallar la comprobación.
     pending = {**DERIVED, "D-61": ("pendiente", DERIVED["D-61"][1])}
     assert [p for p in derived_problems(report, pending) if p.startswith("D-61:")]
+
+
+# --- T-387 (spec 028): el informe de las cuatro instrucciones nuevas ------------------------------------
+
+NEW_028 = ("condicion-v1", "ausencia-v1", "ausencia-revision-v1", "matriz-clasificacion-v1")
+
+
+def test_the_028_report_has_its_decisions_and_a_table_for_each_new_instruction():
+    """REQ-205, REQ-206, REQ-207 (ADR-0070): el informe de la 028 sigue la numeración de la 016 (D-69
+    en adelante, sin saltos), cada decisión tiene su fuente, y cada instrucción nueva tiene su tabla
+    «oración → decisión» completa con cada oración atada a una decisión de esa tabla."""
+    report = read_report_028()
+    decisions = decisions_of(report)
+
+    assert sorted(decisions) == [f"D-{n:02d}" for n in range(69, 69 + len(decisions))]
+    assert len(decisions) >= 16
+    for row in decisions.values():
+        assert len(row) == 4 and all(row), row
+    for version in NEW_028:
+        assert version in SIMPLIFIED
+        assert sentence_problems(report, version) == []
+        assert uncovered_sentences(report, version, _raw(SIMPLIFIED[version])) == []
+
+
+def test_the_028_derived_definitions_are_pending_and_in_the_control_table():
+    """REQ-205, REQ-206, REQ-207: las definiciones derivadas del informe de la 028 (D-81 a D-84) están
+    pendientes de confirmación del responsable y en la tabla de control `DERIVED`, con su fuente."""
+    report = read_report_028()
+
+    assert derived_problems(report) == []
+    found = [key for key, row in decisions_of(report).items()
+             if row[1].startswith("Definición derivada")]
+    assert found == ["D-81", "D-82", "D-83", "D-84"]
+    assert all(DERIVED[key][0] == "pendiente" for key in found)
+    # La 016 no se mezcla: sus derivadas no se piden al informe de la 028 ni al revés.
+    assert not [p for p in derived_problems(read_report_016()) if "D-8" in p]
+
+
+def test_the_028_derived_check_finds_a_lost_mark():
+    """REQ-205 (H-281-4): quitar «pendiente de confirmación del responsable» de D-82 o cambiar su
+    origen hace fallar la comprobación."""
+    report = read_report_028()
+    row = decisions_of(report)["D-82"]
+    line = "| " + " | ".join(row) + " |"
+    assert line in report
+
+    lost = report.replace(line, line.replace("pendiente de confirmación del responsable",
+                                             "propuesta", 1))
+    assert [p for p in derived_problems(lost) if p.startswith("D-82:")]
+    moved = report.replace(line, line.replace("origen: T-387", "origen: T-999", 1))
+    assert [p for p in derived_problems(moved) if p.startswith("D-82:")]
+
+
+def test_the_028_report_has_no_case_text():
+    """P4 (REQ-205, REQ-206, REQ-207): el informe de la 028 no lleva las marcas que el de la 015
+    prohíbe ni 6 palabras seguidas del caso chico y, si `corpus/casos/` está montado, de los casos 00
+    a 06. El fallo cuenta secuencias, nunca muestra texto de un caso."""
+    report = read_report_028()
+    for forbidden in ("LPU25", "procedimiento 10", "Administrador Legitimado"):
+        assert forbidden not in report
+
+    assert len(shingles(report, SIZE) & small_case_shingles()) == 0
+    known = corpus_shingles()
+    if not known:
+        pytest.skip("corpus/casos/ no está montado en este entorno: el informe se comprobó solo "
+                    "contra el caso chico; montarlo para comprobar contra los casos 00 a 06")
+    assert len(shingles(report, SIZE) & known) == 0

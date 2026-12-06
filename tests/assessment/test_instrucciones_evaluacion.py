@@ -48,6 +48,10 @@ FROZEN = {
     "clausulas-v6": "439b2797df3c69576676ce3c338717a3b8e5a1289818e2e6704a8302de369f26",
     # T-285 (ajuste único del paso 2): hallazgos de T-283 como definiciones generales.
     "evaluacion-v14": "4480962ca24e766ba358a499dac01349c44ed47fc61708a3c74385234a7b2c9b",
+    # T-387 (spec 028): la condición, la ausencia y su revisión.
+    "condicion-v1": "799dc8f773f5641b4118b2ced73e5e154cb21e52e63b00dd09e881c065809fb3",
+    "ausencia-v1": "9a840ff345b362415a1eb97362885443653a6dbca7759cb26631d29c43ca8559",
+    "ausencia-revision-v1": "081d1190b79ccb1b16c54a5e0b32d7fb5c39f7f378168b317f8aa77f7468c539",
 }
 
 # Reglas que empujaban al error (informe de revisión, 4.7 a 4.9).
@@ -79,7 +83,10 @@ def examples_of(name):
 def test_the_current_versions_are_the_new_ones_and_exist():
     """REQ-106: `ASSESSMENT_PROMPT_VERSIONS` apunta a las versiones nuevas y los archivos existen."""
     assert settings.ASSESSMENT_PROMPT_VERSIONS == {
-        "evaluacion": "evaluacion-v14", "contraste": "contraste-v5", "clausulas": "clausulas-v6"}
+        "evaluacion": "evaluacion-v14", "contraste": "contraste-v5", "clausulas": "clausulas-v6",
+        # T-387 (spec 028): las tres instrucciones nuevas de la evaluación.
+        "condicion": "condicion-v1", "ausencia": "ausencia-v1",
+        "ausencia_revision": "ausencia-revision-v1"}
     for name in settings.ASSESSMENT_PROMPT_VERSIONS:
         assert prompting.load_prompt(name)
 
