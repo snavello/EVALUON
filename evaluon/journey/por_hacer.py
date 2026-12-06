@@ -145,35 +145,38 @@ def cause(doubt, quoted):
     return EI if quoted else NE
 
 
-# Por qué no se pudo saber una condición cuando hay texto de la oferta sobre ella (feature 028, T-397):
-# los archivos se contradicen, o un «sí» o un «no» cuya cita no se pudo ubicar.
-CONDITION_WITH_TEXT = frozenset({"contradiccion", "si_sin_cita", "citas_sin_ubicar"})
-
-
 def _dict(value):
     return value if isinstance(value, dict) else {}
 
 
+def _dicts(value):
+    return [item for item in value if isinstance(item, dict)] if isinstance(value, (list, tuple)) else []
+
+
+def _has_text(cite):
+    return isinstance(cite.get("texto"), str) and bool(cite["texto"].strip())
+
+
 def finds_text(result):
     """Si el punto sin determinar, que dice «falta un dato», trae algo que el sistema SÍ encontró en la
-    oferta (ADR-0083; feature 028, T-397): la cita que la revisión de la ausencia ubicó como posible
-    contradicción, el texto de la oferta sobre una condición que no se pudo saber, o una cifra de la
-    oferta de una cuenta que no se pudo hacer. Solo lee `facts`: sin esas claves, `False`."""
+    oferta y la pantalla puede mostrar (ADR-0083; feature 028, T-397): la cita que la revisión de la
+    ausencia ubicó como posible contradicción, el texto ubicado de la oferta sobre una condición que no
+    se pudo saber, o una cifra de la oferta de una cuenta que no se pudo hacer. Solo lee `facts`, con
+    tolerancia a un valor de otra forma: sin esas claves, `False`."""
     facts = _dict(getattr(result, "facts", None))
     found = _dict(facts.get("ausencia"))
-    review = _dict(found.get("revision"))
     if found.get("resultado") == absence_rule.CONTRADICTED and any(
-            isinstance(q, dict) and q.get("tipo") != "portal" and str(q.get("texto") or "").strip()
-            for q in review.get("citas_ubicadas") or []):
+            q.get("tipo") != "portal" and _has_text(q)
+            for q in _dicts(_dict(found.get("revision")).get("citas_ubicadas"))):
         return True
     verified = _dict(facts.get("condicion_verificada"))
-    if facts.get("regla") == condition_rule.RULE_UNSURE and (
-            verified.get("citas") or verified.get("por_que_no_se_sabe") in CONDITION_WITH_TEXT):
+    if facts.get("regla") == condition_rule.RULE_UNSURE and any(
+            _has_text(c) for c in _dicts(verified.get("citas"))):
         return True
     cuenta = _dict(facts.get("cuenta"))
-    return cuenta.get("resultado") == calculations.NOT_CALCULATED and any(
-        isinstance(f, dict) and f.get("fuente") == calculations.SOURCE_OFFER
-        for f in cuenta.get("cifras") or [])
+    return (cuenta.get("tipo") in (calculations.TYPE_PERCENT, calculations.TYPE_MODULES)
+            and cuenta.get("resultado") == calculations.NOT_CALCULATED
+            and any(f.get("fuente") == calculations.SOURCE_OFFER for f in _dicts(cuenta.get("cifras"))))
 
 
 def cause_of(result, quoted):

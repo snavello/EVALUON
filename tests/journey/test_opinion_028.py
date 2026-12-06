@@ -18,6 +18,7 @@ modelo (P4). Los `facts` se arman con los constructores reales de `calculations`
 | C | constancia | página sin leer que no podía responderlo |
 """
 
+import dataclasses
 import re
 from decimal import Decimal
 from pathlib import Path
@@ -232,9 +233,10 @@ def nueve(three, procedure, evaluator):  # noqa: F811
         document=b.documents.first(), reading=lectura_b, page=2, char_start=10, char_end=30,
         text=clash)
     puntos.clash = clash
-    _pregunta(procedure, puntos.contradicha,
-              "¿Cumple la oferta lo que pide el pliego? La revisión encontró un texto que podría "
-              "contradecirlo.")
+    puntos.pregunta_guardada = combine.compose_question(
+        2, "Acompañar la constancia de inscripción.", dataclasses.replace(cc, ask=True))
+    assert "La lectura de la oferta no trae" in puntos.pregunta_guardada  # lo guardado no cambia
+    _pregunta(procedure, puntos.contradicha, puntos.pregunta_guardada)
     docs, pasos = run_documents(c, "poliza-caucion.pdf")
     puntos.sin_leer_responde = point(
         procedure, evaluator, c, GUARANTEE, Outcome.NO_DETERMINADO, Doubt.LECTURA_INCOMPLETA,
@@ -351,18 +353,32 @@ def test_req210_dos_importes_sin_saber_cual_es_se_dice_en_llano(client, three, p
                 "La cuenta No la hizo el sistema.")
 
 
-def test_req210_un_tipo_de_cuenta_desconocido_no_rompe_la_pantalla(client, three, procedure,
-                                                                    evaluator):
-    """REQ-210: los plazos en días están apagados, pero un tipo que la pantalla no conoce se dice con
-    su operación y no rompe nada; un `facts.cuenta` mal formado se ignora."""
+def test_req210_un_tipo_de_cuenta_que_no_es_de_los_dos_activos_no_se_muestra(client, three,
+                                                                              procedure, evaluator):
+    """REQ-210: los plazos en días están apagados: un tipo que no es el porcentaje de la garantía ni el
+    tope del pagaré no lleva la fila «La cuenta» ni frase derivada; queda la explicación guardada. Un
+    `facts.cuenta` mal formado, tampoco."""
     open_matrix()
-    a, b, _ = three
-    desconocido = {"regla": "otra", "cuenta": {
-        "tipo": "plazo_en_dias", "cifras": [{"nombre": "plazo", "literal": "30", "fuente": "x"}],
-        "operacion": "30 días contra 45 días", "resultado": calc.COINCIDE}}
-    uno = point(procedure, evaluator, a, GUARANTEE, Outcome.CUMPLE, quotes=1, facts=desconocido)
-    _en_las_dos(client, procedure, uno, "La hizo el sistema: 30 días contra 45 días; coincide.")
-    roto = point(procedure, evaluator, b, GUARANTEE, Outcome.CUMPLE, quotes=1,
+    a, b, c = three
+    plazo = {"regla": "otra", "cuenta": {
+        "tipo": "plazo_en_dias", "cifras": [{"nombre": "plazo", "literal": "25", "fuente": "oferta"}],
+        "operacion": "oferta 25 contra pliego 30 (corridos)", "resultado": calc.COINCIDE}}
+    uno = point(procedure, evaluator, a, GUARANTEE, Outcome.CUMPLE, quotes=1,
+                explanation="El plazo ofrecido es menor que el máximo del pliego.", facts=plazo)
+    for bloque in _vistas(client, procedure, uno).values():
+        visto = visible(bloque)
+        assert "La cuenta" not in visto and "coincide" not in visto and "oferta 25" not in visto
+        assert "El plazo ofrecido es menor que el máximo del pliego." in visto
+    plazo["cuenta"]["resultado"] = calc.NOT_CALCULATED
+    plazo["cuenta"]["faltante"] = "falta el plazo"
+    dos = point(procedure, evaluator, b, GUARANTEE, Outcome.NO_DETERMINADO, Doubt.SIN_DATO,
+                facts=plazo)
+    for bloque in _vistas(client, procedure, dos).values():
+        visto = visible(bloque)
+        assert "La cuenta" not in visto and "no se pudo hacer la cuenta" not in visto
+        assert "la oferta no trae lo que pide" in visto
+    assert por_hacer.cause_of(dos, False) == por_hacer.NE
+    roto = point(procedure, evaluator, c, GUARANTEE, Outcome.CUMPLE, quotes=1,
                  facts={"cuenta": "basura", "lectura": ["x"], "ausencia": [], "regla": 5})
     for bloque in _vistas(client, procedure, roto).values():
         assert "La cuenta" not in visible(bloque)
@@ -399,13 +415,13 @@ def test_req205_no_aplica_por_lectura_completa_nombra_los_archivos_leidos(client
 
 
 def test_req205_la_condicion_que_no_se_pudo_saber_se_dice_y_la_pregunta_la_nombra(client, nueve):
-    """REQ-205, ADR-0083: el punto sigue sin determinar, ahora «Evidencia insuficiente» (hay texto de la
-    oferta sobre la condición), y la frase bajo el
+    """REQ-205, ADR-0083: el punto sigue sin determinar con su nombre de siempre (no hay un texto de la
+    oferta que mostrar), y la frase bajo el
     nombre dice que no se pudo saber si se da la condición (y por qué, en una palabra), no que la
     oferta no trae lo que pide; «Qué falta» dice la condición; la pregunta la nombra."""
     _en_las_dos(
         client, nueve.procedure, nueve.sin_saber,
-        "Evidencia insuficiente en la oferta — no se pudo saber si se da la condición que pone el pliego: los "
+        "No encontrado en la oferta — no se pudo saber si se da la condición que pone el pliego: los "
         "archivos se contradicen",
         f"Qué falta No se pudo saber si se da la condición «{CONDICION}» · los archivos de la oferta "
         "se contradicen sobre la condición.",
@@ -489,6 +505,10 @@ def test_req207_la_ausencia_contradicha_muestra_la_cita_con_archivo_y_pagina_y_l
                 ) in visto, pantalla
         assert visto.split("Ver la explicación completa")[0].count(nueve.clash) == 1, pantalla
         assert "Qué le pregunta a la Comisión ¿Cumple la oferta lo que pide el pliego?" in visto
+        assert "no trae" not in visto.split("Qué le pregunta a la Comisión")[1].split(
+            "Ver la explicación")[0], pantalla
+        falta = visto.split("Qué falta")[1].split("Qué encontró")[0]
+        assert "no consta en la oferta" not in falta, pantalla
 
 
 def test_req207_sin_cita_guardada_la_ausencia_contradicha_muestra_el_texto_de_la_revision(
@@ -766,10 +786,13 @@ def test_adr0083_los_tres_casos_nuevos_son_evidencia_insuficiente_y_lo_demas_no_
         return {"regla": condition.RULE_UNSURE, "condicion_verificada": {
             "por_que_no_se_sabe": why, "citas": list(citas)}}
 
-    ei = [{"ausencia": contradice}, con_cifra, condicion("contradiccion"),
-          condicion("si_sin_cita"), condicion("citas_sin_ubicar"), condicion("sin_respuesta", [cita])]
+    ei = [{"ausencia": contradice}, con_cifra, condicion("sin_respuesta", [cita]),
+          condicion("contradiccion", [cita])]
     ne = [{}, {"ausencia": sin_cita}, {"ausencia": {"resultado": absence.UNVERIFIED}}, sin_cifra,
           condicion("lectura_incompleta"), condicion("sin_lectura"), {"lectura": {"archivos": []}},
+          # Sin un texto ubicado para mostrar, el punto se llama como antes (T-397, hallazgo 1).
+          condicion("contradiccion"), condicion("si_sin_cita"), condicion("citas_sin_ubicar"),
+          condicion("contradiccion", [{"tipo": "oferta", "texto": ""}]),
           {"cuenta": "basura", "ausencia": 3, "condicion_verificada": None}]
     for facts in ei:
         assert por_hacer.cause_of(_resultado(Doubt.SIN_DATO, facts), False) == por_hacer.EI, facts
@@ -783,23 +806,23 @@ def test_adr0083_los_tres_casos_nuevos_son_evidencia_insuficiente_y_lo_demas_no_
 
 
 def test_adr0083_el_nombre_cambia_igual_en_toda_pantalla_y_las_cuentas_suman(client, nueve):
-    """ADR-0083 (T-397): los puntos 2, 5 y 7 se llaman y se cuentan «Evidencia insuficiente en la
+    """ADR-0083 (T-397): los puntos 2 y 7 se llaman y se cuentan «Evidencia insuficiente en la
     oferta» una sola vez en el Cuadro (celdas, filtros y pie), los mosaicos y la lista «Por hacer», la
     portada y el mapa, la exportación y la opinión; los puntos 8 y 9 siguen «No encontrado»; la suma
     de las cuentas es el total."""
     with memo.scope():
         cuentas = por_hacer.de(memo.matrix_page(nueve.user, nueve.procedure.pk))
-    assert cuentas.por_resultado[por_hacer.EI] == 3
-    assert cuentas.por_resultado[por_hacer.NE] == 2
+    assert cuentas.por_resultado[por_hacer.EI] == 2
+    assert cuentas.por_resultado[por_hacer.NE] == 3
     assert sum(cuentas.por_resultado.values()) == cuentas.total_puntos
     for contados in cuentas.por_oferta.values():
         assert sum(contados.values()) == cuentas.requisitos
-    tres = [nueve.cuenta_no_hecha, nueve.sin_saber, nueve.contradicha]
-    dos = [nueve.sin_leer_responde, nueve.sin_leer_no_responde]
+    tres = [nueve.cuenta_no_hecha, nueve.contradicha]
+    dos = [nueve.sin_saber, nueve.sin_leer_responde, nueve.sin_leer_no_responde]
     html = cuadro(client, nueve.procedure)
     filtros = {a.group(1): int(a.group(2)) for a in re.finditer(
         r'<a href="[^"]*filtro=[^"]*"[^>]*>([^<]*?) <b>(\d+)</b>', html)}
-    assert filtros[EI] == 3 and filtros["No encontrados en la oferta"] == 2
+    assert filtros[EI] == 2 and filtros["No encontrados en la oferta"] == 3
     for result in tres:
         assert cell_text(html, result).startswith(EI), result.pk
     for result in dos:
@@ -810,12 +833,12 @@ def test_adr0083_el_nombre_cambia_igual_en_toda_pantalla_y_las_cuentas_suman(cli
     pk = nueve.procedure.pk
     evaluacion = client.get(reverse("expedientes:evaluacion", args=[pk])).content.decode()
     mosaicos = {k: _texto(v) for k, v in _mosaicos(evaluacion).items()}
-    assert mosaicos["evidenciainsuficiente"].startswith(f"{EI} 3 puntos")
+    assert mosaicos["evidenciainsuficiente"].startswith(f"{EI} 2 puntos")
     assert mosaicos["noencontradoenlaoferta"].startswith(f"{NE} 2 puntos") if (
         "noencontradoenlaoferta" in mosaicos) else True
-    assert "3 con evidencia insuficiente" in _texto(_detalle(evaluacion, "d-pendientes"))
+    assert "2 con evidencia insuficiente" in _texto(_detalle(evaluacion, "d-pendientes"))
     portada = visible(client.get(reverse("expedientes:portada", args=[pk])).content.decode())
-    assert "3 con evidencia insuficiente" in portada
+    assert "2 con evidencia insuficiente" in portada
     for result in tres:
         for bloque in _vistas(client, nueve.procedure, result).values():
             assert visible(bloque).startswith(f"Opinión del sistema {EI} —")
@@ -841,3 +864,134 @@ def test_req210_la_frase_de_la_cuenta_no_hecha_dice_que_no_se_pudo_hacer_y_que_f
                                       "de garantía en los textos citados de la oferta")
     concluido = SimpleNamespace(outcome=Outcome.CUMPLE, doubt="", facts=facts_cuenta_no_hecha())
     assert opinion.phrase_of(concluido, quoted=True) == ""
+
+
+# --- Retoques de la verificación (hallazgos 1 a 6) ------------------------------------------------------
+
+
+def test_adr0083_la_condicion_con_texto_ubicado_lo_muestra_y_se_llama_evidencia_insuficiente(
+        client, three, procedure, evaluator):
+    """ADR-0083, REQ-205: cuando `condicion_verificada` trae una cita ubicada, el punto se llama
+    «Evidencia insuficiente en la oferta» y «Qué encontró en la oferta» muestra esa cita (archivo, página,
+    texto), no «Ningún texto»."""
+    open_matrix()
+    c = three[2]
+    cita = {"tipo": "oferta", "documento": "oferta-economica.pdf", "pagina": 4,
+            "texto": "Los precios pueden expresarse en dólares."}
+    pair = SimpleNamespace(combined=combine.Combined(outcome=combine.OUT_NO_DETERMINADO,
+                                                     doubt=combine.NO_DATA))
+    unsure = condition._unsure(pair, _verdict(condition.ANSWER_UNKNOWN, "", quotes=[cita],
+                                              why="si_sin_cita"), "si_sin_cita")
+    result = point(procedure, evaluator, c, DECLARATION, unsure.outcome, unsure.doubt,
+                   explanation=unsure.explanation, facts=unsure.facts)
+    assert unsure.facts["condicion_verificada"]["citas"] == [cita]
+    _en_las_dos(client, procedure, result,
+                "Evidencia insuficiente en la oferta — no se pudo saber si se da la condición",
+                "Qué encontró en la oferta Archivo «oferta-economica.pdf», página 4: «Los precios "
+                "pueden expresarse en dólares.»")
+    for bloque in _vistas(client, procedure, result).values():
+        assert "Ningún texto" not in visible(bloque)
+
+
+def test_req208_lectura_incompleta_sin_cita_nombra_la_pagina_solo_si_podia_responder(
+        client, three, procedure, evaluator):
+    """REQ-208: con el motivo `lectura_incompleta` y sin cita, la frase bajo el nombre nombra la página
+    sin leer solo si podía responder el requisito; si no podía, no la nombra y el aviso queda en
+    «Dónde se buscó»."""
+    open_matrix()
+    a, b, _ = three
+    resultados = {}
+    for oferta, clase, nombre, kind, puede in ((a, REGISTRY, "ficha-tecnica.pdf", "tecnica", False),
+                                               (b, REGISTRY, "constancia.pdf", "otro", True)):
+        docs, pasos = run_documents(oferta, nombre)
+        resultados[puede] = point(
+            procedure, evaluator, oferta, clase, Outcome.NO_DETERMINADO, Doubt.LECTURA_INCOMPLETA,
+            documents=docs, steps=pasos,
+            facts={"lectura": facts_lectura(oferta, "formal", clase, kind, nombre)})
+    assert opinion.reach_of(resultados[False].facts["lectura"]).relevant == []
+    assert opinion.reach_of(resultados[True].facts["lectura"]).relevant == [("constancia.pdf", [3])]
+    for bloque in _vistas(client, procedure, resultados[False]).values():
+        visto = visible(bloque)
+        frase = visto.split(" — ")[1].split(" El pliego pide")[0]
+        assert "ficha-tecnica.pdf" not in frase and "la página 3" not in frase, frase
+        assert ("Dónde se buscó Una página de «ficha-tecnica.pdf» no se pudo leer y no podía "
+                "responderlo (la página 3).") in visto
+    for bloque in _vistas(client, procedure, resultados[True]).values():
+        frase = visible(bloque).split(" — ")[1].split(" El pliego pide")[0]
+        assert "quedó sin leer la página 3 del archivo «constancia.pdf»" in frase
+
+
+MALOS = {
+    "documentos_leidos_entero": {"aplica": False, "regla": not_applicable.CONDITION_RULE,
+                                 "condicion_verificada": {"condicion": CONDICION, "citas": [],
+                                                          "documentos_leidos": 5},
+                                 "documentos_leidos": 7},
+    "documentos_leidos_con_nulos": {"aplica": False, "regla": not_applicable.CONDITION_RULE,
+                                    "condicion_verificada": {"condicion": CONDICION,
+                                                             "documentos_leidos": [None, 3]}},
+    "citas_mal": {"aplica": False, "regla": not_applicable.CONDITION_RULE,
+                  "condicion_verificada": {"condicion": CONDICION, "citas": [5, {"texto": 3}, "x"]}},
+    "porque_lista": {"regla": condition.RULE_UNSURE, "condicion_verificada": {
+        "condicion": CONDICION, "por_que_no_se_sabe": ["lista"], "citas": "x"}},
+    "condicion_no_texto": {"regla": condition.RULE_UNSURE,
+                           "condicion_verificada": {"condicion": 4, "por_que_no_se_sabe": 3}},
+    "documento_id_texto": {"lectura": {"paginas_sin_leer": 1, "archivos": [
+        {"documento_id": "zz", "archivo": "a.pdf", "paginas": [3], "podia_responder": True}]}},
+    "pagina_x": {"lectura": {"archivos": [
+        {"documento_id": 1, "archivo": "a.pdf", "paginas": ["x", None, True], "podia_responder": 1}]}},
+    "lectura_no_lista": {"lectura": {"archivos": 5}},
+    "faltante_entero": {"cuenta": {"tipo": calc.TYPE_PERCENT, "cifras": [], "operacion": "",
+                                   "resultado": calc.NOT_CALCULATED, "faltante": 7}},
+    "cifra_sin_nombre": {"cuenta": {"tipo": calc.TYPE_PERCENT, "operacion": "",
+                                    "resultado": calc.NOT_CALCULATED, "faltante": "falta algo",
+                                    "cifras": [{"valor": "3", "fuente": "oferta"},
+                                               {"nombre": 9, "literal": "x"}, "z"]}},
+    "cuenta_sin_resultado": {"cuenta": {"cifras": []}},
+    "cuenta_hecha_rota": {"cuenta": {"tipo": calc.TYPE_PERCENT, "resultado": calc.COINCIDE,
+                                     "operacion": ["x"], "cifras": 3}},
+    "ausencia_rota": {"ausencia": {"resultado": absence.CONTRADICTED, "revision": {
+        "citas_ubicadas": [{"texto": 5, "documento": 3, "pagina": "x"}, "y"]}}},
+    "ausencia_pagina_texto": {"ausencia": {"resultado": absence.CONTRADICTED, "revision": {
+        "citas_ubicadas": [{"texto": "Un texto.", "documento": ["a"], "pagina": "x"}]}}},
+}
+
+
+@pytest.mark.parametrize("clave", sorted(MALOS))
+def test_un_facts_con_el_tipo_equivocado_no_tumba_ninguna_pantalla(client, nueve, clave):
+    """REQ-205, REQ-207, REQ-208, REQ-210: un valor de `facts` con otra forma que la que escribe el
+    sistema no se muestra y no rompe: el Cuadro, «Evaluación y dictamen», la portada, la página del punto
+    y la exportación de todo el procedimiento responden 200, sin «None», «x» ni «Cifra: —»."""
+    facts = MALOS[clave]
+    aplica = facts.get("aplica") is False
+    c = nueve.offers[2]
+    result = point(nueve.procedure, nueve.user, c, REGISTRY,
+                   Outcome.CUMPLE if aplica else Outcome.NO_DETERMINADO,
+                   "" if aplica else Doubt.SIN_DATO, facts=facts)
+    pk = nueve.procedure.pk
+    for url in (reverse("expedientes:cuadro", args=[pk]) + f"?celda={c.pk}-{result.requirement_id}",
+                reverse("expedientes:evaluacion", args=[pk]), reverse("expedientes:portada", args=[pk]),
+                reverse("expedientes:s4_par", args=[pk, c.pk, result.requirement_id])):
+        respuesta = client.get(url)
+        assert respuesta.status_code == 200, (clave, url)
+    bloque = visible(opinion_block(par_page(client, nueve.procedure, result)))
+    for malo in ("None", "Cifra", "«3»", "cuenta: 7", "página x", "página True", "página None",
+                 "Condición", "[", "{"):
+        assert malo not in bloque, (clave, malo)
+    export_service.collect(nueve.user, pk, names=por_hacer.export_names)
+    for fmt in ("xlsx",):
+        assert client.get(reverse("expedientes:s4_exportar_archivo",
+                                  args=[pk, "planilla", fmt])).status_code == 200
+
+
+def test_hallazgo_6_los_valores_sueltos_no_se_muestran():
+    """REQ-210: `faltante = 7`, una cifra sin nombre, `documentos_leidos = [None, 3]` y una cuenta sin
+    resultado no se muestran."""
+    assert opinion.account_of({"tipo": calc.TYPE_PERCENT, "resultado": calc.NOT_CALCULATED,
+                               "faltante": 7}).sentence == "No la hizo el sistema."
+    assert opinion.account_of({"tipo": calc.TYPE_PERCENT, "resultado": calc.NOT_CALCULATED,
+                               "cifras": [{"valor": "3"}, {"nombre": "x"}]}).figures == []
+    assert opinion.account_of({"cifras": []}) is None
+    assert opinion.account_of({"tipo": calc.TYPE_PERCENT, "resultado": calc.COINCIDE}) is None
+    nova = SimpleNamespace(outcome=Outcome.CUMPLE, doubt="", facts=MALOS["documentos_leidos_con_nulos"])
+    leida = opinion.ground_of(nova).reading
+    assert "None" not in leida and "«" not in leida
