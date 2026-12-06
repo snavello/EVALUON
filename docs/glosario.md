@@ -464,7 +464,7 @@ Qué significa cada prefijo:
 | **T-382** | 027 | La opinión que no afirma dice qué falta, qué encontró y dónde se buscó, y la consulta externa se llama por su nombre en… | pendiente |
 | **T-383** | 027 | Confirmar en bloque, por oferta, los puntos que el sistema propone «Cumple» o «No aplica» con fundamento, con el aviso… | pendiente |
 
-## Requisitos (168)
+## Requisitos (212)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -513,6 +513,10 @@ Qué significa cada prefijo:
 | **REQ-058** | 004 | El sistema debe mostrar, por oferta, el estado de la evaluación: requisitos por estado y preguntas abiertas. |  |
 | **REQ-059** | 004 | La evaluación se pide para todas las ofertas del procedimiento a la vez y se presenta como una matriz de evaluación… |  |
 | **REQ-060** | 004 | Cuando el pliego exige un documento que no está en la oferta, el resultado es "no se encontró el documento", con la… |  |
+| **REQ-061** | 004 | Filas técnicas por renglón |  |
+| **REQ-062** | 004 | Datos del Portal |  |
+| **REQ-063** | 004 | Externos |  |
+| **REQ-064** | 004 | Ilegible |  |
 | **REQ-109** | 007 | La aplicación se puede usar desde las computadoras de una lista de autorizadas que mantiene el responsable del sistema… |  |
 | **REQ-110** | 007 | Toda comunicación entre la computadora del usuario y EVALUON va cifrada. Un pedido sin cifrar no muestra contenido: se… |  |
 | **REQ-111** | 007 | Tras 5 intentos fallidos seguidos para un mismo usuario, ese usuario queda bloqueado durante 15 minutos, aunque después… |  |
@@ -542,6 +546,11 @@ Qué significa cada prefijo:
 | **REQ-067** | 013 | Mientras el sistema trabaja en segundo plano, la página muestra el avance en vivo (tarea, paso, porcentaje o cuenta… |  |
 | **REQ-068** | 013 | Cada etapa muestra cuántas decisiones esperan a la Comisión y enlaza a la pantalla existente donde se toman; el… |  |
 | **REQ-069** | 013 | El recorrido respeta los roles: el operador ve todo y prepara; solo el evaluador ve las acciones de decisión. |  |
+| **REQ-070** | 013 | Ventana del proceso |  |
+| **REQ-071** | 013 | El Portal primero |  |
+| **REQ-072** | 013 | Sugerencias y pendientes |  |
+| **REQ-073** | 013 | Hoja de compliance por oferta |  |
+| **REQ-074** | 013 | Informe técnico del área requirente |  |
 | **REQ-075** | 014 | Cada procedimiento se organiza en cinco secciones: 1 · Procedimiento de compra, 2 · Pliego y matriz, 3 · Ofertas, 4 ·… |  |
 | **REQ-076** | 014 | La sección 1 tiene un explorador y cargador inicial del Portal: se pega el enlace del proceso, el sistema muestra lo… |  |
 | **REQ-077** | 014 | Sin Portal, el procedimiento se da de alta subiendo el pliego: el sistema lee el archivo y propone los datos del… |  |
@@ -632,10 +641,45 @@ Qué significa cada prefijo:
 | **REQ-172** | 020 | La respuesta se apoya solo en los textos de la guía y en el estado del procedimiento abierto. Explica qué hay que… |  |
 | **REQ-173** | 020 | Las preguntas no deben afectar al resto: no cambian las instrucciones, la recuperación ni el modelo de la evaluación… |  |
 | **REQ-169** | 020 | Evi no decide ni recomienda: explica qué hay que completar y qué opciones existen. No escribe, no cambia ni guarda nada… |  |
+| **REQ-174** | 021 | La imagen del piloto es solo del piloto |  |
+| **REQ-175** | 021 | El clon y la demo siguen usando la imagen del piloto |  |
 | **REQ-176** | 022 | Un requisito del pliego que pide que la Comisión verifique, consulte o constate condenas por delitos dolosos o… |  |
 | **REQ-177** | 022 | La declaración jurada en la que el propio oferente dice no tener condenas ni causas penales sigue siendo un documento… |  |
 | **REQ-178** | 022 | Sanciones de ARCA (suspensión o inhabilitación) y REPSAL se reconocen como dos consultas distintas, cada una con su… |  |
 | **REQ-179** | 022 | Todo lo que hoy queda como «Falta la hoja de compliance» sigue quedando igual. |  |
+| **REQ-180** | 023 | Las cuatro columnas se ven sin desplazar |  |
+| **REQ-181** | 024 | Cada pregunta o pedido es una ficha con sus partes separadas |  |
+| **REQ-182** | 024 | Las tres partes se distinguen sin depender del color |  |
+| **REQ-183** | 024 | Nada se pierde y lo largo se pliega |  |
+| **REQ-184** | 024 | Las mismas marcas donde la Comisión decide |  |
+| **REQ-185** | 024 | El panel del par separa las mismas partes |  |
+| **REQ-186** | 024 | Las observaciones |  |
+| **REQ-187** | 025 | Una palabra para la unidad: «punto» |  |
+| **REQ-188** | 025 | Cada cosa tiene un solo nombre |  |
+| **REQ-189** | 025 | Cada cosa tiene un solo número |  |
+| **REQ-190** | 025 | La pregunta y la subsanación son parte de su punto |  |
+| **REQ-191** | 025 | Una sola lista «Por hacer», con una sola ficha |  |
+| **REQ-192** | 026 | El requisito se lee entero |  |
+| **REQ-193** | 026 | Lo leído se dice con archivos |  |
+| **REQ-194** | 026 | «Decide la Comisión» se dice una vez |  |
+| **REQ-195** | 026 | La opinión fundada va primero |  |
+| **REQ-196** | 026 | Los motivos se dicen en lenguaje llano |  |
+| **REQ-197** | 026 | El mismo resultado se llama igual en el Cuadro y en el detalle |  |
+| **REQ-198** | 026 | «No determinado» se nombra por su causa |  |
+| **REQ-199** | 027 | La opinión que no afirma dice qué falta |  |
+| **REQ-200** | 027 | La frase del resultado nombra lo que falta |  |
+| **REQ-201** | 027 | Dónde se buscó, siempre |  |
+| **REQ-202** | 027 | Las frases fijas no reemplazan lo que encontró la lectura |  |
+| **REQ-203** | 027 | La consulta externa se llama por su nombre |  |
+| **REQ-204** | 027 | Confirmar en bloque |  |
+| **REQ-205** | 028 | «No aplica» fundado para toda cláusula condicional |  |
+| **REQ-206** | 028 | La matriz clasifica cada requisito |  |
+| **REQ-207** | 028 | El cumplimiento por ausencia lo propone la lectura y lo confirma una revisión |  |
+| **REQ-208** | 028 | Una página ilegible afecta solo a lo que podía responder |  |
+| **REQ-209** | 028 | Las citas se ubican aunque difieran en la forma |  |
+| **REQ-210** | 028 | Las cuentas las hace el sistema |  |
+| **REQ-211** | 028 | Un pedido que no responde no hace caer la oferta |  |
+| **REQ-212** | 028 | La medición lee las respuestas conocidas por cláusula y por oferente |  |
 
 ## Decisiones (ADR) (86)
 
