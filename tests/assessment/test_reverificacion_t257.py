@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from evaluon.assessment import combine, criteria, not_applicable, portal_facts
+from evaluon.assessment import absence, combine, criteria, not_applicable, portal_facts, prompting
 from tests.assessment.test_ajuste_t240 import chosen_form
 from tests.assessment.test_comite_t257 import (
     NEGATIVE,
@@ -28,6 +28,17 @@ from tests.assessment.test_verificacion_t257 import cited
 pytestmark = pytest.mark.django_db
 
 UNDETERMINED = combine.Combined(outcome="no_determinado", doubt="sin_dato", exigence="condicion")
+
+
+def proposed(text, *, said="si", quote=None):
+    """Lo que el paso de la ausencia deja en el par cuando el modelo contestó `said` con la cita `quote`
+    (por omisión, el requisito entero); la propuesta pasa por `absence.proposal_of`, que comprueba la
+    cita (T-395, REQ-207). Sin revisión: solo la que pide el candidato, y en estos tests la propuesta
+    que no vale no la necesita."""
+    answer = prompting.AbsenceAnswer("Lo que prohíbe el requisito.", text if quote is None else quote,
+                                     said)
+    proposal = absence.proposal_of(7, text, answer, origin={"oferta": 1, "numero": 1, "paso": 0})
+    return absence.Verdict(proposal, absence.Review(contradicts="no") if proposal.valid else None)
 
 
 def undetermined(**fields):
@@ -50,9 +61,10 @@ TERM_LIKE_R62 = (
 @pytest.mark.decision_literal
 @pytest.mark.parametrize("text", [NEGATIVE_LIKE_R54, TERM_LIKE_R62])
 def test_the_forms_of_r54_and_r62_are_still_met_by_absence(offer, text):
-    """REQ-104 (decisiones del 2026-10-12, «Cumple por ausencia» y «En la misma fila del plazo»): la
-    oración entera de la prohibición de condicionar, y la del plazo de mantenimiento con su cómputo y
-    su prórroga, sin nada del modelo sobre la condición, siguen «cumple por ausencia»."""
+    """REQ-104, REQ-207 (decisiones del 2026-10-12, «Cumple por ausencia» y «En la misma fila del plazo»):
+    la prohibición de condicionar, y el plazo de mantenimiento con su cómputo y su prórroga, sin nada
+    del modelo sobre la condición, siguen «cumple por ausencia»: ahora porque el modelo los propone con
+    una cita literal y la revisión no encuentra nada que los contradiga (antes, la lista cerrada)."""
     records = [condition("La oferta cumple lo que pide la oración", "no_consta")]
     name, result = apply(offer, pair_with(text, undetermined(), records))
     assert name == "cumple_por_ausencia" and result.outcome == "cumple"
@@ -191,10 +203,18 @@ def test_the_offer_documents_that_talk_about_the_tax_stop_the_vat(offer, portal)
     "incluirán los impuestos y se expresarán en moneda nacional.",
 ])
 def test_n4_a_sentence_that_asks_something_else_is_not_absence(offer, text):
-    """REQ-104 (N4a, N4b, N4c, N4e): la oración entera tiene que ser la forma cerrada; con otra
-    exigencia (el plazo de entrega, un certificado, el valor unitario), no hay ausencia."""
+    """REQ-104, REQ-207 (N4a, N4b, N4c, N4e; reescribe la que decía que la oración entera tenía que
+    ser la forma cerrada): con otra exigencia (el plazo de entrega, un certificado, el valor unitario),
+    no hay ausencia. Las tres primeras piden un dato o un documento: el veto del código las excluye
+    aunque el modelo las proponga; la cuarta (valor unitario y moneda) no la veta el código: la frena
+    el «no» del modelo, y sin ese «no» el sistema la daría por ausencia (límite de la propuesta)."""
     records = [condition(text.rstrip("."), "no_consta")]
-    name, result = apply(offer, pair_with(text, undetermined(), records))
+    if criteria.vetoed(text):
+        name, result = apply(offer, pair_with(text, undetermined(), records))   # el modelo la propone
+    else:
+        assert text.startswith("El oferente cotizará el valor unitario")
+        name, result = apply(offer, pair_with(text, undetermined(), records,
+                                              absence_verdict=proposed(text, said="no")))
     assert name != "cumple_por_ausencia" and result.outcome != "cumple"
 
 
@@ -343,13 +363,19 @@ def test_the_option_rule_reads_the_option_names_the_matrix_stores():
     "No se aceptarán ofertas condicionadas a la variación del tipo de cambio, y el oferente cotizará "
     "con un descuento del diez por ciento sobre el precio de lista.",
 ])
-def test_q1_q2_q13_another_demand_in_the_same_sentence_is_not_absence(offer, text):
-    """REQ-104 (Q1, Q2, Q13): el complemento de «condicionadas a …» y el plazo de «… días» no admiten
-    otra exigencia en la misma oración (la moneda, que la oferta fije su plazo, un descuento)."""
-    assert not criteria.by_absence(text)
+@pytest.mark.parametrize("how", ["the model says no", "the quote is not literal"])
+def test_q1_q2_q13_another_demand_in_the_same_sentence_is_not_met_by_absence(offer, text, how):
+    """REQ-104, REQ-207 (Q1, Q2, Q13; reescribe `test_q1_q2_q13_another_demand_in_the_same_sentence_is_
+    not_absence`, que decía con `criteria.by_absence` que la lista cerrada no admitía otra exigencia en
+    la oración): una oración que pide además la moneda, que la oferta fije su plazo o un descuento no
+    es una prohibición o una regla supletoria pura. Lo dice el modelo («no»), o su propuesta no trae
+    una cita literal del requisito: no hay propuesta y la ausencia no rige."""
+    verdict = (proposed(text, said="no") if how == "the model says no"
+               else proposed(text, quote="Los precios son fijos e inamovibles"))
+    assert not verdict.proposal.valid
     records = [condition("La oferta no está condicionada", "no_consta"),
                condition("Lo demás que pide la oración", "no_consta")]
-    name, result = apply(offer, pair_with(text, undetermined(), records))
+    name, result = apply(offer, pair_with(text, undetermined(), records, absence_verdict=verdict))
     assert name != "cumple_por_ausencia" and result.outcome != "cumple"
 
 

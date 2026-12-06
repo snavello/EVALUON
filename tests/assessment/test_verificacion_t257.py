@@ -50,29 +50,53 @@ DOCUMENT_IN_NEGATIVE = [
 @pytest.mark.decision_literal
 @pytest.mark.parametrize("text", DOCUMENT_IN_NEGATIVE)
 def test_a_document_asked_in_negative_is_not_met_by_absence(offer, text):
-    """REQ-104 (D-257-1): «No se aceptarán ofertas sin…», «que carezcan / omitan / desprovistas de…»
-    piden el documento: queda «no se encontró el documento», nunca «cumple por ausencia»."""
-    assert not criteria.by_absence(text)
+    """REQ-104, REQ-207 (D-257-1; reescribe la que usaba `criteria.by_absence`): «No se aceptarán ofertas
+    sin…», «que carezcan / omitan / desprovistas de…» piden el documento: el veto lo excluye y queda «no
+    se encontró el documento», nunca «cumple por ausencia»."""
+    assert criteria.vetoed(text)
     combined = combine.Combined(outcome="sin_documento", exigence="documento")
     name, result = apply(offer, pair_with(text, combined, [
         condition("Presentar el documento que pide el pliego", "no_consta")]))
     assert name != "cumple_por_ausencia" and result.outcome == "sin_documento"
 
 
-@pytest.mark.parametrize("text, form", [
-    ("No se aceptarán ofertas condicionadas a la variación del tipo de cambio.", "condicionar"),
-    # reverificación de T-257: solo la prohibición de condicionar y el plazo con su prórroga
-    ("La oferta se formulará sin reservas sobre las condiciones del llamado.", ""),
-    ("Los precios serán fijos e inamovibles.", ""),
-    ("Los oferentes mantendrán su oferta por noventa días corridos.", "mantenimiento"),
-    ("La oferta se considerará prorrogada automáticamente por un lapso igual.", "mantenimiento"),
-    ("No se aceptarán ofertas variantes.", ""),
-    ("Se cotizará en pesos.", ""),
+@pytest.mark.decision_literal
+@pytest.mark.parametrize("text", DOCUMENT_IN_NEGATIVE)
+def test_a_document_asked_in_negative_is_not_met_by_absence_even_if_the_model_proposes_it(offer, text):
+    """REQ-207 (D-257-1, P3; plan 028, riesgo «el modelo propone ausencia donde el pliego pide un
+    documento»): aunque el modelo lo proponga con una cita literal y la revisión no encuentre nada, un
+    requisito que nombra un documento no se cumple por ausencia: el veto es del código. Con la exigencia
+    «condición» y la lectura completa (así que lo único que lo frena es el veto)."""
+    combined = combine.Combined(outcome="no_determinado", doubt="sin_dato", exigence="condicion")
+    pair = pair_with(text, combined, [condition("Lo que pide el pliego", "no_consta")])
+    assert pair.absence.answer == "cumple"   # el modelo lo propuso y la revisión no vio nada
+    name, result = apply(offer, pair)
+    assert name != "cumple_por_ausencia" and result.outcome == "no_determinado"
+
+
+@pytest.mark.parametrize("text", [
+    "No se aceptarán ofertas condicionadas a la variación del tipo de cambio.",
+    # reverificación de T-257: antes solo la prohibición de condicionar y el plazo con su prórroga;
+    # T-395: lo que la lista no tenía, si lo propone el modelo y nada lo contradice, también
+    "La oferta se formulará sin reservas sobre las condiciones del llamado.",
+    "Los precios serán fijos e inamovibles.",
+    "Los oferentes mantendrán su oferta por noventa días corridos.",
+    "La oferta se considerará prorrogada automáticamente por un lapso igual.",
+    "No se aceptarán ofertas variantes.",
 ])
-def test_the_absence_is_a_closed_list_of_forms(text, form):
-    """REQ-104 (D-257-1): la ausencia vale solo para la lista cerrada: no condicionar, sin reservas,
-    precio fijo, el plazo de mantenimiento y su prórroga. Lo demás no es ausencia."""
-    assert criteria.absence_form(text) == form
+def test_the_absence_is_no_longer_a_closed_list_of_forms(offer, text):
+    """REQ-104, REQ-207 (D-257-1; reescribe `test_the_absence_is_a_closed_list_of_forms`, que decía con
+    `criteria.absence_form` qué oración era una forma de la lista): ya no hay lista. Una oración que
+    el veto no excluye (también las que la lista no tenía: sin reservas, precios fijos, ofertas
+    variantes) se cumple por ausencia si el modelo la propone con una cita literal y la revisión no
+    encuentra nada; sin la propuesta, no."""
+    assert not criteria.vetoed(text)
+    combined = combine.Combined(outcome="no_determinado", doubt="sin_dato", exigence="condicion")
+    records = [condition("Lo que dice la oración", "no_consta")]
+    name, result = apply(offer, pair_with(text, combined, records))
+    assert name == "cumple_por_ausencia" and result.outcome == "cumple"
+    name, result = apply(offer, pair_with(text, combined, records, absence_verdict=None))
+    assert name != "cumple_por_ausencia" and result.outcome == "no_determinado"
 
 
 # --- D-257-2: lo que el contraste rechazó no se cumple por ausencia -------------------------------
