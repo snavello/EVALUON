@@ -291,10 +291,16 @@ def locate(procedure, known, version=None):
 
 
 def _waits(cell):
-    """Si la celda espera el informe técnico o la consulta externa (el «externo» que decide el
-    modelo no espera nada: `evaluation.waits_for_document`)."""
-    return (cell["motivo"] == am.Doubt.PENDIENTE_INFORME_TECNICO
-            or (cell["motivo"] == am.Doubt.EXTERNO and cell["regla"] != ev.MODEL_EXTERNAL_RULE))
+    """Si la celda espera el informe técnico o una consulta externa: todo «no determinado» con
+    motivo «externo» sale, lo haya decidido la regla del catálogo o el modelo."""
+    return cell["motivo"] in (am.Doubt.PENDIENTE_INFORME_TECNICO, am.Doubt.EXTERNO)
+
+
+def excluded_counts(cells):
+    """`(por informe técnico, por consulta externa)` entre los «no determinado» de `cells`."""
+    undetermined = [c for c in cells if c["obtenido"] == am.Outcome.NO_DETERMINADO]
+    return (sum(c["motivo"] == am.Doubt.PENDIENTE_INFORME_TECNICO for c in undetermined),
+            sum(c["motivo"] == am.Doubt.EXTERNO for c in undetermined))
 
 
 def undetermined_ratio(cells):
@@ -320,6 +326,8 @@ def figures(observed, known):
         "without_cell": list(accuracy["without_result"]),
         "undetermined_known": undetermined_ratio([c for _, c in measured]),
         "undetermined_all": undetermined_ratio(observed),
+        "excluded_known": excluded_counts([c for _, c in measured]),
+        "excluded_all": excluded_counts(observed),
         "exact": accuracy["exact"], "abstained": accuracy["abstained"],
         "wrong": ev.ratio(len(accuracy["wrong_cells"]), accuracy["total"]),
         "wrong_cells": list(accuracy["wrong_cells"]),
@@ -356,8 +364,12 @@ def _fingerprint(requirement_keys):
     return hashlib.sha256(normalize(first).encode("utf-8")).hexdigest()[:16]
 
 
-def _cell_key(cell):
-    return f"{cell['oferta']}|{cell['fila']}|{cell['huella']}"
+def cell_key(offer_id, segment_key, fingerprint, ordinal=1):
+    """La clave de una celda entre corridas, sin números de fila: la oferta por su total del Portal
+    (si no tiene, `oferta N` con su número, como último recurso), el requisito por la clave del
+    tramo del pliego y la huella de su cita normalizada; `#k` distingue los requisitos de una
+    misma cláusula con la misma cita."""
+    return f"{offer_id}|{segment_key}|{fingerprint}" + (f"#{ordinal}" if ordinal > 1 else "")
 
 
 def read_cells(folder):
@@ -369,7 +381,7 @@ def read_cells(folder):
     try:
         cells = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()
                  if line.strip()]
-        return {_cell_key(c): c for c in cells}
+        return {c["clave"]: c for c in cells}
     except (ValueError, KeyError):
         raise ev.MeasurementRefused(f"{CELLS_FILE} de {folder} no se puede leer.") from None
 
@@ -379,7 +391,7 @@ def new_conclusions(cells, previous):
     celda no existía): lo que el Coordinador lee (umbral 4)."""
     shown = (am.Outcome.CUMPLE, not_applicable.KEY)
     return [c for c in cells if c["obtenido"] in shown
-            and (previous.get(_cell_key(c)) or {}).get("obtenido") != c["obtenido"]]
+            and (previous.get(c["clave"]) or {}).get("obtenido") != c["obtenido"]]
 
 
 @dataclass
@@ -394,6 +406,7 @@ class KnownReport:
     version_number: int
     new: list | None = None   # `--contra`: las celdas nuevas, o None sin `--contra`
     labels: dict = field(default_factory=dict)
+    without_total: int = 0    # ofertas cuya clave de `--contra` usa el número (sin total del Portal)
 
     def _where(self, key):
         item = self.labels.get(key)
@@ -420,6 +433,10 @@ class KnownReport:
             f"(máximo {UNDETERMINED_MAXIMUM:.0%})",
             f"Umbral 1 · la misma cuenta sobre todos los puntos del procedimiento: "
             f"{text(fig['undetermined_all'])}",
+            f"Umbral 1 · puntos excluidos del denominador: sobre las respuestas ubicadas "
+            f"{fig['excluded_known'][0]} por informe técnico y {fig['excluded_known'][1]} por "
+            f"consulta externa; sobre todos los puntos {fig['excluded_all'][0]} por informe "
+            f"técnico y {fig['excluded_all'][1]} por consulta externa",
             f"Umbral 2 · erradas (propuesta contraria a la respuesta conocida): "
             f"{len(fig['wrong_cells'])} de {fig['measured']} · "
             f"{_verdict(len(fig['wrong_cells']) <= WRONG_MAXIMUM)}"]
@@ -442,6 +459,9 @@ class KnownReport:
         if self.new is not None:
             lines.append(f"Umbral 4 · «Cumple» y «No aplica» nuevos respecto de la corrida "
                          f"indicada, para leer: {len(self.new)} (en {CONTRA_FILE})")
+        if self.without_total:
+            lines.append(f"Aviso · {self.without_total} oferta(s) sin total del Portal: su clave "
+                         "de comparación usa el número de la oferta")
         lines.append(f"Tiempo total de la evaluación: {self.seconds} s")
         return lines
 
@@ -521,18 +541,30 @@ def measure(user, procedure, known, runs_dir, *, commit=None, contra=None,
         observed += ev.observed_cells(run, run.offer.number)
     known_cells = {key: item.answer.result for key, item in labels.items()}
     numbers = {r.number: keys for r, keys in by_requirement.values()}
+    portal_totals = {d.offer_id: d.total for d in PortalOfferData.objects.filter(
+        offer__in=[run.offer for run in runs]) if d.total is not None}
+    without_total = 0
     for run in runs:
+        offer_id = portal_totals.get(run.offer_id)
+        if offer_id is None:
+            without_total += 1
+        offer_id = f"{offer_id:.2f}" if offer_id is not None else f"oferta {run.offer.number}"
+        seen = Counter()
         for cell in (c for c in observed if c["oferta"] == run.offer.number):
             keys = numbers.get(cell["fila"], [])
             item = labels.get((cell["oferta"], cell["fila"]))
+            segment, fingerprint = (keys[0][0] if keys else ""), _fingerprint(keys)
+            seen[(segment, fingerprint)] += 1
             cells.append({
                 **cell, "oferente": bidder_of.get(run.offer_id, ""),
-                "clausula": keys[0][0] if keys else "", "huella": _fingerprint(keys),
+                "clausula": segment, "huella": fingerprint,
+                "clave": cell_key(offer_id, segment, fingerprint, seen[(segment, fingerprint)]),
                 "esperado": item.answer.result_name if item else ""})
     report = KnownReport(
         folder=ev._folder(runs_dir, started_at, commit), known=known, location=location,
         figures=figures(observed, known_cells), cites=non_literal(runs),
         seconds=round(elapsed, 3), cells=cells, version_number=version.number, labels=labels,
+        without_total=without_total,
         new=new_conclusions(cells, previous) if previous is not None else None)
     _write(report, procedure, commit, started_at, runs)
     return report

@@ -392,3 +392,61 @@ def test_the_command_refuses_what_it_cannot_measure(case, operator_user, model, 
         _run(operator_user, monkeypatch, "--contra", str(tmp_path))
     assert not model.calls
 
+
+
+def test_every_external_consultation_leaves_the_denominator_of_threshold_1():
+    """REQ-212 (umbral 1): todo «no determinado» con motivo «externo» sale del denominador, lo haya
+    decidido el catálogo o el modelo; el informe cuenta los excluidos por informe técnico y por
+    consulta externa."""
+    nd = am.Outcome.NO_DETERMINADO
+    observed = [
+        _cell(1, am.Outcome.CUMPLE),
+        _cell(2, nd, am.Doubt.SIN_DATO),
+        _cell(3, nd, am.Doubt.EXTERNO, rule=ev.MODEL_EXTERNAL_RULE),    # lo marcó el modelo
+        _cell(4, nd, am.Doubt.EXTERNO, rule="externo_catalogo"),        # lo marcó el catálogo
+        _cell(5, nd, am.Doubt.PENDIENTE_INFORME_TECNICO),
+    ]
+    known = {(1, row): am.Outcome.CUMPLE for row in range(1, 6)}
+    out = ka.figures(observed, known)
+    assert out["undetermined_known"] == {"ok": 1, "total": 2, "rate": 0.5}
+    assert out["excluded_known"] == (1, 2) and out["excluded_all"] == (1, 2)
+
+
+def test_the_report_says_how_many_points_each_exclusion_left_out(
+        case, known, operator_user, model, tmp_path):
+    """REQ-212 (umbral 1): el informe trae la línea de los puntos excluidos del denominador."""
+    model.evaluates(declaration_only)
+    text = "\n".join(ka.measure(operator_user, case.procedure, known, tmp_path).lines())
+    assert "puntos excluidos del denominador: sobre las respuestas ubicadas 0 por informe "\
+           "técnico y 0 por consulta externa" in text
+
+
+def test_the_key_of_a_cell_does_not_depend_on_any_number(
+        case, known, operator_user, model, tmp_path):
+    """REQ-212 (umbral 4): la clave de `--contra` es la oferta por su total del Portal más el tramo
+    del pliego y la huella de la cita; no cambia si cambia la numeración de la oferta y de la fila."""
+    model.evaluates(lambda call: None)
+    base = ka.measure(operator_user, case.procedure, known, tmp_path)
+    row = next(c for c in base.cells if c["oferente"] == "A" and c["clausula"] == "sec-i/2.1")
+    assert row["clave"].startswith("535000.00|sec-i/2.1|")
+    assert row["clave"] == ka.cell_key("535000.00", "sec-i/2.1", row["huella"])
+    saved = [json.loads(line) for line in
+             (base.folder / ka.CELLS_FILE).read_text(encoding="utf-8").splitlines()]
+    assert row["clave"] in {c["clave"] for c in saved}
+    assert len({c["clave"] for c in saved}) == len(saved)
+    # La misma celda con otra numeración de oferta y de fila sigue siendo la misma celda.
+    renumbered = dict(row, oferta=9, fila=77, obtenido="cumple")
+    previous = {row["clave"]: dict(row, oferta=9, fila=77, obtenido="cumple")}
+    assert ka.new_conclusions([renumbered], previous) == []
+    assert ka.new_conclusions([renumbered], {}) == [renumbered]
+
+
+def test_an_offer_without_portal_total_keys_by_its_number_and_the_report_says_so(
+        case, known, operator_user, model, tmp_path):
+    """REQ-212 (umbral 4): sin total del Portal la clave usa el número de la oferta, y el informe
+    lo avisa."""
+    pm.PortalOfferData.objects.filter(offer=case.offers["B"]).delete()
+    model.evaluates(lambda call: None)
+    report = ka.measure(operator_user, case.procedure, known, tmp_path)
+    assert any(c["clave"].startswith(f"oferta {case.offers['B'].number}|") for c in report.cells)
+    assert "Aviso · 1 oferta(s) sin total del Portal" in "\n".join(report.lines())
