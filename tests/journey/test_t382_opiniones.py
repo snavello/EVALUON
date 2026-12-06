@@ -183,7 +183,8 @@ def test_una_pagina_ilegible_dice_cual_y_ofrece_el_original(procedure, three, ev
     found, text = shown(result)
     print("\n[c]", text)
     assert "No encontrado en la oferta — no se pudo leer la página 1 del archivo «anexo-inventado.pdf»" in text
-    assert f"Comprobar que «{PART}». La respuesta puede estar en la página que no se pudo leer." in text
+    assert (f"Comprobar lo que pide el pliego: «{PART}». La respuesta puede estar en la página que no "
+            "se pudo leer.") in text
     assert ("No se pudo leer: la página 1 del archivo «anexo-inventado.pdf» · ver el original "
             "Se leyó completo el otro archivo de la oferta.") in text
     html = render_to_string("journey/_opinion.html", {"o": found})
@@ -211,10 +212,14 @@ def test_lectura_incompleta_sin_cita_nombra_lo_que_quedo_sin_leer(procedure, thr
 
 @pytest.mark.parametrize("answer, held", [("parcial", "no lo sostuvo entero"),
                                           ("no", "no la sostuvo")])
-def test_la_revision_que_no_sostuvo_la_conclusion_se_dice_en_la_linea(procedure, three, evaluator,
-                                                                      answer, held):
-    """REQ-199, REQ-200: «Qué falta» dice que la primera lectura concluyó «cumple» y que la revisión no
-    lo sostuvo, con la primera lectura y lo que dijo la revisión; la frase del resultado dice que hay
+@pytest.mark.parametrize("said, concluded", [
+    ("cumple", "concluyó «cumple»"), ("no_cumple", "concluyó «no cumple»"),
+    (None, "llegó a una conclusión")])
+def test_la_revision_que_no_sostuvo_la_conclusion_se_dice_en_la_linea(
+        procedure, three, evaluator, answer, held, said, concluded):
+    """REQ-199, REQ-200: «Qué falta» dice qué concluyó la primera lectura (lo guardado en
+    `resultado_modelo` de las condiciones; sin ese dato, no nombra la conclusión) y que la revisión no
+    la sostuvo, con la primera lectura y lo que dijo la revisión; la frase del resultado dice que hay
     un texto pero no alcanza."""
     a = three[0]
     stored = combine.apply_contrast(
@@ -224,12 +229,13 @@ def test_la_revision_que_no_sostuvo_la_conclusion_se_dice_en_la_linea(procedure,
     result = point(procedure, evaluator, a, GUARANTEE, Outcome.NO_DETERMINADO,
                    Doubt.SIN_CORROBORAR, explanation=stored, quotes=1,
                    documents=record(a), steps=both_read(a),
-                   facts={"condiciones": [condition("cumple", "Cotizar cada renglón", "")]})
+                   facts={"condiciones": [{**condition("cumple", "Cotizar cada renglón", ""),
+                                           **({"resultado_modelo": said} if said else {})}]})
     found, text = shown(result)
     print(f"\n[d-{answer}]", text)
     assert (f"Evidencia insuficiente en la oferta — hay un texto, pero al revisarlo no alcanza "
             f"para afirmar lo que pide el punto {LABEL} del pliego") in text
-    assert (f"«Cotizar cada renglón» · la primera lectura concluyó «cumple» y la revisión {held}. "
+    assert (f"«Cotizar cada renglón» · la primera lectura {concluded} y la revisión {held}. "
             "Primera lectura: La oferta detalla los renglones con su precio. "
             "Al revisarla contra el texto citado: Solo se ve un renglón cotizado.") in text
     assert "contraste" not in text.lower()
