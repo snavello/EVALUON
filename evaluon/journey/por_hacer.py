@@ -47,7 +47,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from functools import cached_property
 
-from evaluon.assessment import not_applicable
+from evaluon.assessment import absence as absence_rule
+from evaluon.assessment import calculations, condition as condition_rule, not_applicable
 from evaluon.assessment.models import Action, Doubt, Outcome
 from evaluon.assessment.services import discards as discards_service
 from evaluon.assessment.services import matrix as matrix_service
@@ -144,9 +145,44 @@ def cause(doubt, quoted):
     return EI if quoted else NE
 
 
+# Por qué no se pudo saber una condición cuando hay texto de la oferta sobre ella (feature 028, T-397):
+# los archivos se contradicen, o un «sí» o un «no» cuya cita no se pudo ubicar.
+CONDITION_WITH_TEXT = frozenset({"contradiccion", "si_sin_cita", "citas_sin_ubicar"})
+
+
+def _dict(value):
+    return value if isinstance(value, dict) else {}
+
+
+def finds_text(result):
+    """Si el punto sin determinar, que dice «falta un dato», trae algo que el sistema SÍ encontró en la
+    oferta (ADR-0083; feature 028, T-397): la cita que la revisión de la ausencia ubicó como posible
+    contradicción, el texto de la oferta sobre una condición que no se pudo saber, o una cifra de la
+    oferta de una cuenta que no se pudo hacer. Solo lee `facts`: sin esas claves, `False`."""
+    facts = _dict(getattr(result, "facts", None))
+    found = _dict(facts.get("ausencia"))
+    review = _dict(found.get("revision"))
+    if found.get("resultado") == absence_rule.CONTRADICTED and any(
+            isinstance(q, dict) and q.get("tipo") != "portal" and str(q.get("texto") or "").strip()
+            for q in review.get("citas_ubicadas") or []):
+        return True
+    verified = _dict(facts.get("condicion_verificada"))
+    if facts.get("regla") == condition_rule.RULE_UNSURE and (
+            verified.get("citas") or verified.get("por_que_no_se_sabe") in CONDITION_WITH_TEXT):
+        return True
+    cuenta = _dict(facts.get("cuenta"))
+    return cuenta.get("resultado") == calculations.NOT_CALCULATED and any(
+        isinstance(f, dict) and f.get("fuente") == calculations.SOURCE_OFFER
+        for f in cuenta.get("cifras") or [])
+
+
 def cause_of(result, quoted):
-    """`cause` de un resultado: `quoted` dice si tiene una cita de la oferta."""
-    return cause(doubt_of(result), quoted)
+    """`cause` de un resultado: `quoted` dice si tiene una cita de la oferta. Un «falta un dato» con un
+    texto o una cifra de la oferta a la vista es «Evidencia insuficiente» (T-397, ADR-0083)."""
+    named = cause(doubt_of(result), quoted)
+    if named == NE and doubt_of(result) == Doubt.SIN_DATO and finds_text(result):
+        return EI
+    return named
 
 
 # --- El resultado de cada punto -------------------------------------------------------------------

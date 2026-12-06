@@ -604,8 +604,9 @@ def outcome_name(value, result=None, quoted=False):
     if value == Outcome.SIN_DOCUMENTO:
         return f"{NAMES[value]} — {MISSING_SHORT}"
     if value == Outcome.NO_DETERMINADO:
-        return por_hacer.RESULTADOS[por_hacer.cause(
-            por_hacer.doubt_of(result) if result is not None else "", quoted)]
+        return por_hacer.RESULTADOS[
+            por_hacer.cause_of(result, quoted) if result is not None
+            else por_hacer.cause("", quoted)]
     return NAMES.get(value, "")
 
 

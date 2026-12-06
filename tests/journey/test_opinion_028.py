@@ -34,6 +34,7 @@ from evaluon.assessment.services import export as export_service
 from evaluon.assessment.services import matrix as matrix_service
 from evaluon.journey import memo, opinion, por_hacer
 from tests.assessment.test_export import read_xlsx
+from tests.journey.test_por_hacer import _detalle, _mosaicos, _texto  # noqa: F401
 from tests.assessment.test_matrix import open_matrix, requirement, three  # noqa: F401  (fixture)
 from tests.journey.test_opinion_fundada import (
     DECLARATION,
@@ -394,12 +395,13 @@ def test_req205_no_aplica_por_lectura_completa_nombra_los_archivos_leidos(client
 
 
 def test_req205_la_condicion_que_no_se_pudo_saber_se_dice_y_la_pregunta_la_nombra(client, nueve):
-    """REQ-205, ADR-0083: el punto sigue sin determinar con su nombre de siempre, pero la frase bajo el
+    """REQ-205, ADR-0083: el punto sigue sin determinar, ahora «Evidencia insuficiente» (hay texto de la
+    oferta sobre la condición), y la frase bajo el
     nombre dice que no se pudo saber si se da la condición (y por qué, en una palabra), no que la
     oferta no trae lo que pide; «Qué falta» dice la condición; la pregunta la nombra."""
     _en_las_dos(
         client, nueve.procedure, nueve.sin_saber,
-        "No encontrado en la oferta — no se pudo saber si se da la condición que pone el pliego: los "
+        "Evidencia insuficiente en la oferta — no se pudo saber si se da la condición que pone el pliego: los "
         "archivos se contradicen",
         f"Qué falta No se pudo saber si se da la condición «{CONDICION}» · los archivos de la oferta "
         "se contradicen sobre la condición.",
@@ -475,7 +477,7 @@ def test_req207_la_ausencia_contradicha_muestra_la_cita_con_archivo_y_pagina_y_l
     titulo = nueve.offers[1].documents.first().file_name
     for pantalla, bloque in _vistas(client, nueve.procedure, nueve.contradicha).items():
         visto = visible(bloque)
-        assert ("No encontrado en la oferta — se encontró en la oferta un texto que podría "
+        assert ("Evidencia insuficiente en la oferta — se encontró en la oferta un texto que podría "
                 "contradecir este punto") in visto, pantalla
         assert ("Qué falta Se propuso cumplido por ausencia · pero la revisión encontró en la oferta "
                 f"un texto que podría contradecirlo: el archivo «{titulo}», página 2.") in visto
@@ -730,3 +732,94 @@ def test_los_botones_de_confirmar_en_bloque_van_juntos_en_un_contenedor(client, 
     assert franja.index("Confirmar en bloque") < franja.index('class="cu-botones"')
     css = (ROOT / "static" / "journey" / "cuadro.css").read_text(encoding="utf-8")
     assert ".cu-bloque .cu-botones { display: flex; flex-wrap: wrap;" in css
+
+
+# --- El nombre por la causa: «Evidencia insuficiente» cuando hay algo de la oferta a la vista -----------
+
+EI = por_hacer.RESULTADOS[por_hacer.EI]
+NE = por_hacer.RESULTADOS[por_hacer.NE]
+
+
+def _resultado(doubt, facts):
+    return SimpleNamespace(outcome=Outcome.NO_DETERMINADO, doubt=doubt, facts=facts)
+
+
+def test_adr0083_los_tres_casos_nuevos_son_evidencia_insuficiente_y_lo_demas_no_cambia():
+    """ADR-0083 (T-397): un «falta un dato» con una contradicción ubicada de la ausencia, con texto de la
+    oferta sobre la condición que no se pudo saber, o con una cifra de la oferta de la cuenta no hecha,
+    es «Evidencia insuficiente»; un punto anterior (sin esas claves) o sin nada de la oferta, no."""
+    cita = {"tipo": "oferta", "documento": "a.pdf", "pagina": 2, "texto": "Un texto."}
+    contradice = absence.Verdict(_propuesta(), absence.Review(
+        contradicts="si", quotes=[cita], wrote=1)).record()
+    sin_cita = absence.Verdict(_propuesta(), absence.Review(
+        contradicts="si", quotes=[], wrote=1)).record()
+    con_cifra = facts_cuenta_no_hecha()
+    sin_cifra = calc._facts(
+        combine.Combined(outcome=combine.OUT_NO_DETERMINADO), calc.RULE_PERCENT, calc.TYPE_PERCENT,
+        _cifras_garantia(con_total=False, con_monto=False), "", calc.NOT_CALCULATED, faltante="x")
+
+    def condicion(why, citas=()):
+        return {"regla": condition.RULE_UNSURE, "condicion_verificada": {
+            "por_que_no_se_sabe": why, "citas": list(citas)}}
+
+    ei = [{"ausencia": contradice}, con_cifra, condicion("contradiccion"),
+          condicion("si_sin_cita"), condicion("citas_sin_ubicar"), condicion("sin_respuesta", [cita])]
+    ne = [{}, {"ausencia": sin_cita}, {"ausencia": {"resultado": absence.UNVERIFIED}}, sin_cifra,
+          condicion("lectura_incompleta"), condicion("sin_lectura"), {"lectura": {"archivos": []}},
+          {"cuenta": "basura", "ausencia": 3, "condicion_verificada": None}]
+    for facts in ei:
+        assert por_hacer.cause_of(_resultado(Doubt.SIN_DATO, facts), False) == por_hacer.EI, facts
+    for facts in ne:
+        assert por_hacer.cause_of(_resultado(Doubt.SIN_DATO, facts), False) == por_hacer.NE, facts
+    # Solo cambia el «falta un dato»: los demás motivos se nombran como siempre.
+    assert por_hacer.cause_of(_resultado(Doubt.EXTERNO, ei[0]), True) == por_hacer.DF
+    assert por_hacer.cause_of(_resultado(Doubt.NO_SE_PUDO_EVALUAR, ei[0]), True) == por_hacer.NSE
+    assert por_hacer.cause_of(_resultado(Doubt.NO_SE_PUDO_LEER, ei[0]), False) == por_hacer.NE
+    assert por_hacer.cause_of(_resultado(Doubt.LECTURA_INCOMPLETA, ei[0]), False) == por_hacer.NE
+
+
+def test_adr0083_el_nombre_cambia_igual_en_toda_pantalla_y_las_cuentas_suman(client, nueve):
+    """ADR-0083 (T-397): los puntos 2, 5 y 7 se llaman y se cuentan «Evidencia insuficiente en la
+    oferta» una sola vez en el Cuadro (celdas, filtros y pie), los mosaicos y la lista «Por hacer», la
+    portada y el mapa, la exportación y la opinión; los puntos 8 y 9 siguen «No encontrado»; la suma
+    de las cuentas es el total."""
+    with memo.scope():
+        cuentas = por_hacer.de(memo.matrix_page(nueve.user, nueve.procedure.pk))
+    assert cuentas.por_resultado[por_hacer.EI] == 3
+    assert cuentas.por_resultado[por_hacer.NE] == 2
+    assert sum(cuentas.por_resultado.values()) == cuentas.total_puntos
+    for contados in cuentas.por_oferta.values():
+        assert sum(contados.values()) == cuentas.requisitos
+    tres = [nueve.cuenta_no_hecha, nueve.sin_saber, nueve.contradicha]
+    dos = [nueve.sin_leer_responde, nueve.sin_leer_no_responde]
+    html = cuadro(client, nueve.procedure)
+    filtros = {a.group(1): int(a.group(2)) for a in re.finditer(
+        r'<a href="[^"]*filtro=[^"]*"[^>]*>([^<]*?) <b>(\d+)</b>', html)}
+    assert filtros[EI] == 3 and filtros["No encontrados en la oferta"] == 2
+    for result in tres:
+        assert cell_text(html, result).startswith(EI), result.pk
+    for result in dos:
+        assert cell_text(html, result).startswith(NE), result.pk
+    texto = visible(html[html.index('<div class="cu-dos'):])
+    for contados in cuentas.por_oferta.values():
+        assert f"{EI} {contados[por_hacer.EI]} · " in texto
+    pk = nueve.procedure.pk
+    evaluacion = client.get(reverse("expedientes:evaluacion", args=[pk])).content.decode()
+    mosaicos = {k: _texto(v) for k, v in _mosaicos(evaluacion).items()}
+    assert mosaicos["evidenciainsuficiente"].startswith(f"{EI} 3 puntos")
+    assert mosaicos["noencontradoenlaoferta"].startswith(f"{NE} 2 puntos") if (
+        "noencontradoenlaoferta" in mosaicos) else True
+    assert "3 con evidencia insuficiente" in _texto(_detalle(evaluacion, "d-pendientes"))
+    portada = visible(client.get(reverse("expedientes:portada", args=[pk])).content.decode())
+    assert "3 con evidencia insuficiente" in portada
+    for result in tres:
+        for bloque in _vistas(client, nueve.procedure, result).values():
+            assert visible(bloque).startswith(f"Opinión del sistema {EI} —")
+    for result in dos:
+        for bloque in _vistas(client, nueve.procedure, result).values():
+            assert visible(bloque).startswith(f"Opinión del sistema {NE} —")
+    filas = _filas(export_service.collect(nueve.user, pk, names=por_hacer.export_names))
+    for result in tres:
+        assert filas[(result.offer.number, result.requirement.number)].proposed == EI
+    for result in dos:
+        assert filas[(result.offer.number, result.requirement.number)].proposed == NE
