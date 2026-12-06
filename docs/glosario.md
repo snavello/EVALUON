@@ -69,7 +69,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (390)
+## Tareas (413)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -463,6 +463,29 @@ Qué significa cada prefijo:
 | **T-381** | 026 | Un punto sin determinar se llama por su causa (tres nombres en lugar de «No determinado») en todas las pantallas y en… | terminada |
 | **T-382** | 027 | La opinión que no afirma dice qué falta, qué encontró y dónde se buscó, y la consulta externa se llama por su nombre en… | pendiente |
 | **T-383** | 027 | Confirmar en bloque, por oferta, los puntos que el sistema propone «Cumple» o «No aplica» con fundamento, con el aviso… | pendiente |
+| **T-384** | 028 | La herramienta de medición lee las respuestas conocidas por cláusula y por oferente y dice cuántas no pudo ubicar | pendiente |
+| **T-385** | 028 | Tomar la línea de base: una corrida de la herramienta con el código actual sobre el caso-00 (Coordinador) | pendiente |
+| **T-386** | 028 | Esquema y configuración compartida: clase del requisito, motivo «no se pudo evaluar», propósitos y pasada nuevos… | pendiente |
+| **T-387** | 028 | Las cuatro instrucciones nuevas con su versión, su tabla de decisiones y su huella | pendiente |
+| **T-388** | 028 | La propuesta de la matriz clasifica cada requisito y guarda la clase | pendiente |
+| **T-389** | 028 | La Comisión ve y corrige la clase en la matriz y la valida con el resto | pendiente |
+| **T-390** | 028 | Ubicar las citas con comparación tolerante, largo mínimo y unicidad | pendiente |
+| **T-391** | 028 | Las cuentas las hace el código: garantía sobre el total, tope en módulos del pagaré y plazos en días | pendiente |
+| **T-392** | 028 | Un pedido que no responde se reintenta y deja solo ese punto sin determinar | pendiente |
+| **T-393** | 028 | La evaluación no pide los requisitos posteriores a la adjudicación ni los de la Administración | pendiente |
+| **T-394** | 028 | «No aplica» fundado para toda cláusula condicional | pendiente |
+| **T-395** | 028 | El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión | pendiente |
+| **T-396** | 028 | Página ilegible: aviso por punto y alcance por tipo de documento (parte a, sin enmienda) | pendiente |
+| **T-397** | 028 | Las pantallas muestran la cuenta, la clase, el «no se pudo evaluar», el «No aplica» fundado, la ausencia y el aviso por… | pendiente |
+| **T-398** | 028 | El caso chico inventado del corte vertical, con el resultado esperado de cada situación escrito antes | pendiente |
+| **T-399** | 028 | Corte vertical: correr el caso inventado de punta a punta con el modelo local | pendiente |
+| **T-400** | 028 | Medir el lote A contra las 48 respuestas conocidas del caso-00 (medición base del lote) | pendiente |
+| **T-401** | 028 | Corregir los hallazgos de T-400 en una sola tarea (ronda 1) | pendiente |
+| **T-402** | 028 | Medir de nuevo el lote A (ronda 1) | pendiente |
+| **T-403** | 028 | Solo si T-402 no llegó a un umbral: corregir (ronda 2, la última) | pendiente |
+| **T-404** | 028 | Solo si hubo T-403: medir de nuevo (ronda 2, la última) | pendiente |
+| **T-405** | 028 | Página ilegible: la lectura completa pasa a ser la de los documentos que pueden responder el requisito (parte b) | bloqueada |
+| **T-406** | 028 | Medir el lote B (parte b de REQ-208) | bloqueada |
 
 ## Requisitos (212)
 
@@ -681,7 +704,7 @@ Qué significa cada prefijo:
 | **REQ-211** | 028 | Un pedido que no responde no hace caer la oferta |  |
 | **REQ-212** | 028 | La medición lee las respuestas conocidas por cláusula y por oferente |  |
 
-## Decisiones (ADR) (86)
+## Decisiones (ADR) (92)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -771,6 +794,12 @@ Qué significa cada prefijo:
 | **ADR-0084** |  | Plan de mejoras de la lógica de evaluación: el sistema propone con fundamento y se abstiene solo cuando no se… | aceptado |
 | **ADR-0085** |  | Una sola base limpia en el piloto: primero los cambios, después una carga de cero | aceptado |
 | **ADR-0086** |  | Enmienda de P3: la ausencia se verifica en los documentos que pueden responder el requisito | propuesto |
+| **ADR-0087** |  | «No aplica» fundado para toda cláusula condicional: un paso propio por condición y doble llave | aceptado |
+| **ADR-0088** |  | La clase de aplicación del requisito: columna propia en la matriz y una pasada propia que la propone | aceptado |
+| **ADR-0089** |  | Cumplimiento por ausencia: lo propone el modelo una vez por requisito y una revisión por oferta comprueba que… | aceptado |
+| **ADR-0090** |  | Ubicar las citas del modelo con comparación tolerante por niveles, largo mínimo y unicidad | aceptado |
+| **ADR-0091** |  | Las cuentas entre cifras las hace el código, con las dos cifras citadas | aceptado |
+| **ADR-0092** |  | Un pedido al modelo que no responde se reintenta una vez y, si vuelve a fallar, deja solo ese punto sin… | aceptado |
 
 ## Decisiones y definiciones de las instrucciones (D-NN) (68)
 
