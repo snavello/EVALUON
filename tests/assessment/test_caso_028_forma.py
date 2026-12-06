@@ -22,6 +22,7 @@ from evaluon.accounts import permissions
 from evaluon.assessment import case_028
 from evaluon.assessment import evaluation as ev
 from evaluon.assessment import known_answers as ka
+from evaluon.assessment import models as am
 from evaluon.tenders import models as m
 from evaluon.tenders.services.validation import latest_validated
 from tests.assessment.test_generalidad_evaluacion import HASHES, shingles
@@ -76,6 +77,7 @@ def test_the_eleven_situations_are_there_each_with_its_expected_result_written()
     las palabras del pliego) están, cada una con su requisito, su cláusula, su fundamento y el documento y la página que la
     determinan, y con su resultado esperado (o su clase, la octava)."""
     assert {s["situacion"] for s in BY_ID.values()} == set(range(1, 12))
+    assert len(BY_ID) == 17
     requirements = {r["id"] for r in LIST["matriz"]["requisitos"]}
     for ident, situation in BY_ID.items():
         for key in ("nombre", "req", "requisito", "clausula", "fundamento", "donde"):
@@ -114,6 +116,158 @@ def test_each_situation_agrees_with_the_known_answers_and_with_the_list():
         assert answers[(situation["oferente"], situation["clausula"])] == situation["resultado"],             ident
 
 
+def test_the_four_situations_aligned_by_t410_are_written_as_the_rules_give_them():
+    """REQ-212 (T-410): S9 espera la regla `condicion_sin_determinar` y un motivo que el código guarda
+    (`sin_dato`); S10a y S10b no esperan regla de cuenta (los plazos en días están apagados); S4 y S11
+    aceptan dos salidas, `no_cumple` y `no_determinado`, y nunca `cumple`; el visto bueno vuelve a
+    quedar para el Coordinador y el historial dice qué cambió."""
+    assert BY_ID["S9"]["regla"] == "condicion_sin_determinar" and BY_ID["S9"]["motivo"] == "sin_dato"
+    assert BY_ID["S9"]["resultado"] == "no_determinado"
+    assert BY_ID["S10a"]["regla"] == "" and BY_ID["S10b"]["regla"] == ""
+    assert BY_ID["S10a"]["resultado"] == "cumple" and BY_ID["S10b"]["resultado"] == "no_cumple"
+    for ident in ("S4", "S11"):
+        assert BY_ID[ident]["resultado"] == "no_cumple"
+        assert BY_ID[ident]["tambien"] == ["no_determinado"], ident
+    assert not any("tambien" in s for i, s in BY_ID.items() if i not in ("S4", "S11"))
+    assert "cuenta" not in [s["regla"] for i, s in BY_ID.items() if i.startswith("S10")]
+    raw = (CASE / case_028.SITUATIONS).read_text(encoding="utf-8")
+    assert "Historial" in raw and "2026-12-06" in raw and "T-410" in raw
+    assert "condicion_no_consta" not in " ".join(str(s.get("motivo", "")) for s in BY_ID.values())
+
+
+# --- El informe por situación (T-410) ------------------------------------------------------------------
+
+
+def cell(situation, obtenido, *, regla="", motivo="", cites=None):
+    """Una celda simulada de una corrida (`evaluation.observed_cell` más oferente y cláusula)."""
+    return {"oferta": 1, "fila": 1, "obtenido": obtenido, "regla": regla, "motivo": motivo,
+            "citas_oferta": [w["texto"] for w in situation["donde"]] if cites is None else cites,
+            "oferente": situation["oferente"], "clausula": situation["clausula"],
+            "explicacion": "texto del modelo que el informe no muestra"}
+
+
+@pytest.mark.parametrize("ident", ["S4", "S11"])
+def test_a_contradicted_prohibition_accepts_two_outputs_and_never_cumple(ident):
+    """REQ-207 (ADR-0089): la oferta que contradice la prohibición sale «no cumple» con la cita, o «no
+    determinado» con la cita contradictoria a la vista (si la encontró la revisión de la ausencia). Nunca
+    «cumple», por ausencia o no, ni «no determinado» sin esa cita; el informe dice cuál salió."""
+    situation = BY_ID[ident]
+    no_cumple = case_028.judge(situation, cell(situation, "no_cumple"))
+    assert no_cumple["pasa"] and "No cumple" in no_cumple["detalle"]
+    open_ = case_028.judge(situation, cell(situation, "no_determinado"))
+    assert open_["pasa"] and "revisión de la ausencia" in open_["detalle"]
+    for bad in (cell(situation, "cumple"), cell(situation, "cumple", regla="cumple_por_ausencia", cites=[]),
+                cell(situation, "no_determinado", cites=[]),
+                cell(situation, "no_determinado", cites=["Un texto que no es el que contradice."]),
+                cell(situation, "no_cumple", cites=[]), cell(situation, "sin_documento"),
+                # H1: «no cumple» fundado en otra cita, no en la contradictoria
+                cell(situation, "no_cumple", cites=["Forma de pago: a treinta días de la conformidad."])):
+        verdict = case_028.judge(situation, bad)
+        assert not verdict["pasa"], (ident, bad["obtenido"], verdict["detalle"])
+
+
+def test_the_condition_that_cannot_be_known_is_recognised_by_its_rule_and_its_question():
+    """REQ-205: S9 se reconoce por `facts.regla == condicion_sin_determinar` y porque la pregunta a la
+    Comisión nombra la condición, con el motivo `sin_dato` o `lectura_incompleta`; no por un motivo
+    nuevo. «No aplica», «cumple» o una pregunta que no nombra la condición no pasan."""
+    situation = BY_ID["S9"]
+    condition = "Si el oferente subcontrata parte de la prestación"
+    question = f"¿La oferta cumple la condición «{condition}»?"
+    good = cell(situation, "no_determinado", regla="condicion_sin_determinar", motivo="sin_dato",
+                cites=[])
+    assert case_028.judge(situation, good, question=question, condition=condition)["pasa"]
+    other = cell(situation, "no_determinado", regla="condicion_sin_determinar",
+                 motivo="lectura_incompleta", cites=[])
+    assert case_028.judge(situation, other, question=question.upper(), condition=condition)["pasa"]
+    for bad, ask in (
+            (cell(situation, "no_determinado", regla="condicion_sin_determinar", motivo="sin_dato"),
+             "¿La oferta subcontrata?"),
+            (cell(situation, "no_determinado", motivo="sin_dato"), question),
+            (cell(situation, "no_determinado", regla="condicion_sin_determinar", motivo="externo"),
+             question),
+            (cell(situation, "no_aplica", regla="condicion_no_se_da"), question),
+            (cell(situation, "cumple"), question)):
+        assert not case_028.judge(situation, bad, question=ask, condition=condition)["pasa"]
+
+
+def test_the_deadline_situations_expect_no_count_rule():
+    """REQ-210 (T-391): los plazos en días están apagados; S10a y S10b esperan el resultado por la
+    lectura común, sin exigir regla de cuenta: una celda sin regla pasa y una con el resultado
+    contrario no."""
+    for ident, result, opposite in (("S10a", "cumple", "no_cumple"), ("S10b", "no_cumple", "cumple")):
+        situation = BY_ID[ident]
+        assert case_028.judge(situation, cell(situation, result))["pasa"]
+        assert not case_028.judge(situation, cell(situation, opposite))["pasa"]
+
+
+def test_the_garantee_count_and_the_unread_page_keep_their_rules():
+    """REQ-208, REQ-210: la cuenta de la garantía espera una regla `cuenta_*`; la garantía con la página
+    ilegible espera el motivo «no se pudo leer»."""
+    s7a = BY_ID["S7a"]
+    assert case_028.judge(s7a, cell(s7a, "cumple", regla="cuenta_garantia_porcentaje"))["pasa"]
+    assert not case_028.judge(s7a, cell(s7a, "cumple"))["pasa"]
+    s5b = BY_ID["S5b"]
+    assert case_028.judge(s5b, cell(s5b, "no_determinado", motivo="no_se_pudo_leer", cites=[]))["pasa"]
+    assert not case_028.judge(s5b, cell(s5b, "no_determinado", motivo="sin_dato", cites=[]))["pasa"]
+    assert not case_028.judge(s5b, cell(s5b, "sin_documento", cites=[]))["pasa"]
+
+
+def passing_cell(situation):
+    """La celda con que la situación pasa por la primera salida (la principal)."""
+    rules = {"cuenta": "cuenta_garantia_porcentaje"}
+    result = situation["resultado"]
+    return cell(situation, result,
+                regla=rules.get(situation["regla"], situation["regla"]),
+                motivo=situation.get("motivo") or "",
+                cites=[] if result in ("no_aplica", "no_determinado") or
+                situation["regla"] == "cumple_por_ausencia" else None)
+
+
+@pytest.mark.django_db
+def test_the_report_by_situation_says_expected_observed_and_whether_it_passes(
+        evaluator_user, no_model):
+    """REQ-212: con resultados simulados, el informe cubre las diecisiete situaciones, dice lo esperado,
+    lo observado y si pasa, no muestra texto del modelo ni de las ofertas, y marca la que falla (S4 con
+    «cumple») sin tocar las demás; las situaciones de clase salen de la matriz de la base."""
+    _, procedure, _ = case_028.build(evaluator_user)
+    situations = [s for s in BY_ID.values()]
+    cells = [passing_cell(s) for s in situations if not s.get("clase")]
+    asked = []
+
+    def question_of(c):
+        asked.append(c["oferente"])
+        return "¿La oferta cumple la condición «Si el oferente subcontrata parte de la prestación»?"
+
+    def cites_of(c):
+        situation = next(x for x in situations if x.get("oferente") == c["oferente"]
+                         and x.get("clausula") == c["clausula"])
+        return [{"documento": w["documento"], "pagina": w["pagina"], "texto": w["texto"]}
+                for w in situation["donde"]] if c["citas_oferta"] else []
+
+    rows = case_028.situation_report(procedure, cells, question_of=question_of, cites_of=cites_of)
+    assert [r["id"] for r in rows] == list(BY_ID) and len(rows) == 17
+    assert all(r["pasa"] for r in rows), [(r["id"], r["detalle"]) for r in rows if not r["pasa"]]
+    assert asked == ["D"]
+    assert {r["id"] for r in rows if "clase" in r["observado"]} == {"S8a", "S8b"}
+    lines = case_028.report_lines(rows)
+    assert lines[0] == "Situaciones del caso: 17 de 17 pasan"
+    text = "\n".join(lines)
+    assert "esperado:" in text and "observado:" in text and "PASA" in text
+    assert "texto del modelo" not in text
+    # H3: la cita ubicada (archivo, página y recorte) de S4, debajo de «observado»
+    s4 = lines.index(next(x for x in lines if x.startswith("S4 ")))
+    assert lines[s4 + 3] == (
+        "  cita ubicada: ofertas/oferente-b/oferta-propuesta.pdf p. 2: «Los precios cotizados se "
+        "actualizarán cada mes según la variación del índice de precios mayoristas.»")
+    assert "cita ubicada" not in lines[s4 + 4] and lines[s4 + 4].startswith("S5a")
+    broken = [c if c["clausula"] != "sec-ii/5.2" or c["oferente"] != "B"
+              else {**c, "obtenido": "cumple"} for c in cells]
+    rows = case_028.situation_report(procedure, broken, question_of=question_of, cites_of=cites_of)
+    assert [r["id"] for r in rows if not r["pasa"]] == ["S4"]
+    assert case_028.report_lines(rows)[0] == "Situaciones del caso: 16 de 17 pasan"
+    assert not no_model.calls
+
+
 def test_a_clear_no_cumple_with_its_citation_is_there():
     """REQ-207, REQ-210: al menos un «no cumple» claro, con su cita en la lista esperada (las
     respuestas reales con que se mide hoy no traen ninguno)."""
@@ -146,6 +300,12 @@ def test_the_case_fingerprint_matches_and_changes_with_any_expected_result(tmp_p
                 x for x in d["situaciones"] if x["id"] == "S7a").update(regla="")),
             (case_028.SITUATIONS, lambda d: next(
                 x for x in d["situaciones"] if x["id"] == "S8a").update(clase="posterior")),
+            (case_028.SITUATIONS, lambda d: next(
+                x for x in d["situaciones"] if x["id"] == "S4").update(tambien=[])),
+            (case_028.SITUATIONS, lambda d: next(
+                x for x in d["situaciones"] if x["id"] == "S9").update(regla="")),
+            (case_028.SITUATIONS, lambda d: next(
+                x for x in d["situaciones"] if x["id"] == "S10a").update(regla="cuenta")),
             (case_028.SITUATIONS, lambda d: next(
                 x for x in d["situaciones"] if x["id"] == "S5b").update(motivo="")),
             (case_028.EXPECTED, lambda d: d["ofertas"][2]["requisitos"][-1].update(
@@ -454,3 +614,44 @@ def test_a_class_outside_the_four_is_refused_when_the_matrix_is_built(
         ev.build_case(evaluator_user, expected, folder=folder)
     assert not m.MatrixVersion.objects.exists()
     assert not no_model.calls
+
+
+@pytest.mark.django_db
+def test_the_report_reads_the_located_citation_from_the_saved_result(evaluator_user, no_model):
+    """REQ-212 (H3): sin `cites_of`, el informe toma la cita ubicada de la base (archivo, página y texto
+    del recorte guardado del documento inventado); un «no cumple» con esa cita pasa en S4, y con otra
+    cita de la oferta no pasa."""
+    _, procedure, offers = case_028.build(evaluator_user)
+    offer = offers["Frío Sintético S.R.L."]
+    version = latest_validated(procedure)
+    requirement = version.requirements.get(number=10)
+    document = offer.documents.get(file_name="ofertas/oferente-b/oferta-propuesta.pdf")
+    reading = document.readings.order_by("-sequence").first()
+    start = reading.canonical_text.index("Los precios cotizados se actualizar")
+    request = am.Request.objects.create(
+        procedure=procedure, matrix_version=version, offers=[offer.pk], requirements=None,
+        cause=am.Cause.MATRIZ, requested_by=evaluator_user)
+    run = am.Run.objects.create(
+        request=request, offer=offer, matrix_version=version, number=1, channel=am.Channel.SCREEN,
+        documents=[], norms={}, models_used={}, parameters={}, prompt_versions={})
+    result = am.Result.objects.create(
+        run=run, offer=offer, requirement=requirement, outcome=am.Outcome.NO_CUMPLE,
+        exigence=am.Exigence.CONDICION, explanation="Explicación del modelo que no se imprime.")
+    am.Citation.objects.create(
+        result=result, order=1, kind=am.CitationKind.OFERTA, document=document, reading=reading,
+        page=2, char_start=start, char_end=start + 46,
+        text=reading.canonical_text[start:start + 46])
+    s4 = BY_ID["S4"]
+    cells = [{**cell(s4, "no_cumple"), "oferta": offer.number, "fila": 10}]
+    rows = case_028.situation_report(procedure, cells)
+    row = next(r for r in rows if r["id"] == "S4")
+    assert row["pasa"], row["detalle"]
+    lines = case_028.report_lines(rows)
+    assert any(x.startswith("  cita ubicada: ofertas/oferente-b/oferta-propuesta.pdf p. 2: «Los precios "
+                            "cotizados se actualizarán cada mes") for x in lines)
+    assert "Explicación del modelo" not in "\n".join(lines)
+    # La celda dice «no cumple» pero con otra cita de la oferta: no pasa.
+    other = reading.canonical_text.index("Forma de pago")
+    rows = case_028.situation_report(procedure, [{**cells[0], "citas_oferta": [
+        reading.canonical_text[other:other + 40]]}])
+    assert not next(r for r in rows if r["id"] == "S4")["pasa"]
