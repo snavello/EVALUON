@@ -23,17 +23,25 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 - **Archivos que son un cuello de botella.** `services/evaluate.py` y `combine.py` los tocan T-392, T-393, T-394, T-395 y T-396, en ese orden y de a uno (por eso se encadenan). `rules.py` y `prompting.py`: T-391, T-394, T-395, en ese orden. `settings.py`: solo T-386 y T-387, en ese orden. Los archivos de `journey/` y las plantillas que también toca la 027 (T-382, T-383): solo T-397, después de la 027.
 - **Línea de base.** T-385 se corre con el código de `main` más T-384. Ninguna tarea de código de la evaluación o de la matriz se integra a la rama de integración hasta que T-385 termine; se puede desarrollar en su rama mientras tanto.
 
+**Avisos del Coordinador para las tareas que siguen (2026-12-06).**
+
+- **Orden de los campos de las instrucciones nuevas (T-387).** El veredicto va al final: `ausencia-v1` devuelve `motivo`, `cita`, `por_defecto`; `ausencia-revision-v1` devuelve `citas`, `contradice`, `explicacion`; `matriz-clasificacion-v1` devuelve un objeto por alias (`F1`, `F2`…) con `motivo`, `depende_de`, `clase`. T-388, T-394 y T-395 escriben sus esquemas en ese orden; T-388 quita la excepción de `clasificacion` en `tests/tenders/test_esqueleto_salida.py`.
+- **El silencio de la oferta en la condición (T-394).** `condicion-v1` responde `no_consta` cuando los documentos no mencionan la condición y exige cita para `si` y para `no`: que la condición no se da por el silencio de toda la oferta lo decide el código, no el modelo.
+- **«No se pudo evaluar» en las pantallas y en la medición (T-397 y la tarea de medición).** T-392 dejó la explicación en `combine.NOT_EVALUATED_NOTE`, fuera de `combine.NO_REASON`: T-397 agrega su frase llana en `journey/opinion.py` (`PLAIN_NO_REASON`), el nombre propio «No se pudo evaluar» en `journey/por_hacer.py` y la acción de volver a evaluar esos puntos. `assessment/evaluation.py` (`MOTIVES`) no conoce el motivo nuevo: se agrega antes de la medición del lote.
+- **Cuatro definiciones derivadas de las instrucciones (D-81 a D-84)** quedaron pendientes de confirmación del responsable en `revision-instrucciones.md`. No frenan el desarrollo.
+- **Entorno de medición.** La línea de base (T-385) se toma en el entorno `evaluon-m028`, cargado de cero con las páginas guardadas del Portal y los archivos del caso; su runbook queda fuera del repositorio hasta la carga limpia del piloto (ADR-0085).
+
 | ID | Tarea | Requisitos | Depende de | Estado |
 |---|---|---|---|---|
-| T-384 | La herramienta de medición lee las respuestas conocidas por cláusula y por oferente y dice cuántas no pudo ubicar | REQ-212 | — | pendiente |
-| T-385 | Tomar la línea de base: una corrida de la herramienta con el código actual sobre el caso-00 (Coordinador) | REQ-212 | T-384 | pendiente |
-| T-386 | Esquema y configuración compartida: clase del requisito, motivo «no se pudo evaluar», propósitos y pasada nuevos, versión de reglas y parámetros | REQ-206, REQ-211 | — | pendiente |
-| T-387 | Las cuatro instrucciones nuevas con su versión, su tabla de decisiones y su huella | REQ-205, REQ-206, REQ-207 | T-386 | pendiente |
+| T-384 | La herramienta de medición lee las respuestas conocidas por cláusula y por oferente y dice cuántas no pudo ubicar | REQ-212 | — | terminada |
+| T-385 | Tomar la línea de base: una corrida de la herramienta con el código actual sobre el caso-00 (Coordinador) | REQ-212 | T-384 | en curso |
+| T-386 | Esquema y configuración compartida: clase del requisito, motivo «no se pudo evaluar», propósitos y pasada nuevos, versión de reglas y parámetros | REQ-206, REQ-211 | — | terminada |
+| T-387 | Las cuatro instrucciones nuevas con su versión, su tabla de decisiones y su huella | REQ-205, REQ-206, REQ-207 | T-386 | en verificación |
 | T-388 | La propuesta de la matriz clasifica cada requisito y guarda la clase | REQ-206 | T-386, T-387 | pendiente |
 | T-389 | La Comisión ve y corrige la clase en la matriz y la valida con el resto | REQ-206 | T-386 | pendiente |
 | T-390 | Ubicar las citas con comparación tolerante, largo mínimo y unicidad | REQ-209 | T-386 | pendiente |
 | T-391 | Las cuentas las hace el código: garantía sobre el total, tope en módulos del pagaré y plazos en días | REQ-210 | T-386 | pendiente |
-| T-392 | Un pedido que no responde se reintenta y deja solo ese punto sin determinar | REQ-211 | T-386 | pendiente |
+| T-392 | Un pedido que no responde se reintenta y deja solo ese punto sin determinar | REQ-211 | T-386 | en verificación |
 | T-393 | La evaluación no pide los requisitos posteriores a la adjudicación ni los de la Administración | REQ-206 | T-386, T-392 | pendiente |
 | T-394 | «No aplica» fundado para toda cláusula condicional | REQ-205 | T-387, T-391, T-393 | pendiente |
 | T-395 | El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión | REQ-207 | T-387, T-394 | pendiente |
