@@ -315,9 +315,9 @@ def test_the_model_mark_does_not_rule_once_the_sheet_is_loaded(
 def test_external_is_the_first_rule_and_wins_over_a_missing_document():
     """REQ-063: en `rules.apply` el externo gana sobre "no se encontró el documento". T-257
     (H-C2-1): lo preceden solo las reglas de lo que no aplica a la oferta (la forma de garantía no
-    elegida y la opción no usada) y la de la presentación física."""
+    elegida y la condición que no se da, T-394) y la de la presentación física."""
     names = [rule.__module__.rsplit(".", 1)[-1] for rule in rules.RULES]
-    assert names[:4] == ["guarantee_form", "options", "presentation", "externals"]
+    assert names[:4] == ["guarantee_form", "condition", "presentation", "externals"]
     pair = SimpleNamespace(
         combined=Combined(outcome="sin_documento", exigence="documento"),
         text=SimpleNamespace(text=ENTRIES["seguros"][0]), requirement=0,
