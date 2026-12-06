@@ -1107,24 +1107,55 @@ def test_the_reading_that_quotes_the_same_sentence_does_not_show_the_topic(outco
     assert checked["lectura_propia_mismo_texto"][0]["documento"] == "doc1.pdf"
 
 
-@pytest.mark.parametrize("own", [(110, 140), (80, 200), (90, 120), (150, 300)],
-                         ids=["contenida", "contiene", "solapa-izq", "solapa-der"])
-def test_a_quote_contained_in_or_overlapping_the_condition_quote_is_the_same_text(own):
-    """REQ-205 (T-411, A): un tramo contenido en el de la condición, uno que lo contiene o que se solapan
-    son el mismo texto."""
-    pair = echo_pair([located(*own)])
-    assert is_not_applicable(condition.rule(pair, ctx_of()))
+@pytest.mark.parametrize("own", [(100, 160), (110, 140), (100, 130), (130, 160)],
+                         ids=["igual", "contenida-mitad", "contenida-inicio", "contenida-final"])
+def test_a_quote_contained_in_the_condition_quote_and_long_enough_is_the_same_text(own):
+    """REQ-205 (T-411, A, H1 y H2): un tramo contenido en el de la condición que cubre al menos la mitad
+    de su largo (y 12 caracteres) es el mismo texto."""
+    assert is_not_applicable(condition.rule(echo_pair([located(*own)]), ctx_of()))
 
 
-@pytest.mark.parametrize("cites", [
-    [located(100, 160), located(300, 360)],          # la misma y además otra
-    [located(300, 360)],                              # otra oración del mismo documento
-    [located(160, 220)],                              # pegada pero sin solaparse
-    [located(100, 160, doc=2)],                       # mismo tramo, otro documento
-], ids=["mas-otra", "otra-oracion", "sin-solape", "otro-documento"])
-def test_any_other_quote_of_the_reading_keeps_the_double_key(cites):
-    """REQ-205 (T-411, A): cualquier otra cita de la oferta en la lectura propia y se evalúa normal."""
-    assert condition.rule(echo_pair(cites), ctx_of()) is None
+@pytest.mark.parametrize("own", [(80, 200), (100, 230), (90, 120), (150, 300), (100, 105), (100, 112)],
+                         ids=["contiene", "contiene-y-sigue", "solapa-izq", "solapa-der",
+                              "fragmento-5", "fragmento-12-menos-de-la-mitad"])
+def test_a_quote_that_extends_beyond_overlaps_in_part_or_is_a_short_fragment_is_not_the_same_text(own):
+    """REQ-205 (T-411, A, H1 y H2): una cita que contiene la de la condición y sigue, que solo se solapa
+    en parte o un fragmento corto («la prestación») no es el mismo texto: vale la doble llave y se evalúa
+    normal."""
+    assert condition.rule(echo_pair([located(*own)]), ctx_of()) is None
+
+
+def test_a_quote_that_contains_the_sentence_of_the_condition_and_more_is_evaluated_normally(
+        own_staff, operator_user, procedure, model):
+    """REQ-205 (T-411, H1; sonda del testeador, de punta a punta): la oferta trae la oración de la
+    condición seguida de otra sobre el requisito y la lectura cita las dos juntas y concluye «cumple»: se
+    evalúa normal, no es «No aplica»."""
+    number = condition_of(procedure, operator_user)
+    model.conditions(says_no)
+    both = OWN_STAFF + " Los precios se cotizan en pesos"
+    model.evaluates(lambda call: says("cumple", call.quote(both))
+                    if UNDERSTAND in call.requirement else None)
+    _, runs = run_all(operator_user, procedure, offers=[own_staff])
+    result = results_of(runs[0])[number]
+    assert result.facts.get("aplica") is not False
+    assert result.facts.get("regla") != "condicion_no_se_da"
+    assert "lectura_propia_mismo_texto" not in result.facts.get("condicion_verificada", {})
+
+
+def test_a_short_fragment_the_system_widens_to_the_same_sentence_is_the_same_text_end_to_end(
+        own_staff, operator_user, procedure, model):
+    """REQ-205 (T-411, H2): la lectura propia cita un fragmento corto («la prestación»); el sistema lo
+    amplía a la oración completa que ubica (T-235), que es la de la condición: la regla decide por el
+    tramo ubicado, no por el fragmento que escribió el modelo, y sale «No aplica». (El fragmento corto
+    sin ampliar no cuenta como el mismo texto: ver el test de `_same_text` con 12 caracteres.)"""
+    number = condition_of(procedure, operator_user)
+    model.conditions(says_no)
+    model.evaluates(lambda call: says("cumple", call.quote("la prestación"))
+                    if UNDERSTAND in call.requirement else None)
+    _, runs = run_all(operator_user, procedure, offers=[own_staff])
+    result = results_of(runs[0])[number]
+    # El sistema amplía la cita a la oración completa (T-235): es la misma oración que la condición.
+    assert result.facts["regla"] == "condicion_no_se_da"
 
 
 def test_a_portal_datum_in_the_reading_keeps_the_double_key():
@@ -1138,7 +1169,7 @@ def test_a_conclusion_supported_by_another_quote_of_a_condition_keeps_the_double
     """REQ-205 (T-411, A): una condición de la lectura propia que concluye apoyada en otra cita cuenta;
     apoyada en la misma, no."""
     other = {"tipo": "oferta", "documento": "doc1.pdf", "pagina": 1, "texto": "Otra oración distinta."}
-    same = {"tipo": "oferta", "documento": "doc1.pdf", "pagina": 1, "texto": OWN_STAFF[:30]}
+    same = {"tipo": "oferta", "documento": "doc1.pdf", "pagina": 1, "texto": OWN_STAFF[:60]}
     base = [located(100, 160)]
     for cite, applies in ((other, False), (None, False), (same, True)):
         pair = echo_pair(base)
@@ -1152,7 +1183,9 @@ def test_quotes_without_positions_are_the_same_only_with_the_same_document_page_
     texto contenga al otro; si no, no son el mismo texto."""
     quote = {"tipo": "oferta", "documento": "doc1.pdf", "pagina": 1, "texto": OWN_STAFF}
     verdict_ = verdict("no_se_da", "cita", quotes=[quote])
-    for own, applies in ((located(0, 5, text=OWN_STAFF[:40]), True),
+    for own, applies in ((located(0, 5, text=OWN_STAFF[:60]), True),
+                         (located(0, 5, text=OWN_STAFF + " Se acompaña la nómina."), False),
+                         (located(0, 5, text="la prestación"), False),
                          (located(0, 5, text="Otra oración distinta que no es la misma."), False),
                          (located(0, 5, page=2, text=OWN_STAFF), False),
                          (located(0, 5, text="sin"), False)):

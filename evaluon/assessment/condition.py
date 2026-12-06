@@ -38,8 +38,8 @@ Si el requisito trae una opción con nombre, la condición es «La oferta usa la
 
 **La misma cita no es «tema mostrado» (T-411, ajuste A).** Si la condición «no se da» por una cita de
 la oferta, las citas de la lectura propia del requisito que son ESE mismo texto no cuentan en la doble
-llave: el mismo documento y tramos que se solapan (o uno contenido en el otro: `_same_text`; sin posiciones,
-mismo documento, misma página y un texto dentro del otro). Si todas las citas de la oferta de la lectura
+llave: el el mismo documento y un tramo contenido en el de la condición que cubra al menos la mitad de su largo
+(`_same_text`; sin posiciones, mismo documento, misma página y el texto dentro del otro). Si todas las citas de la oferta de la lectura
 propia son de ese tipo, tampoco cuenta su conclusión («cumple» o «no cumple»): sale «No aplica» y
 `facts.condicion_verificada.lectura_propia_mismo_texto` guarda qué citas se ignoraron (P6). Cualquier otra
 cita de la oferta, un dato del Portal o una conclusión apoyada en otra cita: doble llave como siempre. Si
@@ -330,19 +330,23 @@ def _where(cite):
 
 
 def _same_text(cite, quote):
-    """Si dos citas de la oferta son el mismo texto, como lo compara el sistema (no el modelo): con las
-    posiciones de las dos, el mismo documento y tramos que se solapan (un tramo contenido en el otro se
-    solapa); sin ellas, el mismo documento (título) y página y un texto contenido en el otro (sin
-    acentos, mayúsculas ni espacios, de al menos `MIN_CHARS`). Ante la duda, no lo son."""
+    """Si `cite` (una cita de la lectura propia) es el mismo texto que `quote` (la cita que prueba que la
+    condición no se da), como lo compara el sistema (no el modelo): su tramo está contenido en el de
+    `quote` (o es igual) y cubre al menos la mitad de su largo y `MIN_CHARS` caracteres. Una cita que
+    contiene a `quote` y se extiende más allá, que solo se solapa en parte o que es un fragmento corto
+    no es el mismo texto (T-411, H1 y H2). Sin posiciones en las dos: el mismo documento (título) y
+    página y el texto de `cite` (sin acentos, mayúsculas ni espacios) dentro del de `quote`, con el
+    mismo mínimo de largo. Ante la duda, no lo son."""
     one, other = _bounds(cite), _bounds(quote)
     if one and other:
-        return one[0] == other[0] and one[1] < other[2] and other[1] < one[2]
+        size = one[2] - one[1]
+        return (one[0] == other[0] and other[1] <= one[1] and one[2] <= other[2]
+                and size >= MIN_CHARS and size * 2 >= other[2] - other[1])
     (title, page, text), (title2, page2, text2) = _where(cite), _where(quote)
     if not title or title != title2 or page is None or page != page2:
         return False
-    a, b = fold(text or ""), fold(text2 or "")
-    short = min(a, b, key=len)
-    return len(short) >= MIN_CHARS and short in (a if short is b else b)
+    mine, theirs = fold(text or ""), fold(text2 or "")
+    return (len(mine) >= MIN_CHARS and len(mine) * 2 >= len(theirs) and mine in theirs)
 
 
 def _own_citations(pair):
