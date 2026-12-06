@@ -198,6 +198,7 @@ def test_un_resultado_reemplazado_no_se_confirma(caso):
         review.confirm_many(caso.user, [viejo.pk], offer_id=caso.a.pk)
     assert "evaluación más nueva" in str(error.value)
     assert not am.Decision.objects.exists()
+    assert review.block_checks([viejo])[viejo.pk].reason == "replaced"
 
 
 def test_ids_de_otra_oferta_o_inexistentes_se_rechazan(caso):
@@ -416,3 +417,37 @@ def test_la_confirmacion_individual_sigue_igual(client, caso):
     assert client.post(ruta, {"action": "confirmar"}).status_code == 302
     assert review.state_of(punto) == "confirmado"
     assert am.Decision.objects.count() == 1
+
+
+def test_el_mismo_post_dos_veces_no_duplica_nada(client, caso):
+    """REQ-204: el doble envío del formulario: el primer POST deja sus N decisiones y el segundo se
+    rechaza (los puntos ya tienen decisión) sin duplicar decisiones ni hechos de auditoría."""
+    entrar(client, caso.user)
+    url, datos = _bloque_url(caso, caso.a), {"resultado": _ids(*caso.a_cumple)}
+    assert client.post(url, datos).status_code == 302
+    segundo = client.post(url, datos, follow=True)
+    assert "No se confirmó ningún punto" in segundo.content.decode()
+    assert am.Decision.objects.count() == 3
+    assert AuditEvent.objects.filter(event_type=EventType.EVAL_DECISION,
+                                     outcome=EventOutcome.OK).count() == 3
+
+
+def test_una_oferta_de_otro_procedimiento_da_404_y_no_escribe(client, caso):
+    """REQ-204: pedir la lista o confirmar con una oferta de otro procedimiento da 404 y no
+    guarda nada; tampoco con el id de un resultado de la oferta ajena."""
+    from evaluon.tenders.services import procedures as tender_procedures
+    from tests.offers.conftest import make_offer
+    otro = tender_procedures.register_procedure(
+        caso.user, number="OTRO-SINTETICO-1", procedure_type=caso.procedure.procedure_type,
+        subject="Otro procedimiento inventado",
+        authorization_date=caso.procedure.authorization_date, channel="command").procedure
+    ajena = make_offer(otro, caso.user, "Oferente Ajeno Sintético",
+                       {"oferta.pdf": ["Texto inventado de la oferta ajena."]})
+    entrar(client, caso.user)
+    antes = AuditEvent.objects.count()
+    url = reverse("expedientes:cuadro_bloque", args=[caso.procedure.pk, ajena.pk])
+    assert client.get(url).status_code == 404
+    assert client.post(url, {"resultado": _ids(*caso.a_cumple)}).status_code == 404
+    assert not am.Decision.objects.exists()
+    assert AuditEvent.objects.filter(event_type=EventType.EVAL_DECISION).count() == 0
+    assert AuditEvent.objects.count() == antes
