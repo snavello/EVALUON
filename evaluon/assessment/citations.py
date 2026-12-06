@@ -149,16 +149,23 @@ def _occurrences(haystack, needle, limit=None):
 # parece «no deberá»). Se pliega un conjunto CERRADO de confusiones de lectura, solo dentro de una
 # palabra que tiene letras, y la cita tiene que estar tal cual en el texto plegado.
 #
-#   clase «i»:  `1`, `l`, `i`, `|`, `!`      clase «o»:  `0`, `o`
-#   clase «s»:  `5`, `s`                      clase «b»:  `8`, `b`
+#   `0` y `o`      `5` y `s`      `8` y `b`
 #   `rn` -> `m`      `vv` -> `w`      `cl` -> `d`
+#   `1`, `|` y `!` pegados a una letra: pueden ser una `l` o una `i` (se prueban las dos y la cita
+#   se ubica solo si hay un único candidato en total). Una `l` y una `i` que son letras NO se
+#   igualan entre sí («había» y «habla», «regla» y «regia» son palabras distintas).
 #
-# `1`, `0`, `5`, `8`, `|` y `!` se pliegan solo con una letra al lado (dentro de una palabra, no
-# junto a otra cifra: «15» y «1.234,56» no se tocan). Un token sin letras (un monto, una fecha, un porcentaje, un número de
-# cláusula) no se pliega: tiene que estar igual. El guion de corte de línea se quita.
-SCAN_CLASS = {"1": "i", "l": "i", "i": "i", "|": "i", "!": "i", "0": "o", "5": "s", "8": "b"}
+# `1`, `0`, `5` y `8` se pliegan solo con una letra al lado (dentro de una palabra, no junto a otra
+# cifra: «15» y «1.234,56» no se tocan); `|` y `!`, también con una letra al lado. Un token sin
+# letras (un monto, una fecha, un porcentaje, un número de cláusula) no se pliega: tiene que estar
+# igual. El guion de corte de línea se quita.
+SCAN_CLASS = {"0": "o", "o": "o", "5": "s", "s": "s", "8": "b", "b": "b"}
 DIGIT_CONFUSIONS = frozenset("1058")
 PAIR_CONFUSIONS = {("r", "n"): "m", ("v", "v"): "w", ("c", "l"): "d"}
+# Un `1`, `|` o `!` junto a una letra: «l» o «i», todavía sin decidir.
+EITHER_L_OR_I = ""
+LIST_OF_CONFUSIONS = (dict(SCAN_CLASS), dict(PAIR_CONFUSIONS), "1|!")
+FOLD_CACHE_ENTRIES = 3
 
 
 def _fold_token(chars):
@@ -178,12 +185,12 @@ def _fold_token(chars):
         before = chars[index - 1][0].isalpha() if index else False
         after = chars[index + 1][0].isalpha() if index + 1 < total else False
         folded = char
-        if char in DIGIT_CONFUSIONS:
+        if char in "1|!":
+            if before or after:
+                folded = EITHER_L_OR_I
+        elif char in DIGIT_CONFUSIONS:
             if before or after:
                 folded = SCAN_CLASS[char]
-        elif char in "|!":
-            if before or after:
-                folded = "i"
         elif char in SCAN_CLASS:
             folded = SCAN_CLASS[char]
         out.append((folded, start, end))
@@ -234,7 +241,7 @@ def _fold_scan(text):
 def _cached(function):
     """Memoria de pocas entradas por texto: el texto del archivo se pliega una vez por lectura y
     no una vez por cita. La clave es el propio texto de la lectura."""
-    return lru_cache(maxsize=8)(function)
+    return lru_cache(maxsize=FOLD_CACHE_ENTRIES)(function)
 
 
 _fold_cached = _cached(_fold)
@@ -243,17 +250,44 @@ _scanned_cached = _cached(_fold_scan)
 
 
 def _splits_a_number(haystack, start, end):
-    """Si la coincidencia empieza o termina en medio de una cifra del texto (p. ej. «500» dentro de
-    «1500»): un número tiene que estar entero."""
-    if haystack[start].isdigit() and start and haystack[start - 1].isdigit():
-        return True
-    last = haystack[end - 1]
-    if last.isdigit() and end < len(haystack):
+    """Si la coincidencia `[start:end]` empieza o termina en medio de una cifra del texto (p. ej.
+    «500» dentro de «1500» o de «1.500»): un número tiene que estar entero."""
+    if start >= end:
+        return False
+    if haystack[start].isdigit() and start:
+        before = haystack[start - 1]
+        if before.isdigit() or (before in ".," and start >= 2 and haystack[start - 2].isdigit()):
+            return True
+    if haystack[end - 1].isdigit() and end < len(haystack):
         following = haystack[end]
         if following.isdigit() or (following in ".," and end + 1 < len(haystack)
                                    and haystack[end + 1].isdigit()):
             return True
     return False
+
+
+def _locate_whole(text, quote):
+    """Como `quotes.locate`, pero salteando las apariciones que cortan una cifra del archivo."""
+    skipped = set()
+    while True:
+        span = quotes.locate(text, quote, skipped)
+        if span is None or not _splits_a_number(text, *span):
+            return span
+        skipped.add(span)
+
+
+def _scan_pattern(needle):
+    """La cita plegada como expresión: una `l`, una `i` o un `1`, `|` o `!` pegado a una letra se
+    comparan sin distinguirse del carácter dudoso del otro lado; nada más es equivalente."""
+    parts = []
+    for char in needle:
+        if char == EITHER_L_OR_I:
+            parts.append("[li]")
+        elif char in "li":
+            parts.append(f"[{char}]")
+        else:
+            parts.append(re.escape(char))
+    return "(?=(" + "".join(parts) + "))"
 
 
 def locate_text_level(text, quote):
@@ -264,15 +298,16 @@ def locate_text_level(text, quote):
     normalizados (0 los apaga) y un solo candidato: si coincide con más de un lugar, no se ubica y
     `ambiguous` es verdadero. El span siempre son posiciones de `text`: lo que se guarda es su
     recorte."""
-    span = quotes.locate(text, quote)
+    span = _locate_whole(text, quote)
     if span is not None:
         return Match(span, 1, False)
     needle, _ = _fold(quote or "")
     if len(needle) >= MIN_FOLDED_CHARS:
         haystack, positions = _fold_cached(text)
-        start = haystack.find(needle)
-        if start != -1:
-            return Match((positions[start], positions[start + len(needle) - 1] + 1), 2, False)
+        for start in _occurrences(haystack, needle):
+            span = (positions[start], positions[start + len(needle) - 1] + 1)
+            if not _splits_a_number(text, *span):
+                return Match(span, 2, False)
     minimum = settings.ASSESSMENT_CITATION_MIN_FUZZY_CHARS
     if minimum <= 0:
         return NOT_FOUND
@@ -280,21 +315,27 @@ def locate_text_level(text, quote):
     if len(needle) < minimum:
         return NOT_FOUND
     haystack, positions = _normalized_cached(text)
-    hits = _occurrences(haystack, needle, 2)
-    if len(hits) > 1:
+    spans = [(positions[h], positions[h + len(needle) - 1] + 1)
+             for h in _occurrences(haystack, needle, 50)]
+    spans = [sp for sp in spans if not _splits_a_number(text, *sp)]
+    if len(spans) > 1:
         return Match(None, None, True)
-    if hits:
-        return Match((positions[hits[0]], positions[hits[0] + len(needle) - 1] + 1), 3, False)
+    if spans:
+        return Match(spans[0], 3, False)
     scanned, starts, ends = _scanned_cached(text)
     needle = _fold_scan(quote or "")[0]
     if len(needle.replace(" ", "")) < minimum:
         return NOT_FOUND
-    hits = [h for h in _occurrences(scanned, needle, 3)
-            if not _splits_a_number(scanned, h, h + len(needle))]
-    if len(hits) > 1:
-        return Match(None, None, True)
-    if hits:
-        return Match((starts[hits[0]], ends[hits[0] + len(needle) - 1]), 4, False)
+    spans = []
+    for found in re.finditer(_scan_pattern(needle), scanned):
+        h = found.start()
+        span = (starts[h], ends[h + len(needle) - 1])
+        if not _splits_a_number(text, *span):
+            spans.append(span)
+            if len(spans) > 1:
+                return Match(None, None, True)
+    if spans:
+        return Match(spans[0], 4, False)
     return NOT_FOUND
 
 

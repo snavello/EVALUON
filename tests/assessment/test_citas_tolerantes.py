@@ -358,5 +358,115 @@ def test_time_of_fifty_quotes_against_the_levels_off():
     citations._normalized_cached.cache_clear()
     citations._scanned_cached.cache_clear()
     on = run()
-    print(f"\nTIEMPO 50 citas: con niveles {on:.3f} s, apagados {off:.3f} s")
+    located = sum(citations.locate_text_level(text, q).span is not None for q in quotes_)
+    print(f"\nTIEMPO 50 citas: con niveles {on:.3f} s, apagados {off:.3f} s; ubicadas {located}")
     assert on <= 2 * off + 0.05
+
+
+def test_the_closed_list_of_confusions_is_fixed():
+    """REQ-209: la lista cerrada de confusiones del nivel 4 no cambia sin querer; agregar o
+    sacar una equivalencia hace fallar este test."""
+    singles, pairs, doubtful = citations.LIST_OF_CONFUSIONS
+    assert singles == {"0": "o", "o": "o", "5": "s", "s": "s", "8": "b", "b": "b"}
+    assert pairs == {("r", "n"): "m", ("v", "v"): "w", ("c", "l"): "d"}
+    assert doubtful == "1|!"
+
+
+@pytest.mark.parametrize("quote,file_text", [
+    ("el oferente había presentado la garantía de cumplimiento del contrato",
+     "el oferente habla presentado la garantía de cumplimiento del contrato"),
+    ("el oferente habla presentado la garantía de cumplimiento del contrato",
+     "el oferente había presentado la garantía de cumplimiento del contrato"),
+    ("la regla de cumplimiento del contrato será pagadera en pesos argentinos",
+     "la regia de cumplimiento del contrato será pagadera en pesos argentinos"),
+    ("el oferente vería la garantía de cumplimiento del contrato presentada",
+     "el oferente verla la garantía de cumplimiento del contrato presentada"),
+    ("el oferente presentará la garantía de cumplimiento del contrato en pesos",
+     "el oferehte presentará la garantía de cumplimiento del contrato en pesos"),
+])
+def test_level_4_does_not_equate_a_real_l_with_a_real_i_nor_any_other_letters(quote, file_text):
+    """REQ-209: una `l` y una `i` que son letras en los dos lados no se igualan (había/habla,
+    regla/regia, vería/verla); tampoco una `n` con una `h` ni ninguna letra fuera de la lista."""
+    match, _ = cut("Previo. " + file_text + ". Fin.", quote)
+    assert match.span is None
+
+
+def test_a_doubtful_scan_character_is_tried_as_l_and_as_i():
+    """REQ-209: un `1` junto a una letra vale como `l` o como `i`; la cita se ubica con
+    cualquiera de las dos lecturas si hay un solo candidato, y si hay dos (la forma dudosa y la
+    otra) no se ubica y queda ambigua."""
+    base = "el oferente hab1a presentado la garantía de cumplimiento del contrato"
+    for quote in ("el oferente había presentado la garantía de cumplimiento del contrato",
+                  "el oferente habla presentado la garantía de cumplimiento del contrato"):
+        match, shown = cut("Previo. " + base + ". Fin.", quote)
+        assert match.level == 4 and shown == base
+    twice = ("Previo. " + base + ". Otro. el oferente hab|a presentado la garantía de "
+             "cumplimiento del contrato. Fin.")
+    match, _ = cut(twice, "el oferente habla presentado la garantía de cumplimiento del contrato")
+    assert match.span is None and match.ambiguous
+
+
+def test_level_4_needs_the_minimum_length():
+    """REQ-209: una cita de menos de 30 caracteres con una confusión de escaneo no se ubica en
+    el nivel 4 (sin el largo mínimo se ubicaría)."""
+    text = "Previo. El c0ntrato se firmara. Fin."
+    match, _ = cut(text, "el contrato se firmará")
+    assert match.span is None
+    with override_settings(ASSESSMENT_CITATION_MIN_FUZZY_CHARS=10):
+        assert citations.locate_text_level(text, "el contrato se firmará").level == 4
+
+
+def test_level_4_hyphen_at_the_end_of_a_line_with_a_confusion_and_a_soft_hyphen():
+    """REQ-209: el guion de corte de línea y el guion blando se quitan en el nivel 4 aunque haya
+    otra confusión de escaneo en la cita."""
+    for file_text in ("la garantía de cump1i-\nmiento del contrato presentada por la firma",
+                      "la garantía de cump1i\u00admiento del contrato presentada por la firma"):
+        match, shown = cut("Previo. " + file_text + ". Fin.",
+                           "la garantía de cumplimiento del contrato presentada por la firma")
+        assert match.level == 4 and shown == file_text
+
+
+@pytest.mark.parametrize("quote,file_text", [
+    # nivel 1: la cita arranca o termina en medio de una cifra del archivo
+    ("500 pesos por cada uno de los renglones cotizados por la firma oferente",
+     "la garantía es de 1500 pesos por cada uno de los renglones cotizados por la firma oferente"),
+    ("la garantía cotizada por la firma oferente en cada uno de los renglones es de 150",
+     "la garantía cotizada por la firma oferente en cada uno de los renglones es de 1500 pesos"),
+    ("500 pesos por cada uno de los renglones cotizados por la firma oferente",
+     "la garantía es de 1.500 pesos por cada uno de los renglones cotizados por la firma oferente"),
+    # nivel 3 (otras mayúsculas) y nivel 4 (una confusión en otra palabra)
+    ("500 PESOS POR CADA UNO DE LOS RENGLONES COTIZADOS POR LA FIRMA OFERENTE",
+     "la garantía es de 1500 pesos por cada uno de los renglones cotizados por la firma oferente"),
+    ("500 pesos por cada uno de los renglones cotizados por la firma oferente",
+     "la garantía es de 1500 pesos por cada uno de los renglones c0tizados por la firma oferente"),
+])
+def test_a_quote_that_cuts_a_number_of_the_file_is_not_placed_at_any_level(quote, file_text):
+    """REQ-209: una coincidencia que arranca o termina en medio de una cifra del archivo no vale
+    como ubicación en ningún nivel; con otro candidato se sigue con ese."""
+    match, _ = cut("Previo. " + file_text + ". Fin.", quote)
+    assert match.span is None
+
+
+def test_the_whole_number_is_placed_and_the_next_candidate_is_used():
+    """REQ-209: el número entero se ubica; y si la primera aparición corta una cifra, se sigue
+    con la siguiente que no la corta."""
+    tail = " pesos por cada uno de los renglones cotizados por la firma oferente"
+    match, shown = cut("Previo. La garantía es de 500" + tail + ". Fin.", "500" + tail)
+    assert match.level == 1 and shown == "500" + tail
+    both = "Previo. Es de 1500" + tail + ". Y también es de 500" + tail + ". Fin."
+    match, shown = cut(both, "500" + tail)
+    assert match.level == 1 and shown == "500" + tail
+    assert match.span[0] == both.rindex("500")
+
+
+def test_the_fold_memories_do_not_grow_without_limit():
+    """REQ-209: las memorias del plegado guardan solo las últimas pocas lecturas."""
+    for cache in (citations._fold_cached, citations._normalized_cached,
+                  citations._scanned_cached):
+        assert cache.cache_info().maxsize == citations.FOLD_CACHE_ENTRIES <= 4
+    for number in range(12):
+        citations.locate_text_level(f"Texto {number} " + "palabra sintética " * 20,
+                                    "otra cita distinta que no esta en el texto del archivo")
+    for cache in (citations._fold_cached, citations._normalized_cached,
+                  citations._scanned_cached):
+        assert cache.cache_info().currsize <= citations.FOLD_CACHE_ENTRIES
