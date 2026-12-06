@@ -19,8 +19,8 @@ Estados: pendiente · en curso · en verificación · terminada · bloqueada
 
 | ID | Tarea | Requisitos | Depende de | Estado |
 |---|---|---|---|---|
-| T-382 | La opinión que no afirma dice qué falta, qué encontró y dónde se buscó, y la consulta externa se llama por su nombre en todas las pantallas | REQ-199, REQ-200, REQ-201, REQ-202, REQ-203 | — | pendiente |
-| T-383 | Confirmar en bloque, por oferta, los puntos que el sistema propone «Cumple» o «No aplica» con fundamento, con el aviso de a cuántos se aplica | REQ-204 | T-382 | pendiente |
+| T-382 | La opinión que no afirma dice qué falta, qué encontró y dónde se buscó, y la consulta externa se llama por su nombre en todas las pantallas | REQ-199, REQ-200, REQ-201, REQ-202, REQ-203 | — | terminada |
+| T-383 | Confirmar en bloque, por oferta, los puntos que el sistema propone «Cumple» o «No aplica» con fundamento, con el aviso de a cuántos se aplica | REQ-204 | T-382 | terminada |
 
 ## Detalle
 
