@@ -117,33 +117,18 @@ def _sentence(text):
     return text if text.endswith((".", "!", "?", "…")) else text + "."
 
 
-REF_MAX = 100  # hasta este largo, lo que pide el pliego se cita entre comillas
-
-
-def _where(view):
-    """`(punto, lo que pide)` del pliego para nombrarlo en una frase: la parte marcada de su oración o,
-    si no hay (lo marcado era toda la oración), la oración entera si es corta."""
-    label, part = view.where
-    if not part:
-        for sentence in view.sentences:
-            text = " ".join(sentence.text.split()).rstrip(" .;")
-            if text and not sentence.trimmed and "…" not in text:
-                label = label or sentence.label
-                part = text
-                break
-    return label, part if part and len(part) <= REF_MAX else ""
+THIS_POINT = "lo que pide este punto"  # la cláusula ya se ve en la ficha: no se copia en la oración
 
 
 def _ref(view):
-    """«lo que pide el punto 7.5.3 del pliego («constancia de inscripción»)»."""
-    label, part = _where(view)
-    point = f"el punto {label} del pliego" if label else "este punto del pliego"
-    return f"lo que pide {point} («{part}»)" if part else f"lo que pide {point}"
+    return THIS_POINT
 
 
-def _ref_point(view):
-    label = _where(view)[0]
-    return f"lo que pide el punto {label} del pliego" if label else "lo que pide este punto del pliego"
+def _condition_of(view):
+    """La condición del requisito (`depends_on`, tal cual la pone el pliego); si no está, la que se
+    comprobó (`facts.condicion_verificada`)."""
+    given = " ".join(op._text(getattr(view.result.requirement, "depends_on", "")).split()).strip(" .")
+    return given or _condition_text(view) or (view.ground.condition if view.ground is not None else "")
 
 
 def _files_of(count):
@@ -352,8 +337,7 @@ def _unfinished_account(view, ids):
 
 
 def _firma(view):
-    return (f"{_capital_ref(view)} está en la oferta. La firma no se puede comprobar leyendo el "
-            "texto.")
+    return "Lo que pide este punto está en la oferta. La firma no se puede comprobar leyendo el texto."
 
 
 def _capital_ref(view):
@@ -367,16 +351,10 @@ def _condition_text(view):
 
 def _not_applicable_condition(view, with_cite):
     """Situaciones 7 y 8: el pliego pone una condición y la oferta no la cumple."""
-    cond = _condition_text(view) or (view.ground.condition if view.ground is not None else "")
-    label, part = _where(view)
-    if part:
-        subject, verb = f"El pliego pide «{part}»", "solo si"
-    else:
-        subject = f"El punto {label} del pliego" if label else "Este punto del pliego"
-        verb = "rige solo si"
+    cond = _condition_of(view)
     if with_cite:
-        return f"{subject} {verb} {cond}, y en esta oferta no se da."
-    return f"{subject} {verb} {cond}, y nada en la oferta muestra que se dé."
+        return f"Este punto rige solo si {cond}, y esta oferta dice que no."
+    return f"Este punto rige solo si {cond}, y nada en la oferta dice que sea así."
 
 
 def _guarantee_form(view):
@@ -444,7 +422,7 @@ def _contradiction(view, ids):
     facts = _facts(view)
     verified = op._dict(facts.get("condicion_verificada"))
     if facts.get("regla") == condition_rule.RULE_UNSURE:
-        cond = _condition_text(view)
+        cond = _condition_of(view)
         why = op._text(verified.get("por_que_no_se_sabe"))
         if why == "contradiccion":
             sentence = f"No se puede saber si {cond}: un archivo dice que sí y otro que no."
@@ -453,10 +431,10 @@ def _contradiction(view, ids):
             sentence = f"No se pudo saber si {cond}: {short}."
         known = _condition_cites(view, ids, limit=2)
         cites = known or [_quote_cite(q) for q in view.quotes[:2]]
-        return (sentence, f"si {cond}, falta {_ref_point(view)}; "
-                "si no, el requisito no aplica.", cites)
+        return (sentence, f"si {cond}, falta lo que pide este punto; "
+                "si no, el punto no aplica.", cites)
     cites = [_quote_cite(q) for q in view.quotes[:2]]
-    return (f"Dos archivos de la oferta dicen cosas opuestas sobre {_ref(view)}.",
+    return ("Dos archivos de la oferta dicen cosas opuestas sobre este punto del pliego.",
             TODO_OPPOSED, cites)
 
 
@@ -469,9 +447,8 @@ def _clash(view, ids):
         matching = [q for q in view.quotes if " ".join(str(q.citation.text).split()) == text]
         if matching:
             cites = [_quote_cite(matching[0])]
-    return (f"La oferta trae un texto que podría contradecir {_ref(view)}.",
-            f"decida si esa frase contradice {_ref_point(view).removeprefix('lo que pide ')}.",
-            cites)
+    return ("La oferta trae una frase que podría contradecir este punto del pliego.",
+            "decida si esa frase lo contradice.", cites)
 
 
 def summary_of(view):
@@ -493,7 +470,7 @@ def summary_of(view):
         cites = [_quote_cite(view.quotes[0])] if view.quotes else []
         todo = TODO_SIGNATURE
     elif number == 4:
-        sentence = f"La oferta no trae nada que contradiga {ref}."
+        sentence = "La oferta no trae nada que contradiga este punto del pliego."
         count = _complete_count(view)
         note = _read_all(count) if count else ""
     elif number == 5:

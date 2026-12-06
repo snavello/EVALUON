@@ -31,6 +31,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from django.db import connection
 from django.template.loader import render_to_string
 from django.urls import reverse
 
@@ -41,7 +42,8 @@ from evaluon.assessment.models import Doubt, Outcome
 from evaluon.assessment.signature import RULE as SIGNATURE_RULE
 from evaluon.assessment.services import export as export_service
 from evaluon.assessment.services import matrix as matrix_service
-from evaluon.journey import memo, opinion, opinion_frases, por_hacer
+from evaluon.tenders import models as tm
+from evaluon.journey import memo, opinion, opinion_frases, points, por_hacer
 from tests.assessment.test_export import read_xlsx
 from tests.offers.conftest import make_offer
 from tests.journey.test_por_hacer import _detalle, _mosaicos, _texto  # noqa: F401
@@ -1045,15 +1047,6 @@ NO_SUBCONTRATA = "El oferente no subcontratará ninguna parte del servicio"
 PLAZO = "Plazo de entrega: 20 (veinte) días corridos"
 REVISION = "Los importes quedan sujetos a revisión trimestral según el costo de los insumos"
 FABRICA = "Los equipos cuentan con garantía de fábrica"
-# Lo que pide cada requisito del pliego inventado, como lo dicen las frases (punto y oración).
-DECLARACION_PIDE = ("el punto 2.1 del pliego («Presentar la declaración jurada de habilidad para contratar "
-                    "firmada por el oferente»)")
-CONSTANCIA_PIDE = ("el punto 2.2 del pliego («Acompañar la constancia de inscripción del oferente en el "
-                   "registro de proveedores»)")
-GARANTIA_PIDE = ("el punto 3.1 del pliego («Constituir una garantía de mantenimiento de la oferta del "
-                 "cinco por ciento del monto cotizado»)")
-PRECIOS_PIDE = ("el punto 4.1 del pliego («Cotizar en pesos con impuestos incluidos, indicando el "
-                "precio unitario de cada renglón»)")
 SITUACIONES = {
     1: "El documento está y dice lo que pide el pliego", 2: "Hay que hacer una cuenta y da bien",
     3: "El documento está, pero el pliego lo pide firmado",
@@ -1125,6 +1118,26 @@ def caso(client, procedure, evaluator_user, operator_user):
     return SimpleNamespace(offer=offer, procedure=procedure, user=evaluator_user, client=client)
 
 
+def requisito(caso, original, texto, depends_on=""):
+    """Cambia un requisito del pliego del caso chico por uno que tenga sentido con la situación: su texto
+    (y el del tramo del que sale) y, si rige solo si pasa algo, la condición que pone el pliego."""
+    row = requirement(caso.procedure, original)
+    with connection.cursor() as cursor:  # la matriz validada no se modifica: solo en esta prueba
+        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        for table in ("tenders_requirement_quote", "tenders_requirement", "tenders_segment"):
+            cursor.execute(f"ALTER TABLE {table} DISABLE TRIGGER USER")
+    for quote in row.quotes.all():
+        segment = quote.segment
+        tm.Segment.objects.filter(pk=segment.pk).update(text=texto,
+                                                        char_end=segment.char_start + len(texto))
+        tm.RequirementQuote.objects.filter(pk=quote.pk).update(
+            text=texto, char_start=segment.char_start, char_end=segment.char_start + len(texto))
+    if depends_on:
+        tm.Requirement.objects.filter(pk=row.pk).update(applicability="condicional",
+                                                        depends_on=depends_on)
+    return texto
+
+
 def doc(caso, name):
     return caso.offer.documents.get(file_name=name)
 
@@ -1190,16 +1203,19 @@ def ver(caso, numero, result, *lineas, enlaces=()):
         vistos = re.findall(r'<a href="([^"]+)"[^>]*>ver</a>',
                             bloque.split('<details class="op-detalle">')[0])
         assert vistos == list(enlaces), (pantalla, vistos)
-    guardar(numero, bloques["punto"])
+    guardar(numero, bloques["punto"], result)
     return bloques["punto"]
 
 
-def guardar(numero, bloque):
+def guardar(numero, bloque, result):
     """Si se pide (`FICHAS_T413`), deja la ficha rendida para que se lea: una carpeta con un archivo por
     situación."""
     carpeta = os.environ.get("FICHAS_T413")
-    if carpeta:
+    if carpeta and "test_t413_s" in os.environ.get("PYTEST_CURRENT_TEST", ""):
         Path(carpeta).mkdir(parents=True, exist_ok=True)
+        oraciones = points.sentences_of([result.requirement])[result.requirement_id]
+        pliego = " ".join(f"<b>Punto {o.label}.</b> «{o.text}»" for o in oraciones)
+        bloque = f'<p class="pliego-arriba">El pliego pide: {pliego}</p>' + bloque
         (Path(carpeta) / f"{numero:02d}.html").write_text(
             f'<h2>{numero} · {SITUACIONES[numero]}</h2>\n{bloque}', encoding="utf-8")
 
@@ -1260,8 +1276,8 @@ def test_t413_s03_el_documento_esta_pero_el_pliego_lo_pide_firmado(caso):
                    facts={"regla": SIGNATURE_RULE, "firma": firma})
     texto, enlace = cita(caso, "oferta.pdf", JURO)
     ver(caso, 3, result,
-        f"Cumple, falta mirar la firma. Lo que pide {DECLARACION_PIDE} está en la oferta. La firma no se "
-        "puede comprobar leyendo el texto.", texto,
+        "Cumple, falta mirar la firma. Lo que pide este punto está en la oferta. La firma no se puede "
+        "comprobar leyendo el texto.", texto,
         "Qué hacer: abra el original y mire si está firmada. Este punto no entra en la confirmación en "
         "bloque.", enlaces=[enlace])
 
@@ -1269,15 +1285,17 @@ def test_t413_s03_el_documento_esta_pero_el_pliego_lo_pide_firmado(caso):
 def test_t413_s04_el_pliego_prohibe_algo_y_la_oferta_no_trae_ninguna_condicion(caso):
     """REQ-207 (frase 4): «Cumple.», que nada de la oferta contradice el punto, y «Se leyeron completos los
     N archivos de la oferta.» porque de verdad se leyeron completos."""
-    result = punto(caso, "Cotizar en pesos", Outcome.CUMPLE,
+    requisito(caso, "Cotizar en pesos", "No se admiten cláusulas de ajuste de precios.")
+    result = punto(caso, "ajuste de precios", Outcome.CUMPLE,
                    explanation=criteria.absence_note(list(ARCHIVOS)), facts=facts_ausencia_cumple())
-    ver(caso, 4, result, f"Cumple. La oferta no trae nada que contradiga lo que pide {PRECIOS_PIDE}.",
+    ver(caso, 4, result, "Cumple. La oferta no trae nada que contradiga este punto del pliego.",
         "Se leyeron completos los 4 archivos de la oferta.")
 
 
 def test_t413_s05_la_oferta_dice_algo_contrario_a_lo_que_pide_el_pliego(caso):
     """REQ-205 (frase 5): «No cumple.» y la primera oración de la lectura; la frase de la oferta."""
-    result = punto(caso, "validez de la oferta", Outcome.NO_CUMPLE, citas=[("oferta.pdf", PLAZO)],
+    requisito(caso, "validez de la oferta", "El plazo de entrega no podrá superar los 15 días corridos.")
+    result = punto(caso, "plazo de entrega", Outcome.NO_CUMPLE, citas=[("oferta.pdf", PLAZO)],
                    explanation="El pliego fija un plazo máximo de entrega de 15 días y la oferta "
                                "ofrece 20. Por eso no cumple.")
     texto, enlace = cita(caso, "oferta.pdf", PLAZO)
@@ -1305,30 +1323,32 @@ def test_t413_s07_rige_solo_si_pasa_algo_y_la_oferta_dice_que_no_pasa(caso):
     texto = "el oferente subcontrata"
     dado = verdicto(texto, condition.ANSWER_NOT_GIVEN, condition.BASIS_QUOTE,
                     citas=[de_oferta("oferta.pdf", 1, PERSONAL)], leidos=list(ARCHIVOS))
-    result = punto(caso, "declaración jurada", Outcome.CUMPLE, explanation="No aplica: …",
+    requisito(caso, "declaración jurada", "Presentar la nómina de subcontratistas.", texto)
+    result = punto(caso, "nómina de subcontratistas", Outcome.CUMPLE, explanation="No aplica: …",
                    facts={"regla": not_applicable.CONDITION_RULE, "aplica": False,
                           "condicion_verificada": dado.record(), "documentos_leidos": list(ARCHIVOS)})
     linea, enlace = cita(caso, "oferta.pdf", PERSONAL)
-    ver(caso, 7, result, "No aplica. El pliego pide «Presentar la declaración jurada de habilidad para contratar firmada "
-        "por el oferente» solo si el oferente subcontrata, y en esta oferta no se da.", linea, enlaces=[enlace])
+    ver(caso, 7, result, "No aplica. Este punto rige solo si el oferente subcontrata, y esta oferta dice "
+        "que no.", linea, enlaces=[enlace])
 
 
 def test_t413_s08_rige_solo_si_pasa_algo_y_la_oferta_no_lo_menciona(caso):
     """REQ-208 (frase 8): «No aplica.», que nada de la oferta muestra que se dé, y «Se leyeron completos…»."""
-    dado = verdicto("el oferente es una MiPyME", condition.ANSWER_NOT_GIVEN, condition.BASIS_READING,
+    dado = verdicto("el oferente es MiPyME", condition.ANSWER_NOT_GIVEN, condition.BASIS_READING,
                     leidos=list(ARCHIVOS))
-    result = punto(caso, "Cotizar en pesos", Outcome.CUMPLE, explanation="No aplica: …",
+    requisito(caso, "validez de la oferta", "Presentar el certificado MiPyME.", "el oferente es MiPyME")
+    result = punto(caso, "certificado MiPyME", Outcome.CUMPLE, explanation="No aplica: …",
                    facts={"regla": not_applicable.CONDITION_RULE, "aplica": False,
                           "condicion_verificada": dado.record(), "documentos_leidos": list(ARCHIVOS)})
-    ver(caso, 8, result, "No aplica. El pliego pide «Cotizar en pesos con impuestos incluidos, indicando el precio "
-        "unitario de cada renglón» solo si el oferente es una MiPyME, y nada en la oferta muestra que se "
-        "dé.", "Se leyeron completos los 4 archivos de la oferta.")
+    ver(caso, 8, result, "No aplica. Este punto rige solo si el oferente es MiPyME, y nada en la oferta "
+        "dice que sea así.", "Se leyeron completos los 4 archivos de la oferta.")
 
 
 def test_t413_s09_el_pliego_da_a_elegir_entre_formas_y_la_oferta_eligio_otra(caso):
     """REQ-205 (frase 9): «No aplica.», la forma que pide el requisito y la que eligió la oferta, y el dato
     del Portal."""
-    result = punto(caso, "garantía de mantenimiento", Outcome.CUMPLE,
+    requisito(caso, "garantía de mantenimiento", "Presentar el pagaré a la vista suscripto por el oferente.")
+    result = punto(caso, "pagaré a la vista", Outcome.CUMPLE,
                    explanation="No aplica: el requisito es de la garantía en pagaré y la oferta eligió "
                                "otra forma (el Portal informa «Seguro de caución»). Fuente: Portal.",
                    facts={"regla": not_applicable.GUARANTEE_RULE, "aplica": False,
@@ -1343,15 +1363,17 @@ def test_t413_s10_el_documento_no_esta(caso):
     hacer."""
     result = punto(caso, "constancia de inscripción", Outcome.SIN_DOCUMENTO,
                    explanation=combine.ALL_READ if hasattr(combine, "ALL_READ") else "Inventado.")
-    ver(caso, 10, result, f"No encontrado en la oferta. Lo que pide {CONSTANCIA_PIDE} no está en ninguno de los 4 "
-        "archivos de la oferta.", "Qué hacer: si la tiene por otra vía, cárguela; si no, decida si se intima a "
+    ver(caso, 10, result, "No encontrado en la oferta. Lo que pide este punto no está en ninguno de los 4 archivos de la "
+        "oferta.", "Qué hacer: si la tiene por otra vía, cárguela; si no, decida si se intima a "
         "presentarla.")
 
 
 def test_t413_s11_hay_algo_pero_no_alcanza_para_decidir(caso):
     """REQ-205 (frase 11): «Evidencia insuficiente en la oferta.», la primera oración de la lectura, la
     frase de la oferta y qué hacer."""
-    result = punto(caso, "garantía de mantenimiento", Outcome.NO_DETERMINADO, Doubt.DUDA,
+    requisito(caso, "validez de la oferta",
+              "Los equipos deben tener una garantía de fábrica de 12 meses como mínimo.")
+    result = punto(caso, "garantía de fábrica", Outcome.NO_DETERMINADO, Doubt.DUDA,
                    citas=[("oferta.pdf", FABRICA)],
                    explanation="La oferta menciona la garantía de los equipos pero no dice por cuánto "
                                "tiempo; el pliego pide 12 meses. No se pudo decidir.")
@@ -1365,11 +1387,13 @@ def test_t413_s12_el_pliego_prohibe_algo_y_la_oferta_parece_hacerlo(caso):
     """REQ-207 (frase 12): «Evidencia insuficiente en la oferta.», que la oferta trae un texto que podría
     contradecir el punto, esa frase y qué hacer."""
     cc = combined_ausencia_contradicha(caso.offer, "oferta.pdf", REVISION)
-    result = punto(caso, "Cotizar en pesos", cc.outcome, cc.doubt, citas=[("oferta.pdf", REVISION)],
+    requisito(caso, "Cotizar en pesos", "No se admiten cláusulas de ajuste de precios.")
+    result = punto(caso, "ajuste de precios", cc.outcome, cc.doubt, citas=[("oferta.pdf", REVISION)],
                    explanation=cc.explanation, facts=cc.facts)
     texto, enlace = cita(caso, "oferta.pdf", REVISION)
-    ver(caso, 12, result, f"Evidencia insuficiente en la oferta. La oferta trae un texto que podría contradecir lo que pide "
-        f"{PRECIOS_PIDE}.", texto, "Qué hacer: decida si esa frase contradice el punto 4.1 del pliego.", enlaces=[enlace])
+    ver(caso, 12, result, "Evidencia insuficiente en la oferta. La oferta trae una frase que podría "
+        "contradecir este punto del pliego.", texto, "Qué hacer: decida si esa frase lo contradice.",
+        enlaces=[enlace])
 
 
 def test_t413_s13_rige_solo_si_pasa_algo_y_la_oferta_dice_las_dos_cosas(caso):
@@ -1382,14 +1406,15 @@ def test_t413_s13_rige_solo_si_pasa_algo_y_la_oferta_dice_las_dos_cosas(caso):
     pair = SimpleNamespace(combined=combine.Combined(outcome=combine.OUT_NO_DETERMINADO,
                                                      doubt=combine.NO_DATA))
     ss = condition._unsure(pair, dado, "contradiccion")
-    result = punto(caso, "declaración jurada", ss.outcome, ss.doubt, explanation=ss.explanation,
+    requisito(caso, "declaración jurada", "Presentar la nómina de subcontratistas.", texto)
+    result = punto(caso, "nómina de subcontratistas", ss.outcome, ss.doubt, explanation=ss.explanation,
                    facts=ss.facts)
     uno, enlace_uno = cita(caso, "oferta.pdf", SUBCONTRATA)
     otro, enlace_otro = cita(caso, "declaracion.pdf", NO_SUBCONTRATA)
     ver(caso, 13, result, "Evidencia insuficiente en la oferta. No se puede saber si el oferente "
         "subcontrata: un archivo dice que sí y otro que no.", f"{uno} {otro}",
-        f"Qué hacer: si el oferente subcontrata, falta lo que pide el punto 2.1 del pliego; si no, el "
-        "requisito no aplica.",
+        "Qué hacer: si el oferente subcontrata, falta lo que pide este punto; si no, el punto no "
+        "aplica.",
         enlaces=[enlace_uno, enlace_otro])
 
 
@@ -1402,7 +1427,7 @@ def test_t413_s14_no_se_pudo_leer_una_pagina_que_podia_tener_la_respuesta(caso):
                          [archivo])
     result = punto(caso, "garantía de mantenimiento", Outcome.NO_DETERMINADO, Doubt.LECTURA_INCOMPLETA,
                    sin_leer=[("poliza.pdf", 2)], facts={"lectura": aviso})
-    ver(caso, 14, result, f"No encontrado en la oferta. Lo que pide {GARANTIA_PIDE} no está en lo que se pudo leer. La "
+    ver(caso, 14, result, "No encontrado en la oferta. Lo que pide este punto no está en lo que se pudo leer. La "
         "página 2 de «poliza.pdf» no se pudo leer y puede tenerlo.", "Qué hacer: abra esa página · ver",
         enlaces=[reverse("offers:document_original", args=[document.pk]) + "#page=2"])
 
@@ -1430,9 +1455,8 @@ def test_t413_s16_la_respuesta_no_esta_en_la_oferta_sino_en_un_registro(caso):
                    explanation=combine.NO_REASON[combine.EXTERNAL],
                    facts={"regla": "catalogo_externo", "externo": {
                        "tipos": [], "consultas": ["Registro de Deudores Fiscales"]}})
-    ver(caso, 16, result, "Se resuelve con una consulta externa. Lo que pide el punto 2.3 del pliego («Acompañar el "
-        "certificado fiscal de libre deuda vigente») se comprueba en el Registro de Deudores Fiscales, "
-        "no en la oferta.", "Qué hacer: haga la consulta y cargue el resultado.")
+    ver(caso, 16, result, "Se resuelve con una consulta externa. Lo que pide este punto se comprueba en el Registro de "
+        "Deudores Fiscales, no en la oferta.", "Qué hacer: haga la consulta y cargue el resultado.")
 
 
 def test_t413_s17_el_sistema_fallo_al_evaluar_este_punto(caso):
@@ -1454,9 +1478,10 @@ def test_t413_s18_requisito_tecnico_espera_el_informe(caso):
 def test_t413_no_dice_que_se_leyeron_completos_si_quedo_una_pagina_sin_leer(caso):
     """REQ-207, REQ-208: «Se leyeron completos los N archivos de la oferta.» solo si de verdad se leyeron
     completos: con una página sin leer en la corrida, ni la ausencia ni el «No aplica» lo dicen."""
-    ausencia = punto(caso, "Cotizar en pesos", Outcome.CUMPLE, sin_leer=[("poliza.pdf", 2)],
+    requisito(caso, "Cotizar en pesos", "No se admiten cláusulas de ajuste de precios.")
+    ausencia = punto(caso, "ajuste de precios", Outcome.CUMPLE, sin_leer=[("poliza.pdf", 2)],
                      explanation=criteria.absence_note(list(ARCHIVOS)), facts=facts_ausencia_cumple())
-    ver(caso, 4, ausencia, f"Cumple. La oferta no trae nada que contradiga lo que pide {PRECIOS_PIDE}.")
+    ver(caso, 4, ausencia, "Cumple. La oferta no trae nada que contradiga este punto del pliego.")
     dado = verdicto("el oferente es una MiPyME", condition.ANSWER_NOT_GIVEN, condition.BASIS_READING,
                     leidos=list(ARCHIVOS))
     na = punto(caso, "validez de la oferta", Outcome.CUMPLE, sin_leer=[("poliza.pdf", 2)],
@@ -1486,7 +1511,7 @@ def test_t413_la_primera_oracion_de_la_lectura_es_una_sola_oracion_y_no_un_parra
     fija = punto(caso, "validez de la oferta", Outcome.NO_CUMPLE, citas=[("oferta.pdf", PLAZO)],
                  explanation=combine.NO_REASON[combine.DOUBT])
     visto = a_la_vista(_vistas(caso.client, caso.procedure, fija)["punto"])
-    assert visto[0][0].startswith("No cumple. La oferta no cumple lo que pide el punto")
+    assert visto[0][0].startswith("No cumple. La oferta no cumple lo que pide este punto.")
 
 
 def test_t413_sin_el_original_no_ofrece_el_enlace_ver(caso):
