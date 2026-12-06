@@ -68,7 +68,7 @@ Opciones:
 
 - `--caso-028` (T-398, feature 028; plan 028, «Corte vertical»): el caso inventado de
   `tests/assessment/data/caso-028/` (`evaluon.assessment.case_028`). Lo arma en la base (procedimiento,
-  pliego, matriz validada con la clase de cada requisito, tres ofertas leídas y el Portal; lo que ya
+  pliego, matriz validada con la clase de cada requisito, cuatro ofertas leídas y el Portal; lo que ya
   existe no se vuelve a crear). Con `--verificar-esperada` no usa el modelo: comprueba la huella del
   caso y la lista contra las lecturas. Sin ella, mide con `--respuestas` (por omisión el
   `respuestas.yaml` del caso) sobre su procedimiento, y se rehúsa si `situaciones.yaml` no trae el

@@ -1,6 +1,6 @@
 """El caso inventado del corte vertical de la feature 028 (T-398; plan 028, «Corte vertical»).
 
-La carpeta `tests/assessment/data/caso-028/` trae un pliego chico y tres ofertas, todo inventado y
+La carpeta `tests/assessment/data/caso-028/` trae un pliego chico y cuatro ofertas, todo inventado y
 público (P4), con el resultado esperado de cada situación escrito antes de correr nada:
 
 - `evaluacion-esperada.yaml`: la lista con la forma del caso chico (matriz con la clase de cada
@@ -9,7 +9,7 @@ público (P4), con el resultado esperado de cada situación escrito antes de cor
 - `portal.yaml`: los datos del Portal que ese caso supone (total, forma de garantía y cotización por
   renglón de cada oferta).
 - `respuestas.yaml`: las respuestas conocidas con la forma que lee `known_answers`.
-- `situaciones.yaml`: la lista esperada de las ocho situaciones, con su resultado, su fundamento y el
+- `situaciones.yaml`: la lista esperada de las once situaciones, con su resultado, su fundamento y el
   documento y la página donde está, y la huella del caso.
 
 Este módulo carga el caso en la base, comprueba la huella y dice si la lista tiene el visto bueno del
@@ -44,16 +44,23 @@ def _read(path):
 
 
 def fingerprint(folder=CASE):
-    """La huella del caso: la de cada documento de la lista esperada, las respuestas conocidas (oferente,
-    cláusula, ancla y resultado, y el total de cada oferente) y las situaciones (identificador,
-    requisito, oferente y resultado esperado). Cambia si cambia cualquier cosa de lo que el caso
-    espera."""
+    """La huella del caso: todo lo que el caso espera. De la lista esperada, la huella de cada documento,
+    la clase y la condición de cada requisito de la matriz (con su cita) y el resultado de cada par; de
+    las respuestas conocidas, el total de cada oferente y oferente, cláusula, ancla y resultado de cada
+    una; de las situaciones, identificador, requisito, oferente, resultado, regla, clase y motivo.
+    Cambia si cambia cualquiera de esas cosas."""
     folder = Path(folder)
     expected = _read(folder / EXPECTED)
     lines = []
+    for requirement in (expected.get("matriz") or {}).get("requisitos") or []:
+        lines.append("requisito|" + "|".join(str(requirement.get(k, "")) for k in (
+            "id", "clase", "base", "aplicabilidad", "depende_de", "cita")))
     for offer in expected.get("ofertas") or []:
         for document in offer.get("documentos") or []:
             lines.append(f"documento|{document['archivo']}|{document['sha256']}")
+        for pair in offer.get("requisitos") or []:
+            lines.append("par|" + "|".join(str(pair.get(k, "")) for k in (
+                "requisito", "resultado", "motivo")) + f"|{offer['oferente']}")
     answers = _read(folder / ANSWERS)
     for bidder in answers.get("oferentes") or []:
         lines.append(f"total|{bidder['id']}|{bidder['total_ofertado']}")
@@ -62,7 +69,7 @@ def fingerprint(folder=CASE):
             "oferente", "clausula", "ancla", "resultado")))
     for situation in (_read(folder / SITUATIONS).get("situaciones") or []):
         lines.append("situacion|" + "|".join(str(situation.get(k, "")) for k in (
-            "id", "requisito", "oferente", "resultado")))
+            "id", "requisito", "oferente", "resultado", "regla", "clase", "motivo")))
     return hashlib.sha256("\n".join(sorted(lines)).encode("utf-8")).hexdigest()
 
 
