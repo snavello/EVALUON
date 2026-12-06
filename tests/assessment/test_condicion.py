@@ -302,11 +302,12 @@ def test_without_the_requirement_quote_the_rule_says_nothing():
 def test_the_rule_takes_the_place_of_the_option_rule_and_the_marked_rule_is_gone():
     """REQ-205 (plan, «Qué reemplaza»): `condition.rule` está en el segundo lugar de `rules.py`, el
     de la regla de la opción; `options.marked_rule` ya no está; las demás reglas, en su orden."""
-    from evaluon.assessment import absence, externals, guarantee_form, options, presentation
-    from evaluon.assessment import portal_facts, technical, unreadable
+    from evaluon.assessment import absence, calculations, externals, guarantee_form, options
+    from evaluon.assessment import portal_facts, presentation, technical, unreadable
 
     assert rules.RULES == (guarantee_form.rule, condition.rule, presentation.rule, externals.rule,
-                           technical.rule, unreadable.rule, portal_facts.rule, absence.rule)
+                           technical.rule, unreadable.rule, calculations.rule, portal_facts.rule,
+                           absence.rule)
     assert not hasattr(options, "rule") and not hasattr(options, "marked_rule")
     assert options.NAMES["mipyme"] == "MiPyME"
 
