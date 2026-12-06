@@ -136,11 +136,6 @@ def test_a_request_that_fails_twice_leaves_only_that_point_undetermined(
     others = [r for n, r in results.items() if n != number]
     assert others and all(r.doubt != "no_se_pudo_evaluar" for r in others)
     assert len(results) == run.counts["pairs"]
-    print("EXPLICACION:", broken.explanation)
-    print("PREGUNTA:", question)
-    print("FACTS:", broken.facts["no_se_pudo_evaluar"])
-    print("COUNTS:", run.counts["no_se_pudo_evaluar"], run.counts["by_doubt"])
-    print("ANOMALIAS:", unanswered(run))
 
 
 def test_the_failed_attempts_and_the_affected_points_are_in_the_run_record(
@@ -286,3 +281,56 @@ def test_an_expired_wait_of_the_engine_reaches_the_evaluation_as_service_timeout
     with pytest.raises(ai.ServiceTimeoutError, match="sin respuesta en 300 s"):
         generation.generate_batch([{"role": "user", "content": "x"}], {"type": "object",
                                   "properties": {}}, max_tokens=10, timeout=300)
+
+
+def test_the_two_counts_of_the_points_not_evaluated_agree_when_a_fixed_rule_decides_after():
+    """REQ-211: `counts["no_se_pudo_evaluar"]` cuenta por el resultado final del par: un par que
+    quedó sin respuesta y una regla fija resolvió después (conserva los `facts`, pero su motivo ya
+    es otro) no figura, igual que en `by_doubt`."""
+    from types import SimpleNamespace
+
+    def pair(number, doubt, facts):
+        combined = combine.Combined(outcome="no_determinado", doubt=doubt, facts=facts,
+                                    citations=[], portal=[])
+        return SimpleNamespace(requirement=SimpleNamespace(number=number), combined=combined,
+                               rule=None)
+
+    marked = {"no_se_pudo_evaluar": {"paso": "lectura"}}
+    pairs = [pair(1, combine.NOT_EVALUATED, marked),
+             pair(2, "pendiente_informe_tecnico", marked),   # lo decidió después una regla fija
+             pair(3, "duda", {})]
+    counts = evaluate._counts(pairs, [])
+    assert counts["no_se_pudo_evaluar"] == {"pairs": 1, "requirements": [1]}
+    assert counts["by_doubt"]["no_se_pudo_evaluar"] == counts["no_se_pudo_evaluar"]["pairs"]
+
+
+def test_when_the_engine_stops_answering_the_offers_that_are_left_are_not_tried(
+        offer, operator_user, procedure, model):
+    """REQ-211: tres ofertas; la primera se evalúa y queda guardada, en la segunda el motor deja
+    de responder (corte de tres puntos seguidos) y la tercera no hace ningún pedido al modelo."""
+    from tests.offers.conftest import make_offer
+
+    broken = make_offer(procedure, operator_user, "Oferta con el motor caído", {
+        "x.pdf": ["BOOM del servicio."]})
+    last = make_offer(procedure, operator_user, "Oferta que no se intenta", {
+        "y.pdf": ["Texto de la tercera oferta, ZETA."]})
+
+    def script(call):
+        if "BOOM" in "".join(call.documents.values()):
+            raise TIMEOUT
+
+    model.evaluates(script)
+    requested = evaluate.request_evaluation(operator_user, procedure,
+                                            offers=[offer, broken, last])
+    with pytest.raises(evaluate.EvaluationFailed) as failed:
+        evaluate.execute(requested.request, operator_user, channel=am.Channel.SCREEN,
+                         audit_channel=evaluate.Channel.SCREEN, job=requested.job)
+    message = str(failed.value)
+    assert f"oferta {broken.number}: ServiceTimeoutError" in message
+    assert ("El motor de IA no responde: se cortó la evaluación después de 6 pedidos seguidos "
+            f"sin respuesta en la oferta {broken.number}; las ofertas que faltaban no se "
+            f"intentaron ({last.number})") in message
+    assert am.Run.objects.filter(offer=offer).count() == 1          # la primera quedó guardada
+    assert not am.Run.objects.filter(offer=broken).exists()
+    assert not am.Run.objects.filter(offer=last).exists()
+    assert not any("ZETA" in "".join(c.documents.values()) for c in model.calls)

@@ -565,6 +565,9 @@ def _not_evaluated(ctx, pair, error, phase):
     oferta como hoy: se vuelve a lanzar la falla del servicio."""
     ctx.unanswered_streak += 1
     if ctx.unanswered_streak >= max(1, settings.ASSESSMENT_CONSECUTIVE_FAILURES_CUT):
+        # La marca le dice a `execute` que el motor no responde: las ofertas que faltan no se
+        # intentan (cantidad de pedidos que quedaron sin respuesta).
+        error.cause.engine_cut = ctx.unanswered_streak * error.attempts
         raise error.cause
     before = pair.combined
     pair.anomalies.append({"type": ANOMALY_NO_RESPONSE, "requirement": pair.requirement.number,
@@ -1398,9 +1401,9 @@ def _counts(pairs, steps):
             "questions": sum(1 for p in pairs if p.combined.question),
             # REQ-211: los puntos cuyo pedido al modelo no respondió (P6).
             "no_se_pudo_evaluar": {
-                "pairs": sum(1 for p in pairs if "no_se_pudo_evaluar" in p.combined.facts),
+                "pairs": sum(1 for p in pairs if p.combined.doubt == combine.NOT_EVALUATED),
                 "requirements": [p.requirement.number for p in pairs
-                                 if "no_se_pudo_evaluar" in p.combined.facts]},
+                                 if p.combined.doubt == combine.NOT_EVALUATED]},
             # Cuántos pares decidió cada regla (P6); `sin_regla` sigue el flujo de la 004.
             "by_rule": by_rule,
             # El origen de las citas del Portal (`portal_item`) de cada par (REQ-062; P6).
@@ -1627,6 +1630,16 @@ def execute(request, user, *, channel=RunChannel.SCREEN, audit_channel=Channel.C
                                        position=(index, total)))
         except Exception as error:  # noqa: BLE001 - ya quedó el hecho fallido de la oferta
             failures.append(f"oferta {offer.number}: {type(error).__name__}: {error}")
+            cut = getattr(error, "engine_cut", None)
+            if cut:
+                # REQ-211: el motor no responde; insistir con las demás tardaría otro tanto.
+                rest = [Offer.objects.get(pk=pk).number for pk in request.offers[index:]]
+                if rest:
+                    failures.append(
+                        f"El motor de IA no responde: se cortó la evaluación después de {cut} "
+                        f"pedidos seguidos sin respuesta en la oferta {offer.number}; las ofertas "
+                        f"que faltaban no se intentaron ({', '.join(str(n) for n in rest)})")
+                break
     if failures:
         raise EvaluationFailed("; ".join(failures))
     return runs
