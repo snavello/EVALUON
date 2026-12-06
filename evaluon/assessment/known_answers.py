@@ -27,8 +27,13 @@ adivina, se informa con su motivo y no se mide):
 
 **Regla de coincidencia del ancla.** El ancla es el comienzo de la cita del pliego de la fila de
 origen: puede ser más larga o más corta que la cita del requisito que se mide. Las dos se
-normalizan (sin acentos ni mayúsculas, espacios colapsados) y coinciden si una empieza con la otra,
-o si el ancla contiene la cita del requisito. Un ancla de menos de 10 caracteres normalizados no ubica (`ancla_corta`).
+normalizan (sin acentos ni mayúsculas, espacios colapsados) y coinciden si una CONTIENE a la otra,
+en cualquiera de los dos sentidos (la cita puede traer adelante su número o su título), siempre que
+la más corta tenga al menos 20 caracteres. Un ancla de menos de 10 no ubica (`ancla_corta`).
+
+**Sin evaluar** (`--sin-evaluar`): no pide ninguna evaluación ni usa el modelo; toma la última
+evaluación guardada de cada oferta (la de mayor número, que debe ser de la matriz validada vigente)
+y mide igual. Lo deja dicho en el informe y en `parametros.json`.
 
 **Cómo se mide.** Con las respuestas ubicadas evalúa con `evaluation.run_evaluation`, arma las
 celdas con `evaluation.observed_cells`, compara con `evaluation.cell_accuracy` y escribe la corrida
@@ -192,15 +197,17 @@ def normalize(text):
 
 
 MIN_ANCHOR = 10     # largo mínimo del ancla, normalizada: una más corta no ubica
+MIN_SHARED = 20     # largo mínimo de la más corta de las dos: un fragmento corto no ubica
 
 
 def anchors_match(anchor, quote):
-    """La regla de coincidencia del ancla con la cita de un requisito (ver el módulo): una empieza
-    con la otra, o el ancla contiene la cita. Un ancla o una cita vacías no coinciden."""
+    """La regla de coincidencia del ancla con la cita de un requisito (ver el módulo): una contiene a
+    la otra, en cualquiera de los dos sentidos (la cita puede traer adelante su número o su título),
+    y la más corta de las dos tiene al menos `MIN_SHARED` caracteres normalizados."""
     a, q = normalize(anchor), normalize(quote)
-    if len(a) < MIN_ANCHOR or not q:
+    if len(a) < MIN_ANCHOR or min(len(a), len(q)) < MIN_SHARED:
         return False
-    return a.startswith(q) or q.startswith(a) or q in a
+    return a in q or q in a
 
 
 @dataclass
@@ -421,6 +428,7 @@ class KnownReport:
     labels: dict = field(default_factory=dict)
     without_total: int = 0    # ofertas cuya clave de `--contra` usa el número (sin total del Portal)
     shared_total: int = 0     # ofertas con un total del Portal repetido: la clave suma su número
+    saved: dict | None = None  # `--sin-evaluar`: de qué evaluaciones guardadas salen las celdas
 
     def without_cell(self):
         """Las respuestas ubicadas cuyo requisito no tiene celda en la evaluación."""
@@ -488,7 +496,13 @@ class KnownReport:
         if self.shared_total:
             lines.append(f"Aviso · {self.shared_total} oferta(s) con un total del Portal repetido: "
                          "su clave de comparación suma el número de la oferta")
-        lines.append(f"Tiempo total de la evaluación: {self.seconds} s")
+        if self.saved is not None:
+            lines.append(f"Medido sobre la evaluación guardada (no se evaluó ni se usó el modelo): "
+                         f"evaluaciones {self.saved['evaluaciones']}, armadas el "
+                         f"{self.saved['fecha']}; instrucciones {self.saved['instrucciones']}; "
+                         f"modelos {self.saved['modelos']}")
+        else:
+            lines.append(f"Tiempo total de la evaluación: {self.seconds} s")
         return lines
 
 
@@ -517,6 +531,9 @@ def _write(report, procedure, commit, started_at, runs):
         "instrucciones": [run.prompt_versions for run in runs[:1]],
         "modelos": [run.models_used for run in runs[:1]],
         "segundos": report.seconds,
+        "modo": ("sobre la evaluación guardada" if report.saved is not None
+                 else "evaluación nueva"),
+        "evaluacion_guardada": report.saved,
         "cifras": {k: v for k, v in report.figures.items() if k != "without_cell"},
         "ubicadas_sin_celda": [{"oferente": i.answer.bidder, "clausula": i.answer.clause,
                                 "motivo": "sin_celda"} for i in report.without_cell()],
@@ -544,8 +561,39 @@ def _write(report, procedure, commit, started_at, runs):
         (folder / CONTRA_FILE).write_text("\n".join(blocks) + "\n", encoding="utf-8")
 
 
+def saved_runs(procedure, version):
+    """La última evaluación guardada de cada oferta (la de mayor número, la que muestra la
+    pantalla) y de qué se armó. Una oferta sin evaluación, o cuya última evaluación es de otra
+    versión de la matriz, detiene la medición."""
+    runs = []
+    for offer in procedure.offers.order_by("number"):
+        run = (am.Run.objects.filter(offer=offer).select_related("offer", "matrix_version")
+               .order_by("-number").first())
+        if run is None:
+            raise ev.MeasurementRefused(
+                f"La oferta {offer.number} no tiene una evaluación guardada: no se puede medir "
+                "sin evaluar.")
+        if run.matrix_version_id != version.pk:
+            raise ev.MeasurementRefused(
+                f"La última evaluación de la oferta {offer.number} es de la versión "
+                f"{run.matrix_version.number} de la matriz y la vigente es la {version.number}.")
+        runs.append(run)
+    if not runs:
+        raise ev.MeasurementRefused("El procedimiento no tiene ofertas.")
+    return runs
+
+
+def _saved_summary(runs):
+    unique = lambda values: [json.loads(v) for v in sorted({_dumps(x, sort_keys=True)  # noqa: E731
+                                                            for x in values})]
+    return {"evaluaciones": [run.pk for run in runs],
+            "fecha": max(run.built_at for run in runs).isoformat(),
+            "instrucciones": unique(run.prompt_versions for run in runs),
+            "modelos": unique(run.models_used for run in runs)}
+
+
 def measure(user, procedure, known, runs_dir, *, commit=None, contra=None,
-            clock=time.monotonic):
+            clock=time.monotonic, evaluate=True):
     """Ubica las respuestas, evalúa el procedimiento con `evaluation.run_evaluation`, mide y guarda
     la carpeta de la corrida en `runs_dir`. Sin ninguna respuesta ubicada no usa el modelo."""
     require_commission_role(user, CommissionRole.OPERATOR, operation=OPERATION,
@@ -561,7 +609,10 @@ def measure(user, procedure, known, runs_dir, *, commit=None, contra=None,
     previous = read_cells(contra) if contra else None
     started_at = timezone.now()
     started = clock()
-    _, runs = ev.run_evaluation(user, procedure, clock=clock)
+    if evaluate:
+        _, runs = ev.run_evaluation(user, procedure, clock=clock)
+    else:
+        runs = saved_runs(procedure, version)
     elapsed = clock() - started
     by_requirement = {r.pk: (r, keys) for r, keys in candidates_of(version)}
     bidder_of = {item.offer.pk: item.answer.bidder for item in location.located}
@@ -601,6 +652,7 @@ def measure(user, procedure, known, runs_dir, *, commit=None, contra=None,
         figures=figures(observed, known_cells), cites=non_literal(runs),
         seconds=round(elapsed, 3), cells=cells, version_number=version.number, labels=labels,
         without_total=without_total, shared_total=shared_total,
+        saved=None if evaluate else _saved_summary(runs),
         new=new_conclusions(cells, previous) if previous is not None else None)
     _write(report, procedure, commit, started_at, runs)
     return report
