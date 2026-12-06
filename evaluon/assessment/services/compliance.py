@@ -26,7 +26,7 @@ from django.db import transaction
 from evaluon.accounts.models import CommissionRole
 from evaluon.accounts.permissions import require_commission_role
 from evaluon.assessment.models import Cause, Doubt, Outcome, Result
-from evaluon.assessment.services import evaluate, review
+from evaluon.assessment.services import evaluate, grid, review
 from evaluon.audit import services as audit
 from evaluon.audit.models import Channel, EventType
 from evaluon.audit.models import Outcome as EventOutcome
@@ -70,9 +70,25 @@ def external_results(offer):
     return external_results_by_offer([offer])[offer.pk]
 
 
-def external_results_by_offer(offers):
-    """`{id de la oferta: external_results(oferta)}` con dos consultas en total (T-223)."""
-    candidates = [r for r in evaluate.current_results(offers).values()
+def _grid_requirements_of(offers):
+    """Los requisitos que se evalúan en la versión de la grilla de cada procedimiento de las
+    ofertas (REQ-206; `grid.grid_requirements`, la misma definición que `matrix_page`)."""
+    found = {}
+    for offer in offers:
+        if offer.procedure_id not in found:
+            found[offer.procedure_id] = grid.grid_requirements(
+                offer.procedure, list(offer.procedure.offers.order_by("number")))
+    return [r for rows in found.values() for r in rows]
+
+
+def external_results_by_offer(offers, requirements=None):
+    """`{id de la oferta: external_results(oferta)}` con dos consultas en total (T-223). Cuenta
+    solo los requisitos que se evalúan en la versión de la grilla (REQ-206; T-409): los de una
+    versión anterior o de un requisito que ya no se evalúa siguen guardados pero no cuentan.
+    `requirements` son esos requisitos si quien llama ya los tiene (`matrix_page`)."""
+    if requirements is None:
+        requirements = _grid_requirements_of(offers)
+    candidates = [r for r in evaluate.current_results(offers, requirements).values()
                   if r.outcome == Outcome.NO_DETERMINADO and r.doubt == Doubt.EXTERNO]
     decisions = review.current_decisions(candidates)
     found = {offer.pk: [] for offer in offers}
