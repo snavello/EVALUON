@@ -69,7 +69,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (388)
+## Tareas (390)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -461,6 +461,8 @@ Qué significa cada prefijo:
 | **T-379** | 026 | El requisito se muestra con la oración completa del pliego y su número de punto en todas las pantallas | terminada |
 | **T-380** | 026 | Cada punto abre con la opinión del sistema (resultado, por qué, con qué evidencia), con los archivos nombrados, el… | terminada |
 | **T-381** | 026 | Un punto sin determinar se llama por su causa (tres nombres en lugar de «No determinado») en todas las pantallas y en… | terminada |
+| **T-382** | 027 | La opinión que no afirma dice qué falta, qué encontró y dónde se buscó, y la consulta externa se llama por su nombre en… | pendiente |
+| **T-383** | 027 | Confirmar en bloque, por oferta, los puntos que el sistema propone «Cumple» o «No aplica» con fundamento, con el aviso… | pendiente |
 
 ## Requisitos (168)
 
