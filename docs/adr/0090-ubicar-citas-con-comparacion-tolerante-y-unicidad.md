@@ -1,0 +1,28 @@
+# ADR-0090 · Ubicar las citas del modelo con comparación tolerante por niveles, largo mínimo y unicidad
+
+Estado: aceptado · Fecha: 2026-12-06 · Decidió: Coordinador, dentro del plan de la feature 028, aprobado por adelantado por el responsable («ya te di todas las indicaciones, no me pidas mas autorizaciones para seguir adelante ni para desplegar»); desarrolla una decisión suya del ADR-0084
+
+## Contexto
+
+REQ-209 pide ubicar la cita aunque difiera en la forma (mayúsculas, acentos, diferencias chicas de escaneo), guardar y mostrar siempre el recorte literal del archivo, exigir un largo mínimo y no ubicar la cita que coincide con más de un lugar. Hoy `citations.locate_text` ubica en dos niveles: `quotes.locate` (literal, con los espacios colapsados; si aparece varias veces toma la primera) y, si no, la comparación sin espacios ni ruido de escaneo, sin cid, sin guiones de corte de línea y con un mínimo de 12 caracteres (`MIN_FOLDED_CHARS`, T-156, T-157, T-285). El texto guardado es siempre `reading.canonical_text[start:end]` (`citations._make`, `Located.text`). 9 de las 101 conclusiones sin determinar del procedimiento 9 eran lecturas concluidas cuya cita no se ubicó.
+
+## Alternativas
+
+### A. Dos niveles nuevos sobre los existentes, con unicidad en los tolerantes (propuesta)
+Nivel 3: sin mayúsculas ni acentos (descomposición NFKD por carácter, con el mapa de posiciones al original). Nivel 4: diferencias chicas por semilla y verificación: se buscan, en el texto normalizado, el comienzo y el final de la cita (12 caracteres cada uno), se toma el tramo entre ambos con largo parecido y se acepta si `difflib.SequenceMatcher` da una razón de al menos 0,92. Los niveles 3 y 4 exigen largo mínimo (30 caracteres normalizados, valor en configuración) y un solo candidato; con dos o más, la cita no se ubica y queda la anomalía `cita_ambigua`. El nivel 1 (literal) conserva su comportamiento. Se gana: más citas ubicadas sin guardar nunca texto del modelo; stdlib, sin dependencia nueva; todo en `citations.py`. Se pierde: un falso positivo es posible en el nivel 4 si dos tramos casi iguales se parecen más de 0,92 (por eso la unicidad y el mínimo).
+
+### B. Coincidencia difusa libre (ventana deslizante con razón alta)
+Se gana: ubica casi todo. Se pierde: lento sobre documentos de cien mil caracteres y propenso a ubicar en el lugar equivocado; contradice el largo mínimo y la unicidad.
+
+### C. Solo mayúsculas y acentos
+Se gana: simple y casi sin riesgo. Se pierde: no resuelve las diferencias de escaneo, que el caso mostró.
+
+## Decisión (propuesta)
+
+A. Valores iniciales (30 caracteres, 0,92, semillas de 12) en `settings.py`, escritos como umbral antes de medir; se ajustan como máximo dos veces (ADR-0025). Pregunta abierta para el Coordinador: la unicidad se aplica a los niveles tolerantes; si también debe aplicarse al literal (la spec lo dice sin distinguir), una frase repetida en dos páginas dejaría de ubicarse donde hoy se ubica en la primera.
+
+## Consecuencias
+
+- Más fácil: la revisión recibe citas ubicadas donde antes caía en «sin cita ubicada».
+- Más difícil: probar que ninguna cita mostrada es texto del modelo (umbral 5): un test recorre todas las citas guardadas y compara con el archivo.
+- Revertir: apagar los niveles 3 y 4 con el mínimo en 0 (la función vuelve a dos niveles).

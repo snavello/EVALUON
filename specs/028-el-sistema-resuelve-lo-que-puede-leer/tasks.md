@@ -1,0 +1,269 @@
+# Tareas 028 · El sistema resuelve lo que puede leer
+
+Plan: `specs/028-el-sistema-resuelve-lo-que-puede-leer/plan.md` (aprobado por adelantado por el responsable el 2026-12-06; tareas revisadas por el Coordinador)
+
+Despliegue: pendiente
+
+> El tablero (`docs/tablero.md`) se genera de este archivo. Al aprobarse el despliegue, la línea de arriba pasa a `Despliegue: aprobado AAAA-MM-DD`.
+
+Estados: pendiente · en curso · en verificación · terminada · bloqueada
+
+Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en paralelo.
+
+**Ritmo (ADR-0024, ADR-0025, ADR-0012, ADR-0014).** Carril completo. Las ramas de tarea no tocan este archivo ni el tablero. Cada desarrollador corre los tests de su área y la suite completa una vez al final; el testeador evaluador deja `specs/028-el-sistema-resuelve-lo-que-puede-leer/verificacion/T-NNN.md`. Una sola medición a la vez en la GPU; una medición por lote; dos rondas de ajuste como máximo. Verificación plena en todas las tareas de esta feature, salvo donde se indica otra cosa.
+
+**Definiciones compartidas (decididas por escrito antes de paralelizar).**
+
+- **Clase del requisito.** `Requirement.applicability`: `todos` (por omisión), `condicional`, `posterior`, `administracion`. `Requirement.depends_on`: texto literal del pliego, vacío salvo en `condicional`. Las dos las crea T-386 y las usan T-388, T-389, T-393, T-394.
+- **Motivo nuevo.** `Doubt.NO_SE_PUDO_EVALUAR` (`no_se_pudo_evaluar`). Propósitos nuevos de `Step`: `condicion`, `ausencia`, `rev_ausencia`. Pasada nueva de la propuesta: `PassName.CLASIFICACION`. Todo lo crea T-386.
+- **«No aplica».** Se guarda como hoy: `outcome = cumple` y `facts.aplica = false`; `not_applicable.py` es la única definición de su texto y su cuenta. La regla nueva es `condicion_no_se_da`.
+- **Claves nuevas de `Result.facts`.** `condicion_verificada`, `ausencia`, `cuenta`, `no_se_pudo_evaluar`, `lectura`. Su forma está en el plan, «Flujo de IA».
+- **Instrucciones.** Las crea T-387: `condicion-v1`, `ausencia-v1`, `ausencia-revision-v1` (en `evaluon/assessment/prompts/`) y `matriz-clasificacion-v1` (en `evaluon/tenders/prompts/`). Ninguna instrucción vigente se edita. Largos: ADR-0070.
+- **Reglas.** `ASSESSMENT_RULES_VERSION` pasa a `reglas-v18` en T-386. Orden de `rules.py` después de la 028: forma de garantía, condición, presentación física, externo, técnico, no se pudo leer, cuentas, Portal, ausencia.
+- **Archivos que son un cuello de botella.** `services/evaluate.py` y `combine.py` los tocan T-392, T-393, T-394, T-395 y T-396, en ese orden y de a uno (por eso se encadenan). `rules.py` y `prompting.py`: T-391, T-394, T-395, en ese orden. `settings.py`: solo T-386 y T-387, en ese orden. Los archivos de `journey/` y las plantillas que también toca la 027 (T-382, T-383): solo T-397, después de la 027.
+- **Línea de base.** T-385 se corre con el código de `main` más T-384. Ninguna tarea de código de la evaluación o de la matriz se integra a la rama de integración hasta que T-385 termine; se puede desarrollar en su rama mientras tanto.
+
+| ID | Tarea | Requisitos | Depende de | Estado |
+|---|---|---|---|---|
+| T-384 | La herramienta de medición lee las respuestas conocidas por cláusula y por oferente y dice cuántas no pudo ubicar | REQ-212 | — | pendiente |
+| T-385 | Tomar la línea de base: una corrida de la herramienta con el código actual sobre el caso-00 (Coordinador) | REQ-212 | T-384 | pendiente |
+| T-386 | Esquema y configuración compartida: clase del requisito, motivo «no se pudo evaluar», propósitos y pasada nuevos, versión de reglas y parámetros | REQ-206, REQ-211 | — | pendiente |
+| T-387 | Las cuatro instrucciones nuevas con su versión, su tabla de decisiones y su huella | REQ-205, REQ-206, REQ-207 | T-386 | pendiente |
+| T-388 | La propuesta de la matriz clasifica cada requisito y guarda la clase | REQ-206 | T-386, T-387 | pendiente |
+| T-389 | La Comisión ve y corrige la clase en la matriz y la valida con el resto | REQ-206 | T-386 | pendiente |
+| T-390 | Ubicar las citas con comparación tolerante, largo mínimo y unicidad | REQ-209 | T-386 | pendiente |
+| T-391 | Las cuentas las hace el código: garantía sobre el total, tope en módulos del pagaré y plazos en días | REQ-210 | T-386 | pendiente |
+| T-392 | Un pedido que no responde se reintenta y deja solo ese punto sin determinar | REQ-211 | T-386 | pendiente |
+| T-393 | La evaluación no pide los requisitos posteriores a la adjudicación ni los de la Administración | REQ-206 | T-386, T-392 | pendiente |
+| T-394 | «No aplica» fundado para toda cláusula condicional | REQ-205 | T-387, T-391, T-393 | pendiente |
+| T-395 | El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión | REQ-207 | T-387, T-394 | pendiente |
+| T-396 | Página ilegible: aviso por punto y alcance por tipo de documento (parte a, sin enmienda) | REQ-208 | T-395 | pendiente |
+| T-397 | Las pantallas muestran la cuenta, la clase, el «no se pudo evaluar», el «No aplica» fundado, la ausencia y el aviso por punto | REQ-205, REQ-206, REQ-207, REQ-208, REQ-210, REQ-211 | T-389, T-391, T-392, T-394, T-395, T-396, T-382, T-383 | pendiente |
+| T-398 | El caso chico inventado del corte vertical, con el resultado esperado de cada situación escrito antes | REQ-205, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211, REQ-212 | T-384 | pendiente |
+| T-399 | Corte vertical: correr el caso inventado de punta a punta con el modelo local | REQ-205, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-385, T-388, T-390, T-397, T-398 | pendiente |
+| T-400 | Medir el lote A contra las 48 respuestas conocidas del caso-00 (medición base del lote) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211, REQ-212 | T-399 | pendiente |
+| T-401 | Corregir los hallazgos de T-400 en una sola tarea (ronda 1) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-400 | pendiente |
+| T-402 | Medir de nuevo el lote A (ronda 1) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-401 | pendiente |
+| T-403 | Solo si T-402 no llegó a un umbral: corregir (ronda 2, la última) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-402 | pendiente |
+| T-404 | Solo si hubo T-403: medir de nuevo (ronda 2, la última) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-403 | pendiente |
+| T-405 | Página ilegible: la lectura completa pasa a ser la de los documentos que pueden responder el requisito (parte b) | REQ-208 | T-402, aprobación del ADR-0086 | bloqueada |
+| T-406 | Medir el lote B (parte b de REQ-208) | REQ-208 | T-405 | bloqueada |
+
+**Qué tareas se pueden hacer a la vez** (no dependen entre sí y no comparten archivos):
+
+- Al empezar: T-384, T-386.
+- Con T-384 terminada: T-398 (sola, archivos nuevos). Mientras tanto T-385 la corre el Coordinador.
+- Con T-386 terminada: T-387, T-389, T-390, T-391, T-392, las cinco a la vez. T-388 empieza con T-387.
+- T-393 con T-392; T-394 con T-387, T-391 y T-393; T-395 con T-394; T-396 con T-395: una a la vez, porque comparten `evaluate.py` y `combine.py`. Corren en paralelo con T-388, T-389 y T-390.
+- T-397 solo después de todas las anteriores y de la 027.
+
+## Detalle
+
+### T-384 · La herramienta de medición lee las respuestas conocidas por cláusula y por oferente
+
+- **Requisitos:** REQ-212
+- **Nivel:** plena (mide la evaluación y decide qué se acepta).
+- **Qué hay que hacer:** el módulo `known_answers.py` y las tres opciones nuevas del comando. Lee el archivo convertido (lista `respuestas` con `oferente`, `clausula`, `ancla`, `resultado`; lista `oferentes` con `id` y `total_ofertado`). Ubica la oferta por el total del Portal y el requisito por la clave del tramo del pliego (`Segment.key`; igual o con `review.in_group`) y el comienzo de la cita (`ancla`, sin acentos ni mayúsculas, espacios colapsados); sin coincidencia o con más de una, no ubica y no adivina. Dice cuántas respuestas no pudo ubicar y por qué motivo, sin texto de las ofertas. Con las ubicadas, evalúa con `evaluation.run_evaluation`, arma `evaluation.observed_cells`, compara con `evaluation.cell_accuracy` y escribe la corrida con: sin determinado sobre las respuestas que no esperan informe técnico ni consulta externa (y la misma cuenta sobre todos los puntos del procedimiento, al lado); erradas; «No aplica» donde la respuesta conocida es «cumple» o «no cumple»; «Cumple» por ausencia (`facts.regla = cumple_por_ausencia`) donde no es «cumple»; citas de la oferta cuyo texto no es el recorte del archivo (`reading.canonical_text[char_start:char_end]`); segundos totales. Con `--contra CARPETA`, la lista de «Cumple» y «No aplica» que no estaban en esa corrida, con su explicación y sus citas, para la lectura del Coordinador. La carpeta va a `--corridas`, fuera del repositorio. Opciones nuevas: `--respuestas`, `--procedimiento`, `--contra`; las demás del comando no cambian.
+- **Archivos:** `evaluon/assessment/known_answers.py` (nuevo), `evaluon/assessment/management/commands/medir_evaluacion.py`, `tests/assessment/test_respuestas_conocidas.py` (nuevo), `tests/assessment/data/respuestas-inventadas.yaml` (nuevo).
+- **Verificación:** `pytest tests/assessment/test_respuestas_conocidas.py`: con un procedimiento inventado y un archivo inventado de la misma forma, se ubican las respuestas buenas; un oferente cuyo total no coincide, una cláusula inexistente, un ancla que coincide con dos requisitos y un ancla que no coincide con ninguno quedan «no ubicadas» con su motivo y el conteo es el correcto; ninguna respuesta se ubica por número de fila ni de oferta (el test cambia la numeración y el resultado no cambia); una cita alterada en la base se detecta como no literal. Corrida a mano sobre el caso chico, sin la GPU, con un doble del servicio de generación.
+- **No tocar:** `evaluation.py` (se usa, no se cambia), las demás opciones de `medir_evaluacion`, `services/evaluate.py`, el esquema.
+
+### T-385 · Tomar la línea de base (Coordinador)
+
+- **Requisitos:** REQ-212
+- **Nivel:** medición, no código.
+- **Qué hay que hacer:** con el caso-00 cargado en el clon por los comandos que ya existen y la matriz propuesta y validada con el código de `main` (dudas del plan, punto 7), correr una vez `medir_evaluacion --respuestas` y `medir_matriz` (lista presente de los casos 00 y 06). Guardar la carpeta de la corrida fuera del repositorio. Escribir en `verificacion/T-385.md`, sin texto de ofertas: la fecha, el commit, cuántas respuestas se ubicaron y cuántas no, y las cifras de los umbrales 1, 2, 3 y 5, el tiempo total y la lista presente de la matriz. Cargar los procedimientos de la medición con una copia de seguridad de la base antes (ADR-0085). Comprobar que la GPU está enchufada y libre.
+- **Archivos:** `specs/028-el-sistema-resuelve-lo-que-puede-leer/verificacion/T-385.md`.
+- **Verificación:** el archivo existe, trae las cifras y el commit; la corrida es reproducible con el mismo comando.
+- **No tocar:** código. Mientras no termine, no se integra T-386 ni ninguna tarea de código posterior en la rama de integración.
+
+### T-386 · Esquema y configuración compartida
+
+- **Requisitos:** REQ-206, REQ-211
+- **Nivel:** plena (esquema).
+- **Qué hay que hacer:** (1) `Requirement.applicability` (cuatro valores, por omisión `todos`, con su CHECK) y `Requirement.depends_on`; (2) `PassName.CLASIFICACION`; `Doubt.NO_SE_PUDO_EVALUAR`; `Purpose.CONDICION`, `AUSENCIA`, `REV_AUSENCIA`; con las restricciones de la base actualizadas; (3) `validation._copy` copia las dos columnas; (4) `settings.py`: `ASSESSMENT_RULES_VERSION = "reglas-v18"`, espera entre intentos de un pedido, cantidad de pedidos seguidos que cortan la oferta, largo mínimo de una cita tolerante, razón mínima, semillas, y los topes de los pasos nuevos; ninguno referencia todavía un archivo de instrucción (los agrega T-387). Una migración por aplicación (`tenders` 0012 y `assessment` 0006, o el número que siga). Comprobar con un test que agregar la columna a una base con una versión validada no dispara los triggers de la 0002.
+- **Archivos:** `evaluon/tenders/models.py`, `evaluon/assessment/models.py`, `evaluon/tenders/migrations/0012_*.py` (nuevo), `evaluon/assessment/migrations/0006_*.py` (nuevo), `evaluon/tenders/services/validation.py` (solo `_copy`), `evaluon/settings.py`, `tests/tenders/test_clase_del_requisito.py` (nuevo), `tests/assessment/test_esquema_028.py` (nuevo).
+- **Verificación:** `python manage.py makemigrations --check`; los tests de esquema (valor por omisión, valores inválidos rechazados, la versión validada con requisitos existentes sigue válida y legible, una versión nueva copia las dos columnas, el nuevo motivo y los nuevos propósitos se guardan y uno inventado se rechaza); la suite de `tests/tenders` y `tests/assessment`.
+- **No tocar:** lógica de evaluación, de propuesta o de pantalla; ninguna instrucción.
+
+### T-387 · Las cuatro instrucciones nuevas
+
+- **Requisitos:** REQ-205, REQ-206, REQ-207
+- **Nivel:** plena (instrucciones al modelo).
+- **Qué hay que hacer:** escribir, desde la tabla de decisiones del plan y sin leer textos de casos, `condicion-v1`, `ausencia-v1`, `ausencia-revision-v1` y `matriz-clasificacion-v1`: definiciones y decisiones vigentes, sin ejemplos de casos, con el esqueleto de la salida del plan («Flujo de IA»). Registrar la versión de cada una en `settings.py` (`ASSESSMENT_PROMPT_VERSIONS` y `MATRIX_PROMPT_VERSIONS`), sumar sus huellas a `tests/fixtures/instrucciones.sha256`, registrarlas en `tests/test_instrucciones_largo.py` (tope: 50 líneas y 5.000 caracteres; descripciones de campo de 80 caracteres) y escribir su tabla oración por oración en `revision-instrucciones.md` de esta feature, con la lista `DERIVED` de `tests/test_instrucciones_revisadas.py` actualizada. Los esquemas de salida de las tres de la evaluación quedan como funciones de `prompting.py` que escribe T-394 y T-395; acá solo el esquema que el test de largo necesita, definido en el propio test.
+- **Archivos:** `evaluon/assessment/prompts/condicion-v1.md`, `ausencia-v1.md`, `ausencia-revision-v1.md` (nuevos), `evaluon/tenders/prompts/matriz-clasificacion-v1.md` (nuevo), `evaluon/settings.py` (solo las versiones), `tests/fixtures/instrucciones.sha256`, `tests/test_instrucciones_largo.py`, `tests/test_instrucciones_revisadas.py`, `specs/028-el-sistema-resuelve-lo-que-puede-leer/revision-instrucciones.md` (nuevo).
+- **Verificación:** `pytest tests/test_instrucciones_largo.py tests/test_instrucciones_revisadas.py`; la prueba de no calco (0 secuencias de seis palabras seguidas con los casos; se salta si `corpus/` no está montado); ninguna instrucción vigente cambió de huella.
+- **No tocar:** las instrucciones publicadas, el código que las usa.
+
+### T-388 · La propuesta de la matriz clasifica cada requisito
+
+- **Requisitos:** REQ-206
+- **Nivel:** plena (datos e instrucciones al modelo).
+- **Qué hay que hacer:** el módulo `classification.py` con la pasada: lotes de filas formales y económicas firmes y sugeridas con su cita, su encabezado y su `opcion`; valida la salida (`depende_de` solo si es un tramo literal de la cita; una fila con `opcion` es `condicional` por regla; salida inválida o fila ausente, `todos` con anomalía) y registra cada pedido como `RunStep` de la pasada `clasificacion`. `run.py` la corre después del filtro y de la cadena externa, antes del respaldo normativo, y `_save` guarda `applicability` y `depends_on` y las copia en `proposed`. Las filas técnicas y las que entran por circular, por agregado manual o devueltas quedan `todos`. Las filas que el filtro descarta no cambian. `settings.py` ya tiene la versión (T-387); si la pasada se apaga con una variable, va en T-386.
+- **Archivos:** `evaluon/tenders/proposal/classification.py` (nuevo), `evaluon/tenders/proposal/run.py`, `tests/tenders/test_clasificacion.py` (nuevo).
+- **Verificación:** `pytest tests/tenders/test_clasificacion.py` con un pliego inventado y un servicio de generación doble: cada clase, una cita de `depende_de` que no es literal, una fila con `opcion`, salida inválida, un lote que se corta; el requisito queda con su clase y su `proposed`; el registro del pedido tiene instrucción, versión, parámetros, lo leído y lo respondido; la lista de requisitos y su numeración no cambian respecto de una propuesta sin la pasada (misma cantidad, mismas citas). Después de integrar, `medir_matriz` sobre la lista presente de los casos 00 y 06 no baja (se corre en T-400).
+- **No tocar:** `extraction.py`, `filter.py`, `completeness.py`, las instrucciones vigentes, el esquema.
+
+### T-389 · La Comisión ve y corrige la clase y la valida con el resto
+
+- **Requisitos:** REQ-206
+- **Nivel:** plena (datos de la matriz y decisiones de la Comisión).
+- **Qué hay que hacer:** `review.correct` acepta `applicability` y `depends_on` (solo el evaluador; el cambio queda en el historial con antes y después y vuelve el requisito a propuesto, como cualquier corrección; `depends_on` solo si la clase es `condicional` y es un tramo literal de la cita); `review._snapshot` incluye las dos; `validation.validate` suma `by_applicability` al hecho `matrix_validation`; `matrix_page` muestra la clase de cada fila y, en la pantalla de la matriz del recorrido (`s2_matriz`), un filtro por clase y la acción de corregirla. El prototipo de la pantalla (HTML estático) lo revisa el Coordinador antes de integrar; no se aprueba la pantalla sin haberla abierto. Una matriz anterior muestra «Obligatorio para todos» en todas sus filas.
+- **Archivos:** `evaluon/tenders/services/review.py`, `evaluon/tenders/services/validation.py` (solo `validate`), `evaluon/tenders/services/matrix_page.py`, `evaluon/journey/temas/s2_matriz.py`, `evaluon/journey/temas/s2_matriz_acciones.py`, `evaluon/templates/journey/temas/s2_matriz.html`, `tests/tenders/test_clase_revision.py` (nuevo), `tests/journey/test_matriz_clase.py` (nuevo).
+- **Verificación:** tests del servicio (cambiar la clase deja la fila de historial y el hecho `requirement_change`; sin rol de evaluador se rechaza y deja el hecho `rejected`; `depends_on` no literal se rechaza; una versión validada no se cambia; `validate` cuenta por clase) y de la pantalla (la clase se ve, el filtro filtra, el formulario corrige y el mensaje lo dice); `pytest tests/tenders tests/journey -k matriz`.
+- **No tocar:** `run.py`, `classification.py`, la evaluación, las demás pantallas.
+
+### T-390 · Ubicar las citas con comparación tolerante
+
+- **Requisitos:** REQ-209
+- **Nivel:** plena (lógica).
+- **Qué hay que hacer:** en `citations.locate_text`, los niveles 3 (sin mayúsculas ni acentos, con el mapa de posiciones al original) y 4 (diferencias chicas por semilla y razón de `difflib`), con el largo mínimo y la regla de un solo candidato (`cita_ambigua`); el nivel 1 y el 2 no cambian. Lo guardado y mostrado sigue siendo el recorte de `reading.canonical_text`. Un test recorre las citas guardadas de una evaluación inventada y comprueba que cada una es el recorte del archivo. Valores de `settings.py` (T-386); se escriben como umbral en el informe de verificación antes de medir.
+- **Archivos:** `evaluon/assessment/citations.py`, `tests/assessment/test_citas_tolerantes.py` (nuevo).
+- **Verificación:** `pytest tests/assessment/test_citas_tolerantes.py tests/assessment/test_evaluate.py`: una cita con otras mayúsculas, una con otros acentos, una con diferencias de escaneo (letras cambiadas), una demasiado corta, una que coincide con dos tramos (no se ubica), una que ya se ubicaba (igual que antes), la posición y la página que quedan guardadas, y que el texto guardado nunca es el del modelo; tiempo de ubicar sobre un documento de 100.000 caracteres dentro de un tope escrito en el test; el testeador evaluador altera cada nivel y comprueba que los tests lo notan.
+- **No tocar:** `tenders/proposal/quotes.py`, `evaluate.py`, el contraste.
+
+### T-391 · Las cuentas las hace el código
+
+- **Requisitos:** REQ-210
+- **Nivel:** plena (lógica).
+- **Qué hay que hacer:** `calculations.py` con el catálogo corto de los tres tipos y la regla que se suma a `rules.py` antes de `portal_facts.rule`: toma cada cifra con su fuente y su cita (pliego, Portal u oferta ubicada; las rotuladas como prima, premio o impuesto no cuentan), calcula con `Decimal`, concluye, escribe «A es el P % de B» y guarda `facts.cuenta`; si falta una cifra o su cita, o las unidades difieren, no calcula y la explicación y la pregunta dicen cuál falta. Lo que `portal_facts._guarantee_comparison` ya compara con el Portal no se duplica. Antes de escribir código, el desarrollador lista en el informe qué de los tres tipos ya hace `portal_facts.py` y qué no (`[A CONFIRMAR]` del plan) y de dónde sale el valor del módulo con el caso chico.
+- **Archivos:** `evaluon/assessment/calculations.py` (nuevo), `evaluon/assessment/rules.py`, `tests/assessment/test_cuentas.py` (nuevo).
+- **Verificación:** `pytest tests/assessment/test_cuentas.py tests/assessment/test_portal_facts.py`: la garantía que es el 5 % del total y la que no; la garantía cuyo monto solo está en el texto de la oferta, con una prima cerca (no se confunde); el tope en módulos dentro y fuera; el plazo en días que cumple y que no; plazos en corridos contra hábiles (no se calcula); falta una cifra; la cita de cada cifra; el texto de la cuenta con el formato argentino; ningún test de `portal_facts` cambia su resultado.
+- **No tocar:** `portal_facts.py` (se usan sus lectores; si hace falta exportar uno, se avisa), `evaluate.py`, `combine.py`.
+
+### T-392 · Un pedido que no responde se reintenta
+
+- **Requisitos:** REQ-211
+- **Nivel:** plena (lógica y registro).
+- **Qué hay que hacer:** el envoltorio de `_generate` con un reintento ante `ServiceTimeoutError` y `ServiceUnavailableError`, cada intento fallido como `Step` con la anomalía `pedido_sin_respuesta`; si falla el segundo, `_read_pair` y `_contrast_pair` dejan el par `no_determinado` con `Doubt.NO_SE_PUDO_EVALUAR`, su explicación y su pregunta (`combine.NO_REASON`, `_default_ask`, `cell_problem` conocen el motivo, para no romper las tres salidas); el resto de la oferta se evalúa y se guarda; tres pares seguidos así cortan la oferta como hoy; `counts["no_se_pudo_evaluar"]` y `Run.anomalies` listan los puntos.
+- **Archivos:** `evaluon/assessment/services/evaluate.py`, `evaluon/assessment/combine.py`, `tests/assessment/test_pedido_sin_respuesta.py` (nuevo).
+- **Verificación:** `pytest tests/assessment/test_pedido_sin_respuesta.py tests/assessment/test_evaluate.py tests/assessment/test_tres_salidas.py`: falla una vez (se reintenta y sale bien), falla dos veces (ese punto «no se pudo evaluar» y los demás normales, la oferta se guarda), falla el contraste, fallan tres seguidas (la oferta falla como hoy), los pasos quedan en el registro, la invariante de las tres salidas sigue; el test falla antes del cambio.
+- **No tocar:** `prompting.py`, las reglas, las pantallas (las toca T-397).
+
+### T-393 · La evaluación no pide los requisitos que no se evalúan contra la oferta
+
+- **Requisitos:** REQ-206
+- **Nivel:** plena (lógica y cuentas).
+- **Qué hay que hacer:** `sheets.evaluable_requirements(version)` (los firmes menos los `posterior` y `administracion`); la usan el pedido de evaluación (`_requested_requirements`, `_requirements`), la grilla del Cuadro (`assessment/services/matrix.py`) y las filas técnicas (`assessment/services/technical.py`); `firm_requirements` queda como está para la ficha. Un pedido que nombra un requisito de esas clases se rechaza con motivo. Las cuentas del Cuadro no cambian (el total de puntos es el de los requisitos evaluables). Una matriz anterior (todos `todos`) da lo mismo que antes.
+- **Archivos:** `evaluon/offers/services/sheets.py`, `evaluon/assessment/services/evaluate.py`, `evaluon/assessment/services/matrix.py`, `evaluon/assessment/services/technical.py`, `tests/assessment/test_clases_no_evaluables.py` (nuevo).
+- **Verificación:** `pytest tests/assessment/test_clases_no_evaluables.py tests/journey/test_por_hacer.py tests/assessment`: una matriz con un requisito de cada clase evalúa tres y deja el cuarto fuera; el Cuadro suma los puntos de los evaluables y las invariantes de `por_hacer` se cumplen; una matriz anterior da el mismo resultado; la exportación no cambia.
+- **No tocar:** `combine.py`, las reglas, las pantallas del recorrido.
+
+### T-394 · «No aplica» fundado para toda cláusula condicional
+
+- **Requisitos:** REQ-205
+- **Nivel:** plena (lógica, instrucciones al modelo y registro).
+- **Qué hay que hacer:** `condition.py` (agrupar las condiciones distintas, pedir `condicion-v1` por condición y grupo con las citas ubicadas por `citations.locate_quote` o el Portal, decidir con el código si la condición se da, no se da o no se sabe, y guardar `facts.condicion_verificada`); la regla `condition.rule` en `rules.py` con la doble llave y la guarda de la lectura completa (`criteria.complete`); `options.rule` y `options.marked_rule` pasan a esa regla (queda la cotización parcial del Portal y los nombres de `NAMES`); `not_applicable.py` suma `condicion_no_se_da` y su texto; `prompting.py` suma el esquema y el análisis de la salida de `condicion-v1`; `evaluate.py` llama al paso antes del bucle de lectura y deja la respuesta en el par; `combine.OPTION_QUESTION` se generaliza para nombrar la condición. Un requisito condicional sin `depends_on` nunca sale «No aplica». Las matrices con `proposed["opcion"]` siguen funcionando.
+- **Archivos:** `evaluon/assessment/condition.py` (nuevo), `evaluon/assessment/options.py`, `evaluon/assessment/not_applicable.py`, `evaluon/assessment/prompting.py`, `evaluon/assessment/rules.py`, `evaluon/assessment/combine.py` (solo la pregunta de la opción), `evaluon/assessment/services/evaluate.py`, `tests/assessment/test_condicion.py` (nuevo).
+- **Verificación:** `pytest tests/assessment/test_condicion.py tests/assessment/test_reverificacion_t257.py tests/assessment/test_tres_salidas.py`: la condición que no se da con cita (sale «No aplica» con la cláusula, el dato y la cita); la que no se da sin mención y con la oferta leída completa (sale con los documentos nombrados); la que se da (se evalúa normal); la que no se sabe por lectura incompleta (queda sin determinar y la pregunta nombra la condición); un «sí» sin cita ubicada (cuenta como «no consta»); dos grupos que se contradicen; el requisito que concluye con su propia cita aunque el paso diga «no» (se evalúa normal); sin `depends_on` (nunca «No aplica»); una condición compartida por tres requisitos se pide una vez; la regla de la forma de garantía sigue decidiendo antes; el registro tiene instrucción, versión, parámetros, lo leído y lo respondido; las tres salidas siguen; los tests de `options` que cambian se reescriben uno por uno y se informan. El testeador evaluador altera cada llave de la salvaguarda y comprueba que los tests lo notan.
+- **No tocar:** `guarantee_form.py`, `absence.py`, `criteria.py`, `evaluacion-v14` ni ninguna instrucción vigente, el esquema.
+
+### T-395 · El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión
+
+- **Requisitos:** REQ-207
+- **Nivel:** plena (lógica, instrucciones al modelo y registro).
+- **Qué hay que hacer:** en `absence.py` y `criteria.py`: la propuesta del modelo (`ausencia-v1`, una vez por requisito y por pedido, reutilizada entre ofertas con el paso de origen registrado) reemplaza a `ABSENCE_FORMS`, `absence_form`, `by_absence` y `_sentences`; se conservan el veto `_NOT_ABSENCE`, las guardas de `absence.rule` y el IVA; la revisión (`ausencia-revision-v1`) por oferta y candidato, con el primer grupo por relevancia y las citas ubicadas por el sistema; el «Cumple» sale con los documentos leídos y que ninguno lo contradice (`criteria.absence_note`) y `facts.ausencia`; con una contradicción ubicada, con salida inválida o con el pedido sin respuesta (REQ-211) no sale «Cumple» y queda la cita contradictoria. `prompting.py` suma los dos esquemas y análisis; `evaluate.py` pide la propuesta en `execute` junto con las reescrituras y la revisión después de las reglas del par. Reescribir uno por uno los tests que fijan la lista cerrada, informando cuáles.
+- **Archivos:** `evaluon/assessment/absence.py`, `evaluon/assessment/criteria.py`, `evaluon/assessment/prompting.py`, `evaluon/assessment/services/evaluate.py`, `tests/assessment/test_ausencia.py` (nuevo), y los tests existentes de ausencia que fijan la lista (`tests/assessment/test_reverificacion_t257.py`, `tests/assessment/test_comite_t257.py`, `tests/assessment/test_ajuste_t240.py`: `[A CONFIRMAR]` cuáles con una búsqueda de `ABSENCE_FORMS` y `by_absence`).
+- **Verificación:** `pytest tests/assessment/test_ausencia.py` y los tests de ausencia existentes: un requisito supletorio que la lista no tenía (propuesto y sin contradicción: «Cumple»); el mismo con un texto que lo contradice en la oferta (no sale «Cumple», queda la cita); una propuesta cuya cita no es literal (no hay propuesta); un requisito que nombra un documento dicho en negativo (veto, no sale); lectura incompleta (no sale); un «cumple» del modelo con su cita (queda como estaba); revisión con salida inválida y con el pedido sin respuesta (no sale); la propuesta se pide una vez para tres ofertas; el registro. El testeador evaluador altera la revisión y comprueba que los tests lo notan.
+- **No tocar:** `condition.py`, `options.py`, `portal_facts.py`, las instrucciones vigentes.
+
+### T-396 · Página ilegible: aviso por punto y alcance por tipo (parte a)
+
+- **Requisitos:** REQ-208
+- **Nivel:** plena (lógica y datos guardados).
+- **Qué hay que hacer:** `reach.py` (qué documentos con páginas sin leer podían responder un requisito, por el tipo del requisito y el `Document.kind`), con la tabla del plan y los valores conservadores para `otro` y sin tipo; `combine.combine` y `Combined` reciben las páginas sin leer relevantes y `facts.lectura` guarda por punto cuántas páginas no se pudieron leer, de qué archivos y si alguna podía responder; una duda pasa a `lectura_incompleta` solo si lo ilegible podía responder ese requisito. Todo lo que hoy frena con la lectura incompleta de toda la oferta (`SIN_DOCUMENTO`, la ausencia, el «No aplica» por ausencia de mención) **no cambia**: eso es la parte (b), T-405. Un punto con conclusión citada se evalúa normal y lleva el aviso.
+- **Archivos:** `evaluon/assessment/reach.py` (nuevo), `evaluon/assessment/combine.py`, `evaluon/assessment/services/evaluate.py`, `tests/assessment/test_alcance_ilegible.py` (nuevo).
+- **Verificación:** `pytest tests/assessment/test_alcance_ilegible.py tests/assessment/test_tres_salidas.py tests/assessment/test_evaluate.py`: una oferta con una página ilegible de un pagaré: el aviso de un requisito de garantía dice el archivo y la página y que podía responderlo; el de un requisito técnico dice el archivo y que no podía; una duda de un requisito técnico no se llama «lectura incompleta»; una conclusión con cita se mantiene; los resultados de la matriz anterior a esta tarea no cambian (el mismo conjunto de resultados con la misma oferta); un documento sin tipo cuenta como que podía responder.
+- **No tocar:** `criteria.complete` ni la definición de «lectura completa», `absence.py`, `condition.py`, la constitución.
+
+### T-397 · Las pantallas muestran lo nuevo
+
+- **Requisitos:** REQ-205, REQ-206, REQ-207, REQ-208, REQ-210, REQ-211
+- **Nivel:** plena (muestra fundamentos de P3).
+- **Qué hay que hacer:** en la opinión y el fundamento de un punto (`journey/opinion.py`, `_opinion.html` y lo que lo usa) mostrar: la cuenta (`facts.cuenta`) con sus dos cifras y su cita; la condición verificada y su dato en un «No aplica» fundado (el texto «No aplica (condición que no se da)» y su cuenta en el Cuadro, el mosaico, «Por hacer», el mapa del proceso, la portada, Evi, la exportación); los documentos leídos y que ninguno lo contradice en la ausencia; «No se pudo evaluar» (con el nombre decidido en las dudas del plan, punto 5) y la acción de volver a evaluar solo esos puntos; el aviso por punto de las páginas sin leer y si podían responder (`journey/reading_note.py`); la clase de cada requisito en el detalle del punto. Aplicar y revisar cada cambio en todas las pantallas donde aparece, empezando por el Cuadro de cumplimiento; el Coordinador abre cada pantalla antes de aceptar. Sin cambiar qué resultado ni qué motivo se asignan.
+- **Archivos:** `evaluon/journey/opinion.py`, `evaluon/journey/por_hacer.py`, `evaluon/journey/reading_note.py`, `evaluon/journey/basis.py`, `evaluon/journey/points.py`, `evaluon/templates/journey/_opinion.html` y las plantillas del Cuadro, de «Por hacer», del mapa y de la portada que muestran un resultado (`[A CONFIRMAR]` la lista con una búsqueda de `not_applicable.result_label` y `por_hacer.RESULTADOS`), `tests/journey/test_opinion_028.py` (nuevo).
+- **Verificación:** `pytest tests/journey`: un punto con cuenta, uno con «No aplica» fundado, uno con ausencia, uno «no se pudo evaluar» y uno con aviso muestran cada fila; un test falla si alguna pantalla dice «forma u opción» donde corresponde la condición o si alguna cuenta del Cuadro no suma; comprobación del Coordinador abriendo las pantallas con el caso chico.
+- **No tocar:** `evaluon/assessment/` (qué resultado y motivo se asignan), el esquema, las instrucciones, `tasks.md`, el tablero. Se integra después de T-382 y T-383 de la 027.
+
+### T-398 · El caso chico inventado del corte vertical
+
+- **Requisitos:** REQ-205, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211, REQ-212
+- **Nivel:** plena (verdad de la medición; todo inventado y público).
+- **Qué hay que hacer:** armar `tests/assessment/data/caso-028/` con un pliego chico y una o varias ofertas inventadas, calcados en la forma de los documentos reales pero con contenido inventado (como el caso chico existente), con estas situaciones: una cláusula condicional que la oferta no activó, una que sí, un requisito que se cumple por ausencia, uno que la oferta contradice, una página ilegible de un documento que no podía responder uno de los requisitos, una cita con diferencias de escaneo respecto del texto del archivo, y una cuenta (garantía contra el total). Escribir **antes de correr nada** el resultado esperado de cada situación (en el formato de `respuestas` de T-384) y la huella; el visto bueno del Coordinador queda en el archivo. Usar el mismo cargador del caso chico existente (`evaluation.build_case`; `[A CONFIRMAR]` que acepta la forma).
+- **Archivos:** `tests/assessment/data/caso-028/**` (nuevo: documentos inventados, `respuestas.yaml`, lista esperada, README con las situaciones), `tests/assessment/test_caso_028_forma.py` (nuevo).
+- **Verificación:** `pytest tests/assessment/test_caso_028_forma.py`: el caso se carga, cada situación está y su resultado esperado está escrito, la huella coincide, ninguna palabra del caso viene de los casos reales (la prueba de no calco existente); `medir_evaluacion --caso-028 --verificar-esperada` no usa el modelo (opción chica que se suma al comando solo si `--respuestas` no alcanza; si hace falta tocar `medir_evaluacion.py`, se hace en esta tarea y se avisa).
+- **No tocar:** el caso chico existente, la lista de respuestas del caso-00, la lógica de evaluación.
+
+### T-399 · Corte vertical: el caso inventado de punta a punta
+
+- **Requisitos:** REQ-205, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211
+- **Nivel:** medición (testeador evaluador con el Coordinador).
+- **Qué hay que hacer:** con T-385 terminada y el código de la rama de integración con T-386 a T-397, correr `medir_evaluacion` sobre el caso inventado con el modelo local, una sola medición en la GPU, y comparar cada situación con su resultado esperado. Dejar en `verificacion/T-399.md` qué situación pasó y cuál no, con su causa. Si una falla en forma (no se carga, no se evalúa, no se guarda), se corrige antes de medir el caso real; una diferencia de lectura se anota para T-401. También correr una vez `--caso-chico` (el existente) para el conjunto dorado.
+- **Archivos:** `specs/028-el-sistema-resuelve-lo-que-puede-leer/verificacion/T-399.md`.
+- **Verificación:** el informe existe, cada una de las siete situaciones tiene su resultado, el caso chico existente no bajó.
+- **No tocar:** el código (los hallazgos van a T-401).
+
+### T-400 · Medir el lote A contra las 48 respuestas conocidas
+
+- **Requisitos:** REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211, REQ-212
+- **Nivel:** medición (testeador evaluador; el Coordinador lee).
+- **Qué hay que hacer:** con T-399 pasada, una sola corrida de `medir_evaluacion --respuestas --contra <carpeta de T-385>` sobre el caso-00 (dudas del plan, punto 7) y una de `medir_matriz` sobre la lista presente de los casos 00 y 06. Escribir antes, en `verificacion/T-400.md`, los umbrales del plan («Medición»). Informar con qué commit de `main` se corrió y cuántas respuestas no se ubicaron. El Coordinador lee el fundamento de cada «Cumple» y de cada «No aplica» nuevos respecto de la línea de base. Cada umbral: medido, contra el umbral, y qué hacer. Los hallazgos se listan sin corregir.
+- **Archivos:** `specs/028-el-sistema-resuelve-lo-que-puede-leer/verificacion/T-400.md`.
+- **Verificación:** el informe trae los ocho umbrales, el tiempo contra la línea de base, la lista presente de la matriz y los hallazgos; ninguna cifra sin su carpeta de corrida; la suite completa corre una vez sobre la rama combinada con `main` y el commit queda anotado.
+- **No tocar:** el código; no hay una segunda medición a la vez.
+
+### T-401 · Corregir los hallazgos de T-400 (ronda 1)
+
+- **Requisitos:** REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211
+- **Nivel:** plena.
+- **Qué hay que hacer:** una sola tarea con un commit por hallazgo, como definiciones generales y nunca como ejemplo calcado de un caso; cada hallazgo con un test que falla antes y pasa después. Los archivos son los de las tareas que originaron cada hallazgo; el Coordinador los lista en el encargo al conocer los hallazgos.
+- **Archivos:** los que indique el informe de T-400 (se listan en el encargo).
+- **Verificación:** los tests de cada hallazgo; los de las tareas afectadas; suite completa una vez.
+- **No tocar:** los umbrales ni la spec.
+
+### T-402 · Medir de nuevo el lote A (ronda 1)
+
+- **Requisitos:** REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211
+- **Nivel:** medición.
+- **Qué hay que hacer:** como T-400, con los mismos umbrales, contra T-400 y contra la línea de base. Lo que no llegue pasa con su impacto a la lista de revisión (ADR-0024), salvo que se pierda un requisito o se viole un principio.
+- **Archivos:** `specs/028-el-sistema-resuelve-lo-que-puede-leer/verificacion/T-402.md`.
+- **Verificación:** el informe; el Coordinador decide si hace falta una segunda ronda.
+- **No tocar:** el código.
+
+### T-403 · Solo si T-402 no llegó a un umbral: corregir (ronda 2, la última)
+
+- **Requisitos:** REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211
+- **Nivel:** plena.
+- **Qué hay que hacer:** como T-401, con los hallazgos de T-402. Sin una tercera ronda: lo que quede pasa a la lista de revisión.
+- **Archivos:** los que indique el informe de T-402.
+- **Verificación:** como T-401.
+- **No tocar:** los umbrales.
+
+### T-404 · Solo si hubo T-403: medir de nuevo (ronda 2, la última)
+
+- **Requisitos:** REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211
+- **Nivel:** medición.
+- **Qué hay que hacer:** como T-402.
+- **Archivos:** `specs/028-el-sistema-resuelve-lo-que-puede-leer/verificacion/T-404.md`.
+- **Verificación:** el informe; lo que no llegó se registra con su impacto.
+- **No tocar:** el código.
+
+### T-405 · Página ilegible: la lectura de los documentos que pueden responder (parte b)
+
+- **Requisitos:** REQ-208
+- **Nivel:** plena (constitución y datos).
+- **Bloqueada: espera la aprobación del ADR-0086 por el responsable.** No se empieza antes de que el responsable apruebe el texto de la enmienda de P3 y la constitución pase a la versión 1.7.
+- **Qué hay que hacer:** con la enmienda en vigor, `combine.combine` calcula la lectura completa por requisito con `reach.py` (lo que se lee es lo de los documentos que podían responder) en lugar de la de toda la oferta, en las ramas `SIN_DOCUMENTO` y `INCOMPLETE`; `criteria.complete` y `Combined.unread_warning` pasan a esa definición donde frenan `absence.rule`, `condition.rule` (la ausencia de mención) y `criteria.unverified`; cada punto nombra las páginas que no se pudieron leer (P3 enmendado); el aviso al pie del Cuadro. Un solo punto de cambio por ramas; apagable en `settings.py` (un valor, para revertir como pide el ADR-0086).
+- **Archivos:** `evaluon/assessment/combine.py`, `evaluon/assessment/criteria.py`, `evaluon/assessment/condition.py`, `evaluon/assessment/reach.py`, `evaluon/assessment/services/evaluate.py`, `evaluon/settings.py`, `tests/assessment/test_alcance_ilegible_b.py` (nuevo) y los tests que fijan la lectura completa global (se listan al empezar).
+- **Verificación:** `pytest tests/assessment`: una oferta con una página ilegible de un pagaré — un requisito técnico que la lectura no encontró en los documentos técnicos sale «No encontrado en la oferta» o «Cumple» por ausencia, con la página nombrada; uno de garantía queda «no se pudo leer»; con el valor apagado todo da lo de T-396; el testeador evaluador altera el alcance y comprueba que los tests lo notan.
+- **No tocar:** el texto de la constitución (lo cambia el responsable con su ADR), las instrucciones, el esquema.
+
+### T-406 · Medir el lote B (parte b de REQ-208)
+
+- **Requisitos:** REQ-208
+- **Nivel:** medición.
+- **Bloqueada** hasta T-405.
+- **Qué hay que hacer:** como T-400, una vez, con los mismos umbrales, contra la medición final del lote A, con las respuestas del caso-00 y el caso inventado con una página ilegible; dos rondas como máximo; el umbral 3 vigila que ningún «Cumple» por ausencia ni «No encontrado» aparezca donde la respuesta conocida no lo es. Si baja una métrica acordada, decide el responsable (P7).
+- **Archivos:** `specs/028-el-sistema-resuelve-lo-que-puede-leer/verificacion/T-406.md`.
+- **Verificación:** el informe con los umbrales.
+- **No tocar:** el código.
