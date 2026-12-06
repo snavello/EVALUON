@@ -39,6 +39,11 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 - **El nombre de la clase y dónde queda lo que propuso el sistema (T-388, T-389).** Los cuatro nombres salen de `Applicability` («Posterior a la adjudicación», no «Posterior a la oferta»). La clasificación propuesta queda en `Requirement.proposed["clase"]` (`motivo`, `origen`, `paso`, `modelo`, `anomalias`).
 - **Cómo correr tests de varias carpetas.** Las rutas que se le pasan a pytest van agrupadas por carpeta: con carpetas intercaladas se pierden fixtures de `conftest.py` y aparecen errores falsos «fixture not found». Y todo encargo dice que se corran las carpetas enteras del área, no solo el archivo nuevo.
 - **Carpeta temporal compartida.** Cada agente trabaja en una subcarpeta propia: dos verificaciones se pisaron archivos de alteraciones.
+- **Los plazos en días quedaron apagados (T-391, segunda enmienda del ADR-0091).** Después de dos rondas la regla seguía concluyendo con un plazo de otra cosa («entrega de muestras dentro de 5 días» frente al plazo de entrega de los bienes). `calculations.ACTIVE_TYPES` deja activos el porcentaje de la garantía y el tope del pagaré; los plazos se evalúan con la lectura, como en la línea de base, y pasan a la lista de revisión de abajo. Decisión del Coordinador según el ritmo acordado (ADR-0024 y ADR-0025), a la vista para que el responsable la pueda objetar: recorta parte del alcance inicial de REQ-210.
+- **El veto del cumplimiento por ausencia se reforzó (T-395, enmienda del ADR-0089).** Un requisito se cumple por ausencia solo si prohíbe algo o dice qué se entiende cuando la oferta calla; si obliga al oferente a hacer, presentar, cotizar, declarar o acreditar algo, el código lo excluye aunque el modelo lo proponga. La cita de la propuesta necesita al menos tres palabras. Cuando la revisión encuentra un texto que contradice, el punto queda sin determinar con esa cita a la vista: nunca «no cumple».
+- **El nombre por la causa en tres casos nuevos (T-397, aplica el ADR-0083).** Un punto sin dato se llama «Evidencia insuficiente en la oferta», y no «No encontrado en la oferta», cuando la pantalla muestra un texto o una cifra que el sistema sí encontró: la ausencia que la revisión contradijo, la condición que no se pudo saber con texto de la oferta sobre ella, y la cuenta que no se pudo hacer con una cifra de la oferta. Decisión del Coordinador, a la vista para que el responsable la pueda objetar.
+- **Con lectura incompleta, ni el «no» con cita da «No aplica» (T-394).** El plan lo exigía solo cuando el «No aplica» sale del silencio de la oferta; quedó lo más estricto, que es lo que hacía la regla anterior. Es parte de lo que resolvería la enmienda de P3 (ADR-0086).
+- **Todo encargo que cambia qué se muestra o cómo se nombra corre también `tests/journey`.** T-394 corrió solo `tests/assessment` (así lo decía su encargo) y un test de pantallas quedó en rojo hasta la integración. Y la imagen de un proyecto de pruebas se arma con el código del momento en que se crea: las corridas montan `evaluon/` de la copia de trabajo.
 - **Entorno de medición.** La línea de base (T-385) se toma en el entorno `evaluon-m028`, cargado de cero con las páginas guardadas del Portal y los archivos del caso; su runbook queda fuera del repositorio hasta la carga limpia del piloto (ADR-0085).
 
 | ID | Tarea | Requisitos | Depende de | Estado |
@@ -47,18 +52,18 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 | T-385 | Tomar la línea de base: una corrida de la herramienta con el código actual sobre el caso-00 (Coordinador) | REQ-212 | T-384 | terminada |
 | T-386 | Esquema y configuración compartida: clase del requisito, motivo «no se pudo evaluar», propósitos y pasada nuevos, versión de reglas y parámetros | REQ-206, REQ-211 | — | terminada |
 | T-387 | Las cuatro instrucciones nuevas con su versión, su tabla de decisiones y su huella | REQ-205, REQ-206, REQ-207 | T-386 | terminada |
-| T-388 | La propuesta de la matriz clasifica cada requisito y guarda la clase | REQ-206 | T-386, T-387 | en verificación |
+| T-388 | La propuesta de la matriz clasifica cada requisito y guarda la clase | REQ-206 | T-386, T-387 | terminada |
 | T-389 | La Comisión ve y corrige la clase en la matriz y la valida con el resto | REQ-206 | T-386 | terminada |
-| T-390 | Ubicar las citas con comparación tolerante, largo mínimo y unicidad | REQ-209 | T-386 | en verificación |
-| T-391 | Las cuentas las hace el código: garantía sobre el total, tope en módulos del pagaré y plazos en días | REQ-210 | T-386 | en verificación |
+| T-390 | Ubicar las citas con comparación tolerante, largo mínimo y unicidad | REQ-209 | T-386 | terminada |
+| T-391 | Las cuentas las hace el código: garantía sobre el total, tope en módulos del pagaré y plazos en días | REQ-210 | T-386 | terminada |
 | T-392 | Un pedido que no responde se reintenta y deja solo ese punto sin determinar | REQ-211 | T-386 | terminada |
-| T-393 | La evaluación no pide los requisitos posteriores a la adjudicación ni los de la Administración | REQ-206 | T-386, T-392 | en verificación |
-| T-394 | «No aplica» fundado para toda cláusula condicional | REQ-205 | T-387, T-391, T-393 | pendiente |
-| T-395 | El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión | REQ-207 | T-387, T-394 | pendiente |
-| T-396 | Página ilegible: aviso por punto y alcance por tipo de documento (parte a, sin enmienda) | REQ-208 | T-395 | pendiente |
-| T-397 | Las pantallas muestran la cuenta, el «No aplica» fundado, la ausencia y el aviso por punto (segunda parte de las pantallas) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-210, REQ-211 | T-408, T-391, T-394, T-395, T-396, T-382, T-383 | pendiente |
+| T-393 | La evaluación no pide los requisitos posteriores a la adjudicación ni los de la Administración | REQ-206 | T-386, T-392 | terminada |
+| T-394 | «No aplica» fundado para toda cláusula condicional | REQ-205 | T-387, T-391, T-393 | terminada |
+| T-395 | El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión | REQ-207 | T-387, T-394 | en verificación |
+| T-396 | Página ilegible: aviso por punto y alcance por tipo de documento (parte a, sin enmienda) | REQ-208 | T-395 | en verificación |
+| T-397 | Las pantallas muestran la cuenta, el «No aplica» fundado, la ausencia y el aviso por punto (segunda parte de las pantallas) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-210, REQ-211 | T-408, T-391, T-394, T-395, T-396, T-382, T-383 | en curso |
 | T-398 | El caso chico inventado del corte vertical, con el resultado esperado de cada situación escrito antes | REQ-205, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211, REQ-212 | T-384 | terminada |
-| T-399 | Corte vertical: correr el caso inventado de punta a punta con el modelo local | REQ-205, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-385, T-388, T-390, T-397, T-398 | pendiente |
+| T-399 | Corte vertical: correr el caso inventado de punta a punta con el modelo local | REQ-205, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-385, T-388, T-390, T-397, T-398, T-409, T-410 | pendiente |
 | T-400 | Medir el lote A contra las 48 respuestas conocidas del caso-00 (medición base del lote) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211, REQ-212 | T-399 | pendiente |
 | T-401 | Corregir los hallazgos de T-400 en una sola tarea (ronda 1) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-400 | pendiente |
 | T-402 | Medir de nuevo el lote A (ronda 1) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-401 | pendiente |
@@ -67,7 +72,9 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 | T-405 | Página ilegible: la lectura completa pasa a ser la de los documentos que pueden responder el requisito (parte b) | REQ-208 | T-402, aprobación del ADR-0086 | bloqueada |
 | T-406 | Medir el lote B (parte b de REQ-208) | REQ-208 | T-405 | bloqueada |
 | T-407 | La herramienta de medición ubica el ancla contenida en la cita y mide la evaluación guardada, punto por punto, sin volver a evaluar (hallazgos de la línea de base) | REQ-212 | T-384 | terminada |
-| T-408 | Las pantallas muestran «No se pudo evaluar» con su nombre y su acción, la clase del requisito y su cambio en el historial, y cuentan los mismos puntos en todas (primera parte de las pantallas) | REQ-206, REQ-211 | T-389, T-392, T-393 | pendiente |
+| T-408 | Las pantallas muestran «No se pudo evaluar» con su nombre y su acción, la clase del requisito y su cambio en el historial, y cuentan los mismos puntos en todas (primera parte de las pantallas) | REQ-206, REQ-211 | T-389, T-392, T-393 | terminada |
+| T-409 | Las consultas externas pendientes y las preguntas abiertas cuentan solo los requisitos que se evalúan en la versión vigente de la matriz | REQ-206 | T-393 | terminada |
+| T-410 | El caso inventado se alinea con lo decidido en el desarrollo, antes de correr el modelo, y la medición informa situación por situación | REQ-212 | T-398, T-391, T-394 | en verificación |
 
 **Qué tareas se pueden hacer a la vez** (no dependen entre sí y no comparten archivos):
 
@@ -288,6 +295,28 @@ Decisión del Coordinador del 2026-12-06 (revisión de tareas): T-397 se parte e
 - **Verificación:** `pytest tests/journey tests/tenders` enteras: un punto que no se pudo evaluar se llama igual y se cuenta una sola vez en cada pantalla; la acción vuelve a pedir solo esos puntos y exige el rol; un test falla si alguna pantalla lo cuenta como «Evidencia insuficiente en la oferta»; con una matriz de las cuatro clases, el total de puntos y los «por decidir» coinciden en la portada, el mapa, el Cuadro y «Evaluación y dictamen»; el historial de una fila muestra la clase de antes y la de después; una matriz anterior no cambia ninguna cuenta. El Coordinador abre cada pantalla con el caso chico antes de aceptar.
 - **No tocar:** `evaluon/assessment/` salvo `MOTIVES` (qué resultado y qué motivo se asignan), el esquema, las instrucciones, `tasks.md`, el tablero.
 
+### T-409 · Las cuentas por versión vigente de la matriz
+
+Tarea abierta por el Coordinador el 2026-12-06, del hallazgo H1 de la verificación de T-393 (anterior a la feature, pero corregir la clase de un requisito crea una versión nueva de la matriz y lo dispara).
+
+- **Requisitos:** REQ-206
+- **Nivel:** plena (cuentas que ve la Comisión).
+- **Qué hay que hacer:** `compliance.external_results_by_offer`, `questions.question_list`, `questions.answered_pairs` y el alcance de las preguntas toman solo los resultados de los requisitos que se evalúan en la versión que usa la grilla del Cuadro (`assessment/services/grid.py`, la misma versión y la misma regla que `matrix_page`). Nada guardado se borra. Con una sola versión nada cambia.
+- **Archivos:** `evaluon/assessment/services/grid.py` (nuevo), `compliance.py`, `questions.py`, `matrix.py`, `tests/assessment/test_cuentas_por_version.py` (nuevo).
+- **Verificación:** `verificacion/T-409.md` (devuelta una vez: la regla estaba escrita en SQL y en Python sin un test que las atara; reverificada).
+- **No tocar:** `evaluate.py`, `review.py`, las pantallas, el esquema.
+
+### T-410 · El caso inventado, alineado antes del corte vertical
+
+Tarea abierta por el Coordinador el 2026-12-06. Nada se midió todavía: se corrige el resultado esperado contra el plan y los ADR, y queda escrito en el propio caso qué cambió y por qué.
+
+- **Requisitos:** REQ-212
+- **Nivel:** plena (cambia resultados esperados del corte vertical y el código que decide si una situación pasa).
+- **Qué hay que hacer:** (1) S9: la condición que no se puede saber se reconoce por `facts.regla = condicion_sin_determinar` y por la pregunta que nombra la condición (el caso esperaba un motivo que el código no guarda); (2) S10a y S10b: el resultado no cambia, pero ya no se espera que la cuenta la haga el código (los plazos en días quedaron apagados, T-391); (3) S4 y S11: se aceptan «no cumple» con la cita, o «no determinado» con la cita contradictoria a la vista (ADR-0089: la revisión de la ausencia no concluye «no cumple»); nunca «cumple»; (4) `medir_evaluacion --caso-028` informa las diecisiete situaciones una por una. La huella se recalcula y el visto bueno del Coordinador se vuelve a dar.
+- **Archivos:** `tests/assessment/data/caso-028/` (sin tocar los documentos), `evaluon/assessment/case_028.py`, `evaluon/assessment/management/commands/medir_evaluacion.py`, `tests/assessment/test_caso_028_forma.py`.
+- **Verificación:** `verificacion/T-410.md`.
+- **No tocar:** las reglas de evaluación, las pantallas, el esquema.
+
 ### T-405 · Página ilegible: la lectura de los documentos que pueden responder (parte b)
 
 - **Requisitos:** REQ-208
@@ -307,3 +336,21 @@ Decisión del Coordinador del 2026-12-06 (revisión de tareas): T-397 se parte e
 - **Archivos:** `specs/028-el-sistema-resuelve-lo-que-puede-leer/verificacion/T-406.md`.
 - **Verificación:** el informe con los umbrales.
 - **No tocar:** el código.
+
+## Lista de revisión con el primer producto (ADR-0024)
+
+Lo que no llegó o quedó menor en esta feature, con su impacto. No impide el corte vertical ni la medición.
+
+| Qué | Impacto | De dónde sale |
+|---|---|---|
+| La cuenta de plazos en días la hace el código (REQ-210, tercer tipo) | Los plazos se siguen evaluando con la lectura del modelo, como en la línea de base; no hay cuenta a la vista para esos puntos. El código y sus tests quedan guardados, con los casos que fallan en `verificacion/T-391.md` | T-391, reverificación 2 |
+| Rótulos de garantía con un calificativo que la regla no reconoce («garantía bancaria por $…»), partidos en dos renglones o muy largos | La cuenta no se hace y el punto dice por qué; con «suma asegurada» o «monto de la garantía» sí | T-391, reverificación 3 |
+| Falta un test de la segunda guardia de clases de garantía | Si alguien la quita, ningún test avisa; hoy funciona | T-391, reverificación 3 (B3) |
+| Dos documentos de un mismo grupo que se contradicen sobre una condición | Depende de que el modelo cite los dos; si cita uno solo, la condición sale «se da» | T-394, respuesta (b) del desarrollador |
+| Una pregunta abierta de un requisito que deja de evaluarse no se ve en ninguna pantalla | Sigue guardada y se llega por su número | T-409, H3 |
+| La ficha de la oferta sigue consultando por los requisitos posteriores a la adjudicación y de la Administración | Pedidos de más al armar la ficha; no cambia cuentas | T-393, H3 |
+| Un requisito que mezcla garantía técnica y póliza se toma como técnico al decidir si una página ilegible podía responderlo | Solo cambia el nombre del motivo y el aviso; importa para T-405 | T-396, hallazgo 2 |
+| El Cuadro de cumplimiento se desborda hacia el costado a 320 px | Anterior a la feature | T-408 |
+| El mosaico «No se pudo evaluar» se muestra con 0 puntos; un espaciado con valor literal en un estilo | Estético | T-408, H4 y H6 |
+| En la carga de cero, la circular del caso-06 quedó con una página sin leer y la matriz no trae sus tres filas | Bloquea aceptar una matriz con circulares en la carga limpia del piloto (ADR-0085) | T-385, línea de base |
+| T-407 (la herramienta de medición) está en la rama de integración y no en `main` | Ninguno para la medición; entra a `main` con la feature | T-407 |

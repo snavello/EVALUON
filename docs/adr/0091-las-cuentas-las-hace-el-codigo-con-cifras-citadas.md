@@ -40,3 +40,15 @@ La verificación encontró que la regla tomaba como monto de la garantía cualqu
 
 Alternativa que se descartó para el último punto: pasar a sin determinar todo punto numérico que el código no pudo calcular. Se pierde con lo elegido: un «cumple» de la lectura sobre un requisito numérico puede quedar sin cuenta que lo respalde; el Coordinador lee el fundamento de cada uno en la medición del lote (criterio 4 de la spec) y, si alguno no se sostiene, se pasa a la alternativa en la ronda de ajuste. Se gana: no sube la cantidad de puntos sin determinar por formas de escribir que la lista de rótulos todavía no prevé.
 
+## Segunda enmienda del 2026-12-06 · Los plazos en días quedan apagados en la feature 028
+
+Decidió: Coordinador, con el ritmo acordado en los ADR-0024 y ADR-0025. Queda a la vista para que el responsable la pueda objetar, porque recorta parte del alcance inicial de REQ-210.
+
+La cuenta de plazos se verificó tres veces. Después de achicarla a dos sujetos (entrega y mantenimiento de la oferta), seguía concluyendo con un «N días» de otra cosa: «entrega de muestras dentro de 5 días» frente al plazo de entrega de los bienes daba «cumple», y «pedido mínimo por lote, con entrega en 30 días» se leía como plazo mínimo. Es una propuesta firme con un fundamento que no la sostiene (P3).
+
+- `calculations.ACTIVE_TYPES` deja activos el porcentaje de la garantía sobre el total y el tope en módulos del pagaré. Sobre un requisito de plazo la regla no actúa: no concluye, no cambia el resultado de la lectura y no deja `facts.cuenta`.
+- El código de plazos y sus tests se conservan, y los casos que fallan están en `specs/028-el-sistema-resuelve-lo-que-puede-leer/verificacion/T-391.md`. Reactivarlo pide una verificación plena nueva.
+- Para la garantía, el importe cuenta solo si el rótulo nombra la garantía que pide el requisito («de oferta», «de mantenimiento», «de cumplimiento») o no nombra ninguna; «contragarantía» y cualquier calificativo que la regla no reconoce no cuentan.
+
+Se pierde: los plazos no tienen su cuenta a la vista; se evalúan con la lectura, como en la línea de base, que tuvo 0 propuestas erradas. Alternativa que se descartó: una ronda más, sin garantía de cerrar y con la medición del lote esperando.
+
