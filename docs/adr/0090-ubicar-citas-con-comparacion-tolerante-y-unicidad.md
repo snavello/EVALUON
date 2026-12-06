@@ -26,3 +26,18 @@ A. Valores iniciales (30 caracteres, 0,92, semillas de 12) en `settings.py`, esc
 - Más fácil: la revisión recibe citas ubicadas donde antes caía en «sin cita ubicada».
 - Más difícil: probar que ninguna cita mostrada es texto del modelo (umbral 5): un test recorre todas las citas guardadas y compara con el archivo.
 - Revertir: apagar los niveles 3 y 4 con el mínimo en 0 (la función vuelve a dos niveles).
+
+## Enmienda del 2026-12-06 · El nivel que tolera el escaneo no es una comparación aproximada
+
+Decidió: Coordinador, dentro del plan de la feature 028 (aprobado por adelantado por el responsable), al recibir la verificación de T-390. Queda a la vista para que el responsable la pueda objetar.
+
+La verificación encontró que el cuarto nivel de este ADR (diferencias chicas por razón de `difflib`, 0,92) ubicaba citas de sentido contrario: «deberá» sobre «no deberá», «incluye» sobre «excluye», «con» sobre «sin», «mayor» sobre «menor», «mínimo» sobre «máximo», y un apellido sobre otro parecido. Ningún largo mínimo ni ninguna razón lo evita: una razón mide cuánto cambió el texto, no el sentido. La Comisión habría visto como fundamento un recorte literal del archivo que afirma lo contrario de lo que el sistema concluyó (P3). Además el tiempo crecía de forma cuadrática: 205 segundos para descartar una cita de 977 caracteres en un texto de 300.000.
+
+El cuarto nivel pasa a ser un pliegue determinista seguido de una coincidencia exacta:
+
+- Sobre el texto ya normalizado como en el tercer nivel, se pliega solo una lista cerrada de confusiones de lectura dentro de una palabra con letras (un `1` por una `l` o una `i`, un `0` por una `o`, un `5` por una `s`, un `8` por una `b`, `rn` por `m`, `vv` por `w`, `cl` por `d`) y se quita el guion de corte de palabra al final de una línea.
+- Un número no se pliega: tiene que estar igual y en el mismo orden.
+- Después del pliegue la cita tiene que estar tal cual, con el largo mínimo y un solo candidato. No se admite ninguna palabra agregada, quitada o cambiada. Si el escaneo se comió o agregó una letra, la cita no se ubica y el sistema se abstiene.
+
+Se gana: nunca se muestra como fundamento un texto de sentido distinto, y el tiempo deja de depender del largo de la cita. Se pierde: se recuperan menos citas que con la comparación aproximada. Los parámetros `ASSESSMENT_CITATION_FUZZY_RATIO` y `ASSESSMENT_CITATION_FUZZY_SEED_CHARS` dejan de existir.
+
