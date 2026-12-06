@@ -24,6 +24,15 @@ from tests.offers.conftest import (  # noqa: F401 - fixtures de la 008 y la 003
 )
 
 
+@pytest.fixture(autouse=True)
+def no_wait_between_attempts(monkeypatch):
+    """REQ-211 (T-392): un pedido al modelo sin respuesta espera `ASSESSMENT_RETRY_WAIT_SECONDS`
+    antes de reintentar; en las pruebas no se espera (el valor de la configuración no se toca)."""
+    from evaluon.assessment.services import evaluate
+
+    monkeypatch.setattr(evaluate, "_wait", lambda seconds: None)
+
+
 @pytest.fixture
 def rows(matrix, offer, evaluator_user):
     """Una fila de cada tabla de la evaluación (`SimpleNamespace`)."""

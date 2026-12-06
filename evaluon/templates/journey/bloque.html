@@ -1,0 +1,43 @@
+{% extends "journey/seccion_base.html" %}
+{% load static %}
+{% comment %}Confirmar en bloque los puntos de una oferta (027, T-383; REQ-204): la lista de lo que el sistema propone «Cumple» o «No aplica» con fundamento y todavía no tiene decisión, cada punto con su casilla tildada, y el formulario (POST con CSRF) que lo confirma. Funciona sin JavaScript: `journey/bloque.js` solo actualiza el número de «Se aplica a N puntos» al destildar. Sus estilos están en `journey/cuadro.css`.{% endcomment %}
+
+{% block title %}Confirmar en bloque · Oferta {{ offer.number }} · {{ procedure.number }} · EVALUON{% endblock %}
+{% block section_css %}<link rel="stylesheet" href="{% static section.css %}"><link rel="stylesheet" href="{% static 'journey/fuentes.css' %}"><link rel="stylesheet" href="{% static 'journey/s4_propuesta.css' %}"><link rel="stylesheet" href="{% static 'journey/punto.css' %}"><link rel="stylesheet" href="{% static 'journey/requisito.css' %}"><link rel="stylesheet" href="{% static 'journey/cuadro.css' %}">{% endblock %}
+
+{% block cuerpo %}
+<div class="seccion seccion-evaluacion cuadro bl-pagina">
+  <p class="volver"><a href="{{ cuadro_url }}">← Volver al Cuadro de cumplimiento</a></p>
+  <div class="encab-parte"><h2 id="seccion-titulo">Confirmar en bloque · Oferta {{ offer.number }} ({{ offer.bidder }})</h2></div>
+  {% if aviso %}<p class="aviso {% if aviso.ok %}aviso-ok{% else %}aviso-error{% endif %}" id="bl-aviso" role="{% if aviso.ok %}status{% else %}alert{% endif %}">{{ aviso.text }}</p>{% endif %}
+  {% if not items %}
+  <p class="cu-vacio">No quedan puntos para confirmar en bloque en esta oferta. <a href="{{ cuadro_url }}">Volver al Cuadro de cumplimiento</a>.</p>
+  {% else %}
+  <form method="post" action="{{ action_url }}" class="bl-form" id="bl-form">
+    {% csrf_token %}
+    <header class="bl-cab">
+      <p class="bl-aplica" id="bl-aplica">Se aplica a <b>{{ n }} punto{{ n|pluralize }}</b>.</p>
+      <p>Son los que el sistema propone «Cumple» o «No aplica» con fundamento y todavía no tienen su decisión. Cada punto queda registrado a su nombre, con fecha y hora, igual que si lo confirmara de a uno. Destilde lo que prefiera mirar aparte.</p>
+    </header>
+    <ul class="bl-lista">
+      {% for it in items %}
+      <li>
+        <input type="checkbox" name="resultado" value="{{ it.result.pk }}" id="bl-{{ it.result.pk }}" checked>
+        <div>
+          <label for="bl-{{ it.result.pk }}"><span class="cu-num">{{ it.requirement.number }}.</span> {% include "journey/_requisito.html" with sentences=it.sentences fallback="Sin cita" %}</label>
+          <p class="bl-op"><b>{{ it.opinion }}</b> · <a href="{{ it.url }}">ver el punto</a></p>
+          <p class="bl-f">{{ it.fundamento }}</p>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    <footer class="bl-pie">
+      <button type="submit" class="btn primario" id="bl-confirmar">{% if n == 1 %}Confirmar el punto{% else %}Confirmar los {{ n }} puntos{% endif %}</button>
+      <a class="btn secundario" href="{{ cuadro_url }}">Cancelar</a>
+      <p class="ayuda">La decisión es suya: el sistema no confirma nada solo.</p>
+    </footer>
+  </form>
+  <script src="{% static 'journey/bloque.js' %}" defer></script>
+  {% endif %}
+</div>
+{% endblock %}

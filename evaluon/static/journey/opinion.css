@@ -12,7 +12,7 @@
 .op.r-nodet { background: var(--nd-bg); outline-color: var(--nd); }
 /* Los otros dos sin determinar, con el tono de su causa (REQ-198, `por_hacer.TONOS`): «Evidencia
    insuficiente» con la serie neutra (--s2 solo en el contorno: el texto sigue en --ink) y «Se resuelve
-   con un documento que falta» con el tono de lo externo. */
+   con una consulta externa» con el tono de lo externo. */
 .op.r-mute { background: var(--tile-h); outline-color: var(--s2); }
 .op.r-ext { background: var(--ext-bg); outline-color: var(--ext); }
 .op p { margin: 0; }
@@ -42,6 +42,19 @@
 .op .op-pide .op-q-hecha .op-q-t { font-weight: 400; }
 .op .op-pide .op-q-n { color: var(--ink-2); margin-top: 2px; }
 .op .registro { font-size: var(--ev-t-xs); color: var(--ink-2); }
+
+/* La opinión que no afirma (feature 027, T-382): «El pliego pide», «Qué falta», «Qué encontró en la
+   oferta», «Dónde se buscó» y la explicación completa plegada. Mismas filas, mismos tokens. */
+.op .op-pliego .op-cuerpo > p { margin: 0 0 6px; }
+.op .op-lista { margin: 0; padding: 0; list-style: none; max-width: 92ch; }
+.op .op-lista > li { margin: 0 0 8px; }
+.op .op-lista > li:last-child { margin-bottom: 0; }
+.op .op-busca .op-sinleer { margin: 0 0 6px; font-weight: 400; }
+.op .op-arch { margin: 4px 0 0; padding: 0 0 0 1.1rem; max-width: 92ch; }
+.op .op-arch li { margin: 0; overflow-wrap: anywhere; }
+.op .op-completa { margin: 10px 0 0; font-size: var(--ev-t-sm); }
+.op .op-completa > summary { cursor: pointer; font-size: var(--ev-t-xs); font-weight: 600; color: var(--ink-2); padding: 4px 0; }
+.op .op-completa p { margin: 4px 0 0; max-width: 92ch; }
 
 /* El texto puro, sin opinión, plegable y abierto por omisión. */
 .op-puro { container: texto-puro / inline-size; margin: 12px 0 0; }
@@ -75,6 +88,8 @@
 }
 /* La celda del Cuadro: cada nota en su renglón, sin partirse. */
 .cu-cel .cu-nota { white-space: nowrap; }
+/* Con el registro que se consulta («Registro de Proveedores · por decidir») la nota puede partirse. */
+.cu-cel .cu-nota.cu-nota-reg { white-space: normal; }
 
 @media (max-width: 900px) {
   .op .op-fila { grid-template-columns: minmax(0, 1fr); }

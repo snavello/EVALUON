@@ -433,6 +433,9 @@ def _add_context(fichas, user, procedure, page):
         point_map.update(points.points_of(extra.values()))
     sentences = {pk: points.sentences_of_points(found) for pk, found in point_map.items()}
     results = {f.result.pk: f.result for f in fichas}
+    for cell in page.cells.values():  # la oferta de cada resultado, sin una consulta más (T-382)
+        if cell.result is not None and cell.result.pk in results:
+            cell.result.offer = cell.offer
     # Sin punto guardado, la evidencia «Del pliego» dice la cita del requisito.
     texts = points.texts_of_page(page)
     fallbacks = {pk: s4_propuesta._excerpt(text.quotes[0].text)

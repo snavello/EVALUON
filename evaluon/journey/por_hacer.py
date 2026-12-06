@@ -14,7 +14,7 @@ paga). Solo lee: no decide nada (P3).
 **Resultado de un punto** (REQ-188, REQ-198), el que ven todas las pantallas (`RESULTADOS`): `ok`
 Cumple, `no` No cumple (solo el «no cumple» guardado), los tres del punto sin determinar
 (`SIN_DETERMINAR`: `ne` No encontrado en la oferta, `ei` Evidencia insuficiente en la oferta y `df`
-Se resuelve con un documento que falta), `na` No aplica, `esp` Espera el informe técnico y `pe` Sin
+Se resuelve con una consulta externa), `na` No aplica, `esp` Espera el informe técnico y `pe` Sin
 resultado. Los tres sin determinar son el «no determinado» guardado (P3), nombrado por su causa con
 la regla del ADR-0083 (`cause`), y con ellos «no se encontró el documento», que es «No encontrado en
 la oferta» (ADR-0083, punto 4): el resultado guardado no cambia. Los puntos de una fila técnica cuya oferta no tiene
@@ -28,7 +28,7 @@ fila técnica cuyo informe ya tiene el ok (lo decidió ese ok). Un punto que la 
 
 **Invariantes** (para cualquier procedimiento; los prueba `tests/journey/test_por_hacer.py`):
 1. total de puntos = la suma de los ocho resultados: cumple + no cumple + no encontrado en la
-   oferta + evidencia insuficiente + se resuelve con un documento que falta + no aplica + espera el
+   oferta + evidencia insuficiente + se resuelve con una consulta externa + no aplica + espera el
    informe técnico + sin resultado;
 2. T (`de_los_que_no_esperan`, los puntos que se deciden) = total − espera el informe técnico − sin
    resultado;
@@ -62,18 +62,18 @@ OK, NO, NE, EI, DF, NA, ESP, PE = "ok", "no", "ne", "ei", "df", "na", "esp", "pe
 SIN_DETERMINAR = (NE, EI, DF)
 # El orden en que se listan los ocho resultados y el nombre de cada uno.
 RESULTADOS = {OK: "Cumple", NO: "No cumple", NE: "No encontrado en la oferta",
-              EI: "Evidencia insuficiente en la oferta", DF: "Se resuelve con un documento que falta",
+              EI: "Evidencia insuficiente en la oferta", DF: "Se resuelve con una consulta externa",
               NA: "No aplica", ESP: "Espera el informe técnico", PE: "Sin resultado"}
 # El tono de cada sin determinar (REQ-198), definido una sola vez: el mismo en la celda del Cuadro,
 # el mosaico de su causa, la dona, la caja «Opinión del sistema» y el ícono. Son tonos que ya existen
 # en `diseno/tokens.css`: `nd` (--nd), `mute` (--s2, la serie neutra) y `ext` (--ext, lo externo).
 TONOS = {NE: "nd", EI: "mute", DF: "ext"}
 # En las cuentas, en singular y en plural: «1 no encontrado en la oferta», «3 con evidencia
-# insuficiente», «2 se resuelven con un documento que falta».
+# insuficiente», «2 se resuelven con una consulta externa».
 EN_CUENTAS = {NE: ("no encontrado en la oferta", "no encontrados en la oferta"),
               EI: ("con evidencia insuficiente", "con evidencia insuficiente"),
-              DF: ("se resuelve con un documento que falta",
-                   "se resuelven con un documento que falta")}
+              DF: ("se resuelve con una consulta externa",
+                   "se resuelven con una consulta externa")}
 
 # Las tres clases de lo que hay por hacer.
 CLASE_PUNTOS = "Puntos por decidir"
@@ -92,8 +92,8 @@ def puntos(n):
 
 
 def cuenta(clave, n):
-    """«N no encontrados en la oferta», «N con evidencia insuficiente», «N se resuelven con un
-    documento que falta» (y su singular)."""
+    """«N no encontrados en la oferta», «N con evidencia insuficiente», «N se resuelven con una
+    consulta externa» (y su singular)."""
     return plural(n, *EN_CUENTAS[clave])
 
 

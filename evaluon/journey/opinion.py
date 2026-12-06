@@ -10,7 +10,7 @@ del punto, la ficha de «Por hacer», el detalle de «Propuesta del sistema» y 
   «No se encontró el documento» no es un resultado aparte: es «No encontrado en la oferta», con la
   frase de qué pasó (ADR-0083, punto 4).
   Un punto sin determinar se llama por su causa (REQ-198, ADR-0083): «No encontrado en la oferta»,
-  «Evidencia insuficiente en la oferta» o «Se resuelve con un documento que falta»
+  «Evidencia insuficiente en la oferta» o «Se resuelve con una consulta externa»
   (`por_hacer.cause`), y la frase no repite la causa.
 - **La frase llana** dice qué pasó, sin el nombre interno del motivo (`Doubt`). «Lectura incompleta»
   no se muestra como motivo: la frase dice si no encontró o no pudo decidir, y la parte sin leer se
@@ -23,12 +23,19 @@ del punto, la ficha de «Por hacer», el detalle de «Propuesta del sistema» y 
   su página (o los archivos leídos sin encontrarlo), el dato del Portal, la norma y la respuesta de la
   Comisión, y lo que quedó sin leer.
 
+- **La opinión que no afirma** (feature 027, T-382; REQ-199 a REQ-203): un punto «No encontrado en la
+  oferta» o «Evidencia insuficiente en la oferta» no se explica con «Por qué» y «Con qué evidencia»
+  sino con lo que orienta a la Comisión: «El pliego pide», «Qué falta», «Qué encontró en la oferta»,
+  «Dónde se buscó» y «Qué le pregunta a la Comisión». Uno «Se resuelve con una consulta externa» dice
+  qué consulta falta y que no sale de los archivos. Todo sale de lo ya guardado.
+
 Solo lee y presenta: no decide ningún resultado ni motivo (P3). Todo sale de lo que ya traen
 `journey/basis.py` (las citas), `journey/reading_note.py` (lo leído) y `journey/points.py` (la
 oración), con un número fijo de consultas para todos los puntos de una pantalla.
 """
 
 import re
+from collections import namedtuple
 from dataclasses import dataclass, field
 
 from django.utils import timezone
@@ -37,7 +44,8 @@ from evaluon.assessment import combine, not_applicable
 from evaluon.assessment.absence import RULE as ABSENCE_RULE
 from evaluon.assessment.models import Doubt, Outcome, Result, Run
 from evaluon.assessment.services import external_stages
-from evaluon.journey import basis, points, por_hacer, reading_note
+from evaluon.journey import basis, memo, points, por_hacer, reading_note
+from evaluon.offers.models import Offer
 
 LABEL = "Opinión del sistema"
 # El aviso de que todo lo del sistema es una propuesta: una vez por pantalla, arriba (REQ-194).
@@ -81,7 +89,9 @@ WAITING_LOOK = ("pend", "r-nodet")
 
 # --- La frase llana (REQ-196; spec 026, tablas «Los textos» y de la enmienda, REQ-198) ----------------
 
-MISSING_DOCUMENT = "falta el documento que pide el pliego"
+# «No se encontró el documento» sin el punto del pliego guardado (REQ-200).
+MISSING_DOCUMENT = "la oferta no trae lo que pide este punto del pliego"
+PART_MAX = 60  # una parte marcada más larga no entra en la frase
 # Motivo -> (con un texto de la oferta, sin texto de la oferta). Las de un punto sin determinar son
 # las de la enmienda del 2026-12-05: el nombre ya dice la causa y la frase no la repite.
 DOUBT_PHRASES = {
@@ -101,6 +111,8 @@ DOUBT_PHRASES = {
     Doubt.EN_PORTAL: ("el documento está en el Portal de Compras y falta confirmar si responde a lo "
                       "que pide el pliego",) * 2,
     Doubt.FALTA_COINCIDENCIA: ("el dato del Portal de Compras y la oferta no coinciden",) * 2,
+    Doubt.NO_SE_PUDO_EVALUAR: ("el sistema no obtuvo respuesta al evaluar este punto; se puede "
+                               "volver a evaluar",) * 2,
 }
 # Sin motivo guardado: como la duda (tabla de la enmienda, «duda o sin motivo»).
 UNDETERMINED = DOUBT_PHRASES[Doubt.DUDA]
@@ -159,6 +171,8 @@ OPTION_REASONS = (  # options._unsure
     ("el modelo concluyó sobre la opción", "la lectura concluyó algo sobre la opción"),
 )
 FIXED = (
+    (combine.NOT_EVALUATED_NOTE, ("No se pudo evaluar este requisito: el sistema no obtuvo "
+                                  "respuesta a tiempo (dos intentos).")),
     (INVALID_OUTPUT, ("El sistema no obtuvo una respuesta utilizable al leer la oferta para este "
                       "requisito.")),
     (CLAUSE_INVALID, "la revisión no dio un resultado utilizable"),
@@ -449,10 +463,91 @@ def look_of(result, quoted=False):
     return LOOK[result.outcome]
 
 
-def phrase_of(result, quoted=False, portal=False):
+Where = namedtuple("Where", "label part")  # el punto del pliego y la parte marcada de su oración
+NO_WHERE = Where("", "")
+
+
+def _point(label):
+    return f"el punto {label} del pliego" if label else "este punto del pliego"
+
+
+def missing_phrase(where=None):
+    """«falta «…» · punto 7.5.3 del pliego» si la parte marcada del requisito es corta; si no, o sin
+    punto guardado, «la oferta no trae lo que pide el punto 7.5.3 del pliego» (REQ-200)."""
+    label, part = where or NO_WHERE
+    if label and part and len(part) <= PART_MAX:
+        return f"falta «{part}» · punto {label} del pliego"
+    return f"la oferta no trae lo que pide {_point(label)}"
+
+
+def _more(count, one, many):
+    return "" if count < 1 else f" y {count} {one if count == 1 else many} más"
+
+
+def unreadable_phrase(found):
+    """«no se pudo leer la página 3 del archivo «X»» (con varias páginas, la primera y cuántas más)
+    de lo guardado en `facts["ilegible"]`; vacío si no trae lo necesario."""
+    if not isinstance(found, dict):
+        return ""
+    pages = [p for p in [found.get("pagina"), *(found.get("paginas") or [])] if p]
+    title = found.get("documento") or found.get("archivo") or ""
+    if not pages or not title:
+        return ""
+    return (f"no se pudo leer la página {pages[0]} del archivo «{title}»"
+            + _more(len(set(pages)) - 1, "página", "páginas"))
+
+
+def _gap_text(gaps):
+    """«la página N del archivo «X»» (con más, la primera y cuántas más) de `read.gaps`."""
+    title, pages = gaps[0]
+    total = sum(len(set(numbers)) for _, numbers in gaps)
+    return (f"la página {pages[0]} del archivo «{title}»" + _more(total - 1, "página", "páginas"))
+
+
+def unread_phrase(gaps):
+    """«no está en lo que se leyó, y quedó sin leer la página N del archivo «X»» de `read.gaps`
+    (`(título, [páginas])`); vacío si no quedó nada sin leer."""
+    if not gaps:
+        return ""
+    return f"no está en lo que se leyó, y quedó sin leer {_gap_text(gaps)}"
+
+
+def consultas_of(result):
+    """Los nombres de las consultas externas guardados (`facts["externo"]["consultas"]`): vacío si no
+    hay registro."""
+    found = (result.facts or {}).get("externo") if getattr(result, "facts", None) else None
+    names = found.get("consultas") if isinstance(found, dict) else None
+    return [str(n).strip() for n in names or [] if str(n).strip()] if isinstance(
+        names, (list, tuple)) else []
+
+
+def _consulta_form(name):
+    """`(preposición, nombre)`: «al» y «Registro de Proveedores». Si el nombre guardado no empieza con
+    artículo (ni es un registro) no se inventa el género: «a: situación de deuda del oferente»."""
+    low = name.lower()
+    if low.startswith("el "):
+        return "al ", name[3:]
+    if low.startswith(("la ", "los ", "las ")):
+        return "a ", name
+    if low.startswith("registro "):
+        return "al ", name
+    return "a: ", name
+
+
+def consultas_phrase(names):
+    """«al Registro de Proveedores» (con varias, «… y a …»); sin registro guardado, «se verifica
+    fuera de la oferta»."""
+    if not names:
+        return "se verifica fuera de la oferta"
+    return " y ".join(f"{prefix}{name}" for prefix, name in map(_consulta_form, names))
+
+
+def phrase_of(result, quoted=False, portal=False, where=None, gaps=None):
     """La frase llana de qué pasó, sin el nombre interno del motivo. Vacía para «Cumple» y para un
     «No cumple» con un texto de la oferta. `quoted`: el resultado tiene una cita de la oferta;
-    `portal`: tiene un dato del Portal."""
+    `portal`: tiene un dato del Portal; `where`: el punto del pliego y la parte marcada de su
+    oración (`Where`); `gaps`: lo que quedó sin leer (`ReadDocuments.gaps`). Feature 027 (REQ-200)
+    dice qué falta cuando el sistema no afirma."""
     if not_applicable.shows_not_applicable(result):
         rule = (result.facts or {}).get("regla")
         return NOT_APPLICABLE_PHRASES.get(rule, NOT_APPLICABLE_PHRASES[
@@ -464,8 +559,24 @@ def phrase_of(result, quoted=False, portal=False):
             return ""
         return NO_QUOTE_PORTAL if portal else NO_QUOTE
     if result.outcome == Outcome.SIN_DOCUMENTO:
-        return MISSING_DOCUMENT
-    phrases = DOUBT_PHRASES.get(result.doubt) or UNDETERMINED
+        return missing_phrase(where)
+    doubt = result.doubt or ""
+    label = (where or NO_WHERE).label
+    if doubt == Doubt.EXTERNO:
+        return consultas_phrase(consultas_of(result))
+    if doubt == Doubt.NO_SE_PUDO_LEER:
+        found = (unreadable_phrase((result.facts or {}).get("ilegible"))
+                 or (f"no se pudo leer {_gap_text(gaps)}" if gaps else ""))
+        if found:
+            return found
+    elif doubt == Doubt.SIN_DATO or (doubt in ("", Doubt.DUDA) and not quoted):
+        return missing_phrase(where)
+    elif doubt == Doubt.SIN_CORROBORAR:
+        return ("hay un texto, pero al revisarlo no alcanza para afirmar lo que pide "
+                f"{_point(label)}")
+    elif doubt == Doubt.LECTURA_INCOMPLETA and not quoted and gaps:
+        return unread_phrase(gaps)
+    phrases = DOUBT_PHRASES.get(doubt) or UNDETERMINED
     return phrases[0] if quoted else phrases[1]
 
 
@@ -633,6 +744,22 @@ class Opinion:
     version: object = None  # la versión de la matriz con que se evaluó
     titles: dict = field(default_factory=dict)  # los alias de documento resueltos (`alias_titles`)
     absence: bool = False  # «cumple por ausencia»: la evidencia nombra los archivos leídos (P3)
+    # Feature 027 (T-382): la opinión que no afirma.
+    cause: str = ""  # `por_hacer.NE`, `EI` o `DF` si el punto está sin determinar; si no, vacío
+    where: object = NO_WHERE  # el punto del pliego y la parte marcada de su oración
+    missing: list = field(default_factory=list)  # `MissingLine`: «Qué falta»
+    searched: object = None  # `Searched`: «Dónde se buscó»
+    full: list = field(default_factory=list)  # la explicación completa de la lectura, plegada
+    consultas: list = field(default_factory=list)  # las consultas externas guardadas
+    offer_number: object = None  # el número de la oferta (para la hoja de compliance)
+
+    @property
+    def layout(self):
+        """`"falta"` (no encontrado o evidencia insuficiente), `"externa"` (una consulta externa) o
+        vacío: el punto afirma o espera el informe técnico y se muestra como antes."""
+        if self.cause == por_hacer.DF:
+            return LAYOUT_EXTERNAL
+        return LAYOUT_MISSING if self.cause in (por_hacer.NE, por_hacer.EI) else ""
 
     def say(self, text):
         """Un texto guardado del resultado (la explicación, una condición, una pregunta) dicho sin
@@ -690,6 +817,248 @@ class Opinion:
                 "requisito.")
 
 
+# --- La opinión que no afirma (feature 027, T-382; REQ-199, REQ-201, REQ-202, REQ-203) --------------
+
+LAYOUT_MISSING = "falta"
+LAYOUT_EXTERNAL = "externa"
+FILES_SHOWN = 5  # archivos que se listan a la vista en «Dónde se buscó»; con más, la cantidad y plegados
+NOT_ON_OFFER = "· no consta en la oferta."
+NOT_ENOUGH = "· lo que encontró no alcanza para afirmarlo."
+ILLEGIBLE_TAIL = "La respuesta puede estar en la página que no se pudo leer."
+NO_TEXT = "Ningún texto que responda a este punto del pliego."
+EXTERNAL_SEARCH = ("No sale de los archivos de la oferta: es una consulta que la Comisión hace fuera "
+                   "del sistema. Cuando la hoja se sube en «Ofertas», este punto se evalúa con ella, "
+                   "aunque informe que no cumple.")
+
+
+@dataclass
+class MissingLine:
+    """Una línea de «Qué falta»: `segments` son `(texto, en negrita)` y `details` los renglones de
+    abajo (el dato de la condición, la primera lectura y lo que dijo la revisión)."""
+
+    segments: list
+    details: list = field(default_factory=list)
+
+
+@dataclass
+class UnreadFile:
+    """Lo que no se pudo leer de un archivo: «la página 1 del archivo «X»» y el enlace a su original."""
+
+    text: str
+    document_id: object = None
+    page: object = None
+
+
+@dataclass
+class Searched:
+    """«Dónde se buscó»: lo que no se pudo leer (primero), la frase de lo leído y los archivos leídos,
+    a la vista (hasta `FILES_SHOWN`) o plegados."""
+
+    unread: list = field(default_factory=list)
+    line: str = ""
+    files: list = field(default_factory=list)
+    folded: bool = False
+    summary: str = ""
+
+
+def where_of(sentences):
+    """El punto y la parte marcada de la oración del pliego (`Where`): la del primer fragmento marcado."""
+    first = None
+    for sentence in sentences:
+        first = first or sentence
+        pieces = [text.strip() for text, marked in sentence.parts if marked and text.strip()]
+        part = " ".join(" ".join(pieces).replace("…", " ").split()).strip(" .,;:")
+        if part:
+            return Where(sentence.label or "", part)
+    return Where(first.label if first is not None else "", "")
+
+
+def is_fixed_explanation(text):
+    """Si la explicación guardada es una de las frases fijas del sistema (no la lectura del modelo)."""
+    text = (text or "").strip()
+    fixed = {*combine.NO_REASON.values(), ALL_READ, SOME_UNREAD, NOTHING_READ, INVALID_OUTPUT,
+             TOO_LONG_NOTE}
+    return text in fixed or text.startswith("No se pudo leer la página")
+
+
+def contrast_of(explanation):
+    """`(respuesta, primera lectura, motivo)` si la explicación trae una revisión que no sostuvo la
+    primera conclusión (`CONTRAST`); si no, `None`."""
+    found = CONTRAST.search((explanation or "").strip())
+    if not found:
+        return None
+    text = explanation.strip()
+    return (found["answer"].strip(), text[:found.start()].strip(), (found["reason"] or "").strip())
+
+
+def _generic_line(view):
+    """La línea de «Qué falta» de un punto sin condiciones guardadas (lo decidió una regla)."""
+    part = view.where.part
+    illegible = (view.result.facts or {}).get("ilegible") or view.result.doubt == Doubt.NO_SE_PUDO_LEER
+    if illegible:
+        lead = (f"Comprobar lo que pide el pliego: «{part}». " if part
+                else "Comprobar lo que pide este punto del pliego. ")
+        return MissingLine([(lead, False), (ILLEGIBLE_TAIL, True)])
+    subject = f"«{part}» " if part else "Lo que pide este punto del pliego "
+    return MissingLine([(subject, False), (NOT_ON_OFFER, True)])
+
+
+def first_conclusion(facts):
+    """Lo que concluyó la primera lectura, «cumple» o «no cumple», de lo guardado en
+    `facts["condiciones"][i]["resultado_modelo"]` (lo que dijo el modelo de cada condición, antes de
+    la revisión), con la regla de `prompting.derive_result`: una que no cumple basta; si no, todas
+    cumplen. Vacío si no se puede saber."""
+    said = [c.get("resultado_modelo") for c in (facts or {}).get("condiciones") or []
+            if isinstance(c, dict)]
+    if not said:
+        return ""
+    if "no_cumple" in said:
+        return "no cumple"
+    return "cumple" if all(s == "cumple" for s in said) else ""
+
+
+def missing_lines(view):
+    """«Qué falta» de un punto «No encontrado en la oferta» o «Evidencia insuficiente en la oferta»:
+    una línea por cada condición guardada que no cumple; la revisión que no sostuvo la primera
+    conclusión; y, sin condiciones, la parte marcada del requisito (REQ-199)."""
+    facts = view.result.facts or {}
+    lines = []
+    conditions = [c for c in facts.get("condiciones") or [] if isinstance(c, dict)]
+    for item in conditions:
+        if item.get("resultado") == "cumple":
+            continue
+        text = view.say(item.get("condicion")).strip().rstrip(" .")
+        if not text:
+            continue
+        datum = view.say(item.get("dato")).strip()
+        nothing = item.get("resultado") in ("no_consta", "", None) or not (
+            datum or item.get("cita"))  # sin dato ni cita: no consta en la oferta
+        tail = NOT_ON_OFFER if nothing else NOT_ENOUGH
+        lines.append(MissingLine([(f"«{text}» ", False), (tail, True)], [datum] if datum else []))
+    contrast = contrast_of(view.result.explanation)
+    if contrast:
+        answer, first, reason = contrast
+        texts = [view.say(c.get("condicion")).strip().rstrip(" .") for c in conditions
+                 if isinstance(c.get("condicion"), str) and c.get("condicion").strip()]
+        subject = (texts[0] if len(texts) == 1 else view.where.part) or "este requisito"
+        held = "no lo sostuvo entero" if answer == "parcial" else "no la sostuvo"
+        said = first_conclusion(facts)
+        concluded = f"concluyó «{said}»" if said else "llegó a una conclusión"
+        details = []
+        if first:
+            details.append(f"Primera lectura: {view.say(first)}")
+        if reason:
+            details.append(f"Al revisarla contra el texto citado: {view.say(reason)}")
+        lines.append(MissingLine(
+            [(f"«{subject}» ", False),
+             (f"· la primera lectura {concluded} y la revisión {held}.", True)], details))
+    return lines or [_generic_line(view)]
+
+
+def external_line(view):
+    """«Qué falta» de una consulta externa: la hoja de compliance de la oferta con el resultado de la
+    consulta, con el registro en negrita si se guardó."""
+    number = f" {view.offer_number}" if view.offer_number else ""
+    lead = f"La hoja de compliance de la oferta{number}, con el resultado de "
+    if not view.consultas:
+        return MissingLine([(f"{lead}esa consulta.", False)])
+    if len(view.consultas) == 1:
+        prefix, name = _consulta_form(view.consultas[0])
+    else:
+        prefix, name = "a: ", " y ".join(view.consultas)
+    return MissingLine([(f"{lead}la consulta {prefix}", False), (name, True), (".", False)])
+
+
+def _files_word(count):
+    return "el archivo" if count == 1 else f"los {count} archivos"
+
+
+def searched_of(view):
+    """«Dónde se buscó», siempre, también cuando hay citas: primero lo que no se pudo leer, con el
+    enlace al original; después cuántos archivos se leyeron completos, y su lista (REQ-201)."""
+    read, result = view.read, view.result
+    if read is None or not (read.files or read.gaps):
+        return Searched(line="No quedó registrado qué archivos se leyeron.")
+    titles = {title for title, _ in read.gaps}
+    unread = [UnreadFile(f"{_pages(pages)} del archivo «{title}»", doc, pages[0])
+              for (title, pages), doc in zip(read.gaps, list(read.gap_documents)
+                                             + [None] * len(read.gaps))]
+    # Se listan todos los archivos que se leyeron (también uno leído en parte, con sus páginas); «los
+    # otros N» son los que no tienen nada sin leer.
+    files = list(read.files)
+    whole = [title for title, _ in files if title not in titles]
+    count = len(whole)
+    if not read.exact:
+        count = len(read.files)
+        line = (f"La evaluación de la oferta analizó {_files(count)}; no quedó registrado cuáles "
+                "se leyeron para este requisito.")
+        files = list(read.files)
+        word = "analizado" if count == 1 else "analizados"
+        summary = f"Ver {'el archivo' if count == 1 else f'los {count} archivos'} {word}"
+        return Searched(unread=unread, line=line, files=files, folded=bool(files), summary=summary)
+    some = len([title for title in whole if title in set(read.partial)])
+    none_is = (" No es ese documento." if count == 1 else " Ninguno es ese documento."
+               ) if result.outcome == Outcome.SIN_DOCUMENTO else ""
+    if unread:
+        line = ("" if not count else
+                "Se leyó completo el otro archivo de la oferta." if count == 1 and not some else
+                f"Se leyeron completos los otros {count} archivos de la oferta." if not some else
+                f"Se leyeron los otros {count} archivos de la oferta; de {some}, solo las páginas "
+                "que se indican.")
+    elif not count:
+        line = "No quedó registrado qué archivos se leyeron."
+    elif some:
+        line = ("Se leyó el archivo de la oferta, solo las páginas que se indican." if count == 1
+                else f"Se leyeron los {count} archivos de la oferta; de {some}, solo las páginas "
+                "que se indican.") + none_is
+    else:
+        line = f"En {_files_word(count)} de la oferta, completo{'' if count == 1 else 's'}." + none_is
+    total = len(files)
+    summary = f"Ver {'el archivo leído' if total == 1 else f'los {total} archivos leídos'}"
+    return Searched(unread=unread, line=line, files=files, folded=total > FILES_SHOWN,
+                    summary=summary)
+
+
+def _ensure_offers(results):
+    """Deja la oferta de cada resultado a mano sin una consulta por resultado: la que trae su corrida
+    (`_ensure_runs` la pide junto con ella) y, solo si no está, todas las que faltan en una consulta."""
+    offer_field = Result._meta.get_field("offer")
+    run_field = Result._meta.get_field("run")
+    offer_of_run = Run._meta.get_field("offer")
+    missing = set()
+    for result in results:
+        if offer_field.is_cached(result):
+            continue
+        if run_field.is_cached(result) and offer_of_run.is_cached(result.run):
+            result.offer = result.run.offer
+        else:
+            missing.add(result.offer_id)
+    if not missing:
+        return
+    offers = {offer.pk: offer for offer in Offer.objects.filter(pk__in=missing)}
+    for result in results:
+        if not offer_field.is_cached(result):
+            result.offer = offers[result.offer_id]
+
+
+def point_cause(result, quoted=False):
+    """`por_hacer.NE`, `EI` o `DF` si el sistema no afirma este punto (y no espera el informe técnico
+    ni es «No aplica»); si no, vacío."""
+    if not_applicable.shows_not_applicable(result) or is_waiting_report(result):
+        return ""
+    if result.outcome == Outcome.SIN_DOCUMENTO:
+        return por_hacer.NE
+    if result.outcome == Outcome.NO_DETERMINADO:
+        return por_hacer.cause_of(result, quoted)
+    return ""
+
+
+def registry_note(result):
+    """Debajo de «Se resuelve con una consulta externa» en la celda del Cuadro: el registro que se
+    consulta («Registro de Proveedores»); vacío si no hay registro guardado."""
+    return ", ".join(consultas_of(result))
+
+
 def _ensure_runs(results):
     """Carga, en una sola consulta, la corrida (con su versión de la matriz) de los resultados que no
     la traen."""
@@ -703,10 +1072,24 @@ def _ensure_runs(results):
     if not missing:
         return
     runs = {run.pk: run for run in Run.objects.filter(pk__in=missing)
-            .select_related("matrix_version")}
+            .select_related("matrix_version", "offer")}
     for result in results:
         if not loaded(result):
             result.run = runs[result.run_id]
+
+
+def _steps_of(results):
+    """`reading_note.steps_for` de `results`, sin volver a pedir los pares que otra opinión de la misma
+    pantalla ya trajo (la página arma la opinión de todos los puntos y la de cada ficha): una sola
+    consulta por pantalla para los mismos pedidos de lectura."""
+    store = memo.once(("opinion-steps",), dict)
+    keys = {(r.run_id, r.requirement_id) for r in results}
+    missing = [r for r in results if (r.run_id, r.requirement_id) not in store]
+    if missing:
+        fetched = reading_note.steps_for(missing)
+        for key in {(r.run_id, r.requirement_id) for r in missing}:
+            store[key] = fetched.get(key, [])
+    return {key: store[key] for key in keys}
 
 
 def build(results, *, sentences=None, fallbacks=None, conditions=None):
@@ -722,19 +1105,27 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
     grounds = basis.grounds_of([r.pk for r in results])
     # Los pedidos de lectura hacen falta para decir qué se leyó (sin cita de la oferta) y para
     # nombrar los archivos del porqué; si ningún resultado los necesita, no se consultan.
-    steps = reading_note.steps_for([r for r in results if r.pk not in grounds.offer
+    steps = _steps_of([r for r in results if r.pk not in grounds.offer
                                     or _names_files(_stored_texts(r))
-                                    or (r.facts or {}).get("regla") == ABSENCE_RULE])
+                                    or (r.facts or {}).get("regla") == ABSENCE_RULE
+                                    or r.outcome in (Outcome.SIN_DOCUMENTO,
+                                                     Outcome.NO_DETERMINADO)])
     reads = reading_note.lists_for(results, steps)
     if sentences is None:
         sentences = points.sentences_of({r.requirement_id: r.requirement
                                          for r in results}.values())
     fallbacks = fallbacks or {}
+    _ensure_offers([r for r in results if r.outcome == Outcome.NO_DETERMINADO
+                    and r.doubt == Doubt.EXTERNO])
     found = {}
     for result in results:
         offer_quotes = grounds.offer.get(result.pk, [])
         portal = grounds.portal.get(result.pk, [])
         read = reads.get(result.pk)
+        # La oración se corta una sola vez, acá, con el tope de T-379 (`points.limit`).
+        shown_sentences = points.limit(sentences.get(result.requirement_id, []))
+        where = where_of(shown_sentences)
+        cause = point_cause(result, bool(offer_quotes))
         icon, css = look_of(result, bool(offer_quotes))
         external = result.outcome == Outcome.NO_DETERMINADO and result.doubt == Doubt.EXTERNO
         concluded = result.outcome == Outcome.CUMPLE
@@ -742,14 +1133,16 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
         absence = (result.facts or {}).get("regla") == ABSENCE_RULE
         found[result.pk] = view = Opinion(
             result=result, icon=icon, css=css, name=name_of(result, quoted=bool(offer_quotes)),
-            phrase=phrase_of(result, quoted=bool(offer_quotes), portal=bool(portal)),
+            phrase=phrase_of(result, quoted=bool(offer_quotes), portal=bool(portal), where=where,
+                             gaps=read.gaps if read is not None else None),
             why=why_of(result.explanation, titles,
                        len(read.files) if read is not None and read.files else None),
             # La oración va una sola vez, acá, con el tope de T-379 (`points.limit`).
-            sentences=points.limit(sentences.get(result.requirement_id, [])),
+            sentences=shown_sentences,
             pliego_fallback=fallbacks.get(result.requirement_id, ""),
             quotes=_quotes(offer_quotes),
-            read=read if (absence or not offer_quotes) else None, absence=absence,
+            read=read if (absence or not offer_quotes or cause in (por_hacer.NE, por_hacer.EI))
+            else None, absence=absence, cause=cause, where=where,
             titles=titles,
             external=external, portal=portal_groups(portal),
             norms=_quotes(grounds.norm.get(result.pk, [])),
@@ -758,6 +1151,15 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
                                missing=not concluded),
             external_line=external_stages.line([result.run]),
             version=getattr(result.run, "matrix_version", None))
+        if view.layout == LAYOUT_EXTERNAL:
+            view.consultas = consultas_of(result)
+            view.offer_number = result.offer.number
+            view.missing = [external_line(view)]
+        elif view.layout == LAYOUT_MISSING:
+            view.missing = missing_lines(view)
+            view.searched = searched_of(view)
+            if (result.explanation or "").strip() and not is_fixed_explanation(result.explanation):
+                view.full = view.why
         view.conditions = [{**item, "text": view.say(item.get("text")),
                             "datum": view.say(item.get("datum"))}
                            for item in (conditions(result.facts) if conditions else [])]

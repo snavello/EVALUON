@@ -34,7 +34,7 @@ flowchart LR
   F024["✓ 024 · Pliego, oferta y sistema, sep…"]:::done
   F025["▶ 025 · Por hacer: un solo nombre y u…"]:::active
   F026["✓ 026 · La opinión del sistema, funda…"]:::done
-  F027["▶ 027 · Opiniones que orientan y conf…"]:::active
+  F027["✓ 027 · Opiniones que orientan y conf…"]:::done
   F028["▶ 028 · El sistema resuelve lo que pu…"]:::active
   F029["○ 029 · Proponer con dos niveles"]:::todo
   F001 --> F002
@@ -112,8 +112,8 @@ flowchart LR
 | [024 · Pliego, oferta y sistema, separados a la vista](#024) | Cada pregunta a la Comisión y cada pedido de subsanación es una ficha que separa, con rótulo, ícono y forma propios, lo que pide el pliego, lo que dice la oferta y lo que propone el sistema; las mismas marcas en la propuesta y en los descartes (pedido del responsable del 2026-12-03, carril liviano) | Terminada | 4/4 | ██████████ 100% |
 | [025 · Por hacer: un solo nombre y un solo número](#025) | Lo que falta hacer en la evaluación se llama y se cuenta igual en todas las pantallas: «punto» en lugar de «par», una sola lista «Por hacer» con puntos por decidir, informes técnicos por cargar y observaciones por decidir, y una sola ficha por punto, que incluye su pregunta o su subsanación (pedido del responsable del 2026-12-04, carril liviano) | 6 de 7 · Auditoría | 2/2 | ██████████ 100% |
 | [026 · La opinión del sistema, fundada y primero](#026) | Cada punto abre con la opinión del sistema: el resultado en lenguaje llano, por qué y con qué evidencia (la oración completa del pliego, el archivo y la página de la oferta o los archivos leídos sin encontrarlo); después el texto puro del pliego y de la oferta; el aviso de que decide la Comisión una sola vez y el mismo nombre de resultado en el Cuadro y en el detalle (pedido del responsable del 2026-12-05, carril liviano) | Terminada | 3/3 | ██████████ 100% |
-| [027 · Opiniones que orientan y confirmación en bloque](#027) | Toda opinión que no afirma dice qué documento o dato falta, con su nombre, qué punto del pliego lo pide, qué debería contener y en qué archivos se buscó; una consulta externa se nombra como consulta, con su registro; y la Comisión confirma varios puntos de una vez, con aviso de a cuántos se aplica (decisión del responsable del 2026-12-05, ADR-0084, P8 y P9) | 4 de 7 · Desarrollo | 0/2 | ░░░░░░░░░░ 0% |
-| [028 · El sistema resuelve lo que puede leer](#028) | «No aplica» fundado para las cláusulas condicionales que la oferta no activó y clasificación de cada requisito en la matriz; cumplimiento por ausencia propuesto por el modelo y revisado; la página ilegible afecta solo a lo que su documento podía responder; citas ubicadas aunque difieran en la forma; cuentas hechas por código (decisión del responsable del 2026-12-05, ADR-0084, P2, P3, P4, P6 y P7; carril completo) | 4 de 7 · Desarrollo | 0/23 | ░░░░░░░░░░ 0% |
+| [027 · Opiniones que orientan y confirmación en bloque](#027) | Toda opinión que no afirma dice qué documento o dato falta, con su nombre, qué punto del pliego lo pide, qué debería contener y en qué archivos se buscó; una consulta externa se nombra como consulta, con su registro; y la Comisión confirma varios puntos de una vez, con aviso de a cuántos se aplica (decisión del responsable del 2026-12-05, ADR-0084, P8 y P9) | Terminada | 2/2 | ██████████ 100% |
+| [028 · El sistema resuelve lo que puede leer](#028) | «No aplica» fundado para las cláusulas condicionales que la oferta no activó y clasificación de cada requisito en la matriz; cumplimiento por ausencia propuesto por el modelo y revisado; la página ilegible afecta solo a lo que su documento podía responder; citas ubicadas aunque difieran en la forma; cuentas hechas por código (decisión del responsable del 2026-12-05, ADR-0084, P2, P3, P4, P6 y P7; carril completo) | 4 de 7 · Desarrollo | 2/23 | █░░░░░░░░░ 9% |
 | 029 · Proponer con dos niveles | El sistema propone en firme o como probable, diciendo qué lo sostiene y qué falta para confirmarlo; cuando la revisión rechaza una cita, recibe la página entera y se busca otra evidencia; y se mide un modelo externo leyendo ofertas públicas, sin datos tributarios del oferente y con aviso de confirmación (decisión del responsable del 2026-12-05, ADR-0084, P12, P5 y P10; carril completo) | No iniciada | — | — |
 
 <a id="001"></a>
@@ -2403,11 +2403,11 @@ flowchart TD
 
 ## 027 · Opiniones que orientan y confirmación en bloque
 
-**Etapa actual:** 4 de 7 · Desarrollo (1 dudas abiertas) · [carpeta](../specs/027-opiniones-que-orientan)
+**Etapa actual:** Terminada (1 dudas abiertas) · [carpeta](../specs/027-opiniones-que-orientan)
 
 ```mermaid
 flowchart LR
-  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["▶ 4. Desarrollo"]:::active --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["✓ 5. Verificación"]:::done --> E5["✓ 6. Auditoría"]:::done --> E6["✓ 7. Despliegue"]:::done
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -2417,20 +2417,20 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Desarrollar: 2 tareas sin terminar.
-- ○ T-382 · La opinión que no afirma dice qué falta, qué encontró y dónde se buscó, y la consulta externa se llama por su nombre en todas las pantallas (pendiente)
-- ○ T-383 · Confirmar en bloque, por oferta, los puntos que el sistema propone «Cumple» o «No aplica» con fundamento, con el aviso de a cuántos se aplica (pendiente)
+- **Próximo paso:** Feature terminada.
 
 ### Qué se hizo
 
-- Etapas completas: Spec, Plan, Tareas.
+- Etapas completas: Spec, Plan, Tareas, Desarrollo, Verificación, Auditoría, Despliegue.
+- ✓ T-382 · La opinión que no afirma dice qué falta, qué encontró y dónde se buscó, y la consulta externa se llama por su nombre en todas las pantallas (`5aa83833` 2026-12-06, `3b835109` 2026-12-06)
+- ✓ T-383 · Confirmar en bloque, por oferta, los puntos que el sistema propone «Cumple» o «No aplica» con fundamento, con el aviso de a cuántos se aplica (`12791cfc` 2026-12-06, `aa898884` 2026-12-06)
 
 ### Mapa de tareas
 
 ```mermaid
 flowchart TD
-  T382["○ T-382 · La opinión que no afirma dice qué falta, qu…"]:::todo
-  T383["○ T-383 · Confirmar en bloque, por oferta, los puntos…"]:::todo
+  T382["✓ T-382 · La opinión que no afirma dice qué falta, qu…"]:::done
+  T383["✓ T-383 · Confirmar en bloque, por oferta, los puntos…"]:::done
   T382 --> T383
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
@@ -2457,18 +2457,16 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Desarrollar: 23 tareas sin terminar.
+- **Próximo paso:** Desarrollar: 21 tareas sin terminar.
 - ✕ T-405 · Página ilegible: la lectura completa pasa a ser la de los documentos que pueden responder el requisito (parte b) (bloqueada)
 - ✕ T-406 · Medir el lote B (parte b de REQ-208) (bloqueada)
-- ○ T-384 · La herramienta de medición lee las respuestas conocidas por cláusula y por oferente y dice cuántas no pudo ubicar (pendiente)
-- ○ T-385 · Tomar la línea de base: una corrida de la herramienta con el código actual sobre el caso-00 (Coordinador) (pendiente)
-- ○ T-386 · Esquema y configuración compartida: clase del requisito, motivo «no se pudo evaluar», propósitos y pasada nuevos, versión de reglas y parámetros (pendiente)
-- ○ T-387 · Las cuatro instrucciones nuevas con su versión, su tabla de decisiones y su huella (pendiente)
+- ▶ T-385 · Tomar la línea de base: una corrida de la herramienta con el código actual sobre el caso-00 (Coordinador) (en curso)
+- ◐ T-387 · Las cuatro instrucciones nuevas con su versión, su tabla de decisiones y su huella (en verificación)
+- ◐ T-392 · Un pedido que no responde se reintenta y deja solo ese punto sin determinar (en verificación)
 - ○ T-388 · La propuesta de la matriz clasifica cada requisito y guarda la clase (pendiente)
 - ○ T-389 · La Comisión ve y corrige la clase en la matriz y la valida con el resto (pendiente)
 - ○ T-390 · Ubicar las citas con comparación tolerante, largo mínimo y unicidad (pendiente)
 - ○ T-391 · Las cuentas las hace el código: garantía sobre el total, tope en módulos del pagaré y plazos en días (pendiente)
-- ○ T-392 · Un pedido que no responde se reintenta y deja solo ese punto sin determinar (pendiente)
 - ○ T-393 · La evaluación no pide los requisitos posteriores a la adjudicación ni los de la Administración (pendiente)
 - ○ T-394 · «No aplica» fundado para toda cláusula condicional (pendiente)
 - ○ T-395 · El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión (pendiente)
@@ -2485,20 +2483,22 @@ flowchart LR
 ### Qué se hizo
 
 - Etapas completas: Spec, Plan, Tareas.
+- ✓ T-384 · La herramienta de medición lee las respuestas conocidas por cláusula y por oferente y dice cuántas no pudo ubicar (`d79b3c8e` 2026-12-06, `d615051e` 2026-12-06, `95e0fcaf` 2026-12-06)
+- ✓ T-386 · Esquema y configuración compartida: clase del requisito, motivo «no se pudo evaluar», propósitos y pasada nuevos, versión de reglas y parámetros
 
 ### Mapa de tareas
 
 ```mermaid
 flowchart TD
-  T384["○ T-384 · La herramienta de medición lee las respuest…"]:::todo
-  T385["○ T-385 · Tomar la línea de base: una corrida de la h…"]:::todo
-  T386["○ T-386 · Esquema y configuración compartida: clase d…"]:::todo
-  T387["○ T-387 · Las cuatro instrucciones nuevas con su vers…"]:::todo
+  T384["✓ T-384 · La herramienta de medición lee las respuest…"]:::done
+  T385["▶ T-385 · Tomar la línea de base: una corrida de la h…"]:::active
+  T386["✓ T-386 · Esquema y configuración compartida: clase d…"]:::done
+  T387["◐ T-387 · Las cuatro instrucciones nuevas con su vers…"]:::review
   T388["○ T-388 · La propuesta de la matriz clasifica cada re…"]:::todo
   T389["○ T-389 · La Comisión ve y corrige la clase en la mat…"]:::todo
   T390["○ T-390 · Ubicar las citas con comparación tolerante,…"]:::todo
   T391["○ T-391 · Las cuentas las hace el código: garantía so…"]:::todo
-  T392["○ T-392 · Un pedido que no responde se reintenta y de…"]:::todo
+  T392["◐ T-392 · Un pedido que no responde se reintenta y de…"]:::review
   T393["○ T-393 · La evaluación no pide los requisitos poster…"]:::todo
   T394["○ T-394 · «No aplica» fundado para toda cláusula cond…"]:::todo
   T395["○ T-395 · El cumplimiento por ausencia lo propone el…"]:::todo
