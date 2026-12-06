@@ -161,11 +161,13 @@ def _scope_pairs(answer):
     """Todos los pares `(oferta, requisito)` con resultado vigente a los que alcanza el alcance
     de la respuesta."""
     question = answer.question
-    if answer.scope == AnswerScope.PAR:
-        return [(question.offer, question.requirement)]
-    pairs = []
     offers = list(question.procedure.offers.order_by("number"))
     evaluated = {r.pk for r in grid.grid_requirements(question.procedure, offers)}
+    if answer.scope == AnswerScope.PAR:
+        # El mismo filtro que los otros alcances: un requisito que ya no se evalúa no se ofrece.
+        return ([(question.offer, question.requirement)]
+                if question.requirement_id in evaluated else [])
+    pairs = []
     for offer in offers:
         if answer.scope == AnswerScope.REQUISITO:
             requirements = [question.requirement]
