@@ -190,6 +190,25 @@ def only_says_nothing(record, ctx):
             and not _SAYS_SOMETHING.search(folded) and not offer_says(text, ctx))
 
 
+# T-401 (H4): el modelo cuenta que la oferta no trae un documento («no se acompaña el certificado»). Solo
+# cuenta para saber si el dato de una condición dice algo del tema (`says_no_content`), no para la ausencia.
+_NOT_BROUGHT = re.compile(r"\bno se (?:acompana|adjunta|presenta|aporta|incluye|trae)\w*")
+
+
+def says_no_content(record, ctx):
+    """Si el «dato» de una condición de la lectura del modelo solo cuenta que no encontró nada sobre ella
+    (T-401, H4): como `only_says_nothing` pero con cualquier resultado que no sea «cumple» ni «no cumple»
+    (también «no determinado», que el modelo escribe cuando no puede comprobarla) y con la frase «no se
+    acompaña …». Es un comentario del modelo, no un texto de la oferta: no lo es si está en sus documentos
+    ni si dice algo (`_SAYS_SOMETHING`). Sin las páginas a mano no se puede saber: no cuenta."""
+    text = record.get("dato") or ""
+    model = record.get("resultado_modelo") or record.get("resultado")
+    folded = fold(text)
+    return (model not in ("cumple", "no_cumple") and bool(text.strip())
+            and bool(_SAYS_NOTHING.search(folded) or _NOT_BROUGHT.search(folded))
+            and not _SAYS_SOMETHING.search(folded) and not offer_says(text, ctx))
+
+
 # Las dudas que frenan la ausencia y el IVA (D-257-2, D-257-3): el contraste no corroboró, partes sin
 # leer, una cita que no se ubicó, textos que se contradicen, o una «duda» sin motivo.
 DOUBTFUL = ("sin_corroborar", "lectura_incompleta", "sin_cita", "contradiccion", "duda",

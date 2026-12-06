@@ -16,7 +16,7 @@ con el modelo (P3):
 | un grupo dice `si` y otro `no`, los dos con cita ubicada | no se sabe (se contradicen) |
 | algún grupo dice `no` con cita ubicada (de la oferta o del Portal), ninguno dice `si`, ninguno señaló una contradicción y se leyó toda la oferta | **no se da**, con la cita |
 | ningún grupo cita nada ni dice `si`, y se leyó toda la oferta (`criteria.complete`) | **no se da**, con los documentos leídos nombrados |
-| un `si` sin cita ubicada, un `no_consta` que cita dos textos, una cita que no se ubicó | no se sabe |
+| un `si` sin cita ubicada, un `no_consta` que cita dos textos (se contradicen), un `no_consta` con una cita (no dijo si se da), una cita que no se ubicó | no se sabe |
 | lectura incompleta, un grupo con la salida inválida o sin respuesta | no se sabe |
 
 El silencio solo vale con la lectura completa de la oferta, tal como está hoy: sin páginas sin leer,
@@ -99,6 +99,8 @@ WHY = {
                     "encontró en los documentos de la oferta"),
     "citas_sin_ubicar": ("la lectura citó un texto sobre la condición que no se encontró en los "
                          "documentos de la oferta"),
+    "cita_sin_respuesta": ("la lectura citó un texto sobre la condición pero no dijo si se da, y no hay "
+                           "otro dato que lo decida"),
     "salida_invalida": "la lectura de la condición no dio una respuesta utilizable",
     "sin_respuesta": "el sistema no obtuvo respuesta a tiempo al comprobar la condición",
     "portal_sin_renglones": "el Portal no tiene los renglones del procedimiento",
@@ -225,8 +227,12 @@ def decide(answers, *, complete):
         return ANSWER_UNKNOWN, "", failed.problem
     if any(a.raw == "si" for a in answers):
         return ANSWER_UNKNOWN, "", "si_sin_cita"
-    if any(a.raw == "no_consta" and a.wrote for a in answers):
+    if any(a.raw == "no_consta" and a.wrote >= 2 for a in answers):
+        # La instrucción pide citar los dos textos de una contradicción (T-401, H4): con uno solo no lo es.
         return ANSWER_UNKNOWN, "", "contradiccion"
+    if any(a.raw == "no_consta" and a.wrote for a in answers):
+        located = any(a.raw == "no_consta" and a.wrote and a.quotes for a in answers)
+        return ANSWER_UNKNOWN, "", "cita_sin_respuesta" if located else "citas_sin_ubicar"
     if "no" in effective:
         if not complete:
             return ANSWER_UNKNOWN, "", "lectura_incompleta"
@@ -300,13 +306,16 @@ def _concluded(value):
     return value in ("cumple", "no_cumple")
 
 
-def _says_something(item):
+def _says_something(item, ctx=None):
     """Si una condición que revisó el modelo (`pair.conditions`) dice algo del tema: concluyó «cumple» o
     «no cumple» (también la que el sistema bajó por no tener su cita) o trae un dato aunque quede sin
     determinar."""
     result = item.get("resultado_modelo") or item.get("resultado")
     if _concluded(result) or _concluded(item.get("resultado")):
         return True
+    if criteria.says_no_content(item, ctx):
+        # T-401 (H4): un dato que solo cuenta que no se encontró nada es un comentario del modelo.
+        return False
     return bool((item.get("dato") or "").strip()) and result != "no_consta"
 
 
@@ -379,16 +388,16 @@ def _echo(pair, verdict):
     return records
 
 
-def _supported_elsewhere(item, proofs):
+def _supported_elsewhere(item, proofs, ctx=None):
     """Si una condición que revisó el modelo dice algo del tema con una cita que no es la de la condición
     (o sin cita): cuenta en la doble llave."""
-    if not _says_something(item):
+    if not _says_something(item, ctx):
         return False
     cite = item.get("cita")
     return not (cite and any(_same_text(cite, q) for q in proofs))
 
 
-def shows_topic(pair, verdict, ignored=None):
+def shows_topic(pair, verdict, ignored=None, ctx=None):
     """Si la propia lectura del requisito muestra su tema (la segunda llave): una cita de la oferta,
     un dato del Portal, una conclusión «cumple» o «no cumple» del requisito, de un grupo o de una de
     sus condiciones, o una conclusión que el sistema no pudo sostener (sin cita, sin corroborar o
@@ -424,12 +433,12 @@ def shows_topic(pair, verdict, ignored=None):
                for item in found] + criteria.conditions_of(pair)
     if echo:
         proofs = [q for q in verdict.quotes if q.get("tipo") == "oferta"]
-        if any(_supported_elsewhere(item, proofs) for item in records):
+        if any(_supported_elsewhere(item, proofs, ctx) for item in records):
             return True
         if ignored is not None:
             ignored.extend(echo)
         return False
-    return any(_says_something(item) for item in records)
+    return any(_says_something(item, ctx) for item in records)
 
 
 def _read_titles(ctx):
@@ -527,7 +536,7 @@ def rule(pair, ctx):
         why = verdict.why
     else:
         ignored = []
-        if shows_topic(pair, verdict, ignored):
+        if shows_topic(pair, verdict, ignored, ctx):
             return None
         if criteria.complete(combined):
             return _not_applicable(pair, ctx, verdict, ignored)
