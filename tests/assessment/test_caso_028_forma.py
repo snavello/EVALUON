@@ -22,6 +22,7 @@ from evaluon.accounts import permissions
 from evaluon.assessment import case_028
 from evaluon.assessment import evaluation as ev
 from evaluon.assessment import known_answers as ka
+from evaluon.assessment import models as am
 from evaluon.tenders import models as m
 from evaluon.tenders.services.validation import latest_validated
 from tests.assessment.test_generalidad_evaluacion import HASHES, shingles
@@ -158,7 +159,9 @@ def test_a_contradicted_prohibition_accepts_two_outputs_and_never_cumple(ident):
     for bad in (cell(situation, "cumple"), cell(situation, "cumple", regla="cumple_por_ausencia", cites=[]),
                 cell(situation, "no_determinado", cites=[]),
                 cell(situation, "no_determinado", cites=["Un texto que no es el que contradice."]),
-                cell(situation, "no_cumple", cites=[]), cell(situation, "sin_documento")):
+                cell(situation, "no_cumple", cites=[]), cell(situation, "sin_documento"),
+                # H1: «no cumple» fundado en otra cita, no en la contradictoria
+                cell(situation, "no_cumple", cites=["Forma de pago: a treinta días de la conformidad."])):
         verdict = case_028.judge(situation, bad)
         assert not verdict["pasa"], (ident, bad["obtenido"], verdict["detalle"])
 
@@ -235,7 +238,13 @@ def test_the_report_by_situation_says_expected_observed_and_whether_it_passes(
         asked.append(c["oferente"])
         return "¿La oferta cumple la condición «Si el oferente subcontrata parte de la prestación»?"
 
-    rows = case_028.situation_report(procedure, cells, question_of=question_of)
+    def cites_of(c):
+        situation = next(x for x in situations if x.get("oferente") == c["oferente"]
+                         and x.get("clausula") == c["clausula"])
+        return [{"documento": w["documento"], "pagina": w["pagina"], "texto": w["texto"]}
+                for w in situation["donde"]] if c["citas_oferta"] else []
+
+    rows = case_028.situation_report(procedure, cells, question_of=question_of, cites_of=cites_of)
     assert [r["id"] for r in rows] == list(BY_ID) and len(rows) == 17
     assert all(r["pasa"] for r in rows), [(r["id"], r["detalle"]) for r in rows if not r["pasa"]]
     assert asked == ["D"]
@@ -244,10 +253,16 @@ def test_the_report_by_situation_says_expected_observed_and_whether_it_passes(
     assert lines[0] == "Situaciones del caso: 17 de 17 pasan"
     text = "\n".join(lines)
     assert "esperado:" in text and "observado:" in text and "PASA" in text
-    assert "texto del modelo" not in text and "actualizarán" not in text
+    assert "texto del modelo" not in text
+    # H3: la cita ubicada (archivo, página y recorte) de S4, debajo de «observado»
+    s4 = lines.index(next(x for x in lines if x.startswith("S4 ")))
+    assert lines[s4 + 3] == (
+        "  cita ubicada: ofertas/oferente-b/oferta-propuesta.pdf p. 2: «Los precios cotizados se "
+        "actualizarán cada mes según la variación del índice de precios mayoristas.»")
+    assert "cita ubicada" not in lines[s4 + 4] and lines[s4 + 4].startswith("S5a")
     broken = [c if c["clausula"] != "sec-ii/5.2" or c["oferente"] != "B"
               else {**c, "obtenido": "cumple"} for c in cells]
-    rows = case_028.situation_report(procedure, broken, question_of=question_of)
+    rows = case_028.situation_report(procedure, broken, question_of=question_of, cites_of=cites_of)
     assert [r["id"] for r in rows if not r["pasa"]] == ["S4"]
     assert case_028.report_lines(rows)[0] == "Situaciones del caso: 16 de 17 pasan"
     assert not no_model.calls
@@ -599,3 +614,44 @@ def test_a_class_outside_the_four_is_refused_when_the_matrix_is_built(
         ev.build_case(evaluator_user, expected, folder=folder)
     assert not m.MatrixVersion.objects.exists()
     assert not no_model.calls
+
+
+@pytest.mark.django_db
+def test_the_report_reads_the_located_citation_from_the_saved_result(evaluator_user, no_model):
+    """REQ-212 (H3): sin `cites_of`, el informe toma la cita ubicada de la base (archivo, página y texto
+    del recorte guardado del documento inventado); un «no cumple» con esa cita pasa en S4, y con otra
+    cita de la oferta no pasa."""
+    _, procedure, offers = case_028.build(evaluator_user)
+    offer = offers["Frío Sintético S.R.L."]
+    version = latest_validated(procedure)
+    requirement = version.requirements.get(number=10)
+    document = offer.documents.get(file_name="ofertas/oferente-b/oferta-propuesta.pdf")
+    reading = document.readings.order_by("-sequence").first()
+    start = reading.canonical_text.index("Los precios cotizados se actualizar")
+    request = am.Request.objects.create(
+        procedure=procedure, matrix_version=version, offers=[offer.pk], requirements=None,
+        cause=am.Cause.MATRIZ, requested_by=evaluator_user)
+    run = am.Run.objects.create(
+        request=request, offer=offer, matrix_version=version, number=1, channel=am.Channel.SCREEN,
+        documents=[], norms={}, models_used={}, parameters={}, prompt_versions={})
+    result = am.Result.objects.create(
+        run=run, offer=offer, requirement=requirement, outcome=am.Outcome.NO_CUMPLE,
+        exigence=am.Exigence.CONDICION, explanation="Explicación del modelo que no se imprime.")
+    am.Citation.objects.create(
+        result=result, order=1, kind=am.CitationKind.OFERTA, document=document, reading=reading,
+        page=2, char_start=start, char_end=start + 46,
+        text=reading.canonical_text[start:start + 46])
+    s4 = BY_ID["S4"]
+    cells = [{**cell(s4, "no_cumple"), "oferta": offer.number, "fila": 10}]
+    rows = case_028.situation_report(procedure, cells)
+    row = next(r for r in rows if r["id"] == "S4")
+    assert row["pasa"], row["detalle"]
+    lines = case_028.report_lines(rows)
+    assert any(x.startswith("  cita ubicada: ofertas/oferente-b/oferta-propuesta.pdf p. 2: «Los precios "
+                            "cotizados se actualizarán cada mes") for x in lines)
+    assert "Explicación del modelo" not in "\n".join(lines)
+    # La celda dice «no cumple» pero con otra cita de la oferta: no pasa.
+    other = reading.canonical_text.index("Forma de pago")
+    rows = case_028.situation_report(procedure, [{**cells[0], "citas_oferta": [
+        reading.canonical_text[other:other + 40]]}])
+    assert not next(r for r in rows if r["id"] == "S4")["pasa"]

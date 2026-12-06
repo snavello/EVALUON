@@ -183,10 +183,12 @@ def _shows(text, cites):
     return any(len(c) >= 20 and (c in wanted or wanted in c) for c in found)
 
 
-def judge(situation, cell, *, question="", condition="", classes=None):
+def judge(situation, cell, *, question="", condition="", classes=None, located=()):
     """Juzga una situación con la celda observada (`evaluation.observed_cell` más `oferente` y
     `clausula`), la pregunta a la Comisión del punto y la condición del requisito, o con las clases de
-    la matriz (`{M-NNN: clase}`) para las situaciones de clase. Devuelve
+    la matriz (`{M-NNN: clase}`) para las situaciones de clase, y las citas ubicadas del punto
+    (`located`: `{documento, pagina, texto}` de cada cita de la oferta; el informe imprime las que
+    coinciden con el texto de `donde`). Devuelve
     `{id, esperado, observado, pasa, detalle}`. No usa el modelo: solo compara."""
     row = {"id": situation["id"], "requisito": situation["requisito"],
            "oferente": situation.get("oferente") or "", "esperado": expected_text(situation)}
@@ -212,6 +214,8 @@ def judge(situation, cell, *, question="", condition="", classes=None):
         contradicting = " ".join(w["texto"] for w in situation["donde"])
         if got == "no_cumple" and not cites:
             problems.append("«No cumple» sin cita de la oferta")
+        elif got == "no_cumple" and not _shows(contradicting, cites):
+            problems.append("«No cumple» fundado en otra cita, no en la contradictoria")
         if got == "no_determinado" and not _shows(contradicting, cites):
             problems.append("«No determinado» sin la cita contradictoria a la vista")
         row["detalle"] = ("salió «No cumple» (lectura común del requisito)" if got == "no_cumple"
@@ -219,6 +223,9 @@ def judge(situation, cell, *, question="", condition="", classes=None):
                           if got == "no_determinado" else "")
     elif got == "no_cumple" and situation["resultado"] == "no_cumple" and not cites             and not rule.startswith("cuenta_"):
         problems.append("«No cumple» sin cita de la oferta")
+    shown = " ".join(w["texto"] for w in situation["donde"])
+    row["citas"] = [f"{c['documento']} p. {c['pagina']}: «{c['texto']}»" for c in located
+                    if _shows(shown, [c["texto"]])]
     wanted_rule = situation.get("regla") or ""
     if got in allowed and wanted_rule and not (
             rule.startswith("cuenta_") if wanted_rule == "cuenta" else rule == wanted_rule):
@@ -236,10 +243,11 @@ def judge(situation, cell, *, question="", condition="", classes=None):
     return row
 
 
-def situation_report(procedure, cells, folder=CASE, question_of=None):
+def situation_report(procedure, cells, folder=CASE, question_of=None, cites_of=None):
     """El informe de una corrida por situación: para cada una de las situaciones de `situaciones.yaml`,
     lo esperado, lo observado y si pasa. `cells` son las celdas de la corrida
-    (`known_answers.KnownReport.cells`); la pregunta a la Comisión y las clases salen de la base (`question_of(celda)` la reemplaza en las pruebas)."""
+    (`known_answers.KnownReport.cells`); la pregunta a la Comisión y las clases salen de la base (`question_of(celda)` y `cites_of(celda)` las reemplazan en las pruebas). `cites_of` devuelve
+    `{documento, pagina, texto}` por cada cita de la oferta del punto."""
     from evaluon.tenders.services.validation import latest_validated
     version = latest_validated(procedure)
     requirements = {f"M-{r.number:03d}": r for r in version.requirements.all()}
@@ -258,13 +266,26 @@ def situation_report(procedure, cells, folder=CASE, question_of=None):
                     requirement__number=cell["fila"]).order_by("-pk").first()
                 question = found.text if found else ""
             condition = requirements[situation["requisito"]].depends_on
+        located = []
+        if cell is not None:
+            if cites_of is not None:
+                located = cites_of(cell)
+            else:
+                found = am.Result.objects.filter(
+                    offer__number=cell["oferta"], requirement__number=cell["fila"],
+                    run__offer__procedure=procedure).order_by("-run__number", "-pk").first()
+                if found is not None:
+                    located = [{"documento": c.document.file_name, "pagina": c.page, "texto": c.text}
+                               for c in found.citations.filter(kind=am.CitationKind.OFERTA)
+                               .select_related("document").order_by("order")]
         rows.append(judge(situation, cell, question=question, condition=condition,
-                          classes=classes))
+                          classes=classes, located=located))
     return rows
 
 
 def report_lines(rows):
-    """Las líneas del informe por situación, sin texto del modelo ni de las ofertas."""
+    """Las líneas del informe por situación. Solo valores de la celda, textos fijos y la cita ubicada
+    (archivo, página y recorte del documento inventado); nunca explicaciones ni respuestas del modelo."""
     passed = sum(r["pasa"] for r in rows)
     lines = [f"Situaciones del caso: {passed} de {len(rows)} pasan"]
     for r in rows:
@@ -272,4 +293,5 @@ def report_lines(rows):
         lines.append(f"{r['id']} · {r['requisito']}{who} · {'PASA' if r['pasa'] else 'NO PASA'}")
         lines.append(f"  esperado: {r['esperado']}")
         lines.append(f"  observado: {r['observado']}" + (f" ({r['detalle']})" if r["detalle"] else ""))
+        lines += [f"  cita ubicada: {c}" for c in r.get("citas") or []]
     return lines
