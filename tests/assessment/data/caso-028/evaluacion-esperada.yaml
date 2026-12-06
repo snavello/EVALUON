@@ -90,7 +90,7 @@ ofertas:
     paginas_no_legibles:
       - {documento: ofertas/oferente-c/poliza-caucion.pdf, pagina: 2}
     requisitos:
-      # M-002, M-003 y M-010 de C no tienen respuesta conocida: con una página sin leer, afirmar que la condición no se da o que algo está ausente es la parte (b) de REQ-208, bloqueada por el ADR-0086.
+      # M-002, M-003 y M-010 de C no tienen respuesta conocida: con una página sin leer, afirmar que no se da la condición o que algo está ausente es la parte (b) de REQ-208, bloqueada por el ADR-0086.
       - {requisito: M-001, resultado: cumple, base: oferta, nota: "situación 5: se evalúa normal; la página ilegible es de la póliza, que no podía responder este requisito", citas: [{documento: ofertas/oferente-c/oferta-propuesta.pdf, pagina: 1, ancla: "Declaro bajo juramento que me encuentro habilitado para contratar con el organismo"}]}
       - {requisito: M-004, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-c/constancia-inscripcion.pdf, pagina: 1, ancla: "se encuentra inscripta en el padrón de proveedores con el número 005031"}]}
       - {requisito: M-005, resultado: cumple, base: oferta, citas: [{documento: ofertas/oferente-c/oferta-propuesta.pdf, pagina: 1, ancla: "Constituimos domicilio en la ciudad de Villa Sintética"}]}
