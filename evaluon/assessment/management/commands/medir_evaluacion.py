@@ -58,6 +58,14 @@ Opciones:
   etapa `verificador` en `externo`; con `--medicion NOMBRE`, un pedido igual a uno ya respondido en
   esa medición reusa su respuesta (sin costo). Toda corrida con celdas verificadas trae esas cifras.
 
+- `--respuestas` (T-384, REQ-212; ADR-0085): archivo de respuestas conocidas por cláusula y por
+  oferente (la Comisión lo arma fuera del repositorio). Con `--procedimiento` (el número del
+  procedimiento ya cargado con su matriz validada, sus ofertas leídas y el Portal), ubica cada
+  respuesta por el total de la oferta y por la cláusula y el comienzo de la cita, evalúa, y escribe
+  la corrida con las cifras de los umbrales 1, 2, 3 y 5 y cuántas respuestas no pudo ubicar y por
+  qué (`evaluon.assessment.known_answers`). No usa `--esperada`. `--contra CARPETA`: otra corrida de
+  esta misma medición; lista los «Cumple» y «No aplica» que no estaban en ella, para leerlos.
+
 Se corre de a una medición, sin otra carga en la GPU (ADR-0025).
 """
 
@@ -68,7 +76,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from evaluon.accounts import permissions
 from evaluon.accounts.permissions import RoleRejected
-from evaluon.assessment import evaluation
+from evaluon.assessment import evaluation, known_answers
 from evaluon.tenders.models import Procedure
 
 CASO_CHICO = Path(settings.BASE_DIR) / "tests" / "assessment" / "data" / "caso-chico"
@@ -82,6 +90,12 @@ class Command(BaseCommand):
         parser.add_argument("--caso-chico", action="store_true", dest="caso_chico",
                             help="Arma y mide el caso chico y público.")
         parser.add_argument("--procedimiento", default=None, help="Número del procedimiento.")
+        parser.add_argument("--respuestas", default=None,
+                            help="Archivo de respuestas conocidas por cláusula y por oferente "
+                                 "(con --procedimiento): ubica, evalúa y mide.")
+        parser.add_argument("--contra", default=None,
+                            help="Carpeta de otra corrida de --respuestas: lista los «Cumple» y "
+                                 "«No aplica» que no estaban en ella.")
         parser.add_argument("--esperada", default=None,
                             help="evaluacion-esperada.yaml o dictamen-esperado.yaml.")
         parser.add_argument("--fichas", default=None, help="fichas-esperadas.yaml del caso.")
@@ -122,6 +136,11 @@ class Command(BaseCommand):
         user = permissions.authenticate_command(options["usuario"])
         if options["recalcular"]:
             self._recompute(options)
+            return
+        if options["contra"] and not options["respuestas"]:
+            raise CommandError("--contra va con --respuestas.")
+        if options["respuestas"]:
+            self._known_answers(user, options)
             return
         verify_only = options["verificar_esperada"]
         verify_decisions = options["verificar_decisiones"]
@@ -188,6 +207,24 @@ class Command(BaseCommand):
             raise CommandError(str(error)) from None
 
         self._report(report)
+
+    def _known_answers(self, user, options):
+        """`--respuestas`: ubica las respuestas conocidas, evalúa y mide (T-384, REQ-212)."""
+        if not options["procedimiento"]:
+            raise CommandError("Falta --procedimiento (el número del procedimiento cargado).")
+        try:
+            known = known_answers.load(options["respuestas"])
+            try:
+                procedure = Procedure.objects.get(number=options["procedimiento"])
+            except Procedure.DoesNotExist:
+                raise CommandError("No hay un procedimiento con ese número.") from None
+            runs_dir = options["corridas"] or str(
+                Path(options["respuestas"]).resolve().parent / "corridas")
+            report = known_answers.measure(user, procedure, known, runs_dir,
+                                           commit=options["commit"], contra=options["contra"])
+        except (RoleRejected, evaluation.ExpectedError, evaluation.MeasurementRefused) as error:
+            raise CommandError(str(error)) from None
+        self.stdout.write("\n".join([f"Corrida guardada en {report.folder}", *report.lines()]))
 
     def _recompute(self, options):
         """`--recalcular`: las cifras de una corrida guardada, antes y después de T-256."""

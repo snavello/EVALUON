@@ -70,9 +70,12 @@ def test_the_requirement_detail_has_the_three_marks_in_their_boxes(
 def test_the_conditions_one_by_one_go_in_the_system_box(
         client, three, procedure, operator_user):  # noqa: F811
     """REQ-184: la lista de condiciones una por una sale en la caja del sistema, con su título, y
-    no en la de la oferta."""
+    no en la de la oferta. Un punto que el sistema no afirma (T-382, REQ-199) dice en «Qué falta»
+    solo las condiciones que no cumplen."""
     declaration = requirement(procedure, "declaración jurada")
-    save_result(operator_user, procedure, three[0], declaration, "no_determinado",
+    save_result(operator_user, procedure, three[0], declaration, "cumple",
+                {"condiciones": CONDITIONS})
+    save_result(operator_user, procedure, three[1], declaration, "no_determinado",
                 {"condiciones": CONDITIONS})
     log_in(client, operator_user)
     det = section(page(client, procedure), f"ev-det-{declaration.number}", "</tr>")
@@ -82,7 +85,12 @@ def test_the_conditions_one_by_one_go_in_the_system_box(
     assert "Condiciones del requisito, una por una" in system_box
     assert "La cotización incluye IVA" in system_box
     assert "lista-condiciones" not in box(one, "oferta")[0]
-    assert '<section class="op r-nodet"' in one
+    assert '<section class="op r-cumple"' in one
+    other = pair(det, three[1], declaration)
+    (missing_box,) = box(other, "sistema")
+    assert "Qué falta" in missing_box and "La cotización incluye IVA" in missing_box
+    assert "lista-condiciones" not in missing_box
+    assert "La cotización se realiza en pesos argentinos" not in missing_box  # esa cumple
 
 
 def test_the_system_box_tint_follows_the_proposed_result_not_the_correction(

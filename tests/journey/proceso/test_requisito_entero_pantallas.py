@@ -38,14 +38,25 @@ def test_la_fila_del_cuadro_muestra_la_oracion_completa_y_su_punto(client, caso)
 
 EVIDENCIA = ("<li><b>Del pliego</b> (7.1): «La documentación que se solicite en el presente punto "
              f"<mark>{FRAGMENTO}</mark>")
+# T-382 (REQ-199): un punto que el sistema no afirma dice la oración en su fila «El pliego pide».
+PLIEGO_PIDE = ("<p><b>Punto 7.1.</b> «La documentación que se solicite en el presente punto "
+               f"<mark>{FRAGMENTO}</mark>")
+
+
+def veces(html):
+    """Cuántas veces dice la oración en la opinión, con la forma de cualquiera de sus filas."""
+    return html.count(EVIDENCIA) + html.count(PLIEGO_PIDE)
 ANTES = "La documentación que se solicite en el presente punto "
 
 
 def nunca_solo(html):
-    """El fragmento no se muestra solo: cada vez que aparece va dentro de su oración."""
+    """El fragmento no se muestra solo: cada vez que aparece va dentro de su oración (o, desde la
+    feature 027, entre comillas en la frase y en «Qué falta» de un punto que no se afirma)."""
     texto = " ".join(re.sub(r"<[^>]+>", "", html).split())
     assert texto.count(FRAGMENTO) >= 1
-    assert texto.count(FRAGMENTO) == texto.count(ANTES + FRAGMENTO)
+    # T-382 (REQ-199, REQ-200): la frase y «Qué falta» de un punto que el sistema no afirma nombran la
+    # parte marcada entre comillas angulares («falta «…» · punto 7.1 del pliego»), a propósito.
+    assert texto.count(FRAGMENTO) == texto.count(ANTES + FRAGMENTO) + texto.count("«" + FRAGMENTO)
 
 
 def test_el_panel_del_cuadro_y_la_pagina_del_punto_dicen_la_oracion_una_vez_en_la_evidencia(
@@ -64,8 +75,8 @@ def test_el_panel_del_cuadro_y_la_pagina_del_punto_dicen_la_oracion_una_vez_en_l
         assert f"requisito {requisito.number} · punto 7.1 del pliego</h2>" in encabezado
         assert "par-requisito" not in html and FRAGMENTO not in encabezado
         opinion = html.split('<section class="op ', 1)[1].split("</section>", 1)[0]
-        assert opinion.count(EVIDENCIA) == 1
-        assert html.count(EVIDENCIA) == 1
+        assert veces(opinion) == 1
+        assert veces(html) == 1
         nunca_solo(html)
 
 
@@ -78,7 +89,7 @@ def test_la_ficha_de_por_hacer_nombra_el_punto_y_trae_la_oracion_en_la_evidencia
     cabecera = ficha.split('<section class="op ', 1)[0]
     assert f"Requisito {caso.requisito.number}</b> · punto 7.1 del pliego" in cabecera
     assert "dec-requisito" not in ficha and FRAGMENTO not in cabecera
-    assert ficha.count(EVIDENCIA) == 1
+    assert veces(ficha) == 1
     nunca_solo(ficha)
 
 

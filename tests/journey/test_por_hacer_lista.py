@@ -7,7 +7,7 @@ con todas sus acciones); lo que
 tenía el bloque de preguntas y no es de un punto por decidir sigue a la vista en dos grupos plegados.
 El bloque y el mosaico de preguntas ya no existen como lista aparte. Procedimiento INVENTADO de
 `test_por_hacer.py` (P4): 18 puntos, 7 por decidir (2 no encontrados en la oferta y 2 que se resuelven
-con un documento que falta, REQ-198; de ellos 2 con pregunta y 3 con subsanación), 2 informes técnicos
+con una consulta externa, REQ-198; de ellos 2 con pregunta y 3 con subsanación), 2 informes técnicos
 por cargar, 1 observación por decidir; 1 pregunta y 1 subsanación de puntos ya decididos.
 """
 
@@ -121,7 +121,7 @@ def test_req191_los_puntos_por_decidir_se_desglosan_con_las_cuentas_del_modulo(c
     «cumple», «no cumple» y «no aplica» sin confirmar, solo los que no son cero."""
     lista = lista_de(_pagina(client, caso, "evaluacion"))
     chips = [_texto(c) for c in re.findall(r'<span class="ph-chip">(.*?)</span>', lista, re.S)]
-    assert chips == ["2 no encontrados en la oferta", "2 se resuelven con un documento que falta",
+    assert chips == ["2 no encontrados en la oferta", "2 se resuelven con una consulta externa",
                      "de ellos, 2 con una pregunta del sistema",
                      "y 3 con una subsanación por decidir", "1 «cumple» sin confirmar",
                      "1 «no cumple» sin confirmar", "1 «no aplica» sin confirmar"]
@@ -195,7 +195,9 @@ def test_req191_cada_ficha_tiene_encabezado_y_las_tres_cajas_una_vez(client, cas
         for clase, texto in (("m-pliego", "El pliego pide"), ("m-oferta", "La oferta dice"),
                              ("m-sistema", "Opinión del sistema")):
             assert ficha.count(f'class="marca {clase}"') == 1, clase
-            assert len(re.findall(rf">{texto}</span>", ficha)) == 1, texto
+            # T-382 (REQ-199): un punto que no afirma suma la fila «El pliego pide» de su opinión.
+            fila = 1 if texto == "El pliego pide" and 'class="op-et">El pliego pide' in ficha else 0
+            assert len(re.findall(rf">{texto}</span>", ficha)) == 1 + fila, texto
         assert ficha.count('<section class="fte fte-') == 2
         assert ficha.count('<section class="op ') == 1
 

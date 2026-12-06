@@ -31,7 +31,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
-from evaluon.journey import memo, opinion, points, por_hacer
+from evaluon.journey import bloque, memo, opinion, points, por_hacer
 from evaluon.journey.proceso import pasos
 from evaluon.journey.temas import s4_propuesta
 from evaluon.journey.temas import s4_propuesta_acciones as acciones
@@ -48,7 +48,7 @@ RESUMEN_MAX = 110
 # solo acompaña: el texto va siempre escrito (REQ-156). Los tres sin determinar, con el tono de su
 # causa (`por_hacer.TONOS`: el mismo del mosaico, la dona y la opinión), salvo el lila de lo externo:
 # el Cuadro no lo usa (REQ-157, `test_lila_exclusivo.py`: no confundirlo con «Vence hoy»), así que
-# «Se resuelve con un documento que falta» queda acá con el tono de «No encontrado en la oferta».
+# «Se resuelve con una consulta externa» queda acá con el tono de «No encontrado en la oferta».
 # Decisión del Coordinador (2026-12-05): el nombre ya las distingue y en el Cuadro el lila queda reservado.
 SIN_LILA = {"ext": "nd"}
 TEXTO_CELDA = {clave: (por_hacer.RESULTADOS[clave], css) for clave, css in (
@@ -80,7 +80,7 @@ SIN_DETERMINAR = "a-decidir"
 FILTROS = (("todos", "Todos"), ("pendiente", "Con puntos por decidir"),
            ("no-encontrado", "No encontrados en la oferta"),
            ("evidencia-insuficiente", "Evidencia insuficiente en la oferta"),
-           ("falta-documento", "Se resuelven con un documento que falta"),
+           ("falta-documento", "Se resuelven con una consulta externa"),
            ("no-cumple", "No cumple"), ("espera-informe", "Esperan el informe técnico"))
 
 
@@ -183,6 +183,12 @@ def _grupos(page, base_url, selected, filtro):
                 missing = opinion.cell_note(cell) if key == por_hacer.NE else ""
                 note = ("" if not undecided
                         else "por decidir" if key in por_hacer.SIN_DETERMINAR else "sin confirmar")
+                # «Se resuelve con una consulta externa» dice qué registro se consulta, antes del
+                # estado: «Registro de Proveedores · por decidir» (REQ-203).
+                registry = (opinion.registry_note(cell.result)
+                            if key == por_hacer.DF and cell.result is not None else "")
+                if registry:
+                    note = f"{registry} · {note}" if note else registry
                 cells.append({
                     "key": key, "text": text, "css": css, "id": anchor,
                     # Un punto por decidir lleva su nota debajo: «por decidir» si es uno de los
@@ -190,7 +196,7 @@ def _grupos(page, base_url, selected, filtro):
                     # (T-377, REQ-198).
                     "unconfirmed": undecided,
                     # Dos renglones fijos: «falta el documento» y debajo la nota.
-                    "falta": missing, "nota": note,
+                    "falta": missing, "nota": note, "registro": bool(registry),
                     "evaluada": offer.pk in shown,
                     "label": f"Oferta {offer.number}, requisito {requirement.number}",
                     "url": f"{base_url}?{query}#{anchor}" if cell.result is not None else "",
@@ -247,6 +253,15 @@ def _siguiente(groups, filtro, selected, base_url):
     return ""
 
 
+def _bloque(request, procedure, page, columns):
+    """Los botones de «Confirmar en bloque» (REQ-204): uno por oferta con puntos confirmables, solo
+    para quien puede confirmar. Lista vacía: no hay franja."""
+    found = bloque.counts(page, request.user)
+    return [{"text": f"Oferta {c['number']} · {por_hacer.puntos(found[offer.pk])}",
+             "url": reverse("expedientes:cuadro_bloque", args=[procedure.pk, offer.pk])}
+            for c, offer in zip(columns, page.offers) if found.get(offer.pk)]
+
+
 def _panel(request, procedure, selected, filtro):
     """`(HTML, con_acciones)` del panel de la celda elegida: `("", False)` si no hay celda o su punto ya
     no existe (por ejemplo tras una evaluación nueva), y entonces se muestra el cuadro sin panel.
@@ -283,8 +298,12 @@ def cuadro(request, procedure_id):
     siguiente = _siguiente(groups, filtro, selected, base)
     groups, counts = _filtrar(groups, filtro)
     context = portada.shell(request, overview, active=SECTION)
+    columns = _columnas(page, figures)
     context.update({
-        "section": overview.get(SECTION), "columns": _columnas(page, figures), "groups": groups,
+        "section": overview.get(SECTION), "columns": columns, "groups": groups,
+        "bloque": _bloque(request, procedure, page, columns),
+        # El mensaje de lo que se confirmó en bloque; con una celda abierta lo dibuja su panel.
+        "aviso": acciones.unpack(request.GET.get("aviso")) if selected is None else None,
         "total_rows": len(page.requirements), "evaluated": figures is not None,
         "filtro": filtro, "panel": panel, "con_acciones": con_acciones, "siguiente": siguiente,
         # Con la clave vieja `a-decidir` se marcan los tres filtros de los sin determinar.
