@@ -35,7 +35,7 @@ Qué significa cada prefijo:
 | **P10** |  | Simplicidad |  |
 | **P11** |  | Compuertas humanas |  |
 
-## Features (26)
+## Features (29)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -57,6 +57,9 @@ Qué significa cada prefijo:
 | **024** | 024 | Pliego, oferta y sistema, separados a la vista: Cada pregunta a la Comisión y cada pedido de subsanación es una ficha que separa, con rótulo, ícono y forma… |  |
 | **025** | 025 | Por hacer: un solo nombre y un solo número: Lo que falta hacer en la evaluación se llama y se cuenta igual en todas las pantallas: «punto» en lugar de… |  |
 | **026** | 026 | La opinión del sistema, fundada y primero: Cada punto abre con la opinión del sistema: el resultado en lenguaje llano, por qué y con qué evidencia (la… |  |
+| **027** | 027 | Opiniones que orientan y confirmación en bloque: Toda opinión que no afirma dice qué documento o dato falta, con su nombre, qué punto del pliego lo pide, qué… |  |
+| **028** | 028 | El sistema resuelve lo que puede leer: «No aplica» fundado para las cláusulas condicionales que la oferta no activó y clasificación de cada… |  |
+| **029** | 029 | Proponer con dos niveles: El sistema propone en firme o como probable, diciendo qué lo sostiene y qué falta para confirmarlo; cuando la… |  |
 | **004** | 004 | Evaluación asistida de ofertas: Por cada oferta y cada requisito de la matriz, una propuesta de cumple, no cumple o no determinado con su… |  |
 | **005** | 005 | Hojas de compliance: La carga, por la Comisión, del documento de compliance de cada oferta: lo verificado en sistemas no… |  |
 | **009** | 009 | Validación continua con la Comisión: Un circuito único para que la Comisión responda y valide preguntas y respuestas del sistema, y registre sus… |  |
@@ -632,7 +635,7 @@ Qué significa cada prefijo:
 | **REQ-178** | 022 | Sanciones de ARCA (suspensión o inhabilitación) y REPSAL se reconocen como dos consultas distintas, cada una con su… |  |
 | **REQ-179** | 022 | Todo lo que hoy queda como «Falta la hoja de compliance» sigue quedando igual. |  |
 
-## Decisiones (ADR) (83)
+## Decisiones (ADR) (84)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -719,6 +722,7 @@ Qué significa cada prefijo:
 | **ADR-0081** |  | Carril liviano o completo: lo decide el responsable al empezar cada desarrollo | aceptado |
 | **ADR-0082** |  | «Pregúntele a Evi» va por el carril liviano, como función experimental | aceptado |
 | **ADR-0083** |  | «No determinado» se nombra por su causa: tres nombres | aceptado |
+| **ADR-0084** |  | Plan de mejoras de la lógica de evaluación: el sistema propone con fundamento y se abstiene solo cuando no se… | aceptado |
 
 ## Decisiones y definiciones de las instrucciones (D-NN) (68)
 
