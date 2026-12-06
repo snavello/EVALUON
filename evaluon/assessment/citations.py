@@ -26,7 +26,10 @@ nunca cruzan una página.
 """
 
 import re
+import unicodedata
+from collections import namedtuple
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 
 from django.conf import settings
 
@@ -42,6 +45,10 @@ ANOMALY_REPEATED = "cita_repetida"
 ANOMALY_ELLIPSIS = "cita_con_puntos_suspensivos"
 ANOMALY_OTHER_DOCUMENT = "cita_en_otro_documento"
 ANOMALY_WIDE_SENTENCE = "cita_amplia"
+# T-390 (REQ-209): la cita coincide con más de un lugar del documento en los niveles tolerantes y no
+# se ubica; y la que se ubicó por un nivel tolerante (3 o 4) deja constancia del nivel.
+ANOMALY_AMBIGUOUS = "cita_ambigua"
+ANOMALY_TOLERANT = "cita_ubicada_tolerante"
 
 # Contexto de la cita para el contraste (T-235): hasta tantos caracteres de las oraciones vecinas
 # de la misma página, a repartir entre la anterior y la siguiente. Se registra en el pedido.
@@ -62,6 +69,9 @@ class Located:
     # El fragmento que señaló el modelo, antes de ampliarlo a la oración (T-235; P6).
     fragment_start: int | None = None
     fragment_end: int | None = None
+    # Con qué nivel de `locate_text_level` se ubicó (1 literal, 2 sin ruido, 3 sin mayúsculas ni
+    # acentos, 4 diferencias chicas de escaneo); T-390.
+    level: int = 1
 
     @property
     def span(self):
@@ -100,20 +110,136 @@ def _fold(text):
     return "".join(chars), positions
 
 
-def locate_text(text, quote):
-    """Posiciones de `quote` en `text`: primero literal (espacios colapsados, como la 003) y, si
-    no está, sin el ruido de escaneo. Lo que se guarda sigue siendo el recorte de `text`."""
+Match = namedtuple("Match", "span level ambiguous")
+NOT_FOUND = Match(None, None, False)
+
+
+def _plain(char):
+    """`char` en minúscula y sin marcas de acento (puede dar cero, uno o más caracteres)."""
+    base = unicodedata.normalize("NFKD", char.casefold())
+    return "".join(c for c in base if not unicodedata.combining(c))
+
+
+def _normalize(folded, positions):
+    """El texto plegado (`_fold`) sin mayúsculas ni acentos y, para cada carácter, su posición en
+    el original. Quitar un acento o expandir una letra no desalinea el mapa: cada carácter nuevo
+    apunta a la posición del carácter del que sale."""
+    chars, mapped = [], []
+    for char, position in zip(folded, positions):
+        for out in _plain(char):
+            chars.append(out)
+            mapped.append(position)
+    return "".join(chars), mapped
+
+
+def _occurrences(haystack, needle, limit=None):
+    """Posiciones de `needle` en `haystack` (se pueden solapar)."""
+    found, start = [], haystack.find(needle)
+    while start != -1:
+        found.append(start)
+        if limit is not None and len(found) >= limit:
+            break
+        start = haystack.find(needle, start + 1)
+    return found
+
+
+MAX_SEED_HITS = 200
+DIGIT_RUN = re.compile(r"\d+")
+
+
+def _keeps_the_numbers(needle, region):
+    """Si cada cifra que escribió el modelo está igual, y en el mismo orden, en el tramo del
+    archivo. Una diferencia de escaneo cambia letras; un número distinto («300» por «400») es otro
+    dato y no se acepta (P3). El tramo puede traer dígitos de más (una «l» leída como «1»)."""
+    wanted = DIGIT_RUN.findall(needle)
+    found = iter(DIGIT_RUN.findall(region))
+    return all(any(run == other for other in found) for run in wanted)
+
+
+def _fuzzy_regions(haystack, needle):
+    """Los tramos de `haystack` (inicio, fin) parecidos a `needle` con razón de `difflib` de al
+    menos `ASSESSMENT_CITATION_FUZZY_RATIO`. Las semillas (trozos exactos de la cita) acotan dónde
+    mirar: solo se compara contra el entorno de cada semilla encontrada."""
+    seed = settings.ASSESSMENT_CITATION_FUZZY_SEED_CHARS
+    ratio = settings.ASSESSMENT_CITATION_FUZZY_RATIO
+    length = len(needle)
+    if seed <= 0 or length < seed:
+        return []
+    step = max(1, seed // 2)
+    offsets = sorted(set(range(0, length - seed + 1, step)) | {length - seed})
+    estimates = set()
+    for offset in offsets:
+        hits = _occurrences(haystack, needle[offset:offset + seed], MAX_SEED_HITS + 1)
+        if len(hits) > MAX_SEED_HITS:
+            continue
+        estimates.update(hit - offset for hit in hits)
+    slack = max(4, length // 10)
+    regions = []
+    for estimate in sorted(estimates):
+        low = max(0, estimate - slack)
+        high = min(len(haystack), estimate + length + slack)
+        window = haystack[low:high]
+        matcher = SequenceMatcher(None, needle, window, autojunk=False)
+        blocks = [b for b in matcher.get_matching_blocks() if b.size]
+        if not blocks:
+            continue
+        start, end = low + blocks[0].b, low + blocks[-1].b + blocks[-1].size
+        if SequenceMatcher(None, needle, haystack[start:end],
+                           autojunk=False).ratio() < ratio:
+            continue
+        if not _keeps_the_numbers(needle, haystack[start:end]):
+            continue
+        if regions and start < regions[-1][1]:
+            # El mismo tramo visto desde otra semilla: se queda con el que más se parece.
+            continue
+        regions.append((start, end))
+    return regions
+
+
+def locate_text_level(text, quote):
+    """`Match(span, level, ambiguous)` de `quote` en `text`. Niveles: 1 literal (espacios
+    colapsados, como la 003); 2 sin el ruido de escaneo; 3 sin distinguir mayúsculas ni acentos;
+    4 con diferencias chicas de escaneo (semillas y razón de `difflib`). Los niveles 3 y 4 piden
+    `ASSESSMENT_CITATION_MIN_FUZZY_CHARS` caracteres normalizados (0 los apaga) y un solo
+    candidato: si coincide con más de un lugar, no se ubica y `ambiguous` es verdadero. El span
+    siempre son posiciones de `text`: lo que se guarda es su recorte."""
     span = quotes.locate(text, quote)
     if span is not None:
-        return span
+        return Match(span, 1, False)
     needle, _ = _fold(quote or "")
-    if len(needle) < MIN_FOLDED_CHARS:
-        return None
-    haystack, positions = _fold(text)
-    start = haystack.find(needle)
-    if start == -1:
-        return None
-    return positions[start], positions[start + len(needle) - 1] + 1
+    haystack = positions = None
+    if len(needle) >= MIN_FOLDED_CHARS:
+        haystack, positions = _fold(text)
+        start = haystack.find(needle)
+        if start != -1:
+            return Match((positions[start], positions[start + len(needle) - 1] + 1), 2, False)
+    minimum = settings.ASSESSMENT_CITATION_MIN_FUZZY_CHARS
+    if minimum <= 0:
+        return NOT_FOUND
+    needle, _ = _normalize(*_fold(quote or ""))
+    if len(needle) < minimum:
+        return NOT_FOUND
+    if haystack is None:
+        haystack, positions = _fold(text)
+    haystack, positions = _normalize(haystack, positions)
+    hits = _occurrences(haystack, needle, 2)
+    if len(hits) > 1:
+        return Match(None, None, True)
+    if hits:
+        return Match((positions[hits[0]], positions[hits[0] + len(needle) - 1] + 1), 3, False)
+    regions = _fuzzy_regions(haystack, needle)
+    if len(regions) > 1:
+        return Match(None, None, True)
+    if regions:
+        start, end = regions[0]
+        return Match((positions[start], positions[end - 1] + 1), 4, False)
+    return NOT_FOUND
+
+
+def locate_text(text, quote):
+    """Posiciones de `quote` en `text` (ver `locate_text_level`), o `None` si no se ubica. Lo que
+    se guarda sigue siendo el recorte de `text`."""
+    return locate_text_level(text, quote).span
 
 
 class PageFinder:
@@ -214,10 +340,11 @@ ELLIPSIS = re.compile(r"\.{3,}|…")
 
 
 def _locate_in(reading, quote):
-    return locate_text(reading.canonical_text, quote) if reading is not None else None
+    return locate_text_level(reading.canonical_text, quote) if reading is not None \
+        else NOT_FOUND
 
 
-def _make(document, reading, span, finder, anomalies, used, expand=False):
+def _make(document, reading, span, finder, anomalies, used, expand=False, level=1):
     """La `Located` de `span`, o `None` (con la anomalía) si repite una ya ubicada o no se puede
     decir su página. Con `expand`, `span` se amplía a la oración completa (T-235)."""
     fragment = span
@@ -242,7 +369,17 @@ def _make(document, reading, span, finder, anomalies, used, expand=False):
         return None
     return Located(document=document, reading=reading, page=page, char_start=start,
                    char_end=end, text=reading.canonical_text[start:end],
-                   fragment_start=fragment[0], fragment_end=fragment[1])
+                   fragment_start=fragment[0], fragment_end=fragment[1], level=level)
+
+
+def _made(document, reading, found, finder, anomalies, used, expand):
+    """`_make` de una ubicación; si fue por un nivel tolerante (3 o 4) lo deja anotado."""
+    located = _make(document, reading, found.span, finder, anomalies, used, expand, found.level)
+    if located is not None and found.level >= 3:
+        anomalies.append({"type": ANOMALY_TOLERANT, "document": document.pk,
+                          "level": found.level, "start": located.fragment_start,
+                          "end": located.fragment_end})
+    return located
 
 
 def locate_quote(document, quote, finder, used=(), anomalies=None, others=(),
@@ -266,16 +403,19 @@ def locate_quote(document, quote, finder, used=(), anomalies=None, others=(),
         anomalies.append({"type": ANOMALY_TOO_LONG, "document": document.document.pk,
                           "chars": len(quote)})
         return None
-    span = _locate_in(document.reading, quote)
-    if span is not None:
-        return _make(document.document, document.reading, span, finder, anomalies, used,
+    ambiguous = False
+    found = _locate_in(document.reading, quote)
+    if found.span is not None:
+        return _made(document.document, document.reading, found, finder, anomalies, used,
                      expand)
+    ambiguous = found.ambiguous
     pieces = sorted((p.strip() for p in ELLIPSIS.split(quote or "")), key=len, reverse=True)
     pieces = [p for p in pieces if p]
     candidates = [p for p in pieces if len(p) >= MIN_PIECE_CHARS] if len(pieces) > 1 else [quote]
     for candidate in candidates:
         hits = [(entry, _locate_in(entry.reading, candidate)) for entry in (document, *others)]
-        hits = [(entry, where) for entry, where in hits if where is not None]
+        ambiguous = ambiguous or any(where.ambiguous for _, where in hits)
+        hits = [(entry, where) for entry, where in hits if where.span is not None]
         own = [hit for hit in hits if hit[0] is document]
         hits = own or hits
         if len(hits) != 1:
@@ -287,7 +427,10 @@ def locate_quote(document, quote, finder, used=(), anomalies=None, others=(),
             anomalies.append({"type": ANOMALY_OTHER_DOCUMENT,
                               "declared": document.document.pk,
                               "document": entry.document.pk})
-        return _make(entry.document, entry.reading, where, finder, anomalies, used, expand)
+        return _made(entry.document, entry.reading, where, finder, anomalies, used, expand)
+    if ambiguous:
+        anomalies.append({"type": ANOMALY_AMBIGUOUS, "document": document.document.pk,
+                          "quote": (quote or "")[:120]})
     anomalies.append({"type": ANOMALY_NOT_FOUND, "document": document.document.pk,
                       "quote": (quote or "")[:120]})
     return None
