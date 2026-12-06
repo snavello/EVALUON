@@ -113,6 +113,8 @@ a.cu-cel:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .cu-bloque { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .625rem; margin: 0 0 .75rem; padding: .625rem .75rem; border: 1px solid var(--line); border-radius: var(--ev-radio-tarjeta); background: var(--tile); max-width: 62rem; }
 .cu-bloque p { margin: 0; flex: 1 1 22rem; font-size: var(--ev-t-sm); }
 .cu-bloque .btn { text-decoration: none; }
+.cu-bloque form { margin: 0; }
+body.app .cu-bloque form .btn.secundario { background: var(--bg); border: 1px solid var(--line); }
 .bl-pagina .bl-form { max-width: 62rem; border: 1px solid var(--line); border-radius: var(--ev-radio-tarjeta); background: var(--bg); color: var(--ink); }
 .bl-cab, .bl-pie { padding: .875rem 1.125rem; }
 .bl-cab p { margin: 0; font-size: var(--ev-t-sm); max-width: 80ch; }

@@ -32,6 +32,16 @@
         {% for b in bloque %}<a class="btn secundario" href="{{ b.url }}">{{ b.text }}</a>{% endfor %}
       </div>
       {% endif %}
+      {% if reevaluar %}
+      <div class="cu-bloque cu-reevaluar" id="cu-reevaluar">
+        {% if reevaluar.en_curso %}
+        <p><b>{{ reevaluar.title }}</b> Ya hay una evaluación de este procedimiento en espera o en curso: {{ reevaluar.waiting }}</p>
+        {% else %}
+        <p><b>{{ reevaluar.title }}</b> {{ reevaluar.intro }}</p>
+        {% for b in reevaluar.buttons %}<form method="post" action="{{ b.url }}">{% csrf_token %}<button type="submit" class="btn secundario">{{ b.text }}</button></form>{% endfor %}
+        {% endif %}
+      </div>
+      {% endif %}
       {% if columns|length > 3 %}<p class="cu-pista">Con tantas ofertas la tabla se desplaza hacia los costados; la columna del requisito queda fija.</p>{% endif %}
       {% if not groups %}<p class="cu-vacio">Ninguna fila cumple este filtro. <a href="?">Ver todos los requisitos</a>.</p>{% endif %}
       <div class="cu-scroll" role="region" aria-label="Cuadro de cumplimiento, requisitos por oferta" tabindex="0">

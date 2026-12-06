@@ -1,0 +1,510 @@
+"""Las pantallas muestran «No se pudo evaluar» con su nombre y su acción, y la clase del requisito y su
+cambio (feature 028, T-408; REQ-206, REQ-211; ADR-0083, ADR-0092).
+
+Un procedimiento INVENTADO chico (2 ofertas, 9 requisitos: 6 formales y 3 filas técnicas), con
+resultados guardados directo, sin el modelo (P4):
+
+Oferta A: f0 y f1 «no se pudo evaluar» · f2 y f3 cumple · f4 duda sin cita · f5 no cumple · 3 filas
+          técnicas que esperan el informe.
+Oferta B: f1 «no se pudo evaluar» · el resto de los seis formales cumple · 3 filas técnicas.
+
+Lo esperado: 3 puntos «No se pudo evaluar» (2 en la oferta A y 1 en la B), ninguno «Evidencia
+insuficiente en la oferta»; la suma de los nueve resultados da los 18 puntos.
+"""
+
+from html import unescape
+import re
+
+import pytest
+from django.urls import reverse
+
+from evaluon.assessment import combine
+from evaluon.assessment import models as am
+from evaluon.journey import memo, opinion, por_hacer
+from evaluon.journey import reevaluar as datos
+from evaluon.tenders import models as m
+from evaluon.tenders.services import review
+from tests.accounts.test_session import TEST_PASSWORD
+from tests.assessment.test_matrix import open_matrix
+from tests.journey.proceso.conftest import (
+    DUDA,
+    PENDIENTE_INFORME,
+    _oferta_con_documentos,
+    _requirements,
+)
+from tests.journey.proceso.test_portada import entrar
+from tests.assessment.test_clases_no_evaluables import new_version
+from tests.journey.test_por_hacer import (  # noqa: F401  (fixture)
+    _detalle,
+    _mosaicos,
+    _texto,
+    caso,
+)
+from tests.tenders.scripted import GARANTIA, PAGO, script  # noqa: F401  (fixture)
+from tests.tenders.test_review import case, req  # noqa: F401  (fixture y ayuda)
+
+pytestmark = pytest.mark.django_db
+
+NSE = (am.Outcome.NO_DETERMINADO, am.Doubt.NO_SE_PUDO_EVALUAR)
+NOMBRE = "No se pudo evaluar"
+EI = "Evidencia insuficiente en la oferta"
+JERGA = re.compile(r"modelo|pedido|timeout|time-out|NO_SE_PUDO", re.I)
+
+
+def _guardar(user, procedure, offer, resultados, *, numero=1):
+    """Guarda una evaluación de `offer` con la versión `numero` de la matriz: `{requisito: resultado |
+    (resultado, duda)}`. Un punto «no se pudo evaluar» lleva la explicación y la marca que deja
+    `evaluate._not_evaluated` (T-392)."""
+    version = procedure.matrix_versions.get(number=numero)
+    request = am.Request.objects.create(
+        procedure=procedure, matrix_version=version, offers=[offer.pk], requirements=None,
+        cause=am.Cause.MATRIZ, requested_by=user)
+    run = am.Run.objects.create(
+        request=request, offer=offer, matrix_version=version, number=1, channel=am.Channel.SCREEN,
+        documents=[], norms={}, models_used={}, parameters={}, prompt_versions={})
+    guardados = {}
+    for requisito, pedido in resultados.items():
+        resultado, duda = pedido if isinstance(pedido, tuple) else (pedido, "")
+        no_respondio = duda == am.Doubt.NO_SE_PUDO_EVALUAR
+        guardados[requisito.pk] = am.Result.objects.create(
+            run=run, offer=offer, requirement=requisito, outcome=resultado, doubt=duda,
+            exigence=am.Exigence.CONDICION,
+            explanation=combine.NOT_EVALUATED_NOTE if no_respondio else "Lo dice el texto.",
+            facts={"no_se_pudo_evaluar": {"paso": "lectura", "intentos": 2}} if no_respondio
+            else {})
+    return guardados
+
+
+@pytest.fixture
+def con_nse(matrix, evaluator_user, fake_ai):
+    """El procedimiento inventado de la docstring del módulo."""
+    procedure = matrix.procedure
+    f, t = _requirements(procedure)
+    a = _oferta_con_documentos(procedure, evaluator_user, "Oferente A Sintético")
+    b = _oferta_con_documentos(procedure, evaluator_user, "Oferente B Sintético")
+    open_matrix()
+    cumple = am.Outcome.CUMPLE
+    ra = _guardar(evaluator_user, procedure, a, {
+        f[0]: NSE, f[1]: NSE, f[2]: cumple, f[3]: cumple, f[4]: DUDA, f[5]: am.Outcome.NO_CUMPLE,
+        **{r: PENDIENTE_INFORME for r in t}})
+    rb = _guardar(evaluator_user, procedure, b, {
+        f[0]: cumple, f[1]: NSE, f[2]: cumple, f[3]: cumple, f[4]: cumple, f[5]: cumple,
+        **{r: PENDIENTE_INFORME for r in t}})
+    return type("Caso", (), {"procedure": procedure, "user": evaluator_user, "offers": [a, b],
+                             "formal": f, "tecnicas": t, "ra": ra, "rb": rb})()
+
+
+@pytest.fixture
+def cuentas(con_nse):
+    with memo.scope():
+        return por_hacer.de(memo.matrix_page(con_nse.user, con_nse.procedure.pk))
+
+
+def pagina(client, caso, nombre, *args, query=""):
+    entrar(client, caso.user)
+    respuesta = client.get(reverse(f"expedientes:{nombre}", args=[caso.procedure.pk, *args]) + query)
+    assert respuesta.status_code == 200
+    return respuesta.content.decode()
+
+
+# --- REQ-211: el nombre, en la única definición ------------------------------------------------------
+
+
+def test_req211_el_punto_que_no_se_pudo_evaluar_tiene_nombre_y_no_es_evidencia_insuficiente(
+        cuentas):
+    """REQ-211: «No se pudo evaluar» es un resultado con nombre propio en la definición única, un
+    cuarto sin determinar; sus cuentas, en singular y plural; los 3 puntos no son «evidencia
+    insuficiente»."""
+    assert por_hacer.RESULTADOS[por_hacer.NSE] == NOMBRE
+    assert por_hacer.NSE in por_hacer.SIN_DETERMINAR
+    assert [por_hacer.cuenta(por_hacer.NSE, n) for n in (1, 3)] == [
+        "1 no se pudo evaluar", "3 no se pudieron evaluar"]
+    assert por_hacer.cause(am.Doubt.NO_SE_PUDO_EVALUAR, quoted=True) == por_hacer.NSE
+    assert por_hacer.cause(am.Doubt.NO_SE_PUDO_EVALUAR, quoted=False) == por_hacer.NSE
+    assert cuentas.por_resultado[por_hacer.NSE] == 3
+    assert cuentas.por_resultado[por_hacer.EI] == 0
+
+
+def test_req211_la_suma_de_los_nueve_resultados_da_el_total_de_puntos(cuentas):
+    """REQ-211: la suma de las cuentas por resultado sigue dando el total (también por oferta)."""
+    assert list(por_hacer.RESULTADOS) == ["ok", "no", "ne", "ei", "df", "nse", "na", "esp", "pe"]
+    assert cuentas.total_puntos == 18
+    assert sum(cuentas.por_resultado.values()) == 18
+    for numero, contados in cuentas.por_oferta.items():
+        assert sum(contados.values()) == 9, numero
+    assert cuentas.por_oferta[1][por_hacer.NSE] == 2 and cuentas.por_oferta[2][por_hacer.NSE] == 1
+    # Se decide como los otros sin determinar: 3 por decidir, 5 + ... = los mismos T de siempre.
+    assert cuentas.sin_determinar(sin_decidir=True)[por_hacer.NSE] == 3
+    assert cuentas.por_decidir + cuentas.decididos == cuentas.de_los_que_no_esperan
+
+
+# --- REQ-211: cada pantalla ----------------------------------------------------------------------------
+
+
+def test_req211_el_cuadro_lo_nombra_lo_filtra_y_lo_cuenta_una_vez(client, con_nse, cuentas):
+    """REQ-211: celdas, filtro, pie por oferta y leyenda del Cuadro dicen «No se pudo evaluar»; el
+    filtro de «evidencia insuficiente» cuenta 0 y el filtro nuevo deja las dos filas con el punto."""
+    html = pagina(client, con_nse, "cuadro")
+    filtros = {a.group(1): int(a.group(2)) for a in re.finditer(
+        r'<a href="[^"]*filtro=[^"]*"[^>]*>([^<]*?) <b>(\d+)</b>', html)}
+    assert filtros["No se pudieron evaluar"] == 3
+    assert filtros[EI] == 0
+    texto = _texto(html[html.index('<div class="cu-dos'):])
+    assert texto.count(f"{NOMBRE} por decidir") == 3  # la celda y su nota «por decidir»
+    for numero, contados in cuentas.por_oferta.items():
+        assert (f"{NOMBRE} {contados[por_hacer.NSE]} · Espera el informe técnico") in texto
+        assert f"{EI} 0 · " in texto
+    # La leyenda nombra los cuatro y dice «cada uno con su tono».
+    ayuda = html[html.index('class="cu-ayuda"'):]
+    leyenda = re.findall(r'<span class="cu-cel [^"]*cu-muestra">([^<]*)</span>', ayuda)
+    assert leyenda == ["No encontrado en la oferta", EI, "Se resuelve con una consulta externa",
+                       NOMBRE]
+    filtrado = pagina(client, con_nse, "cuadro", query="?filtro=no-se-pudo-evaluar")
+    assert re.findall(r'class="cu-cel nd[^"]*"[^>]*>[^<]*<span class="cu-sr">[^<]*</span>'
+                      + NOMBRE, filtrado)
+    filas = filtrado.count('<th scope="row" class="cu-req">') - 1  # el pie también es «row»
+    assert filas == 2  # f0 y f1
+
+
+def test_req211_por_hacer_el_mosaico_y_la_lista_lo_cuentan_una_vez(client, con_nse, cuentas):
+    """REQ-211: en «Evaluación y dictamen» hay un mosaico propio, el de «evidencia insuficiente»
+    dice 0 y la lista «Por hacer» lo cuenta con las otras causas, sin sumarlo dos veces."""
+    html = pagina(client, con_nse, "evaluacion")
+    mosaicos = {k: _texto(v) for k, v in _mosaicos(html).items()}
+    assert mosaicos["nosepudoevaluar"].startswith(f"{NOMBRE} 3 puntos")
+    assert "volver a evaluar desde el Cuadro de cumplimiento" in mosaicos["nosepudoevaluar"]
+    assert mosaicos["evidenciainsuficiente"].startswith(f"{EI} 0 puntos")
+    lista = _texto(_detalle(html, "d-pendientes"))
+    assert "3 no se pudieron evaluar" in lista
+    assert cuentas.sin_determinar_por_decidir == 3 + 1  # f0, f1 (A y B) y la duda sin cita de A
+    # La dona y su leyenda: los cuatro sin determinar con su nombre.
+    assert html.count(f">{NOMBRE}<") >= 1
+
+
+def test_req211_la_portada_y_el_mapa_lo_cuentan_una_vez(client, con_nse, cuentas):
+    """REQ-211: el paso 4, su nota y el paso 6 de la portada (el mapa del proceso)."""
+    texto = _texto(pagina(client, con_nse, "portada"))
+    assert "3 no se pudieron evaluar" in texto
+    assert texto.count("3 no se pudieron evaluar") >= 2  # el dato del paso 4 y su nota
+    assert "con evidencia insuficiente" not in texto
+    assert "De 18 puntos (9 requisitos × 2 ofertas evaluadas): 7 cumplen, 1 no cumple, " in texto
+    assert ("1 no encontrado en la oferta, 3 no se pudieron evaluar y 6 esperan el informe "
+            "técnico.") in texto
+
+
+@pytest.mark.parametrize("pantalla", ["evaluacion", "portada", "cuadro"])
+def test_req211_ninguna_pantalla_cuenta_el_punto_como_evidencia_insuficiente(
+        client, con_nse, pantalla):
+    """REQ-211: con tres puntos que no se pudieron evaluar y ninguna evidencia insuficiente, ninguna
+    pantalla suma una cifra distinta de 0 a «Evidencia insuficiente en la oferta»."""
+    texto = _texto(pagina(client, con_nse, pantalla))
+    assert not re.search(r"[1-9]\d* con evidencia insuficiente", texto)
+    assert not re.search(rf"{EI} [1-9]", texto)
+
+
+def test_req211_el_resumen_de_la_propuesta_y_la_tabla_de_evaluacion_lo_nombran(client, con_nse):
+    """REQ-211: la tabla por oferta de «Observaciones» (fila de las cuatro causas) trae la columna
+    «No se pudo evaluar» con los números por oferta."""
+    html = pagina(client, con_nse, "evaluacion")
+    texto = _texto(html)
+    encabezados = [h for h in re.findall(r"<th[^>]*>([^<]*)</th>", html)]
+    assert NOMBRE in encabezados
+    assert encabezados.index(NOMBRE) == encabezados.index(
+        "Se resuelve con una consulta externa") + 1
+    assert "nodeterminado" not in texto
+
+
+# --- REQ-211: la frase, la pregunta y la opinión -----------------------------------------------------
+
+
+def test_req211_la_opinion_del_punto_dice_su_nombre_su_frase_y_su_pregunta_sin_jerga(
+        client, con_nse):
+    """REQ-211: la opinión del punto lleva el nombre «No se pudo evaluar», una frase llana que dice que
+    el sistema no llegó a evaluarlo y que se puede volver a intentar, y la pregunta por defecto en
+    lenguaje de la Comisión (lo guardado no cambia)."""
+    a = con_nse.offers[0]
+    result = con_nse.ra[con_nse.formal[0].pk]
+    assert result.doubt == am.Doubt.NO_SE_PUDO_EVALUAR
+    guardada = combine._default_ask(combine.Combined(
+        outcome=combine.OUT_NO_DETERMINADO, doubt=combine.NOT_EVALUATED,
+        explanation=combine.NOT_EVALUATED_NOTE, ask=True))
+    assert "el pedido al modelo no respondió" in guardada  # lo guardado no cambia
+    am.Question.objects.create(procedure=con_nse.procedure, requirement=con_nse.formal[0],
+                               offer=a, result=result, text=guardada, reason="duda")
+    entrar(client, con_nse.user)
+    url = reverse("expedientes:s4_par", args=[con_nse.procedure.pk, a.pk, con_nse.formal[0].pk])
+    texto = _texto(client.get(url).content.decode())
+    assert f"{NOMBRE} — el sistema no llegó a evaluar este punto; se puede volver a intentar" in texto
+    assert "El sistema no llegó a evaluarlo: se puede volver a intentar solo con este punto." in texto
+    assert "No se pudo evaluar este requisito: el sistema no obtuvo respuesta a tiempo" in texto
+    cuerpo = texto[texto.index("Opinión del sistema"):]
+    cuerpo = cuerpo[:cuerpo.index("Decisión de la Comisión")]
+    assert not JERGA.search(cuerpo), JERGA.search(cuerpo)
+    assert opinion.name_of(result) == NOMBRE
+    # El panel del Cuadro dice lo mismo.
+    panel = client.get(reverse("expedientes:cuadro", args=[con_nse.procedure.pk])
+                       + f"?celda={a.pk}-{con_nse.formal[0].pk}").content.decode()
+    assert NOMBRE in _texto(panel[panel.index('id="cu-panel"'):])
+
+
+def test_req211_lo_que_guarda_assessment_no_cambia():
+    """REQ-211: solo se cambia lo que se muestra: el motivo y la explicación guardados son los de la
+    T-392."""
+    assert am.Doubt.NO_SE_PUDO_EVALUAR == "no_se_pudo_evaluar"
+    assert combine.NOT_EVALUATED_NOTE == ("No se pudo evaluar este requisito: el pedido al modelo "
+                                          "no respondió a tiempo (dos intentos).")
+    assert not JERGA.search(opinion.DOUBT_PHRASES[am.Doubt.NO_SE_PUDO_EVALUAR][0])
+    assert not JERGA.search(opinion.plain_fixed(combine.NOT_EVALUATED_NOTE))
+
+
+# --- REQ-211: la acción de volver a evaluar -----------------------------------------------------------
+
+
+def test_req211_la_accion_aparece_solo_con_puntos_que_no_se_pudieron_evaluar(client, caso):
+    """REQ-211: en un procedimiento sin puntos «No se pudo evaluar» el Cuadro no ofrece la acción."""
+    html = pagina(client, caso, "cuadro")
+    assert "cu-reevaluar" not in html and "Volver a evaluar" not in html
+
+
+def test_req211_la_accion_dice_a_cuantos_puntos_se_aplica_y_es_un_formulario_con_csrf(
+        client, con_nse):
+    """REQ-211: un botón por oferta, con la cantidad de puntos, que envía por POST con CSRF (sin
+    JavaScript)."""
+    html = pagina(client, con_nse, "cuadro")
+    franja = html[html.index('id="cu-reevaluar"'):]
+    franja = franja[:franja.index("</div>")]
+    a, b = con_nse.offers
+    assert "No se pudieron evaluar 3 puntos." in _texto(franja)
+    assert "Oferta 1 · Volver a evaluar 2 puntos" in _texto(franja)
+    assert "Oferta 2 · Volver a evaluar 1 punto" in _texto(franja)
+    assert franja.count('<form method="post"') == 2 and franja.count("csrfmiddlewaretoken") == 2
+    assert reverse("expedientes:cuadro_reevaluar", args=[con_nse.procedure.pk, a.pk]) in franja
+    assert "<script" not in franja
+
+
+def _requests(procedure):
+    return list(am.Request.objects.filter(procedure=procedure, cause=am.Cause.MANUAL))
+
+
+def test_req211_pide_solo_los_puntos_de_esa_oferta_que_no_se_pudieron_evaluar(client, con_nse):
+    """REQ-211: el POST pide la evaluación de esa oferta y de los requisitos de sus puntos «No se
+    pudo evaluar», nada más, y vuelve al Cuadro con el mensaje."""
+    a = con_nse.offers[0]
+    entrar(client, con_nse.user)
+    url = reverse("expedientes:cuadro_reevaluar", args=[con_nse.procedure.pk, a.pk])
+    respuesta = client.post(url, follow=True)
+    pedidos = _requests(con_nse.procedure)
+    assert len(pedidos) == 1
+    assert pedidos[0].offers == [a.pk]
+    assert sorted(pedidos[0].requirements) == sorted(r.pk for r in con_nse.formal[:2])
+    assert pedidos[0].requested_by == con_nse.user
+    texto = _texto(respuesta.content.decode())
+    assert ("Se pidió volver a evaluar 2 puntos de la oferta 1 que no se pudieron evaluar."
+            in texto)
+
+
+def test_req211_con_un_pedido_en_curso_lo_dice_y_no_ofrece_la_accion(client, con_nse):
+    """REQ-211: el servicio admite un solo pedido en curso por procedimiento: la pantalla lo dice en
+    lugar de ofrecer la acción y un segundo POST no pide nada."""
+    a, b = con_nse.offers
+    entrar(client, con_nse.user)
+    client.post(reverse("expedientes:cuadro_reevaluar", args=[con_nse.procedure.pk, a.pk]))
+    html = client.get(reverse("expedientes:cuadro", args=[con_nse.procedure.pk])).content.decode()
+    franja = _texto(html[html.index('id="cu-reevaluar"'):html.index('id="cu-reevaluar"') + 900])
+    assert "Ya hay una evaluación de este procedimiento en espera o en curso" in franja
+    assert "Volver a evaluar" not in franja
+    segunda = client.post(reverse("expedientes:cuadro_reevaluar",
+                                  args=[con_nse.procedure.pk, b.pk]), follow=True)
+    assert "Ya hay un pedido de evaluación de este procedimiento" in _texto(
+        segunda.content.decode())
+    assert len(_requests(con_nse.procedure)) == 1
+
+
+def test_req211_la_accion_exige_el_rol_y_no_acepta_get(client, con_nse, read_user):
+    """REQ-211: sin rol de la Comisión, 403 y ningún pedido; un GET no pide nada (405)."""
+    a = con_nse.offers[0]
+    url = reverse("expedientes:cuadro_reevaluar", args=[con_nse.procedure.pk, a.pk])
+    entrar(client, con_nse.user)
+    assert client.get(url).status_code == 405
+    client.logout()
+    assert client.login(username=read_user.username, password=TEST_PASSWORD)
+    assert client.post(url).status_code == 403
+    assert _requests(con_nse.procedure) == []
+    # Quien no tiene el rol tampoco ve la acción en el Cuadro.
+    html = client.get(reverse("expedientes:cuadro", args=[con_nse.procedure.pk])).content.decode()
+    assert "Volver a evaluar" not in html
+
+
+def test_req211_una_oferta_ajena_da_404_y_los_puntos_se_calculan_en_el_servidor(client, con_nse):
+    """REQ-211: una oferta que no es del procedimiento da 404; los puntos del pedido salen de la
+    evaluación guardada, no del formulario."""
+    entrar(client, con_nse.user)
+    assert client.post(reverse("expedientes:cuadro_reevaluar",
+                               args=[con_nse.procedure.pk, 999999])).status_code == 404
+    with memo.scope():
+        page = memo.matrix_page(con_nse.user, con_nse.procedure.pk)
+        assert set(datos.requirement_ids_by_offer(page)) == {o.pk for o in con_nse.offers}
+
+
+# --- REQ-206: la clase del requisito a la vista -------------------------------------------------------
+
+
+@pytest.fixture
+def con_clases(matrix, evaluator_user, fake_ai):
+    """Una oferta con la versión 2 de la matriz, con el 3.º requisito formal condicional y el 4.º de la
+    Administración (un requisito validado no cambia: la clase va en una versión nueva)."""
+    procedure = matrix.procedure
+    f, _ = _requirements(procedure)
+    a = _oferta_con_documentos(procedure, evaluator_user, "Oferente A Sintético")
+    open_matrix()
+    new_version(procedure, evaluator_user, {f[2].number: m.Applicability.CONDICIONAL,
+                                            f[3].number: m.Applicability.ADMINISTRACION})
+    f2, t2 = _requirements_v2(procedure)
+    guardados = _guardar(evaluator_user, procedure, a, {
+        **{r: am.Outcome.CUMPLE for r in f2[:3] + f2[4:]}, **{r: PENDIENTE_INFORME for r in t2}},
+        numero=2)
+    return type("Caso", (), {"procedure": procedure, "user": evaluator_user, "offer": a,
+                             "formal": f2, "guardados": guardados})()
+
+
+def _requirements_v2(procedure):
+    rows = list(procedure.matrix_versions.get(number=2).requirements.order_by("number"))
+    return ([r for r in rows if r.category != "tecnico"],
+            [r for r in rows if r.category == "tecnico"])
+
+
+DEPENDE = "si la oferta cotiza en moneda extranjera"  # el que deja `new_version`
+
+
+def test_req206_el_detalle_del_punto_muestra_la_clase_condicional_y_su_depende_de(
+        client, con_clases):
+    """REQ-206: la página del punto y el panel del Cuadro dicen la clase cuando no es «Obligatorio
+    para todos», con su «depende de»; un punto para todos no la repite."""
+    a, f = con_clases.offer, con_clases.formal
+    esperado = f"Clase del requisito: Condicional · depende de «{DEPENDE}»"
+    entrar(client, con_clases.user)
+    pk = con_clases.procedure.pk
+    pagina_del_punto = reverse("expedientes:s4_par", args=[pk, a.pk, f[2].pk])
+    panel = reverse("expedientes:cuadro", args=[pk]) + f"?celda={a.pk}-{f[2].pk}"
+    assert esperado in _texto(client.get(pagina_del_punto).content.decode())
+    html = client.get(panel).content.decode()
+    assert esperado in _texto(html[html.index('id="cu-panel"'):])
+    para_todos = client.get(reverse("expedientes:s4_par", args=[pk, a.pk, f[0].pk]))
+    assert "Clase del requisito" not in para_todos.content.decode()
+    assert m.Applicability.CONDICIONAL.label == "Condicional"
+
+
+def test_req206_la_clase_usa_los_nombres_de_una_sola_definicion(con_clases):
+    """REQ-206: el nombre sale de `Applicability` (`APPLICABILITY_NAMES`), el de toda la matriz, y el
+    punto de la Administración no es una fila del Cuadro (no se evalúa)."""
+    nombre = review.APPLICABILITY_NAMES["administracion"]
+    assert nombre == m.Applicability.ADMINISTRACION.label == "De la Administración"
+    f = con_clases.formal
+    assert f[3].get_applicability_display() == nombre
+    with memo.scope():
+        page = memo.matrix_page(con_clases.user, con_clases.procedure.pk)
+        assert f[3].pk not in {r.pk for r in page.requirements}
+
+
+def _historial(client, user, requirement):
+    entrar(client, user)
+    respuesta = client.get(reverse("tenders:history", args=[requirement.pk]))
+    assert respuesta.status_code == 200
+    return _texto(respuesta.content.decode())
+
+
+def test_req206_el_historial_de_un_cambio_de_clase_muestra_la_de_antes_y_la_de_despues(
+        client, evaluator_user, case):
+    """REQ-206: «Antes» y «Después» del historial dicen la clase y su «depende de»: un cambio solo
+    de clase ya no se lee igual antes que después."""
+    requirement = req(case, PAGO)
+    pedazo = " ".join(PAGO.split())[:20]
+    review.correct(evaluator_user, requirement.pk, applicability="condicional", depends_on=pedazo)
+    texto = _historial(client, evaluator_user, requirement)
+    assert "Antes: economico · Obligatorio para todos · " in texto
+    assert f"Después: economico · Condicional · depende de «{pedazo}» · " in texto
+    antes = re.search(r"Antes: (.*?) Después:", texto).group(1)
+    despues = re.search(r"Después: (.*?)(?: «|$)", texto).group(1)
+    assert antes != despues
+
+
+def test_req206_un_cambio_que_no_toca_la_clase_no_la_repite_y_lo_anterior_no_cambia(
+        client, evaluator_user, case):
+    """REQ-206: un cambio de renglones de un requisito «Obligatorio para todos» se lee como antes (sin
+    clase), y un cambio guardado antes de que existieran las clases (sin la clave) tampoco la dice."""
+    requirement = req(case, PAGO)
+    review.correct(evaluator_user, requirement.pk, category="formal", items="1, 2")
+    texto = _historial(client, evaluator_user, requirement)
+    assert "Antes: economico · propuesto" in texto and "Después: formal · renglones 1, 2" in texto
+    assert "Obligatorio para todos" not in texto and "Clase" not in texto
+    cambio = m.RequirementChange.objects.get(requirement=requirement)
+    for lado in ("before", "after"):
+        datos_lado = getattr(cambio, lado)
+        datos_lado.pop("applicability")
+        datos_lado.pop("depends_on")
+        setattr(cambio, lado, datos_lado)
+    assert review_class_lines(cambio) == ("", "")
+
+
+def review_class_lines(cambio):
+    from evaluon.tenders.views import review as vista
+    return vista.class_lines(cambio.before, cambio.after)
+
+
+def test_req206_la_pantalla_vieja_de_la_matriz_muestra_la_clase_de_cada_fila(
+        client, evaluator_user, case):
+    """REQ-206: `tenders/matrix.html` (la que dibuja una corrección rechazada) dice la clase de cada
+    fila, con el «depende de» si es condicional."""
+    requirement = req(case, PAGO)
+    pedazo = " ".join(PAGO.split())[:20]
+    review.correct(evaluator_user, requirement.pk, applicability="condicional", depends_on=pedazo)
+    entrar(client, evaluator_user)
+    respuesta = client.post(reverse("tenders:review_correct", args=[requirement.pk]),
+                            {"applicability": "inventada"})
+    assert respuesta.status_code == 400
+    texto = _texto(unescape(respuesta.content.decode()))
+    assert f"Condicional · depende de «{pedazo}»" in texto
+    assert texto.count("Obligatorio para todos") >= 1
+
+
+# --- REQ-206: el paso que dice «N requisitos» -------------------------------------------------------
+
+
+def test_req206_el_paso_2_dice_cuantos_requisitos_se_evaluan_y_cuantos_no(client, caso):
+    """REQ-206: con filas posteriores o de la Administración, el paso 2 dice cuántos requisitos se
+    evalúan y cuántos no; con una matriz donde todos se evalúan, el texto queda como antes."""
+    antes = _texto(pagina(client, caso, "portada"))
+    assert "9 requisitos · versión 1 validada" in antes
+    assert "se evalúan contra las ofertas" not in antes
+    f = caso.formal
+    new_version(caso.procedure, caso.user, {
+        f[3].number: m.Applicability.CONDICIONAL, f[4].number: m.Applicability.POSTERIOR,
+        f[5].number: m.Applicability.ADMINISTRACION})
+    despues = _texto(pagina(client, caso, "portada"))
+    assert ("9 requisitos: 7 se evalúan contra las ofertas; 2 son posteriores a la adjudicación "
+            "o de la Administración · versión 2 validada") in despues
+    new_version(caso.procedure, caso.user, {f[4].number: m.Applicability.TODOS})
+    uno = _texto(pagina(client, caso, "portada"))
+    assert ("9 requisitos: 8 se evalúan contra las ofertas; 1 es posterior a la adjudicación o "
+            "de la Administración · versión 3 validada") in uno
+
+
+# --- REQ-211: un procedimiento anterior no cambia ----------------------------------------------------
+
+
+def test_req211_sin_puntos_que_no_se_pudieron_evaluar_ninguna_cuenta_cambia(client, caso):
+    """REQ-211: con una matriz anterior (todas las clases «para todos», sin el motivo nuevo) las
+    cuentas por resultado son las de antes, la suma da el total y las pantallas no ofrecen nada
+    nuevo salvo el nombre en el filtro y el pie, en cero."""
+    with memo.scope():
+        page = memo.matrix_page(caso.user, caso.procedure.pk)
+        cuentas = por_hacer.de(page)
+        assert cuentas.por_resultado[por_hacer.NSE] == 0
+        assert sum(cuentas.por_resultado.values()) == cuentas.total_puntos == 18
+        assert datos.of(page, caso.user, caso.procedure) is None
+    html = pagina(client, caso, "cuadro")
+    texto = _texto(html)
+    assert f"{NOMBRE} 0 · Espera el informe técnico" in texto
+    assert "Clase del requisito" not in html
+    portada = _texto(pagina(client, caso, "portada"))
+    assert "no se pudo evaluar" not in portada and "no se pudieron evaluar" not in portada

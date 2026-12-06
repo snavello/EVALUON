@@ -11,7 +11,8 @@ from django.urls import include, path
 from evaluon.journey import temas
 from evaluon.journey.sections import SECTIONS
 from evaluon.journey.temas import s1_pliego, s5_normas
-from evaluon.journey.views import avance, bloque, cuadro, evi, index, normativas, nuevo, portada, procedure, stages
+from evaluon.journey.views import (avance, bloque, cuadro, evi, index, normativas, nuevo, portada, procedure,
+                                   reevaluar, stages)
 
 app_name = "journey"
 
@@ -50,6 +51,9 @@ expedientes_urlpatterns = [
     # Confirmar en bloque los puntos de una oferta (027, T-383): la lista (GET) y la confirmación (POST).
     path("<int:procedure_id>/cuadro/confirmar-en-bloque/<int:offer_id>/", bloque.bloque,
          name="cuadro_bloque"),
+    # Volver a evaluar los puntos «No se pudo evaluar» de una oferta (028, T-408): solo POST.
+    path("<int:procedure_id>/cuadro/volver-a-evaluar/<int:offer_id>/", reevaluar.reevaluar,
+         name="cuadro_reevaluar"),
     *[path(f"<int:procedure_id>/{module.SLUG}/", portada.seccion, {"key": module.KEY},
            name=module.KEY) for module in SECTIONS],
     *temas.url_patterns(),
