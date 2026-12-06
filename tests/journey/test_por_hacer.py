@@ -140,7 +140,8 @@ def test_req189_los_puntos_por_decidir_y_su_desglose(cuentas, caso):
         (p.requirement.number, p.offer.number) for p in cuentas.puntos)
     assert (cuentas.sin_determinar_por_decidir, cuentas.sin_determinar_con_pregunta,
             cuentas.sin_determinar_con_subsanacion) == (4, 2, 3)
-    assert cuentas.sin_determinar(sin_decidir=True) == {"ne": 2, "ei": 0, "df": 2}
+    assert cuentas.sin_determinar(sin_decidir=True) == {"ne": 2, "ei": 0, "df": 2,
+                                                                  "nse": 0}
     assert (cuentas.cumple_sin_confirmar, cuentas.no_cumple_sin_confirmar,
             cuentas.no_aplica_sin_confirmar) == (1, 1, 1)
     assert (cuentas.sin_determinar_por_decidir + cuentas.cumple_sin_confirmar
@@ -316,7 +317,8 @@ def test_req189_el_cuadro_da_los_numeros_del_modulo(client, caso, cuentas):
     assert filtros == {"Todos": cuentas.total_puntos, "Con puntos por decidir": cuentas.por_decidir,
                        "No encontrados en la oferta": r["ne"],
                        "Evidencia insuficiente en la oferta": r["ei"],
-                       "Se resuelven con una consulta externa": r["df"], "No cumple": r["no"],
+                       "Se resuelven con una consulta externa": r["df"],
+                       "No se pudieron evaluar": r["nse"], "No cumple": r["no"],
                        "Esperan el informe técnico": r["esp"]}
     texto = _texto(html[html.index('<div class="cu-dos'):])
     assert "Con algo pendiente" not in texto and "A decidir" not in texto
@@ -324,7 +326,7 @@ def test_req189_el_cuadro_da_los_numeros_del_modulo(client, caso, cuentas):
     for numero, contados in cuentas.por_oferta.items():
         assert (f"No cumple {contados['no']} · No encontrado en la oferta {contados['ne']} · "
                 f"Evidencia insuficiente en la oferta {contados['ei']} · Se resuelve con una "
-                f"consulta externa {contados['df']} · "
+                f"consulta externa {contados['df']} · No se pudo evaluar {contados['nse']} · "
                 f"Espera el informe técnico {contados['esp']}") in texto
     # La celda: el nombre de la causa y debajo «por decidir» para los cuatro por decidir.
     assert (html.count('<small class="cu-nota">por decidir</small>')
@@ -411,12 +413,13 @@ def test_req187_el_panel_de_un_punto_y_la_fila_de_inicio_tampoco(client, caso):
     assert not re.search(r"\bpares?\b", fila, re.I)
 
 
-def test_req188_los_ocho_resultados_tienen_un_solo_nombre():
-    """REQ-188, REQ-198: los nombres de los ocho resultados (el «no determinado», por su causa)."""
+def test_req188_los_nueve_resultados_tienen_un_solo_nombre():
+    """REQ-188, REQ-198, REQ-211: los nombres de los nueve resultados (el «no determinado», por su
+    causa)."""
     assert list(por_hacer.RESULTADOS.values()) == [
         "Cumple", "No cumple", "No encontrado en la oferta", "Evidencia insuficiente en la oferta",
-        "Se resuelve con una consulta externa", "No aplica", "Espera el informe técnico",
-        "Sin resultado"]
+        "Se resuelve con una consulta externa", "No se pudo evaluar", "No aplica",
+        "Espera el informe técnico", "Sin resultado"]
     assert por_hacer.POR_HACER == "Por hacer"
     assert por_hacer.CLASES == ("Puntos por decidir", "Informes técnicos por cargar",
                                 "Observaciones por decidir")
@@ -625,7 +628,7 @@ def test_req189_las_pantallas_dan_lo_mismo_que_el_modulo_con_esas_clases(client,
     for numero in (1, 2):
         cuenta = c.por_oferta[numero]
         assert filas[numero] == [cuenta["ok"], cuenta["no"], cuenta["ne"], cuenta["ei"],
-                                 cuenta["df"], cuenta["na"],
+                                 cuenta["df"], cuenta["nse"], cuenta["na"],
                                  cuenta["esp"], cuenta["pe"], c.por_decidir_de.get(numero, 0),
                                  c.decididos_de.get(numero, 0)]
     portada = _texto(_pagina(client, caso_completo, "portada"))

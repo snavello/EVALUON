@@ -11,13 +11,15 @@ subsanaciones esperan una decisión y, solo cuando una pantalla pide el reparto 
 para saber qué propuestas tienen una cita de la oferta (no una por punto; el contador del menú no la
 paga). Solo lee: no decide nada (P3).
 
-**Resultado de un punto** (REQ-188, REQ-198), el que ven todas las pantallas (`RESULTADOS`): `ok`
-Cumple, `no` No cumple (solo el «no cumple» guardado), los tres del punto sin determinar
-(`SIN_DETERMINAR`: `ne` No encontrado en la oferta, `ei` Evidencia insuficiente en la oferta y `df`
-Se resuelve con una consulta externa), `na` No aplica, `esp` Espera el informe técnico y `pe` Sin
-resultado. Los tres sin determinar son el «no determinado» guardado (P3), nombrado por su causa con
-la regla del ADR-0083 (`cause`), y con ellos «no se encontró el documento», que es «No encontrado en
-la oferta» (ADR-0083, punto 4): el resultado guardado no cambia. Los puntos de una fila técnica cuya oferta no tiene
+**Resultado de un punto** (REQ-188, REQ-198, REQ-211), el que ven todas las pantallas
+(`RESULTADOS`): `ok` Cumple, `no` No cumple (solo el «no cumple» guardado), los cuatro del punto sin
+determinar (`SIN_DETERMINAR`: `ne` No encontrado en la oferta, `ei` Evidencia insuficiente en la
+oferta, `df` Se resuelve con una consulta externa y `nse` No se pudo evaluar), `na` No aplica, `esp`
+Espera el informe técnico y `pe` Sin resultado. Los cuatro sin determinar son el «no determinado»
+guardado (P3), nombrado por su causa con la regla del ADR-0083 (`cause`); `nse` (feature 028, T-408)
+es el del punto cuyo pedido al modelo no respondió (`Doubt.NO_SE_PUDO_EVALUAR`). Con ellos, «no se
+encontró el documento» es «No encontrado en la oferta» (ADR-0083, punto 4): el resultado guardado
+no cambia. Los puntos de una fila técnica cuya oferta no tiene
 todavía el ok del informe esperan ese informe, aunque el sistema ya tenga una propuesta para ellos:
 su decisión es el ok del informe, no la de la Comisión punto por punto.
 
@@ -27,8 +29,8 @@ fila técnica cuyo informe ya tiene el ok (lo decidió ese ok). Un punto que la 
 «Sin resultado» hasta una evaluación nueva: no está ni decidido ni por decidir.
 
 **Invariantes** (para cualquier procedimiento; los prueba `tests/journey/test_por_hacer.py`):
-1. total de puntos = la suma de los ocho resultados: cumple + no cumple + no encontrado en la
-   oferta + evidencia insuficiente + se resuelve con una consulta externa + no aplica + espera el
+1. total de puntos = la suma de los nueve resultados: cumple + no cumple + no encontrado en la
+   oferta + evidencia insuficiente + se resuelve con una consulta externa + no se pudo evaluar + no aplica + espera el
    informe técnico + sin resultado;
 2. T (`de_los_que_no_esperan`, los puntos que se deciden) = total − espera el informe técnico − sin
    resultado;
@@ -57,23 +59,27 @@ from evaluon.journey import basis, memo
 POR_HACER = "Por hacer"
 PUNTO, PUNTOS = "punto", "puntos"
 
-OK, NO, NE, EI, DF, NA, ESP, PE = "ok", "no", "ne", "ei", "df", "na", "esp", "pe"
-# El punto sin determinar (el «no determinado» guardado), nombrado por su causa (ADR-0083).
-SIN_DETERMINAR = (NE, EI, DF)
-# El orden en que se listan los ocho resultados y el nombre de cada uno.
+OK, NO, NE, EI, DF, NSE, NA, ESP, PE = ("ok", "no", "ne", "ei", "df", "nse", "na", "esp", "pe")
+# El punto sin determinar (el «no determinado» guardado), nombrado por su causa (ADR-0083). `nse`
+# (T-408, REQ-206): el punto cuya lectura no obtuvo respuesta; su causa no es la oferta sino la
+# evaluación, y por eso lleva su propio nombre.
+SIN_DETERMINAR = (NE, EI, DF, NSE)
+# El orden en que se listan los nueve resultados y el nombre de cada uno.
 RESULTADOS = {OK: "Cumple", NO: "No cumple", NE: "No encontrado en la oferta",
               EI: "Evidencia insuficiente en la oferta", DF: "Se resuelve con una consulta externa",
+              NSE: "No se pudo evaluar",
               NA: "No aplica", ESP: "Espera el informe técnico", PE: "Sin resultado"}
 # El tono de cada sin determinar (REQ-198), definido una sola vez: el mismo en la celda del Cuadro,
 # el mosaico de su causa, la dona, la caja «Opinión del sistema» y el ícono. Son tonos que ya existen
 # en `diseno/tokens.css`: `nd` (--nd), `mute` (--s2, la serie neutra) y `ext` (--ext, lo externo).
-TONOS = {NE: "nd", EI: "mute", DF: "ext"}
+TONOS = {NE: "nd", EI: "mute", DF: "ext", NSE: "nd"}
 # En las cuentas, en singular y en plural: «1 no encontrado en la oferta», «3 con evidencia
 # insuficiente», «2 se resuelven con una consulta externa».
 EN_CUENTAS = {NE: ("no encontrado en la oferta", "no encontrados en la oferta"),
               EI: ("con evidencia insuficiente", "con evidencia insuficiente"),
               DF: ("se resuelve con una consulta externa",
-                   "se resuelven con una consulta externa")}
+                   "se resuelven con una consulta externa"),
+              NSE: ("no se pudo evaluar", "no se pudieron evaluar")}
 
 # Las tres clases de lo que hay por hacer.
 CLASE_PUNTOS = "Puntos por decidir"
@@ -105,6 +111,7 @@ NOT_FOUND_DOUBTS = frozenset({Doubt.SIN_DATO, Doubt.NO_SE_PUDO_LEER})
 INSUFFICIENT_DOUBTS = frozenset({Doubt.SIN_CORROBORAR, Doubt.SIN_CITA, Doubt.CONTRADICCION,
                                  Doubt.EN_PORTAL, Doubt.FALTA_COINCIDENCIA})
 MISSING_DOCUMENT_DOUBTS = frozenset({Doubt.EXTERNO})
+NOT_EVALUATED_DOUBTS = frozenset({Doubt.NO_SE_PUDO_EVALUAR})
 
 
 def doubt_of(result):
@@ -118,13 +125,16 @@ def doubt_of(result):
 def needs_quote(result):
     """Si el nombre del «no determinado» de `result` depende de que tenga una cita de la oferta."""
     doubt = doubt_of(result)
-    return doubt not in NOT_FOUND_DOUBTS | INSUFFICIENT_DOUBTS | MISSING_DOCUMENT_DOUBTS
+    return doubt not in (NOT_FOUND_DOUBTS | INSUFFICIENT_DOUBTS | MISSING_DOCUMENT_DOUBTS
+                         | NOT_EVALUATED_DOUBTS)
 
 
 def cause(doubt, quoted):
-    """`NE`, `EI` o `DF` de un punto sin determinar, con la regla del ADR-0083: por el motivo
+    """`NE`, `EI`, `DF` o `NSE` de un punto sin determinar, con la regla del ADR-0083: por el motivo
     guardado y, para la duda, la lectura incompleta o sin motivo, según tenga (`quoted`) o no una
     cita de la oferta."""
+    if doubt in NOT_EVALUATED_DOUBTS:
+        return NSE
     if doubt in MISSING_DOCUMENT_DOUBTS:
         return DF
     if doubt in NOT_FOUND_DOUBTS:

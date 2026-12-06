@@ -148,7 +148,9 @@ MOTIVES = {"falta_hoja_compliance": am.Doubt.EXTERNO, "pagina_ilegible": am.Doub
            "lectura_incompleta": am.Doubt.LECTURA_INCOMPLETA,
            "pendiente_informe_tecnico": am.Doubt.PENDIENTE_INFORME_TECNICO,
            "no_se_pudo_leer": am.Doubt.NO_SE_PUDO_LEER, "en_portal": am.Doubt.EN_PORTAL,
-           "falta_coincidencia": am.Doubt.FALTA_COINCIDENCIA}
+           "falta_coincidencia": am.Doubt.FALTA_COINCIDENCIA,
+           # T-408 (REQ-211): el punto cuyo pedido al modelo no respondió.
+           "no_se_pudo_evaluar": am.Doubt.NO_SE_PUDO_EVALUAR}
 
 # Umbrales escritos antes de medir (plan 004, "Umbrales"). Cada uno es `(mínimo, bloquea)` o,
 # para los que cuentan fallas, `(máximo, bloquea)`. `None` = se informa sin tope.

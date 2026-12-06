@@ -185,7 +185,9 @@ def test_h285_1_a_general_row_the_model_marks_as_an_option_is_not_hidden(offer):
     concluded = combine.Combined(outcome="no_determinado", doubt="sin_dato", exigence="documento")
     name, _ = apply(offer, pair_with(text, concluded, [condition("Acompañar", "cumple", "x")],
                                      opcion="mipyme", option_use="no", verdict=unknown))
-    assert name != "condicion_sin_determinar"
+    # T-411 (ajuste B): con la condición sin saber, el punto lo dice aunque una condición de la lectura
+    # propia traiga un dato; solo queda el «cumple» del punto con su cita ubicada (test_condicion.py).
+    assert name == "condicion_sin_determinar"
 
 
 def test_h285_1_not_applicable_comes_only_from_the_answer_of_the_condition_step(offer):
@@ -275,7 +277,7 @@ def test_d283_6_b_a_datum_that_is_not_in_a_located_citation_is_still_without_its
         if "declaración jurada" in call.requirement:
             return says("cumple", call.quote(DECLARATION), exigence="documento", conditions=[
                 ("Presentar la declaración.", DECLARATION, 1, "cumple"),
-                ("Que esté firmada.", datum, 0, "cumple")])
+                ("Que indique la fecha.", datum, 0, "cumple")])
         return None
 
     model.evaluates(function)

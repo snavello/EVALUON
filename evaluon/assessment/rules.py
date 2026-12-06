@@ -24,8 +24,14 @@ Orden (cada regla es una función `(pair, ctx) -> Combined | None` en su módulo
 4. externo (`externals.py`, REQ-063): siempre "falta la hoja de compliance";
 5. técnico (`technical.py`, REQ-061): hechos y «pendiente del informe técnico» (T-167);
 6. no se pudo leer (`unreadable.py`, REQ-064);
-7. Portal (`portal_facts.py`, REQ-062): T-169, con los criterios del 2026-10-12 (T-257);
-8. cumple por ausencia (`absence.py`, T-257, decisión del 2026-10-12): el requisito negativo o
+7. cuentas (`calculations.py`, REQ-210, T-391): porcentaje de la garantía sobre el total y tope en
+   módulos del pagaré, con las dos cifras citadas (los plazos en días están apagados:
+   `calculations.ACTIVE_TYPES`); va antes del Portal y no pisa lo que este compara con sus datos;
+8. Portal (`portal_facts.py`, REQ-062): T-169, con los criterios del 2026-10-12 (T-257);
+9. cumple con aviso de firma (`signature.py`, T-412, REQ-213, ADR-0093): el documento está con sus
+   citas y lo único que falta es ver la firma, que no está en el texto; va después de todas las que
+   deciden por otra causa;
+10. cumple por ausencia (`absence.py`, T-257, decisión del 2026-10-12): el requisito negativo o
    supletorio que nada de la oferta contradice.
 
 `options.marked_rule` (T-285, H-285-1) se retiró en T-394: el paso de la condición la cubre.
@@ -44,11 +50,13 @@ from django.conf import settings
 
 from evaluon.assessment import (
     absence,
+    calculations,
     condition,
     externals,
     guarantee_form,
     portal_facts,
     presentation,
+    signature,
     technical,
     unreadable,
 )
@@ -60,7 +68,9 @@ RULES = (
     externals.rule,
     technical.rule,
     unreadable.rule,
+    calculations.rule,
     portal_facts.rule,
+    signature.rule,
     absence.rule,
 )
 

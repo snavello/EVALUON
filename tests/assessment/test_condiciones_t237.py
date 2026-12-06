@@ -151,7 +151,7 @@ def two_conditions(call, *, second="no_determinado", second_cite=0, first="cumpl
         "cumple", (alias, DECLARATION),
         conditions=[("El oferente declara que está habilitado para contratar.", DECLARATION, 1,
                      first),
-                    ("La declaración está firmada por el representante.",
+                    ("La declaración indica la fecha de emisión.",
                      "firmada" if second in ("cumple", "no_cumple") else "", second_cite,
                      second)])
 
@@ -169,7 +169,7 @@ def test_a_missing_condition_makes_the_cell_undetermined_and_says_which(
     _, runs = run_all(operator_user, procedure)
     result = declaration_result(runs, procedure)
     assert result.outcome == "no_determinado"
-    assert "firmada por el representante" in result.explanation
+    assert "indica la fecha de emisión" in result.explanation
     first, second = result.facts["condiciones"]
     assert first["resultado"] == "cumple" and first["dato"] == DECLARATION
     assert first["cita"]["tipo"] == "oferta" and first["cita"]["texto"].startswith(DECLARATION)
@@ -252,7 +252,7 @@ def test_a_condition_needs_its_own_datum_and_its_own_located_citation(
         alias = call.alias_with(DECLARATION)
         return says("cumple", (alias, DECLARATION), conditions=[
             ("El oferente declara que está habilitado.", DECLARATION, 1, "cumple"),
-            ("La declaración está firmada.", datum, cite, result_2)])
+            ("La declaración indica la fecha.", datum, cite, result_2)])
 
     model.evaluates(function)
     _, runs = run_all(operator_user, procedure)
@@ -262,9 +262,9 @@ def test_a_condition_needs_its_own_datum_and_its_own_located_citation(
     assert first["resultado"] == "cumple"
     if wanted == "no_determinado":
         assert second_record["resultado"] in ("no_determinado", "no_consta")
-        assert "La declaración está firmada" in result.explanation   # dice cuál falta
+        assert "La declaración indica la fecha" in result.explanation   # dice cuál falta
         question = am.Question.objects.get(result=result)
-        assert "La declaración está firmada" in question.text and "Comisión" in question.text
+        assert "La declaración indica la fecha" in question.text and "Comisión" in question.text
     else:
         assert second_record["resultado"] == "cumple" and second_record["cita"] is not None
 

@@ -546,7 +546,7 @@ def two_conditions(call, *, second="cumple", datum="firmada", cite=1, model_resu
     alias = call.alias_with(DECLARATION)
     return says(model_result, (alias, DECLARATION), conditions=[
         ("El oferente declara que está habilitado para contratar.", DECLARATION, 1, "cumple"),
-        ("La declaración está firmada por el representante.", datum, cite, second)])
+        ("La declaración indica la fecha de emisión.", datum, cite, second)])
 
 
 def run_declaration(user, procedure, offer, model, script, **kwargs):
@@ -591,8 +591,8 @@ def test_conversion_condicion_sin_cita(offer, operator_user, procedure, model):
                                   condition_case(cite=5))
     assert anomalies(run, "condicion_sin_cita")
     assert result.outcome == "no_determinado"
-    assert "La declaración está firmada" in result.explanation
-    assert_asks_about(result, "La declaración está firmada")
+    assert "La declaración indica la fecha" in result.explanation
+    assert_asks_about(result, "La declaración indica la fecha")
     conforms(run, result)
 
 
@@ -602,8 +602,8 @@ def test_conversion_condicion_sin_dato(offer, operator_user, procedure, model):
                                   condition_case(datum=""))
     assert anomalies(run, "condicion_sin_dato")
     assert result.outcome == "no_determinado"
-    assert "La declaración está firmada" in result.explanation
-    assert_asks_about(result, "La declaración está firmada")
+    assert "La declaración indica la fecha" in result.explanation
+    assert_asks_about(result, "La declaración indica la fecha")
     conforms(run, result)
 
 
@@ -614,7 +614,7 @@ def test_conversion_condicion_no_aplica(offer, operator_user, procedure, model):
         datum="No aplica: la oferta eligió otra forma."))
     assert anomalies(run, "condicion_no_aplica")
     assert result.outcome == "no_determinado"
-    assert_asks_about(result, "La declaración está firmada")
+    assert_asks_about(result, "La declaración indica la fecha")
     conforms(run, result)
 
 
@@ -626,7 +626,7 @@ def test_conversion_resultado_derivado(offer, operator_user, procedure, model):
     assert anomalies(run, "resultado_derivado")
     assert result.outcome == "no_determinado"
     assert "Falta el dato de la condición" in result.explanation
-    assert_asks_about(result, "La declaración está firmada")
+    assert_asks_about(result, "La declaración indica la fecha")
     conforms(run, result)
 
 

@@ -36,10 +36,23 @@ condición no se da. **Sin condición usable, nunca «No aplica»**: un requisit
 cualquier tramo literal: aviso H-1 de la verificación de T-388), se evalúa normal y queda una anomalía.
 Si el requisito trae una opción con nombre, la condición es «La oferta usa la opción «…»».
 
+**La misma cita no es «tema mostrado» (T-411, ajuste A).** Si la condición «no se da» por una cita de
+la oferta, las citas de la lectura propia del requisito que son ESE mismo texto no cuentan en la doble
+llave: el el mismo documento y un tramo contenido en el de la condición que cubra al menos la mitad de su largo
+(`_same_text`; sin posiciones, mismo documento, misma página y el texto dentro del otro). Si todas las citas de la oferta de la lectura
+propia son de ese tipo, tampoco cuenta su conclusión («cumple» o «no cumple»): sale «No aplica» y
+`facts.condicion_verificada.lectura_propia_mismo_texto` guarda qué citas se ignoraron (P6). Cualquier otra
+cita de la oferta, un dato del Portal o una conclusión apoyada en otra cita: doble llave como siempre. Si
+dos citas pueden ser o no el mismo texto, no lo son. Con la lectura incompleta, la marca `usa_opcion = si`
+y las dudas de la lectura no cambia nada.
+
 **Si no se sabe**, el punto no sale «No aplica»: queda «no determinado» con su motivo y la pregunta a
-la Comisión nombra la condición (`combine.condition_question`). Solo se pisa un resultado que ya
-estaba sin determinar o sin documento y sin motivo de otra regla: una fila técnica, un externo o un
-informe pendiente siguen su camino.
+la Comisión nombra la condición (`combine.condition_question`). Desde T-411 (ajuste B) lo dice aunque la
+lectura propia tenga citas: queda `condicion_sin_determinar` con esas citas a la vista; el «no cumple» de la
+lectura propia no queda firme (el requisito podría no aplicar) y solo se conserva su «cumple» con cita
+ubicada (si aplica se cumple y si no, da igual). No se pisa una fila técnica, un resultado de otra regla
+(`facts.regla`), un externo, un informe pendiente ni un punto `no_se_pudo_evaluar` o con la lectura
+inválida.
 
 Lo que se guarda (P6): `facts.regla = condicion_no_se_da` (o `condicion_sin_determinar`),
 `facts.aplica = false` en el primer caso (`not_applicable.py`: el resultado es «cumple» y nunca se
@@ -297,29 +310,126 @@ def _says_something(item):
     return bool((item.get("dato") or "").strip()) and result != "no_consta"
 
 
-def shows_topic(pair, verdict):
+def _bounds(cite):
+    """`(id del documento, inicio, fin)` de una cita (ubicada o del registro), o `None` si no los trae."""
+    if isinstance(cite, dict):
+        found = (cite.get("documento_id"), cite.get("inicio"), cite.get("fin"))
+    else:
+        document = getattr(cite, "document", None)
+        found = (getattr(document, "pk", None), getattr(cite, "char_start", None),
+                 getattr(cite, "char_end", None))
+    return found if all(isinstance(v, int) and not isinstance(v, bool) for v in found) else None
+
+
+def _where(cite):
+    """`(título del documento, página, texto)` de una cita (ubicada o del registro)."""
+    if isinstance(cite, dict):
+        return cite.get("documento"), cite.get("pagina"), cite.get("texto")
+    return (getattr(getattr(cite, "document", None), "title", None), getattr(cite, "page", None),
+            getattr(cite, "text", None))
+
+
+def _same_text(cite, quote):
+    """Si `cite` (una cita de la lectura propia) es el mismo texto que `quote` (la cita que prueba que la
+    condición no se da), como lo compara el sistema (no el modelo): su tramo está contenido en el de
+    `quote` (o es igual) y cubre al menos la mitad de su largo y `MIN_CHARS` caracteres. Una cita que
+    contiene a `quote` y se extiende más allá, que solo se solapa en parte o que es un fragmento corto
+    no es el mismo texto (T-411, H1 y H2). Sin posiciones en las dos: el mismo documento (título) y
+    página y el texto de `cite` (sin acentos, mayúsculas ni espacios) dentro del de `quote`, con el
+    mismo mínimo de largo. Ante la duda, no lo son."""
+    one, other = _bounds(cite), _bounds(quote)
+    if one and other:
+        size = one[2] - one[1]
+        return (one[0] == other[0] and other[1] <= one[1] and one[2] <= other[2]
+                and size >= MIN_CHARS and size * 2 >= other[2] - other[1])
+    (title, page, text), (title2, page2, text2) = _where(cite), _where(quote)
+    if not title or title != title2 or page is None or page != page2:
+        return False
+    mine, theirs = fold(text or ""), fold(text2 or "")
+    return (len(mine) >= MIN_CHARS and len(mine) * 2 >= len(theirs) and mine in theirs)
+
+
+def _own_citations(pair):
+    """Las citas de la oferta de la lectura propia del requisito: las del resultado y las de cada grupo."""
+    found = list(pair.combined.citations or [])
+    for group in getattr(pair, "groups", None) or []:
+        found += [c for c in (getattr(group, "citations", None) or []) if c not in found]
+    return found
+
+
+def _echo(pair, verdict):
+    """Las citas de la lectura propia que son el mismo texto que prueba que la condición no se da, si TODAS
+    las citas de la oferta de la lectura propia lo son (ajuste A de T-411); si no, `[]`."""
+    if verdict.answer != ANSWER_NOT_GIVEN or verdict.basis != BASIS_QUOTE:
+        return []
+    proofs = [q for q in verdict.quotes if q.get("tipo") == "oferta"]
+    own = _own_citations(pair)
+    if not proofs or not own:
+        return []
+    if not all(any(_same_text(c, q) for q in proofs) for c in own):
+        return []
+    records = []
+    for cite in own:
+        title, page, text = _where(cite)
+        record = {"tipo": "oferta", "documento": title, "pagina": page, "texto": text}
+        bounds = _bounds(cite)
+        if bounds:
+            record.update(documento_id=bounds[0], inicio=bounds[1], fin=bounds[2])
+        records.append(record)
+    return records
+
+
+def _supported_elsewhere(item, proofs):
+    """Si una condición que revisó el modelo dice algo del tema con una cita que no es la de la condición
+    (o sin cita): cuenta en la doble llave."""
+    if not _says_something(item):
+        return False
+    cite = item.get("cita")
+    return not (cite and any(_same_text(cite, q) for q in proofs))
+
+
+def shows_topic(pair, verdict, ignored=None):
     """Si la propia lectura del requisito muestra su tema (la segunda llave): una cita de la oferta,
     un dato del Portal, una conclusión «cumple» o «no cumple» del requisito, de un grupo o de una de
     sus condiciones, o una conclusión que el sistema no pudo sostener (sin cita, sin corroborar o
     contradicha). Para la cotización parcial, lo que el Portal cita del total no cuenta: lo que
-    muestra la opción es la cotización por renglón (`options._quotes_part`)."""
+    muestra la opción es la cotización por renglón (`options._quotes_part`). Ajuste A (T-411): si todas
+    las citas de la oferta de la lectura propia son el mismo texto que prueba que la condición no se da
+    (`_echo`), ni esas citas ni las conclusiones apoyadas en ellas cuentan; `ignored` (una lista) recibe
+    esas citas."""
     combined = pair.combined
     groups = getattr(pair, "groups", None) or []
     parcial = verdict.condition.option == PORTAL_OPTION
-    if combined.citations or any(getattr(g, "citations", None) for g in groups):
+    echo = _echo(pair, verdict)
+    if not echo and (combined.citations or any(getattr(g, "citations", None) for g in groups)):
         return True
     if not parcial and (combined.portal or any(getattr(g, "portal", None) for g in groups)):
         return True
-    if _concluded(combined.outcome) or _concluded(combined.proposed) or combined.proposed:
+    if not echo and (_concluded(combined.outcome) or _concluded(combined.proposed)
+                     or combined.proposed):
         return True
     if combined.doubt in (combine.NO_CITATION, combine.UNCORROBORATED, combine.CONTRADICTION):
         return True
-    if any(_concluded(getattr(g, "result", "")) for g in groups):
+    # La marca `usa_opcion = si` de la lectura del requisito (la regla anterior la respetaba).
+    if "si" in (getattr(pair, "option_use", None) or {}).values():
+        return True
+    # La lectura del propio requisito no se hizo (no respondió o no dio una salida utilizable): no hay
+    # nada que mostrar que no muestre su tema, y «No aplica» necesita esa segunda llave (P3).
+    if combined.doubt in (combine.NOT_EVALUATED, combine.DOUBT):
+        return True
+    if not echo and any(_concluded(getattr(g, "result", "")) for g in groups):
         return True
     # Las condiciones de todos los grupos, no solo las del grupo que sostiene el resultado.
     records = [item for found in (getattr(pair, "conditions", None) or {}).values()
-               for item in found]
-    return any(_says_something(item) for item in records + criteria.conditions_of(pair))
+               for item in found] + criteria.conditions_of(pair)
+    if echo:
+        proofs = [q for q in verdict.quotes if q.get("tipo") == "oferta"]
+        if any(_supported_elsewhere(item, proofs) for item in records):
+            return True
+        if ignored is not None:
+            ignored.extend(echo)
+        return False
+    return any(_says_something(item) for item in records)
 
 
 def _read_titles(ctx):
@@ -334,10 +444,13 @@ def _quote_text(quote):
     return f"la oferta dice: «{quote['texto']}»{where}"
 
 
-def _not_applicable(pair, ctx, verdict):
+def _not_applicable(pair, ctx, verdict, ignored=()):
     combined = pair.combined
     text = verdict.condition.text
     titles = criteria.documents_read(ctx)
+    record = verdict.record()
+    if ignored:
+        record["lectura_propia_mismo_texto"] = list(ignored)
     if verdict.basis == BASIS_QUOTE:
         shown = "; ".join(_quote_text(q) for q in verdict.quotes)
         why = f"el pliego pone la condición «{text}» y no se da: {shown}"
@@ -350,7 +463,7 @@ def _not_applicable(pair, ctx, verdict):
         question="", ask=False, proposed="", unread_warning=False,
         explanation=f"No aplica: {why}.",
         facts={**combined.facts, "regla": RULE, "aplica": False,
-               "condicion_verificada": verdict.record(), "documentos_leidos": titles})
+               "condicion_verificada": record, "documentos_leidos": titles})
 
 
 def _unsure(pair, verdict, why):
@@ -360,6 +473,9 @@ def _unsure(pair, verdict, why):
     incomplete = why in INCOMPLETE_WHY
     record = {**verdict.record(), "respuesta": ANSWER_UNKNOWN, "respuesta_del_paso": verdict.answer,
               "por_que_no_se_sabe": why}
+    if combined.outcome == combine.OUT_NO_CUMPLE:
+        record["lectura_propia"] = {"resultado": combined.outcome,
+                                    "citas": len(combined.citations or [])}
     return replace(
         combined, outcome=combine.OUT_NO_DETERMINADO,
         doubt=combine.INCOMPLETE if incomplete else combine.NO_DATA, ask=True, proposed="",
@@ -371,22 +487,33 @@ def _unsure(pair, verdict, why):
 
 def _may_override(pair):
     """Si el resultado del par se puede cambiar por «no se sabe si se da la condición»: solo uno que ya
-    estaba sin determinar o sin documento, sin el motivo de otra regla ni de la lectura del requisito, y
-    que no es una fila técnica (la decide `technical.rule`)."""
+    estaba sin determinar o sin documento (o, desde T-411, un «no cumple» de la lectura propia, que con la
+    condición sin saber no queda firme), sin el motivo de otra regla ni de la lectura del requisito, sin
+    una regla que ya lo decidió y que no es una fila técnica (la decide `technical.rule`)."""
     combined = pair.combined
     if getattr(pair.requirement, "category", "") == "tecnico":
         return False
-    if combined.outcome not in (combine.OUT_NO_DETERMINADO, combine.OUT_SIN_DOCUMENTO):
+    if combined.outcome not in (combine.OUT_NO_DETERMINADO, combine.OUT_SIN_DOCUMENTO,
+                                combine.OUT_NO_CUMPLE):
         return False
-    return combined.doubt not in _OTHER_DOUBTS
+    if (combined.facts or {}).get("regla"):
+        return False
+    return combined.doubt not in _OTHER_DOUBTS + (combine.DOUBT,)
+
+
+def _keeps_its_cumple(combined):
+    """La lectura propia concluyó «cumple» con una cita de la oferta ubicada: queda aunque la condición
+    no se sepa (si el requisito aplica se cumple; si no aplica, da igual)."""
+    return combined.outcome == combine.OUT_CUMPLE and bool(combined.citations)
 
 
 def rule(pair, ctx):
     """La regla de `rules.py` (lugar de la que era `options.rule`): devuelve el resultado nuevo del par
     o `None`. «No aplica» solo con la condición que no se da (`condition.decide`), la lectura completa
     (`criteria.complete`), la cita del requisito ubicada en el pliego y la propia lectura del requisito
-    sin mostrar su tema (la doble llave); sin respuesta de la condición, o con una condición que se da,
-    no decide. Si no se sabe, «no determinado» con la pregunta que nombra la condición."""
+    sin mostrar su tema (la doble llave, con el ajuste A); sin respuesta de la condición, o con una
+    condición que se da, no decide. Si no se sabe, «no determinado» con la pregunta que nombra la
+    condición, aunque la lectura propia tenga citas (ajuste B), salvo su «cumple» con cita ubicada."""
     verdict = getattr(pair, "condition", None)
     combined = pair.combined
     if verdict is None or combined is None or verdict.answer == ANSWER_GIVEN:
@@ -394,14 +521,17 @@ def rule(pair, ctx):
     if not getattr(pair.text, "quotes", None):
         # Sin la cita del requisito ubicada en el pliego no se sabe a qué alcanza la condición.
         return None
-    if shows_topic(pair, verdict):
-        return None
-    if verdict.answer == ANSWER_NOT_GIVEN:
-        if criteria.complete(combined):
-            return _not_applicable(pair, ctx, verdict)
-        why = "lectura_incompleta"
-    else:
+    if verdict.answer == ANSWER_UNKNOWN:
+        if _keeps_its_cumple(combined) or "si" in (getattr(pair, "option_use", None) or {}).values():
+            return None
         why = verdict.why
+    else:
+        ignored = []
+        if shows_topic(pair, verdict, ignored):
+            return None
+        if criteria.complete(combined):
+            return _not_applicable(pair, ctx, verdict, ignored)
+        why = "lectura_incompleta"
     if not _may_override(pair):
         return None
     return _unsure(pair, verdict, why)
