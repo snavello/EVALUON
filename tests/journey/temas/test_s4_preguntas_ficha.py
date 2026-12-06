@@ -116,7 +116,9 @@ def test_each_ficha_has_the_three_labels_once(client, full, procedure):
         for cls, text in (("m-pliego", "El pliego pide"), ("m-oferta", "La oferta dice"),
                           ("m-sistema", "Opinión del sistema")):
             assert mine.count(f'class="marca {cls}"') == 1, cls
-            assert len(re.findall(rf">{text}</span>", mine)) == 1, text
+            # T-382 (REQ-199): un punto que no afirma suma la fila «El pliego pide» de su opinión.
+            row = 1 if text == "El pliego pide" and 'class="op-et">El pliego pide' in mine else 0
+            assert len(re.findall(rf">{text}</span>", mine)) == 1 + row, text
         assert mine.count('<svg viewBox="0 0 16 16" aria-hidden="true"') == 3
     # La leyenda del comienzo del bloque nombra las tres marcas fuera de las fichas.
     legend = html[:html.index('<article class="dec')]
@@ -245,7 +247,8 @@ def test_the_system_box_has_the_notice_the_motive_by_name_and_the_whole_explanat
     sistema = opinion_of(mine)
     assert "decide la Comisión" not in sistema.lower()
     assert "<b>No encontrado en la oferta</b>" in sistema and 'class="est nodet"' in sistema
-    assert "— la oferta no trae el dato que pide el pliego" in sistema
+    assert re.search(r"— (?:falta «[^»]+» · punto [\d.]+ del pliego|la oferta no trae lo que pide "
+                     r"(?:el|este) punto)", sistema)  # T-382 (REQ-200)
     assert "Falta un dato" not in sistema and "sin_dato" not in sistema
     assert EXPLANATION in sistema
     assert '<section class="op r-nodet"' in sistema
@@ -311,7 +314,10 @@ def test_a_reason_that_is_a_known_code_never_shows_raw_and_the_name_appears_once
     for code in am.Doubt.values:
         assert not re.search(rf"(?<![\w-]){code}(?![\w-])", visible), code
     assert "Falta un dato" not in visible
-    assert visible.count("la oferta no trae el dato que pide el pliego") == 1
+    # T-382 (REQ-200): la frase dice qué falta («falta «…» · punto N del pliego» o «la oferta no trae
+    # lo que pide el punto N del pliego»), y la dice una sola vez.
+    assert len(re.findall(r"— (?:falta «[^»]+» · punto [\d.]+ del pliego|la oferta no trae lo que "
+                          r"pide (?:el|este) punto[^—]*?del pliego)", visible)) == 1
 
 
 def test_a_different_known_reason_is_a_second_label_by_its_name(
@@ -335,7 +341,8 @@ def test_a_free_text_reason_goes_as_is_in_the_system_box(
     log_in(client, evaluator_user)
     mine, sistema = sistema_of(client, procedure, question)
     assert "fte-motivo" not in mine and "No se pudo determinar" not in mine
-    assert "— la oferta no trae el dato que pide el pliego" in sistema
+    assert re.search(r"— (?:falta «[^»]+» · punto [\d.]+ del pliego|la oferta no trae lo que pide "
+                     r"(?:el|este) punto)", sistema)  # T-382 (REQ-200)
     assert "¿La garantía está vigente?" in sistema
 
 

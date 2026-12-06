@@ -287,9 +287,9 @@ def test_without_offer_text_the_explanation_says_what_was_read_and_where(
     log_in(client, operator_user)
     html = page(client, procedure)
     detail = plain(detail_of(html, guarantee.number))
-    said = ("De la oferta : se leyó 1 archivo y no se encontró en él un texto que responda a este "
-            "requisito.")
-    assert said in detail and "Ver el archivo leído" in detail
+    # T-382 (REQ-201): «Dónde se buscó» dice qué se leyó, y solo parte del archivo si no se leyó entero.
+    said = "Dónde se buscó Se leyó el archivo de la oferta, solo las páginas que se indican."
+    assert said in detail
     assert f"{document.title} · páginas 1 a 2" in detail
     assert "En el archivo leído no hay un texto que responda a este requisito." in detail
     assert "Se leyó:" not in detail
@@ -516,9 +516,10 @@ def test_a_missing_sheet_row_does_not_say_what_was_read(
     log_in(client, evaluator_user)
     html = page(client, procedure)
     assert "se leyó" not in plain(detail_of(html, registry.number))
-    assert ("No se resuelve leyendo la oferta: se verifica con la hoja de compliance."
+    # T-382 (REQ-203): una consulta externa dice dónde se busca, no qué se leyó.
+    assert ("Dónde se busca No sale de los archivos de la oferta"
             in plain(detail_of(html, registry.number)))
-    assert "se leyó 1 archivo" in plain(detail_of(html, guarantee.number))
+    assert "Se leyó el archivo de la oferta" in plain(detail_of(html, guarantee.number))
     response = client.get(reverse("expedientes:s4_par", args=[procedure.pk, c.pk, registry.pk]))
     assert "se leyó" not in plain(response.content.decode()).lower()
     start = html.index('id="s4-preguntas"')
