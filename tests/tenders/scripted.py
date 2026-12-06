@@ -110,6 +110,8 @@ class Script:
         self.rules = []
         self.calls = []
         self.consequence_calls = []
+        # Pedidos de la clase del requisito (T-388): el guion responde `todos` a toda fila.
+        self.classification_calls = []
         self.completeness_default_calls = []
         # Pedidos de la unión de filas del mismo asunto (T-258) y la respuesta para todos sus pares
         # ("dos" por omisión: nada se une).
@@ -148,6 +150,15 @@ class Script:
 
     def _generate(self, messages, schema, **options):
         first = next(iter(schema.get("properties", {}).values()), {}).get("properties", {})
+        if "clase" in first and "depende_de" in first:
+            # Pedido de la clasificación (T-388): no entra en `calls`, que cuenta los pedidos de
+            # extracción; el guion responde `todos` a cada fila.
+            self.classification_calls.append(messages)
+            if not self._failing:
+                self.fake.respond(json.dumps(
+                    {alias: {"motivo": "guion", "depende_de": "", "clase": "todos"}
+                     for alias in schema["properties"]}))
+            return self.fake.generate(messages, schema, **options)
         if "opciones" in first:
             # Pedido de consecuencias (T-080): no entra en `calls`, que cuenta los pedidos
             # de extracción; el guion responde sin opciones.

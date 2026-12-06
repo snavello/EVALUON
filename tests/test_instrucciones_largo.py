@@ -115,12 +115,12 @@ SIMPLIFIED_SCHEMAS = {
     # T-299: el del verificador externo de citas (sin largos: los valida el código).
     "verificador-v3": "evaluon.assessment.verifier:OUTPUT_SCHEMA",
     # T-387: los de las cuatro instrucciones de la 028, definidos acá con las claves del plan 028
-    # («Flujo de IA»): los esquemas reales los escriben T-388 (clasificación), T-394 (condición) y
-    # T-395 (ausencia y su revisión) en `prompting.py` y `classification.py`.
+    # («Flujo de IA»). T-388 ya apunta el de la clasificación al real (`classification.py`); los de la
+    # condición, la ausencia y su revisión los escriben T-394 y T-395 en `prompting.py`.
     "condicion-v1": "tests.test_instrucciones_largo:condition_schema_028",
     "ausencia-v1": "tests.test_instrucciones_largo:absence_schema_028",
     "ausencia-revision-v1": "tests.test_instrucciones_largo:absence_review_schema_028",
-    "matriz-clasificacion-v1": "tests.test_instrucciones_largo:classification_schema_028",
+    "matriz-clasificacion-v1": "evaluon.tenders.proposal.classification:example_schema",  # T-388
 }
 
 
@@ -189,21 +189,6 @@ def absence_review_schema_028():
                            "contradice": {"type": "string", "enum": ["si", "no"]},
                            "explicacion": {"type": "string",
                                            "maxLength": _max("ausencia-revision-v1", "explicacion")}}}
-
-
-def classification_schema_028():
-    """El de `matriz-clasificacion-v1` (plan 028, REQ-206) para dos filas: por alias, `motivo`,
-    `depende_de` y `clase`, en ese orden."""
-    row = {"type": "object", "additionalProperties": False,
-           "required": ["motivo", "depende_de", "clase"],
-           "properties": {"motivo": {"type": "string",
-                                     "maxLength": _max("matriz-clasificacion-v1", "motivo")},
-                          "depende_de": {"type": "string",
-                                         "description": "Tramo de la cita que pone la condición"},
-                          "clase": {"type": "string",
-                                    "enum": ["todos", "condicional", "posterior", "administracion"]}}}
-    return {"type": "object", "additionalProperties": False, "required": ["F1", "F2"],
-            "properties": {"F1": row, "F2": row}}
 
 
 def sheet_schema():

@@ -31,6 +31,11 @@ Pasadas, en orden:
    (requisito `propuesto`), sugerencia (requisito `sugerido` con su motivo de duda) o
    descartada (`tenders_discarded_row`), según la tabla de destinos del plan. Ante la duda
    o una falla, la fila se queda.
+4 bis bis. **Clase del requisito** (`classification.py`; T-388, REQ-206; ADR-0088): después del filtro
+   y de la cadena externa, el modelo propone a quién y cuándo le exige algo cada fila formal o
+   económica que quedó en la matriz (`todos`, `condicional`, `posterior`, `administracion`); la
+   clase y la condición se guardan en `Requirement.applicability` y `depends_on`, y en
+   `proposed["clase"]` con su motivo. No cambia ninguna otra cosa de la propuesta.
 4 ter. **Respaldo normativo** (`norm_support.py`; REQ-036; `NORM_SUPPORT_ENABLED`): para cada
    sugerencia, busca en la normativa de la fecha de autorización si el régimen exige esa
    condición; la cita queda como respaldo (`tenders_norm_support`). Solo inserta respaldos: no
@@ -110,6 +115,7 @@ from django.db.models import Max
 from evaluon.audit import services as audit
 from evaluon.audit.models import Channel, EventType, Outcome
 from evaluon.tenders.models import (
+    Applicability,
     Consequence,
     ConsequenceOrigin,
     DiscardedRow,
@@ -137,6 +143,7 @@ from evaluon.tenders.models import (
 from evaluon.tenders.proposal import (
     circulars,
     carryover,
+    classification,
     completeness,
     consequences,
     dedup,
@@ -155,7 +162,7 @@ from evaluon.tenders.services.procedures import _snapshot, regime_for
 
 # Pasadas del proceso único, en orden (plan 003, "Pasadas"; REQ-030 enmendado).
 PASSES = ("reglas", "extraccion", "completitud", "union_oraciones", "unificacion", "filtro",
-          "filas_tecnicas", "consecuencias")
+          "clasificacion", "filas_tecnicas", "consecuencias")
 
 # Marcadores de obligación (plan 003, "Pasadas"); se comparan sin tildes ni mayúsculas.
 OBLIGATION_MARKERS = (
@@ -373,6 +380,8 @@ def _parameters(run, with_circulars=False):
         "norm_support_min_score": settings.NORM_SUPPORT_MIN_SCORE,
         "norm_support_max_units": settings.NORM_SUPPORT_MAX_UNITS,
         "norm_support_query_max_chars": settings.NORM_SUPPORT_QUERY_MAX_CHARS,
+        "classification_batch_rows": settings.MATRIX_CLASSIFICATION_BATCH_ROWS,
+        "classification_max_output_tokens": settings.MATRIX_CLASSIFICATION_MAX_OUTPUT_TOKENS,
     }
 
 
@@ -388,6 +397,7 @@ def _begin(run, with_circulars=False):
     run.process = settings.MATRIX_PROCESS
     names = (["extraccion", "completitud", joining.INSTRUCTION]
              + (["filtro"] if settings.FILTER_ENABLED else [])
+             + [classification.INSTRUCTION]
              + (["circulares"] if with_circulars else [])
              + (["circulares_cambios"]
                 if with_circulars and settings.CIRCULAR_EXTRACTION_ENABLED else [])
@@ -482,6 +492,19 @@ def propose(run, *, user, channel=Channel.COMMAND, use_external=None, measuremen
                                  workers)
         decisions, requests, stats, completion_stats, unification, filtered = chain
 
+        # 3 quater bis. Clase de cada requisito formal o económico que quedó en la matriz (T-388).
+        started = time.monotonic()
+        classified = None
+        class_rows = [classification.Row(unit, found, _found_text(unit.segment, found))
+                      for unit, found in _body(loaded, decisions)]
+        if class_rows:
+            classifier = classification.Classifier(run)
+            workers.append(classifier)
+            classified = classifier.classify(class_rows)
+            anomalies.extend(classified.anomalies)
+            requests[PassName.CLASIFICACION.value] = classifier.stats["requests"]
+            timings["clasificacion"] = round(time.monotonic() - started, 3)
+
         # 3 quinquies. Respaldo normativo de cada sugerencia (solo inserta respaldos).
         supported = None
         if filtered is not None and settings.NORM_SUPPORT_ENABLED:
@@ -562,7 +585,7 @@ def propose(run, *, user, channel=Channel.COMMAND, use_external=None, measuremen
             version = _save(run, loaded, decisions, rows, stats, requests, completion_stats,
                             anomalies, timings, clock, user, channel, started, suggestions,
                             dated, circular_result, unification, filtered, supported,
-                            external_counts)
+                            external_counts, classified)
     except Exception as error:
         _record_failure(run, user, channel, error, workers, timings, clock)
         raise
@@ -1037,7 +1060,7 @@ def _save_discarded(run, version, loaded, repeated, filtered):
 def _save(run, loaded, decisions, rows, stats, requests, completion_stats, anomalies,
           timings, clock, user, channel, started, suggestions, dated=None,
           circular_result=None, unification=None, filtered=None, supported=None,
-          external=None):
+          external=None, classified=None):
     """Crea la versión borrador y todo lo que cuelga de ella, y deja el hecho
     `matrix_proposal`. Corre dentro de una transacción."""
     procedure = run.procedure
@@ -1086,6 +1109,8 @@ def _save(run, loaded, decisions, rows, stats, requests, completion_stats, anoma
         extra = _repeated_quotes(loaded, segment, start, end, repeated.get(id(found), ()))
         # Una sugerencia (REQ-035) es un requisito en estado `sugerido` con su duda.
         suggestion = suggested.get(id(found))
+        # La clase (T-388, REQ-206): `todos` si la pasada no corrió o no dio una que sirva.
+        klass = classified.classified.get(id(found)) if classified is not None else None
         requirement = created[counter] = Requirement.objects.create(
             version=version, number=counter, category=found.category,
             items=list(segment.items), origin=RequirementOrigin.PROPUESTO,
@@ -1093,13 +1118,17 @@ def _save(run, loaded, decisions, rows, stats, requests, completion_stats, anoma
                    else RequirementState.PROPUESTO),
             doubt_reason=suggestion.doubt_reason if suggestion is not None else "",
             doubt=suggestion.doubt if suggestion is not None else {},
+            applicability=klass.applicability if klass is not None else Applicability.TODOS,
+            depends_on=klass.depends_on if klass is not None else "",
             proposed={"category": found.category, "items": list(segment.items),
                       "quotes": [record] + [
                           _quote_record(s, a, b, t, scope="repetida")
                           for s, a, b, t in extra],
                       # La opción de la que la fila es condición (T-258; la usa la evaluación).
                       **({extraction.KEY_OPTION: found.option}
-                         if getattr(found, "option", "") else {})},
+                         if getattr(found, "option", "") else {}),
+                      # La clase propuesta con su motivo (T-388, REQ-206): lo que ve quien valida.
+                      **({"clase": klass.record} if klass is not None else {})},
             step=found.step, passes=completeness.passes_of(found),
         )
         quote_of[(counter, 1)] = RequirementQuote.objects.create(
@@ -1241,6 +1270,9 @@ def _save(run, loaded, decisions, rows, stats, requests, completion_stats, anoma
             "discarded_by_pass", "suggestions_by_reason", "suggestions_by_pass",
             "firm_by_failure", "requests_a", "requests_b", "split_batches",
             "failed_requests")}
+    if classified is not None:
+        counts["classification"] = {key: classified.stats[key] for key in (
+            "rows", "by_class", "requests", "failed_requests", "split_batches", "steps")}
     if supported is not None:
         counts["norm_support"] = {key: supported.stats[key] for key in (
             "suggestions", "consulted", "with_support", "supports", "no_regime",
