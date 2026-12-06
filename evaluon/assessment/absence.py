@@ -10,12 +10,14 @@ contra. Hasta T-394 lo decidía una lista cerrada de formas; desde T-395 lo **pr
 1. **Propuesta** (`ausencia-v1`, una vez por requisito y por pedido de evaluación; `services/evaluate.py`
    la reutiliza para las demás ofertas con el paso de origen registrado): el modelo ve solo el
    requisito, sin documentos, y dice `motivo`, `cita` y `por_defecto`. El sistema comprueba que la
-   `cita` esté letra por letra en el texto del requisito (`criteria.literal_in`); si no está, o si el
-   modelo dice «no», **no hay propuesta**.
+   `cita` esté letra por letra en el texto del requisito (`criteria.literal_in`, al menos tres palabras)
+   y dentro de una oración marcada de prohibición o supletoria (`criteria.in_marked_sentence`); si no,
+   o si el modelo dice «no», **no hay propuesta**.
 2. **Candidato**: el punto no tiene conclusión del modelo ni citas de la oferta, su exigencia es
    «condición», la lectura fue completa (`criteria.complete`), ninguna condición lo contradice y el
-   veto `criteria._NOT_ABSENCE` no lo excluye: un requisito que nombra un documento o un dato (aunque
-   esté dicho en negativo) nunca se cumple por ausencia, lo proponga o no el modelo.
+   veto `criteria.vetoed` no lo excluye: identificación positiva, oración por oración (tiene una oración
+   de prohibición o supletoria, ninguna oración obliga a hacer o traer algo ni nombra un documento o un
+   dato); sin una oración marcada no hay ausencia, lo proponga o no el modelo.
 3. **Revisión** (`ausencia-revision-v1`, por oferta y candidato): el modelo lee el primer grupo de
    documentos por relevancia y dice si algo lo contradice, con sus citas. El sistema las ubica en el
    archivo (`citations.locate_quote`).
@@ -121,7 +123,8 @@ def proposal_of(requirement, text, parsed, *, origin=None, instruction=None):
     texto `text`. La cita tiene que estar letra por letra en el requisito: si no, no hay propuesta."""
     if parsed.default != "si":
         problem = NO_PROPOSAL_NOT_DEFAULT
-    elif not criteria.literal_in(parsed.quote, text):
+    elif not (criteria.literal_in(parsed.quote, text)
+              and criteria.in_marked_sentence(parsed.quote, text)):
         problem = NO_PROPOSAL_QUOTE
     else:
         problem = ""

@@ -385,8 +385,14 @@ def test_d283_6_d_a_cumple_of_the_model_without_anything_found_goes_to_the_absen
         return None
 
     model.evaluates(function)
-    # T-395 (REQ-207): la ausencia la propone el modelo con una cita literal del requisito y la
-    # revisión (por omisión del doble: nada contradice) la confirma.
+    # T-395 (REQ-207): la ausencia la propone el modelo con una cita literal de una oración marcada del
+    # requisito y la revisión (por omisión del doble: nada contradice) la confirma. El requisito del caso
+    # chico («Mantener la validez… sesenta días») no tiene oración marcada: se lo reemplaza por una
+    # prohibición sobre el mismo plazo.
+    from tests.assessment.test_ausencia import with_requirement_text
+
+    with_requirement_text(procedure, operator_user,
+                          "Las ofertas no podrán mantenerse por menos de sesenta días corridos.")
     model.absences(lambda call: proposes(call.sentence[:30]) if "sesenta días" in call.sentence
                    else None)
     _, runs = run_all(operator_user, procedure)

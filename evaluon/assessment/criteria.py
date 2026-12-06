@@ -147,55 +147,95 @@ def names_tax(text):
     return bool(TAX.search(fold(text)))
 
 
-# T-395, refuerzo del veto (H1 de la verificación; decisión del Coordinador): un requisito se cumple por
-# ausencia solo si PROHÍBE algo a la oferta («no podrán incluir», «no se aceptarán», «queda prohibido») o
-# es SUPLETORIO (dice qué rige si la oferta calla). Si obliga al oferente a hacer, presentar, cotizar,
-# declarar, acreditar, constituir, contar con… algo, el veto lo excluye aunque el modelo lo proponga. Es
-# una lista cerrada y a la vista (sobre el texto sin acentos ni mayúsculas); una forma que no está en
-# ella no se veta por esta vía (queda el «no» del modelo y la revisión).
+# T-395, identificación positiva (R1 y R2 de la reverificación; decisión del Coordinador): una lista de lo
+# que se excluye siempre tiene fugas, así que un requisito se cumple por ausencia solo si se dan las TRES
+# cosas, oración por oración (sobre el texto sin acentos ni mayúsculas):
+#   1. tiene al menos una oración MARCADA: de prohibición (`_PROHIBITION`) o supletoria (`_SUPPLETORY`);
+#   2. ninguna oración trae una obligación de hacer o traer algo (`_VERB_OBLIGATION`, y en las oraciones
+#      no marcadas también `_NOUN_OBLIGATION`) ni nombra un documento o un dato (`_NOT_ABSENCE`); la
+#      oración marcada se libera solo de lo que dice su propia marca, no del resto del texto;
+#   3. la cita de la propuesta del modelo cae dentro de una oración marcada (`in_marked_sentence`,
+#      que `absence.proposal_of` comprueba).
+# Sin ninguna oración marcada no hay ausencia, proponga lo que proponga el modelo.
 #
-# 1. Las prohibiciones: se sacan del texto antes de buscar obligaciones («no deberá», «no podrá»).
+# 1a. Las prohibiciones («no podrá», «no deberá», «no se aceptará», «se prohíbe», «queda prohibido»):
+# la frase se saca de la oración antes de buscar obligaciones.
 _PROHIBITION = re.compile(
     r"\bno (?:se )?(?:debera|deberan|podra|podran|aceptara|aceptaran|admitira|admitiran|considerara"
     r"|consideraran|tomara|tomaran|reconocera|reconoceran|permitira|permitiran)\b"
     r"|\bse prohibe\b|\bprohibid[oa]s?\b|\bqueda(?:n)? prohibid\w*")
-# 2. Lo supletorio: dice qué se entiende cuando la oferta calla. Si el texto trae alguno, no se buscan
-# obligaciones (el plazo de mantenimiento con su prórroga automática, R62) y las palabras «indicar» del
-# veto de documentos no cuentan («de no indicarse»).
+# 1b. Lo supletorio: dice qué se entiende cuando la oferta calla. En su oración, las palabras «indicar»
+# del veto de documentos no cuentan («de no indicarse»).
 _SUPPLETORY = re.compile(
     r"\bse entendera\b|\bse entiende\b|\bse entenderan\b|\bprorrog\w*"
     r"|\bsalvo\b[^.;]*\bcontrario\b|\bde no (?:indic|manifest|expres|mencion|consign)\w*"
     r"|\ba falta de (?:indicacion|manifestacion|mencion)\b"
     r"|\bsi (?:la oferta|el oferente) no (?:indic|manifest|expres|dice|menciona)\w*")
 _INDIC = re.compile(r"\bindic\w*")
-# 3. Las obligaciones afirmativas. Los verbos de pedido (por su raíz) en futuro («cotizará»,
+_FALTA = re.compile(r"\ba falta de (?:indicacion|manifestacion|mencion)\b")
+# 2. Las obligaciones afirmativas. Los verbos de pedido (por su raíz) en futuro («cotizará»,
 # «constituirán»), en infinitivo al comienzo de una oración («Cotizar en pesos…», imperativo de pliego),
-# «deberá/deberán», «tendrá que», «es obligatorio», «se exige/requiere/solicita», y los sustantivos de lo
-# que se pide (moneda, cotización, valor o precio unitario, plazo de validez).
+# «deberá/deberán», «tendrá que», «es obligatorio», «se exige/requiere/solicita», «hará constar», «a cargo
+# del oferente», «dispondrá», y (solo fuera de las oraciones marcadas) los sustantivos de lo que se pide:
+# moneda, cotización, valor o precio unitario, plazo de validez.
 _ASK_VERBS = (r"(?:cotiz|constitu|declar|acredit|aport|especific|denomin|manifest|numer|foli|nombr|fij"
               r"|comunic|inscrib|abon|ofrec|asum|cont|present|acompan|indic|consign|detall|inclu|entreg"
               r"|adjunt|suscrib|firm|complet|expres|inform|design|garantiz|proporcion|suministr|realiz"
-              r"|efectu|brind|certific|mencion|aclar|justific|demostr)")
-_OBLIGATION = re.compile(
+              r"|efectu|brind|certific|mencion|aclar|justific|demostr|deposit|pose|ofert|carg)")
+_VERB_OBLIGATION = re.compile(
     r"\b(?:se )?deber(?:a|an)\b|\btendr(?:a|an) que\b|\b(?:es|son) obligatori\w*|\bobligatori[oa]s?\b"
     r"|\bse (?:exige|exigen|requiere|requieren|solicita|solicitan)\b|\bexigid\w*"
+    r"|\bhar(?:a|an) constar\b|\bdispondr(?:a|an)\b|\bdispon(?:er|e) de\b"
+    r"|\ba cargo d(?:el|e los|e la) (?:oferente|oferentes|proveedor|adjudicatario|participante)\w*"
     r"|\b" + _ASK_VERBS + r"(?:ara|aran|ira|iran|era|eran)\b"
-    r"|(?:^|[.;]\s)(?:\d+(?:\.\d+)*\.?\s)?" + _ASK_VERBS + r"(?:ar|er|ir)\b"
-    r"|\bmoneda\b|\bcotizacion\b|\b(?:valor|precio)s? unitari\w*|\bplazo de validez\b")
+    r"|(?:^|[.;]\s)(?:\d+(?:\.\d+)*\.?\s)?" + _ASK_VERBS + r"(?:ar|er|ir)\b")
+_NOUN_OBLIGATION = re.compile(
+    r"\bmoneda\b|\bcotizacion\b|\b(?:valor|precio)s? unitari\w*|\bplazo de validez\b")
+# La excepción puntual: «deberá mantener» la oferta no es traer algo (se cumple no retirándola): el plazo
+# de mantenimiento con su prórroga automática (R62 de T-257) es una regla supletoria.
+_KEEP_OFFER = re.compile(r"\b(?:se )?deber(?:a|an) mantener\b")
+_SPLIT = re.compile(r"(?<!\d)[.;]\s+|\n")
+
+
+def _split(text):
+    """Las oraciones del texto, sin acentos ni mayúsculas y sin el punto final."""
+    return [s.strip(" .;") for s in _SPLIT.split(fold(text)) if s.strip(" .;")]
+
+
+def _marked(sentence):
+    return bool(_PROHIBITION.search(sentence) or _SUPPLETORY.search(sentence))
+
+
+def marked_sentences(text):
+    """Las oraciones del requisito que son de prohibición o supletorias (sin acentos ni mayúsculas)."""
+    return [s for s in _split(text) if _marked(s)]
+
+
+def in_marked_sentence(quote, text):
+    """Si `quote` (la cita de la propuesta de ausencia) está dentro de una oración marcada del requisito
+    (condición 3)."""
+    needle = fold(quote).strip(" .;,")
+    return bool(needle) and any(needle in sentence for sentence in marked_sentences(text))
 
 
 def vetoed(text):
     """Si el texto del requisito nunca se cumple por ausencia, aunque el modelo lo proponga (REQ-207;
-    plan 028, «Ausencia»): nombra un documento o un dato, es un tope o la garantía (`_NOT_ABSENCE`, de
-    T-257) o, desde el refuerzo de T-395 (H1), obliga al oferente a hacer o traer algo (`_OBLIGATION`),
-    salvo que sea una prohibición (`_PROHIBITION`) o un requisito supletorio (`_SUPPLETORY`)."""
-    folded = fold(text)
-    supplied = bool(_SUPPLETORY.search(folded))
-    if _NOT_ABSENCE.search(_INDIC.sub(" ", folded) if supplied else folded):
+    plan 028, «Ausencia»): no tiene ninguna oración marcada, o alguna oración nombra un documento o un
+    dato, es un tope o la garantía (`_NOT_ABSENCE`, de T-257) u obliga al oferente a hacer o traer algo
+    (`_VERB_OBLIGATION`; fuera de las oraciones marcadas también `_NOUN_OBLIGATION`)."""
+    sentences = _split(text)
+    if not any(_marked(s) for s in sentences):
         return True
-    if supplied:
-        return False
-    return bool(_OBLIGATION.search(_PROHIBITION.sub(" ", folded)))
+    for sentence in sentences:
+        supplied = bool(_SUPPLETORY.search(sentence))
+        if _NOT_ABSENCE.search(_INDIC.sub(" ", _FALTA.sub(" ", sentence)) if supplied else sentence):
+            return True
+        clean = _KEEP_OFFER.sub(" ", _PROHIBITION.sub(" ", sentence))
+        if _VERB_OBLIGATION.search(clean):
+            return True
+        if not _marked(sentence) and _NOUN_OBLIGATION.search(clean):
+            return True
+    return False
 
 
 # La cita de la propuesta de ausencia tiene al menos tres palabras (H2 de la verificación de T-395): una

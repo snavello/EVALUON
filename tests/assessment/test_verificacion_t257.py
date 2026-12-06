@@ -77,10 +77,8 @@ def test_a_document_asked_in_negative_is_not_met_by_absence_even_if_the_model_pr
 @pytest.mark.parametrize("text", [
     "No se aceptarán ofertas condicionadas a la variación del tipo de cambio.",
     # reverificación de T-257: antes solo la prohibición de condicionar y el plazo con su prórroga;
-    # T-395: lo que la lista no tenía, si lo propone el modelo y nada lo contradice, también
-    "La oferta se formulará sin reservas sobre las condiciones del llamado.",
-    "Los precios serán fijos e inamovibles.",
-    "Los oferentes mantendrán su oferta por noventa días corridos.",
+    # T-395: lo que la lista no tenía, si es una prohibición o es supletorio, lo propone el modelo y nada lo
+    # contradice, también
     "La oferta se considerará prorrogada automáticamente por un lapso igual.",
     "No se aceptarán ofertas variantes.",
 ])
@@ -96,6 +94,24 @@ def test_the_absence_is_no_longer_a_closed_list_of_forms(offer, text):
     name, result = apply(offer, pair_with(text, combined, records))
     assert name == "cumple_por_ausencia" and result.outcome == "cumple"
     name, result = apply(offer, pair_with(text, combined, records, absence_verdict=None))
+    assert name != "cumple_por_ausencia" and result.outcome == "no_determinado"
+
+
+@pytest.mark.parametrize("text", [
+    "La oferta se formulará sin reservas sobre las condiciones del llamado.",
+    "Los precios serán fijos e inamovibles.",
+    "Los oferentes mantendrán su oferta por noventa días corridos.",
+    "Se cotizará en pesos.",
+])
+def test_a_requirement_without_a_marked_sentence_is_never_met_by_absence(offer, text):
+    """REQ-207 (R1, identificación positiva; antes entraban en `test_the_absence_is_no_longer_a_closed_
+    list_of_forms`): sin ninguna oración de prohibición ni supletoria no hay ausencia, aunque el modelo
+    la proponga con una cita literal y la revisión no encuentre nada."""
+    assert criteria.vetoed(text) and not criteria.marked_sentences(text)
+    combined = combine.Combined(outcome="no_determinado", doubt="sin_dato", exigence="condicion")
+    pair = pair_with(text, combined, [condition("Lo que dice la oración", "no_consta")])
+    assert pair.absence.answer == "cumple"
+    name, result = apply(offer, pair)
     assert name != "cumple_por_ausencia" and result.outcome == "no_determinado"
 
 

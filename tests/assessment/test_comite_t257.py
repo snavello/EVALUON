@@ -517,8 +517,9 @@ def test_a_fixed_price_condition_is_not_covered_by_absence_with_the_portal(offer
     # requisito se cumple por ausencia: lo propone el modelo. Queda el veto, que dice qué nunca lo es.
     ("No se aceptarán ofertas condicionadas a la variación del tipo de cambio.", False),
     ("La oferta se considerará prorrogada automáticamente por un lapso igual al inicial.", False),
-    # el precio fijo y la oferta sin reservas ya no están en una lista ni la frenan: los propone el modelo
-    ("Los precios serán fijos e inamovibles.", False),
+    # sin ninguna oración de prohibición ni supletoria no hay ausencia (R1 de la reverificación): el precio
+    # fijo, dicho en afirmativo, ya no se cumple por ausencia aunque lo proponga el modelo
+    ("Los precios serán fijos e inamovibles.", True),
     # no son ausencia: un tope, la garantía y la doble negación que pide presentar algo
     ("El pagaré no podrá superar los cien módulos.", True),
     ("Constituir la garantía de mantenimiento de la oferta del cinco por ciento.", True),

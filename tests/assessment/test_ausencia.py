@@ -690,7 +690,6 @@ PROHIBITS_OR_SUPPLETORY = [
     "Los oferentes no podrán introducir reservas a las condiciones del pliego.",
     "El plazo de mantenimiento de la oferta será de 60 días, prorrogable automáticamente por igual "
     "plazo salvo manifestación en contrario.",
-    "Los precios cotizados serán fijos e inamovibles durante la vigencia del contrato.",
     "No se admitirán ofertas alternativas.",
     "No se reconocerán ajustes de precio por variación de costos.",
     "Se prohíbe la cesión del contrato a terceros.",
@@ -824,3 +823,177 @@ def test_with_a_skipped_group_the_absence_is_never_proposed_or_reviewed(
     result = point(runs, number)
     assert result.outcome != "cumple" and result.facts.get("regla") != "cumple_por_ausencia"
     assert model.absence_calls == [] and model.review_calls == []
+
+
+# --- 6. Identificación positiva, oración por oración (R1 a R4 de la reverificación de T-395) ---------
+
+# Los 7 textos mixtos del testeador: una oración supletoria y otra que pide algo (B1 a B5, B7 y B8); los
+# cinco que antes daban «Cumple» de punta a punta son B2, B3, B4, B7 y B8.
+MIXED = {
+    "B1": "El oferente deberá presentar el certificado X. De no indicarse plazo, se entenderá de 30 días.",
+    "B2": "El oferente deberá cotizar el precio de cada renglón. De no indicarse otra cosa, se entenderá "
+          "que el plazo es de 30 días.",
+    "B3": "El oferente cotizará el valor unitario. La oferta se considerará prorrogada automáticamente por "
+          "igual plazo.",
+    "B4": "El oferente constituirá domicilio especial en la Ciudad. Salvo manifestación en contrario, la "
+          "oferta se prorrogará.",
+    "B5": "El oferente remitirá la nómina de personal. A falta de indicación, se entenderá que el plazo de "
+          "entrega es de 10 días.",
+    "B7": "El oferente deberá declarar su domicilio. De no manifestarse otro, se entenderá constituido el "
+          "del Portal.",
+    "B8": "Se entenderá que los precios incluyen el IVA. El oferente deberá cotizar el valor unitario.",
+}
+# Las 8 obligaciones con verbos fuera de la lista que se escapaban (R2).
+ESCAPED = [
+    "El oferente depositará el monto en la cuenta del organismo.",
+    "El oferente poseerá habilitación vigente para la actividad.",
+    "El oferente dispondrá de personal técnico matriculado.",
+    "El flete estará a cargo del oferente.",
+    "El oferente mantendrá la oferta con precios en pesos.",
+    "El oferente ofertará precios finales.",
+    "El oferente cargará la oferta en el sistema.",
+    "El oferente hará constar su domicilio electrónico.",
+]
+# Una oración marcada con otra que pide algo en la misma oración, o con una oración marcada aparte.
+PROHIBITION_FORMS = [
+    "Las ofertas no podrán estar condicionadas.", "La oferta no podrá estar condicionada.",
+    "No se aceptará la oferta condicionada.", "No se aceptarán ofertas condicionadas.",
+    "No se admitirá la cesión del contrato.", "No se admitirán ofertas alternativas.",
+    "No se considerará la oferta condicionada.", "No se considerarán ofertas condicionadas.",
+    "No se tomarán en cuenta ofertas alternativas.", "No se reconocerán ajustes de precio.",
+    "No se permitirá la cesión del contrato.", "Se prohíbe la cesión del contrato a terceros.",
+    "Queda prohibido ceder el contrato.", "Queda prohibida la cesión del contrato.",
+    "Los oferentes no deberán introducir modificaciones al pliego.",
+    "La oferta no deberá estar condicionada.", "Las ofertas no deberán incluir cláusulas de ajuste.",
+    "No se deberá ofrecer descuentos condicionados a la adjudicación.",
+]
+SUPPLETORY_FORMS = [
+    "Se entenderá que los precios incluyen el IVA.", "Se entiende que la oferta es por renglón completo.",
+    "La oferta se considerará prorrogada automáticamente por un lapso igual al inicial.",
+    "El plazo de la oferta es de 30 días, salvo manifestación en contrario.",
+    "De no indicarse otra cosa, el plazo es de 30 días.", "De no manifestarse otro, rige el del pliego.",
+    "A falta de indicación, el plazo es de 30 días.",
+    "Si el oferente no indica otro plazo, rige el del pliego.",
+]
+R54 = "No se aceptarán ofertas condicionadas a futuros aumentos de costos o a cualquier otra condición."
+R62 = ("De acuerdo con lo establecido en el artículo 9 del reglamento de compras, los oferentes deberán "
+       "mantener y garantizar, en el caso que corresponda, su oferta por un plazo de NOVENTA (90) días "
+       "corridos contados a partir de la fecha del acto de apertura. El día de la apertura quedará "
+       "excluido del cómputo del plazo. La oferta se considerará prorrogada automáticamente por un lapso "
+       "igual al inicial y así sucesivamente.")
+
+
+@pytest.mark.parametrize("tag", sorted(MIXED))
+def test_a_text_with_a_supletory_sentence_and_another_that_asks_something_is_vetoed(tag):
+    """REQ-207 (R1, P3): la exención vale solo para la oración marcada: «De no indicarse otra cosa, se
+    entenderá…» no libera la oración que pide cotizar, constituir o declarar."""
+    assert criteria.vetoed(MIXED[tag]), tag
+
+
+@pytest.mark.parametrize("tag", ["B2", "B3", "B4", "B7", "B8"])
+def test_a_mixed_text_is_never_cumple_from_end_to_end_even_if_the_model_proposes_it(
+        tag, clean, operator_user, procedure, model):
+    """REQ-207 (R1): los cinco textos mixtos que daban «Cumple» por ausencia (propuesta «sí» con cita
+    literal de la oración supletoria y revisión sin hallazgos) ya no: no se pide ni la propuesta."""
+    text = MIXED[tag]
+    marked = criteria.marked_sentences(text)[0]
+    number = with_requirement_text(procedure, operator_user, text)
+    model.evaluates(silent_reading(text[:15]))
+    model.absences(lambda call: proposes(" ".join(marked.split()[:4])))
+    _, runs = run_all(operator_user, procedure, offers=[clean])
+    result = point(runs, number)
+    assert result.outcome != "cumple" and "ausencia" not in result.facts
+    assert model.absence_calls == [] and model.review_calls == []
+
+
+@pytest.mark.parametrize("text", ESCAPED)
+def test_the_obligations_with_verbs_outside_the_old_list_are_vetoed(text):
+    """REQ-207 (R2): depositar, poseer, disponer de, «a cargo del oferente», ofertar, cargar, hacer
+    constar (y «mantendrá…», que no tiene ninguna oración marcada) quedan vetados."""
+    assert criteria.vetoed(text), text
+
+
+@pytest.mark.parametrize("text", PROHIBITION_FORMS)
+def test_every_form_of_prohibition_marks_its_sentence_and_is_not_vetoed(text):
+    """REQ-207 (R4): cada forma de `_PROHIBITION` marca la oración y no se veta. Las de «no deberá» solo
+    pasan porque la frase se saca antes de buscar obligaciones (si no, «deberá» las vetaría)."""
+    assert criteria.marked_sentences(text) and not criteria.vetoed(text), text
+    if "deber" in text.lower():
+        assert criteria._VERB_OBLIGATION.search(criteria.fold(text))   # sin sacar la prohibición, vetaría
+
+
+@pytest.mark.parametrize("text", SUPPLETORY_FORMS)
+def test_every_form_of_supletory_marks_its_sentence_and_is_not_vetoed(text):
+    """REQ-207: cada forma de `_SUPPLETORY` marca la oración y no se veta."""
+    assert criteria.marked_sentences(text) and not criteria.vetoed(text), text
+
+
+@pytest.mark.parametrize("text, expected", [
+    (R54, False),
+    (R62, False),
+    # «deberán mantener» la oferta no es traer algo: se cumple no retirándola (excepción puntual)
+    ("Los oferentes deberán mantener su oferta por noventa días corridos desde la apertura. La oferta se "
+     "considerará prorrogada automáticamente por un lapso igual.", False),
+    # la misma excepción no deja pasar otra obligación en el texto
+    ("Los oferentes deberán mantener su oferta por noventa días. Deberán cotizar en pesos. La oferta se "
+     "considerará prorrogada automáticamente.", True),
+    # R3: una prohibición que nombra el plazo de validez o la moneda no pide nada
+    ("No se considerarán ofertas con plazo de validez menor al fijado.", False),
+    ("No se aceptarán ofertas que indiquen precios en moneda extranjera.", True),   # lo veta `indiqu`
+    # una obligación en la misma oración que una prohibición
+    ("Los oferentes no podrán condicionar su oferta y deberán cotizar en pesos.", True),
+])
+def test_r54_r62_and_the_limits_of_the_positive_identification(text, expected):
+    """REQ-207 (R62 y R54 de T-257, R3): el plazo de mantenimiento con su prórroga y la prohibición de
+    condicionar siguen pasando; «deberán mantener» es la única excepción de `deberá`; los dos casos de
+    R3 se quedan como están: el primero pasa, el segundo lo sigue vetando `_NOT_ABSENCE` (`indiqu`),
+    que no se toca."""
+    assert criteria.vetoed(text) is expected
+
+
+def test_a_requirement_without_any_marked_sentence_has_no_absence_even_if_the_model_proposes_it(
+        clean, operator_user, procedure, model):
+    """REQ-207 (condición 1): «Los precios cotizados serán fijos e inamovibles.» no prohíbe ni es
+    supletorio: sin oración marcada no hay ausencia, proponga lo que proponga el modelo; no se pide
+    nada."""
+    text = "Los precios cotizados serán fijos e inamovibles."
+    number = with_requirement_text(procedure, operator_user, text)
+    model.evaluates(silent_reading("fijos"))
+    model.absences(lambda call: proposes("serán fijos e inamovibles"))
+    _, runs = run_all(operator_user, procedure, offers=[clean])
+    result = point(runs, number)
+    assert result.outcome == "no_determinado" and "ausencia" not in result.facts
+    assert model.absence_calls == [] and model.review_calls == []
+
+
+TWO_SENTENCES = ("Las ofertas no podrán incluir cláusulas de ajuste de precios. Los precios son fijos e "
+                 "inamovibles.")
+
+
+@pytest.mark.parametrize("quote, valid", [
+    ("no podrán incluir cláusulas de ajuste", True),
+    ("Las ofertas no podrán incluir cláusulas de ajuste de precios", True),
+    ("Los precios son fijos e inamovibles", False),           # cae en la oración no marcada
+    ("de precios. Los precios son fijos", False),             # cruza dos oraciones
+])
+def test_the_quote_of_the_proposal_has_to_fall_inside_a_marked_sentence(quote, valid):
+    """REQ-207 (condición 3): una cita literal de tres palabras o más pero de otra oración (o que cruza
+    dos) no es propuesta: queda `cita_no_literal`, que es la anomalía que ya emite la evaluación."""
+    got = absence.proposal_of(5, TWO_SENTENCES, prompting.AbsenceAnswer("Prohíbe el ajuste.", quote,
+                                                                       "si"))
+    assert got.valid is valid
+    assert got.problem == ("" if valid else "cita_no_literal")
+
+
+def test_a_quote_outside_the_marked_sentence_is_no_proposal_from_end_to_end(
+        clean, operator_user, procedure, model):
+    """REQ-207 (condición 3): con la cita en la oración no marcada no hay propuesta, ni revisión, y queda
+    la anomalía."""
+    number = with_requirement_text(procedure, operator_user, TWO_SENTENCES)
+    model.evaluates(silent_reading("ajuste"))
+    model.absences(lambda call: proposes("Los precios son fijos e inamovibles"))
+    _, runs = run_all(operator_user, procedure, offers=[clean])
+    result = point(runs, number)
+    assert result.outcome == "no_determinado" and model.review_calls == []
+    assert result.facts["ausencia"]["propuesta"]["problema"] == "cita_no_literal"
+    assert any(a["type"] == "ausencia_cita_no_literal" for a in runs[0].anomalies)
