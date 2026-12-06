@@ -17,6 +17,7 @@ from tests.assessment.test_comite_t257 import (
     VAT,
     apply,
     condition,
+    option_verdict,
     pair_with,
     quoted,
 )
@@ -248,22 +249,26 @@ def test_n5c_a_quantity_said_with_another_unit_is_not_resolved(offer, procedure,
 
 
 @pytest.mark.decision_literal
-def test_n6_without_the_field_saying_no_the_option_is_undetermined(offer):
-    """REQ-103, REQ-105 (N6): el modelo explica que la oferta es una cooperativa, sin dato ni cita;
-    la regla lee el campo `usa_opcion`, no el texto: sin «no», «no determinado» con la pregunta; con
-    «si», se evalúa; solo con «no», «no aplica»."""
+def test_n6_not_applicable_comes_only_from_the_answer_of_the_condition_step(offer):
+    """REQ-103, REQ-105, REQ-205 (N6; reescrito en T-394): el modelo explica que la oferta es una
+    cooperativa, sin dato ni cita; la regla no lee el campo `usa_opcion` ni el texto sino la respuesta del
+    paso de la condición: si no se sabe, «no determinado» con la pregunta; si se da, se evalúa; solo si no
+    se da, «no aplica». Antes leía `usa_opcion`: sin «no», «no determinado» (`opcion_sin_determinar`);
+    con «si», se evalúa; con «no», «no aplica» (`opcion_no_usada`)."""
     explanation = ("La nota de presentación declara que el oferente es una cooperativa de trabajo, "
                    "pero no se adjunta la constancia de matrícula.")
     records = [condition("Acompañar la constancia de matrícula", "no_determinado")]
-    combined = undetermined(explanation=explanation)
-    name, result = apply(offer, pair_with(OPTION, combined, records, opcion="mipyme"))
-    assert name == "opcion_sin_determinar" and not not_applicable.is_not_applicable(result)
     name, result = apply(offer, pair_with(OPTION, undetermined(explanation=explanation), records,
-                                          opcion="mipyme", option_use="si"))
-    assert name not in ("opcion_no_usada", "opcion_sin_determinar")
-    name, result = apply(offer, pair_with(OPTION, undetermined(), records, opcion="mipyme",
-                                          option_use="no"))
-    assert name == "opcion_no_usada"
+                                          opcion="mipyme",
+                                          verdict=option_verdict("no_se_sabe", why="contradiccion")))
+    assert name == "condicion_sin_determinar" and not not_applicable.is_not_applicable(result)
+    name, result = apply(offer, pair_with(OPTION, undetermined(explanation=explanation), records,
+                                          opcion="mipyme", option_use="si",
+                                          verdict=option_verdict("se_da")))
+    assert name not in ("condicion_no_se_da", "condicion_sin_determinar")
+    name, result = apply(offer, pair_with(OPTION, undetermined(), [], opcion="mipyme",
+                                          option_use="no", verdict=option_verdict()))
+    assert name == "condicion_no_se_da"
 
 
 def test_the_option_field_is_read_from_the_model_output():

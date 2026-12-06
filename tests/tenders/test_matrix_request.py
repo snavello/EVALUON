@@ -111,11 +111,12 @@ def test_the_proposal_runs_the_passes_of_the_single_process(operator_user, scrip
     assert requested.run.parameters["process"] == "completo"
     assert requested.run.parameters["passes"] == [
         "reglas", "extraccion", "completitud", "union_oraciones", "unificacion", "filtro",
-        "filas_tecnicas", "consecuencias"]
+        "clasificacion", "filas_tecnicas", "consecuencias"]
     steps = list(dict.fromkeys(
         m.RunStep.objects.filter(run=requested.run).order_by("id")
         .values_list("pass_name", flat=True)))
-    assert steps == ["extraccion", "completitud", "unificacion", "filtro", "filtro_2", "consecuencias"]
+    assert steps == ["extraccion", "completitud", "unificacion", "filtro", "filtro_2",
+                     "clasificacion", "consecuencias"]
     assert "nivel_sin_pasadas_propias" not in [a["type"] for a in requested.run.anomalies]
 
 
@@ -127,7 +128,8 @@ def test_the_proposal_records_the_version_of_every_instruction(operator_user, re
     assert job.status == "done", job.error
     versions = settings.MATRIX_PROMPT_VERSIONS
     registered = requested.run.prompt_versions
-    names = ("extraccion", "completitud", "union", "filtro", "consecuencias", "definiciones")
+    names = ("extraccion", "completitud", "union", "filtro", "clasificacion", "consecuencias",
+             "definiciones")
     assert {name: registered[name] for name in names} == {name: versions[name] for name in names}
     assert set(registered["huellas"]) == set(names)
     assert all(len(sha) == 64 for sha in registered["huellas"].values())
@@ -265,8 +267,8 @@ def test_timings_and_counts_are_saved(operator_user, read_case):
     assert run.counts["segments_by_type"]["clausula"] >= 4
     assert run.counts["model_requests_by_pass"] == {"extraccion": 1, "completitud": 1,
                                                     "filtro": 1, "filtro_2": 1,
-                                                    "consecuencias": 1}
-    assert run.counts["model_requests"] == 5
+                                                    "clasificacion": 1, "consecuencias": 1}
+    assert run.counts["model_requests"] == 6
 
 
 # --- Rechazos del pedido (REQ-024) ----------------------------------------------------------------

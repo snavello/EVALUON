@@ -36,6 +36,7 @@ from evaluon.accounts.permissions import require_commission_role
 from evaluon.audit import services as audit
 from evaluon.audit.models import Channel, EventType, Outcome
 from evaluon.tenders.models import (
+    Applicability,
     ChangeAction,
     MatrixVersion,
     PendingItem,
@@ -59,6 +60,10 @@ ADD_OPERATION = "evaluon.tenders.services.review.add_requirement"
 ADD_TECHNICAL_OPERATION = "evaluon.tenders.services.review.add_technical_row"
 RESOLVE_OPERATION = "evaluon.tenders.services.review.resolve_pending"
 HISTORY_OPERATION = "evaluon.tenders.services.review.history"
+
+# Los cuatro nombres de la clase del requisito (REQ-206): son los únicos que se muestran, en la
+# columna, el filtro, el formulario y los mensajes. El valor interno no se muestra nunca.
+APPLICABILITY_NAMES = {value: label for value, label in Applicability.choices}
 
 SINGLE_QUOTE = (RequirementClass.FORMAL.value, RequirementClass.ECONOMICO.value)
 TECHNICAL = RequirementClass.TECNICO.value
@@ -106,6 +111,8 @@ def _snapshot(requirement):
     return {
         "category": requirement.category,
         "items": list(requirement.items),
+        "applicability": requirement.applicability,
+        "depends_on": requirement.depends_on,
         "state": requirement.state,
         "quotes": [_quote_view(q) for q in
                    requirement.quotes.select_related("segment").order_by("order")],
@@ -376,7 +383,8 @@ def remove_group(user, version_id, group, *, state=RequirementState.PROPUESTO,
 
 
 def correct(user, requirement_id, *, category=None, items=None, segment=None, quote=None,
-            add_segments=(), remove_quotes=(), channel=Channel.SCREEN):
+            add_segments=(), remove_quotes=(), applicability=None, depends_on=None,
+            channel=Channel.SCREEN):
     """Corrige un requisito.
 
     - Formal o económico: `category` (formal, económico o técnico), `items` (renglones) y
@@ -385,6 +393,10 @@ def correct(user, requirement_id, *, category=None, items=None, segment=None, qu
       queda quitado.
     - Técnico: `add_segments` (ids de tramos que se suman, citados enteros) y
       `remove_quotes` (ids de citas que se sacan; no se saca la última).
+    - Clase (REQ-206; solo formal o económico): `applicability` (una de las cuatro de
+      `Applicability`) y `depends_on` (un tramo literal de la cita, solo si la clase es
+      condicional; al salir de condicional se borra). Una fila técnica queda «obligatorio
+      para todos».
     """
     detail = {"requirement": requirement_id}
 
@@ -395,11 +407,12 @@ def correct(user, requirement_id, *, category=None, items=None, segment=None, qu
                                 "requirement_removed")
         before = _snapshot(requirement)
         if requirement.category == TECHNICAL:
+            _refuse_technical_class(applicability, depends_on)
             touched = _correct_technical(requirement, version, add_segments,
                                          remove_quotes, category)
         else:
             touched = _correct_single(requirement, version, category, items, segment,
-                                      quote)
+                                      quote, applicability, depends_on)
         after = _snapshot(requirement)
         if touched is None and after == before:
             raise ReviewRefused("No hay nada que cambiar: el requisito queda igual.",
@@ -425,7 +438,47 @@ def correct(user, requirement_id, *, category=None, items=None, segment=None, qu
                 channel, detail, work)
 
 
-def _correct_single(requirement, version, category, items, segment, quote):
+def _refuse_technical_class(applicability, depends_on):
+    if applicability not in (None, "", Applicability.TODOS.value) or depends_on not in (None, ""):
+        raise ReviewRefused(
+            "La clase de una fila técnica no se corrige: queda «Obligatorio para todos».",
+            "technical_class_fixed", "applicability")
+
+
+def _apply_class(requirement, applicability, depends_on, quote_text):
+    """Cambia la clase y su «depende de» (REQ-206). `depends_on` solo va con la clase
+    condicional y debe ser un tramo literal de la cita; se guarda el recorte de la cita. Al salir
+    de la clase condicional se borra."""
+    if applicability in (None, "") and depends_on is None:
+        return
+    klass = applicability or requirement.applicability
+    if klass not in APPLICABILITY_NAMES:
+        raise ReviewRefused("Esa clase no existe: elija «Obligatorio para todos», "
+                            "«Condicional», «Posterior a la adjudicación» o «De la "
+                            "Administración».", "bad_applicability", "applicability")
+    conditional = klass == Applicability.CONDICIONAL.value
+    if depends_on is None:
+        depends = requirement.depends_on if conditional else ""
+    else:
+        depends = depends_on.strip()
+    if depends and not conditional:
+        raise ReviewRefused(
+            "El «depende de» solo va con la clase «Condicional»: borre ese texto o elija esa "
+            "clase.", "depends_on_not_conditional", "depends_on")
+    if depends:
+        span = quote_rules.locate(quote_text, depends)
+        if span is None:
+            raise ReviewRefused(
+                "El «depende de» tiene que ser un tramo copiado tal cual de la cita del "
+                "requisito: ese texto no está en la cita.", "depends_on_not_literal",
+                "depends_on")
+        depends = quote_text[span[0]:span[1]]
+    requirement.applicability, requirement.depends_on = klass, depends
+    requirement.save(update_fields=["applicability", "depends_on"])
+
+
+def _correct_single(requirement, version, category, items, segment, quote, applicability=None,
+                    depends_on=None):
     """Corrige un formal o económico. Devuelve `(fila técnica, su estado de antes)` si lo
     unió a una fila técnica, o `None`."""
     new_items = _items(items)
@@ -450,6 +503,7 @@ def _correct_single(requirement, version, category, items, segment, quote):
                                            current.char_end, current.text)
 
     if new_category == TECHNICAL:
+        _refuse_technical_class(applicability, depends_on)
         if len(new_items) > 1:
             raise ReviewRefused("Un técnico es la fila de un solo renglón.",
                                 "technical_one_item", "items")
@@ -477,6 +531,7 @@ def _correct_single(requirement, version, category, items, segment, quote):
         requirement.save(update_fields=["state"])
         return row, row_before
 
+    _apply_class(requirement, applicability, depends_on, cut)
     requirement.category = new_category
     requirement.items = new_items
     requirement.save(update_fields=["category", "items"])

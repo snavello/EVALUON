@@ -33,7 +33,7 @@ from evaluon.assessment.models import Decision, Outcome, Result
 from evaluon.assessment.services import evaluate, external_stages, review
 from evaluon.assessment.services import matrix as matrix_service
 from evaluon.audit.models import Channel
-from evaluon.journey import basis, external, memo, opinion, points, por_hacer
+from evaluon.journey import basis, external, memo, opinion, points, por_hacer, reevaluar
 from evaluon.journey.renglones import lines_of, renglon_text, table_rows
 from evaluon.journey.sections.base import Item, TemaStatus
 from evaluon.journey.stages import base as stage_base
@@ -596,9 +596,9 @@ CLASS_LABELS = {RequirementClass.FORMAL: "Formales", RequirementClass.ECONOMICO:
 
 @dataclass(frozen=True)
 class OfferFigures:
-    """Cuántos requisitos de la oferta están en cada estado. `ok + no + ne + ei + df + pe + na` es la
-    cantidad de requisitos de la matriz; `na` (no aplica) no entra en ningún total. `ne`, `ei` y `df`
-    son los tres sin determinar (REQ-198): no hay una suma con un nombre propio."""
+    """Cuántos requisitos de la oferta están en cada estado. `ok + no + ne + ei + df + nse + pe + na` es la
+    cantidad de requisitos de la matriz; `na` (no aplica) no entra en ningún total. `ne`, `ei`, `df` y
+    `nse` son los cuatro sin determinar (REQ-198): no hay una suma con un nombre propio."""
 
     number: int
     ok: int = 0
@@ -606,6 +606,7 @@ class OfferFigures:
     ne: int = 0
     ei: int = 0
     df: int = 0
+    nse: int = 0
     pe: int = 0
     na: int = 0
 
@@ -653,7 +654,7 @@ def _offer_figures(number, counts):
     no tiene resultado vigente, o espera el informe técnico, es pendiente."""
     return OfferFigures(
         number=number, ok=counts[por_hacer.OK], no=counts[por_hacer.NO], ne=counts[por_hacer.NE],
-        ei=counts[por_hacer.EI], df=counts[por_hacer.DF],
+        ei=counts[por_hacer.EI], df=counts[por_hacer.DF], nse=counts[por_hacer.NSE],
         pe=counts[por_hacer.PE] + counts[por_hacer.ESP], na=counts[por_hacer.NA])
 
 
@@ -696,6 +697,7 @@ UNDETERMINED_TILES = (
                                             "cumple ni que no cumple"),
     ("documentofalta", por_hacer.DF, "que no se verifican leyendo la oferta: falta cargar la hoja "
                                      "de compliance"),
+    ("nosepudoevaluar", por_hacer.NSE, "que el sistema no llegó a evaluar"),
 )
 
 
@@ -727,7 +729,8 @@ def tiles(user, procedure, ctx):
     scope = f"en {_plural(evaluated, 'oferta evaluada', 'ofertas evaluadas')}"
     donuts = charts.Donuts(
         uid="s4-resultado", title="Resultado por oferta",
-        items=[charts.DonutItem(o.label, ok=o.ok, no=o.no, ne=o.ne, ei=o.ei, df=o.df, pe=o.pe)
+        items=[charts.DonutItem(o.label, ok=o.ok, no=o.no, ne=o.ne, ei=o.ei, df=o.df, nse=o.nse,
+                                pe=o.pe)
                for o in fig.offers])
     heat = charts.Heat(
         uid="s4-tipo", title="Cuadro de cumplimiento (resumen por tipo)",
@@ -746,7 +749,10 @@ def tiles(user, procedure, ctx):
         *(Tile(key=key, title=por_hacer.RESULTADOS[clave], detail=DETAIL,
                accent=por_hacer.TONOS[clave],
                big=fig.sin_determinar(clave), unit=points_word(fig.sin_determinar(clave)),
-               sub=f"Puntos {scope} {sub_text}; los resuelve la Comisión", missing=MISSING)
+               sub=f"Puntos {scope} {sub_text}; " + (
+                   "se pueden volver a evaluar desde el Cuadro de cumplimiento"
+                   if clave == por_hacer.NSE else "los resuelve la Comisión"),
+               missing=MISSING)
           for key, clave, sub_text in UNDETERMINED_TILES),
         Tile(key="tipo", title="Cuadro de cumplimiento (resumen por tipo)", detail=DETAIL, width=2,
              big=fig.requirements, unit=requirements_word(fig.requirements),
@@ -838,6 +844,8 @@ def par_context(request, procedure, offer_id, requirement_id, *, desde="par", fi
         "external_line": external_stages.line([page.run]),
         "desde": "cuadro" if desde == "cuadro" else "par",
         "filtro": filtro if filtro in acciones.FILTROS_CUADRO else None,
+        "reevaluar": reevaluar.for_point(matrix, request.user, procedure, page.offer.pk,
+                                         page.requirement.pk),
     }
 
 

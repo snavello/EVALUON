@@ -148,7 +148,9 @@ MOTIVES = {"falta_hoja_compliance": am.Doubt.EXTERNO, "pagina_ilegible": am.Doub
            "lectura_incompleta": am.Doubt.LECTURA_INCOMPLETA,
            "pendiente_informe_tecnico": am.Doubt.PENDIENTE_INFORME_TECNICO,
            "no_se_pudo_leer": am.Doubt.NO_SE_PUDO_LEER, "en_portal": am.Doubt.EN_PORTAL,
-           "falta_coincidencia": am.Doubt.FALTA_COINCIDENCIA}
+           "falta_coincidencia": am.Doubt.FALTA_COINCIDENCIA,
+           # T-408 (REQ-211): el punto cuyo pedido al modelo no respondió.
+           "no_se_pudo_evaluar": am.Doubt.NO_SE_PUDO_EVALUAR}
 
 # Umbrales escritos antes de medir (plan 004, "Umbrales"). Cada uno es `(mínimo, bloquea)` o,
 # para los que cuentan fallas, `(máximo, bloquea)`. `None` = se informa sin tope.
@@ -469,10 +471,16 @@ def _create_matrix(user, procedure, document, entries):
             # como la guarda la extracción (`Requirement.proposed["opcion"]`): con ella decide la
             # regla de la opción, nunca la marca del modelo.
             option = (entry.get("opcion") or "").strip()
+            # T-398 (feature 028): la lista puede traer la clase del requisito (`aplicabilidad`) y el
+            # tramo que pone la condición (`depende_de`); sin ellas, como siempre: «todos».
+            applicability = entry.get("aplicabilidad") or m.Applicability.TODOS
+            if applicability not in m.Applicability.values:
+                raise MeasurementRefused(f"{entry['id']}: `aplicabilidad` no es una clase válida.")
             requirement = m.Requirement.objects.create(
                 version=version, number=number, category=entry["clase"],
                 items=[entry["renglon"]] if technical else [],
                 origin=m.RequirementOrigin.AGREGADO, state=m.RequirementState.CONFIRMADO,
+                applicability=applicability, depends_on=(entry.get("depende_de") or "").strip(),
                 **({"proposed": {"opcion": option}} if option else {}))
             if technical:
                 header = next((item["key"] for item in reading.items

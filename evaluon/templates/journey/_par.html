@@ -2,6 +2,7 @@
   <div class="encab-parte">
     <h2{% if desde != "cuadro" %} id="seccion-titulo"{% endif %}>Oferta {{ page.offer.number }} × requisito {{ page.requirement.number }}{% with first=sentences.0 %}{% if first.label %} · punto {{ first.label }} del pliego{% endif %}{% endwith %}</h2>
   </div>
+  {% if page.requirement.applicability != "todos" %}<p class="op-clase">Clase del requisito: <b>{{ page.requirement.get_applicability_display }}</b>{% if page.requirement.depends_on %} · depende de «{{ page.requirement.depends_on }}»{% endif %}</p>{% endif %}
 
   {% if aviso %}<p class="aviso {% if aviso.ok %}aviso-ok{% else %}aviso-error{% endif %}" id="s4-aviso" role="{% if aviso.ok %}status{% else %}alert{% endif %}">{{ aviso.text }}</p>{% else %}<span id="s4-aviso"></span>{% endif %}
   {% if page.newer_version %}<p class="aviso aviso-error">Hay una versión más nueva de la matriz ({{ page.newer_version.number }}): esta propuesta se hizo con la {{ page.run.matrix_version.number }}.</p>{% endif %}
@@ -22,6 +23,13 @@
       {% for q in offer_quotes %}<blockquote class="cita">{{ q.citation.text }}</blockquote><p class="fte-origen">Archivo «{{ q.citation.document.title }}»{% if q.citation.page %} · página {{ q.citation.page }}{% endif %}{% if not sin_original %} · <a href="{% url 'offers:document_original' q.citation.document.pk %}#page={{ q.citation.page }}">ver el original</a>{% endif %}</p>
       {% empty %}<p class="fte-vacio">{{ opinion.box_line }}</p>{% endfor %}</section>
   </div></details>
+
+  {% if reevaluar %}
+  <div class="bloque op-reevaluar" id="op-reevaluar">
+    {% if reevaluar.en_curso %}<p>Ya hay una evaluación de este procedimiento en espera o en curso: cuando termine se podrá volver a evaluar este punto.</p>
+    {% else %}<form method="post" action="{{ reevaluar.url }}">{% csrf_token %}<input type="hidden" name="desde" value="{{ desde|default:'par' }}">{% if filtro %}<input type="hidden" name="filtro" value="{{ filtro }}">{% endif %}<button class="btn secundario" type="submit">Volver a evaluar este punto</button> <span class="suave">Se evalúa de nuevo solo este punto.</span></form>{% endif %}
+  </div>
+  {% endif %}
 
   <div class="bloque op-decision">
     <div class="bloque-cab"><h3>Decisión de la Comisión</h3></div>

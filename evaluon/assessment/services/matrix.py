@@ -215,7 +215,7 @@ def matrix_page(user, procedure_id, *, channel=Channel.SCREEN):
     offers = list(procedure.offers.order_by("number"))
     validated = latest_validated(procedure)
     version = _grid_version(procedure, offers)
-    requirements = sheets.firm_requirements(version) if version else []
+    requirements = sheets.evaluable_requirements(version) if version else []
 
     # Una consulta para los resultados vigentes y otra para sus decisiones (T-223): antes era
     # una por par y dos por resultado.
