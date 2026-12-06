@@ -232,6 +232,12 @@ def _requested_requirements(version, requirements):
     if not ids or any(i not in firm for i in ids):
         raise EvaluationRefused("Hay requisitos pedidos que no son de la matriz validada.",
                                 "invalid_request")
+    evaluable = {r.pk for r in sheets.evaluable_requirements(version)}
+    if any(i not in evaluable for i in ids):
+        # REQ-206: un requisito posterior a la adjudicación o de la Administración no se evalúa.
+        raise EvaluationRefused(
+            "Hay requisitos pedidos que no se evalúan contra la oferta: son posteriores a la "
+            "adjudicación o de la Administración.", "invalid_request")
     return list(dict.fromkeys(ids))
 
 
@@ -492,7 +498,10 @@ class Context:
 
 class RequestUnanswered(Exception):
     """El pedido al modelo no respondió en ninguno de los intentos (REQ-211). `cause` es la falla
-    del último intento; `positions`, los pasos de la evaluación que dejó cada intento."""
+    del último intento; `positions`, los pasos de la evaluación que dejó cada intento. `engine_cut`
+    es la cantidad de pedidos seguidos sin respuesta que cortaron la oferta (0 si no la cortó)."""
+
+    engine_cut = 0
 
     def __init__(self, cause, positions, attempts):
         super().__init__(str(cause))
@@ -520,6 +529,7 @@ def _generate(messages, schema, step, ctx, max_tokens=None, reasoning_step=None)
             result = _generate_once(messages, schema, step, ctx, max_tokens, reasoning_step)
         except (ServiceTimeoutError, ServiceUnavailableError) as error:
             last = attempt == attempts
+            error.__cause__ = None      # una instancia compartida no arrastra un corte anterior
             # El último intento fallido queda en el paso del pedido; los anteriores, en uno propio.
             failed = step if last else StepData(
                 step.purpose, step.requirement, group_index=step.group_index,
@@ -566,9 +576,10 @@ def _not_evaluated(ctx, pair, error, phase):
     ctx.unanswered_streak += 1
     if ctx.unanswered_streak >= max(1, settings.ASSESSMENT_CONSECUTIVE_FAILURES_CUT):
         # La marca le dice a `execute` que el motor no responde: las ofertas que faltan no se
-        # intentan (cantidad de pedidos que quedaron sin respuesta).
-        error.cause.engine_cut = ctx.unanswered_streak * error.attempts
-        raise error.cause
+        # intentan (cantidad de pedidos que quedaron sin respuesta). La lleva `RequestUnanswered`
+        # y la falla original se lanza encadenada a ella, sin tocar la instancia de la falla.
+        error.engine_cut = ctx.unanswered_streak * error.attempts
+        raise error.cause from error
     before = pair.combined
     pair.anomalies.append({"type": ANOMALY_NO_RESPONSE, "requirement": pair.requirement.number,
                            "phase": phase, "attempts": error.attempts,
@@ -1377,11 +1388,11 @@ def _verify(request, offer, pairs, ctx, user, audit_channel):
 
 
 def _requirements(request, version):
-    firm = sheets.firm_requirements(version)
+    evaluable = sheets.evaluable_requirements(version)
     if request.requirements is None:
-        return firm
+        return evaluable
     wanted = set(request.requirements)
-    return [r for r in firm if r.pk in wanted]
+    return [r for r in evaluable if r.pk in wanted]
 
 
 def _counts(pairs, steps):
@@ -1630,7 +1641,9 @@ def execute(request, user, *, channel=RunChannel.SCREEN, audit_channel=Channel.C
                                        position=(index, total)))
         except Exception as error:  # noqa: BLE001 - ya quedó el hecho fallido de la oferta
             failures.append(f"oferta {offer.number}: {type(error).__name__}: {error}")
-            cut = getattr(error, "engine_cut", None)
+            unanswered = error.__cause__
+            cut = (unanswered.engine_cut if isinstance(unanswered, RequestUnanswered)
+                   and unanswered.cause is error else 0)
             if cut:
                 # REQ-211: el motor no responde; insistir con las demás tardaría otro tanto.
                 rest = [Offer.objects.get(pk=pk).number for pk in request.offers[index:]]

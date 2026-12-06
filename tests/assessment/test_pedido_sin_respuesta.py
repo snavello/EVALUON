@@ -334,3 +334,78 @@ def test_when_the_engine_stops_answering_the_offers_that_are_left_are_not_tried(
     assert not am.Run.objects.filter(offer=broken).exists()
     assert not am.Run.objects.filter(offer=last).exists()
     assert not any("ZETA" in "".join(c.documents.values()) for c in model.calls)
+
+
+def _three_offers(procedure, operator_user, offer):
+    from tests.offers.conftest import make_offer
+
+    broken = make_offer(procedure, operator_user, "Oferta que falla por otra causa", {
+        "x.pdf": ["BOOM del servicio."]})
+    last = make_offer(procedure, operator_user, "Oferta que sigue", {
+        "y.pdf": ["Texto de la tercera oferta, ZETA."]})
+    return broken, last
+
+
+def test_an_offer_that_fails_for_another_cause_does_not_stop_the_ones_that_are_left(
+        offer, operator_user, procedure, model):
+    """REQ-211: solo el corte por el motor que no responde frena a las ofertas que faltan; una
+    oferta que falla por otra causa (una excepción ajena) se informa y las
+    siguientes se evalúan y se guardan."""
+    broken, last = _three_offers(procedure, operator_user, offer)
+    cause = RuntimeError("falla ajena al motor")
+
+    def script(call):
+        if "BOOM" in "".join(call.documents.values()):
+            raise cause
+
+    model.evaluates(script)
+    requested = evaluate.request_evaluation(operator_user, procedure,
+                                            offers=[offer, broken, last])
+    with pytest.raises(evaluate.EvaluationFailed) as failed:
+        evaluate.execute(requested.request, operator_user, channel=am.Channel.SCREEN,
+                         audit_channel=evaluate.Channel.SCREEN, job=requested.job)
+    assert "El motor de IA no responde" not in str(failed.value)
+    assert am.Run.objects.filter(offer=offer).count() == 1
+    assert am.Run.objects.filter(offer=last).count() == 1       # la que seguía se evaluó
+
+
+def test_the_engine_cut_mark_travels_with_the_request_unanswered_not_with_a_shared_exception(
+        offer, operator_user, procedure, model):
+    """REQ-211: la marca del corte por motor caído la lleva `RequestUnanswered`, declarada; una
+    excepción compartida (la misma instancia lanzada en otra oferta, sin corte) no arrastra la
+    marca de un corte anterior y no frena a las demás ofertas."""
+    assert evaluate.RequestUnanswered.engine_cut == 0
+    from tests.offers.conftest import make_offer
+
+    first = make_offer(procedure, operator_user, "Oferta con el motor caído", {
+        "x.pdf": ["BOOM del servicio."]})
+    second = make_offer(procedure, operator_user, "Oferta con un solo punto sin respuesta", {
+        "z.pdf": ["Texto con un solo fallo, ALFA."]})
+    third = make_offer(procedure, operator_user, "Oferta que sigue", {
+        "y.pdf": ["Texto de la última oferta, ZETA."]})
+    shared = ServiceTimeoutError("generation: sin respuesta", service="generation")
+    seen = {"alfa": 0}
+
+    def script(call):
+        text = "".join(call.documents.values())
+        if "BOOM" in text:
+            raise shared
+        if "ALFA" in text and "declaración jurada" in call.requirement:
+            seen["alfa"] += 1
+            raise shared                    # la misma instancia, pero un punto solo: no corta
+
+    model.evaluates(script)
+    requested = evaluate.request_evaluation(operator_user, procedure, offers=[first])
+    with pytest.raises(evaluate.EvaluationFailed):
+        evaluate.execute(requested.request, operator_user, channel=am.Channel.SCREEN,
+                         audit_channel=evaluate.Channel.SCREEN, job=requested.job)
+    assert not hasattr(shared, "engine_cut")        # la marca no queda en la instancia ajena
+    model.calls.clear()
+    from evaluon.tenders.models import Job
+    Job.objects.all().update(status="done")
+    again = evaluate.request_evaluation(operator_user, procedure, offers=[second, third])
+    evaluate.execute(again.request, operator_user, channel=am.Channel.SCREEN,
+                     audit_channel=evaluate.Channel.SCREEN, job=again.job)
+    assert seen["alfa"] >= 2
+    assert am.Run.objects.filter(offer=second).count() == 1
+    assert am.Run.objects.filter(offer=third).count() == 1

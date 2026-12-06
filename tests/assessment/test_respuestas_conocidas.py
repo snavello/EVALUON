@@ -12,14 +12,20 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
+from django.apps import apps
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.utils import timezone
 
 from evaluon.accounts import permissions
 from evaluon.assessment import absence, not_applicable
 from evaluon.assessment import evaluation as ev
 from evaluon.assessment import known_answers as ka
 from evaluon.assessment import models as am
+from evaluon.assessment.services import evaluate as evaluate_service
+from evaluon.audit.models import Channel
+from evaluon.tenders import jobs
+from evaluon.tenders import models as m
 from evaluon.assessment.management.commands.medir_evaluacion import Command
 from evaluon.portal import models as pm
 from tests.assessment.fakes import model, says  # noqa: F401 - `model` es fixture
@@ -565,3 +571,193 @@ def test_two_offers_with_the_same_portal_total_do_not_share_the_key_of_a_cell(
     assert any(k.startswith(f"612000.50|oferta {third.number}|") for k in keys)
     assert any(k.startswith("535000.00|sec-i/") for k in keys)
     assert "Aviso · 2 oferta(s) con un total del Portal repetido" in lines_of(report)
+
+
+SENTENCE = "Acompañar la constancia de inscripción del oferente en el registro de proveedores."
+
+
+@pytest.mark.parametrize("quote, anchor, expected", [
+    ("6.1. " + SENTENCE, SENTENCE, True),                                  # cita con número adelante
+    ("Constancia de inscripción: " + SENTENCE + " Vence al año.", SENTENCE, True),   # con título
+    (SENTENCE, SENTENCE + " Quien no esté inscripto lo hará antes de la apertura.", True),  # larga
+    (SENTENCE, SENTENCE, True),                                            # igual, como antes
+    ("6.1. " + SENTENCE, "Acompañar la constancia", True),                 # fragmento de 23: alcanza el mínimo de 20
+    ("6.1. " + SENTENCE, "Acompañar la cons", False),                      # un fragmento corto no
+    ("Cotizar en pesos", "Cotizar en pesos con impuestos incluidos", False),   # cita de menos de 20
+    ("6.1. " + SENTENCE, "Acompañar el certificado fiscal de libre deuda", False),   # otro texto
+])
+def test_the_anchor_contained_in_the_quote_or_the_quote_in_the_anchor_locates(
+        quote, anchor, expected):
+    """REQ-212 (T-407): coinciden si una contiene a la otra, en cualquiera de los dos sentidos, y la
+    más corta tiene al menos 20 caracteres normalizados."""
+    assert ka.anchors_match(anchor, quote) is expected
+
+
+def test_an_anchor_inside_a_quote_with_a_number_in_front_is_located_and_stays_ambiguous(
+        case, known):
+    """REQ-212 (T-407): en la matriz, la cita con número o título adelante se ubica por el ancla sin
+    ese comienzo; si el ancla coincide con dos requisitos de la cláusula, sigue ambigua."""
+    quote = case.version.requirements.get(number=2).quotes.first()
+    answer = dataclasses.replace(known.answers[1], anchor=quote.text[:40])
+    location = ka.locate(case.procedure, dataclasses.replace(known, answers=[answer]))
+    assert [i.requirement.number for i in location.located] == [2]
+    # Cuando la cita del requisito es «6.1. <oración>», la oración sola ubica.
+    candidates = [(r, [("sec-i/6.1", "6.1. " + SENTENCE)]) for r in (1,)]
+    assert ka.locate_requirement(candidates, "sec-i/6.1", SENTENCE)[0] == 1
+    twin = candidates + [(2, [("sec-i/6.2", "6.2. " + SENTENCE)])]
+    assert ka.locate_requirement(twin, "sec-i/6", SENTENCE) == (None, ka.AMBIGUOUS)
+
+
+# --- Medir sin evaluar -----------------------------------------------------------------------------
+
+
+def _no_model(*args, **kwargs):
+    raise AssertionError("se usó el modelo")
+
+
+def test_measuring_without_evaluating_gives_the_same_figures_and_keys(
+        case, known, operator_user, model, tmp_path, monkeypatch):
+    """REQ-212 (T-407): una corrida normal y una `--sin-evaluar` sobre lo que dejó la primera dan las
+    mismas cifras y las mismas claves; la segunda no pide evaluación ni usa el modelo y lo dice."""
+    model.evaluates(declaration_only)
+    first = ka.measure(operator_user, case.procedure, known, tmp_path, commit="abc1234")
+    calls = len(model.calls)
+    tables = [*apps.get_app_config("assessment").get_models(), m.Job]
+    before = {t.__name__: t.objects.count() for t in tables}
+    monkeypatch.setattr(ev, "run_evaluation", _no_model)
+    model.evaluates(_no_model)
+    second = ka.measure(operator_user, case.procedure, known, tmp_path, evaluate=False,
+                        contra=first.folder)
+    assert len(model.calls) == calls
+    assert {t.__name__: t.objects.count() for t in tables} == before
+    assert second.figures == first.figures and second.cites == first.cites
+    assert [c["clave"] for c in second.cells] == [c["clave"] for c in first.cells]
+    assert second.new == []
+    text = lines_of(second)
+    assert "Medido sobre la evaluación guardada (no se evaluó ni se usó el modelo)" in text
+    assert "Tiempo total de la evaluación" not in text
+    parameters = json.loads((second.folder / "parametros.json").read_text(encoding="utf-8"))
+    saved = parameters["evaluacion_guardada"]
+    assert parameters["modo"] == "sobre la evaluación guardada"
+    assert saved["evaluaciones"] == [r.pk for r in am.Run.objects.order_by("offer__number")]
+    assert saved["fecha"] and saved["instrucciones"] and saved["modelos"]
+    first_parameters = json.loads((first.folder / "parametros.json").read_text(encoding="utf-8"))
+    assert first_parameters["modo"] == "evaluación nueva"
+
+
+def test_measuring_without_evaluating_takes_the_last_saved_evaluation_of_each_offer(
+        case, known, operator_user, model, tmp_path):
+    """REQ-212 (T-407): con dos evaluaciones guardadas toma la última (la que muestra la pantalla)."""
+    model.evaluates(lambda call: None)
+    ka.measure(operator_user, case.procedure, known, tmp_path)
+    model.evaluates(declaration_only)
+    last = ka.measure(operator_user, case.procedure, known, tmp_path)
+    again = ka.measure(operator_user, case.procedure, known, tmp_path, evaluate=False)
+    assert again.figures == last.figures
+    newest = [am.Run.objects.filter(offer=o).order_by("-number").first().pk
+              for o in case.offers.values()]
+    assert sorted(again.saved["evaluaciones"]) == sorted(newest)
+
+
+def test_an_offer_without_a_saved_evaluation_stops_the_measurement(
+        case, known, operator_user, model, tmp_path):
+    """REQ-212 (T-407): sin evaluación guardada de alguna oferta, error claro y sin usar el modelo."""
+    with pytest.raises(ev.MeasurementRefused, match="no tiene una evaluación guardada"):
+        ka.measure(operator_user, case.procedure, known, tmp_path, evaluate=False)
+    assert not model.calls
+
+
+def test_the_command_measures_without_evaluating(case, operator_user, model, tmp_path,
+                                                 monkeypatch):
+    """REQ-212 (T-407): `--sin-evaluar` con `--respuestas` y `--procedimiento`; sin `--respuestas`,
+    error; la ayuda lo describe."""
+    assert "--sin-evaluar" in Command().create_parser("manage.py", "medir_evaluacion").format_help()
+    model.evaluates(declaration_only)
+    args = ("--respuestas", str(ANSWERS), "--procedimiento", case.procedure.number,
+            "--corridas", str(tmp_path))
+    _run(operator_user, monkeypatch, *args)
+    calls = len(model.calls)
+    model.evaluates(_no_model)
+    text = _run(operator_user, monkeypatch, *args, "--sin-evaluar")
+    assert "Medido sobre la evaluación guardada" in text and len(model.calls) == calls
+    with pytest.raises(CommandError):
+        _run(operator_user, monkeypatch, "--sin-evaluar")
+
+
+def test_an_anchor_never_locates_in_another_clause():
+    """REQ-212 (T-407, H1): un requisito con dos citas en cláusulas distintas: el ancla de la cita de
+    la otra cláusula no lo ubica con la cláusula pedida, y sí con la suya."""
+    first = "El oferente deberá acompañar la constancia de inscripción en el registro."
+    second = "La oferta mantendrá su validez por sesenta días corridos desde la apertura."
+    candidates = [("req", [("sec-i/6.1", "6.1. " + first), ("sec-i/7.1", "7.1. " + second)])]
+    assert ka.locate_requirement(candidates, "sec-i/6", second) == (None, ka.NO_ANCHOR)
+    assert ka.locate_requirement(candidates, "sec-i/7", second) == ("req", None)
+    assert ka.locate_requirement(candidates, "sec-i/6", first) == ("req", None)
+
+
+def test_a_clause_whose_quotes_are_all_too_short_reports_the_short_motive():
+    """REQ-212 (T-407): un solo mínimo (20 caracteres normalizados) y un solo motivo
+    (`ancla_corta`): el ancla o todas las citas de la cláusula por debajo del mínimo."""
+    candidates = [("req", [("sec-i/6.1", "Cotizar en pesos")])]
+    assert ka.locate_requirement(candidates, "sec-i/6", "Cotizar en pesos con impuestos") == (
+        None, ka.SHORT_ANCHOR)
+    assert ka.locate_requirement(candidates, "sec-i/6", "corto") == (None, ka.SHORT_ANCHOR)
+    assert not hasattr(ka, "MIN_SHARED")
+
+
+def reevaluate(user, procedure, offer, requirement):
+    """Evalúa de nuevo un solo requisito de una oferta (como desde la pantalla)."""
+    requested = evaluate_service.request_evaluation(
+        user, procedure, offers=[offer], requirements=[requirement], cause=am.Cause.MANUAL)
+    try:
+        evaluate_service.execute(requested.request, user, channel=am.Channel.EVAL,
+                                 audit_channel=Channel.EVAL, job=requested.job)
+    finally:
+        jobs.finish(requested.job)
+
+
+def test_measuring_without_evaluating_uses_the_current_result_of_each_pair(
+        case, known, operator_user, model, tmp_path):
+    """REQ-212 (T-407, H2): después de una evaluación completa, volver a evaluar un solo requisito
+    deja una evaluación parcial; `--sin-evaluar` mide los resultados vigentes por par (ADR-0039): la
+    misma cantidad de celdas y las mismas cifras, salvo el par reevaluado, que toma su resultado
+    nuevo; dice de qué evaluaciones salió."""
+    model.evaluates(declaration_only)
+    full = ka.measure(operator_user, case.procedure, known, tmp_path)
+    requirement = case.version.requirements.get(number=1)
+    model.evaluates(lambda call: None)      # ahora la declaración jurada no se encuentra
+    reevaluate(operator_user, case.procedure, case.offers["A"], requirement)
+    assert am.Run.objects.filter(offer=case.offers["A"]).count() == 2
+    saved = ka.measure(operator_user, case.procedure, known, tmp_path, evaluate=False)
+    assert len(saved.cells) == len(full.cells) == 2 * case.version.requirements.count()
+    assert saved.figures["without_cell"] == [] and saved.figures["measured"] == 6
+    assert [c["clave"] for c in saved.cells] == [c["clave"] for c in full.cells]
+    changed = [(a["clave"], a["obtenido"], b["obtenido"])
+               for a, b in zip(full.cells, saved.cells) if a["obtenido"] != b["obtenido"]]
+    assert len(changed) == 1 and changed[0][0].startswith("535000.00|sec-i/2.1|")
+    assert changed[0][1] == "cumple"
+    assert saved.figures["exact"]["ok"] == full.figures["exact"]["ok"] - 1
+    runs = saved.saved["evaluaciones"]
+    assert len(runs) == 3 and saved.saved["por_oferta"] == {"1": [1, 2], "2": [1]}
+    text = lines_of(saved)
+    assert "por oferta: {'1': [1, 2], '2': [1]}" in text
+    parameters = json.loads((saved.folder / "parametros.json").read_text(encoding="utf-8"))
+    assert parameters["evaluacion_guardada"]["por_oferta"] == {"1": [1, 2], "2": [1]}
+
+
+def test_measuring_without_evaluating_stops_when_the_matrix_version_changed(
+        case, known, operator_user, model, tmp_path):
+    """REQ-212 (T-407, H3): si después de evaluar se valida una versión 2 de la matriz, los
+    resultados vigentes son de la versión 1 y la medición se detiene con un error claro."""
+    model.evaluates(declaration_only)
+    ka.measure(operator_user, case.procedure, known, tmp_path)
+    second = m.MatrixVersion.objects.create(
+        procedure=case.procedure, number=2, status=m.VersionStatus.DRAFT, created_by=operator_user)
+    ev.copy_version(case.version, second)
+    second.status = m.VersionStatus.VALIDATED
+    second.validated_at = timezone.now()
+    second.validated_by = operator_user
+    second.save(update_fields=["status", "validated_at", "validated_by"])
+    with pytest.raises(ev.MeasurementRefused, match="es de la versión 1 de la matriz y la vigente "
+                                                    "es la 2"):
+        ka.measure(operator_user, case.procedure, known, tmp_path, evaluate=False)
