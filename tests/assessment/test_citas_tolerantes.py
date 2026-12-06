@@ -470,3 +470,25 @@ def test_the_fold_memories_do_not_grow_without_limit():
     for cache in (citations._fold_cached, citations._normalized_cached,
                   citations._scanned_cached):
         assert cache.cache_info().currsize <= citations.FOLD_CACHE_ENTRIES
+
+
+def test_level_4_keeps_its_own_minimum_after_the_fold():
+    """REQ-209: la cita «cl» repetida 15 veces tiene 30 caracteres normalizados pero 15 al
+    plegarse (`cl` pasa a `d`): el nivel 4 se abstiene aunque el archivo tenga 15 «d»; sin el
+    mínimo propio del nivel 4 la ubicaría."""
+    match, _ = cut("Previo. " + "d" * 15 + ". Fin.", "cl" * 15)
+    assert match.span is None and not match.ambiguous
+
+
+def test_a_doubtful_one_is_tried_as_an_i_and_as_an_l():
+    """REQ-209: el `1` de la cita vale como `i` del archivo (no solo como `l`) y se ubica con el
+    recorte exacto del archivo; y si las dos lecturas tienen candidato, queda ambigua."""
+    quote = "el oferente presentará la garantía de cump1imiento del contrato firmado"
+    as_i = "el oferente presentara la garantia de cumpiimiento del contrato firmado"
+    as_l = "el oferente presentara la garantia de cumplimiento del contrato firmado"
+    match, shown = cut("Previo. " + as_i + ". Fin.", quote)
+    assert match.level == 4 and shown == as_i
+    match, shown = cut("Previo. " + as_l + ". Fin.", quote)
+    assert match.level == 4 and shown == as_l
+    match, _ = cut("Previo. " + as_i + ". Otro tema. " + as_l + ". Fin.", quote)
+    assert match.span is None and match.ambiguous
