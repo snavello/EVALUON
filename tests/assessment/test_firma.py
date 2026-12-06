@@ -80,7 +80,7 @@ def test_the_example_case_is_cumple_with_the_warning_and_the_record():
     assert combined.facts["regla"] == "cumple_firma_sin_comprobar"
     assert combined.facts["firma"] == {
         "condiciones": [SIGN_CONDITION],
-        "documentos": [{"archivo": "declaracion.pdf", "pagina": 2}]}
+        "documentos": [{"archivo": "declaracion.pdf", "pagina": 2}], "lectura": NOTE}
     assert combined.facts["version_reglas"]
     text = combined.explanation
     assert "declaracion.pdf" in text and "página 2" in text
@@ -92,7 +92,7 @@ def test_the_example_case_is_cumple_with_the_warning_and_the_record():
 def test_the_data_without_the_sentence_form_is_also_cumple_with_the_warning():
     """REQ-213: la otra forma de la lectura: la condición de firma tiene un dato de la lectura sin la
     oración de la oferta que lo muestre (resultado «no determinado», dato escrito, sin cita)."""
-    short = record("Firmada por el oferente", "no_determinado", datum="Firma del oferente",
+    short = record("Firmada por el oferente", "no_determinado", datum="No consta la firma en el texto extraído.",
                    model_result="cumple")
     pair = make_pair([DOC_OK, short], explanation="La condición «Firmada por el oferente» tiene un "
                      "dato de la lectura sin la oración de la oferta que lo muestre.")
@@ -100,10 +100,12 @@ def test_the_data_without_the_sentence_form_is_also_cumple_with_the_warning():
     assert pair.combined.facts["firma"]["condiciones"] == ["Firmada por el oferente"]
 
 
-def test_a_signature_only_requirement_with_a_located_document_is_cumple():
-    """REQ-213: la única condición es la de firma y hay una cita de la oferta ubicada (el documento
-    está): rige."""
-    assert rules.apply(make_pair([SIGN_OPEN]), CTX) == "cumple_firma_sin_comprobar"
+def test_a_signature_only_requirement_does_not_apply_even_with_a_citation():
+    """REQ-213 (H-412-3): «el documento está» exige una condición del requisito, que no es de firma, que
+    quedó «cumple» con su cita: un requisito solo de firma no dispara la regla aunque el punto tenga
+    alguna cita de la oferta."""
+    pair = make_pair([SIGN_OPEN])
+    assert rules.apply(pair, CTX) is None and pair.combined.outcome == "no_determinado"
 
 
 def test_a_signature_condition_met_with_its_citation_is_not_missing_and_alone_does_not_apply():
@@ -161,22 +163,28 @@ def test_an_explanation_that_says_it_is_not_signed_stops_the_rule(explanation):
 
 @pytest.mark.parametrize("says_cannot_see", [
     "No consta la firma del oferente.",
-    "No se ve la firma en el texto de la declaración.",
-    "No figura la firma del oferente en lo leído.",
+    "No consta en los documentos leídos la firma del oferente.",
+    "No se puede verificar visualmente la firma a partir del texto extraído.",
+    "No se puede comprobar la firma leyendo el texto.",
+    "No es posible verificar la firma.",
+    "No se puede ver la firma en el texto.",
+    "No surge del texto la firma del oferente.",
+    "Del texto extraído no se puede apreciar la firma.",
+    "No se pudo determinar si está la firma.",
 ])
 def test_saying_the_signature_is_not_in_the_text_does_not_stop_the_rule(says_cannot_see):
-    """REQ-213: «no consta» o «no se ve» la firma es exactamente lo que no se puede comprobar con el
-    texto: la regla rige."""
+    """REQ-213 (H-412-1): la lista cerrada de frases que habilitan: lo que dice que la firma no se puede
+    comprobar con el texto (en el dato de la condición y en la explicación): la regla rige."""
     sign = record(SIGN_CONDITION, "no_determinado", datum=says_cannot_see)
     pair = make_pair([DOC_OK, sign], explanation=NOTE + " " + says_cannot_see)
     assert rules.apply(pair, CTX) == "cumple_firma_sin_comprobar"
+    assert pair.combined.facts["firma"]["lectura"].endswith(says_cannot_see)
 
 
 def test_a_signature_condition_with_a_citation_that_was_not_found_stays():
     """REQ-213: si el modelo citó para la firma un texto que no está en la oferta (`cita_no_ubicada`),
     la lectura no es de fiar: el punto queda como estaba."""
-    lost = {**record(SIGN_CONDITION, "no_determinado", datum="La declaración está firmada"),
-            "cita_no_ubicada": True}
+    lost = {**record(SIGN_CONDITION, "no_determinado"), "cita_no_ubicada": True}
     assert rules.apply(make_pair([DOC_OK, lost]), CTX) is None
 
 
@@ -304,6 +312,117 @@ def test_a_false_friend_condition_that_is_missing_does_not_trigger_the_rule():
     assert rules.apply(make_pair([DOC_OK, company]), CTX) is None
 
 
+TESTER_PHRASES = [
+    "Firma ausente.", "Se observa el espacio de firma en blanco.", "No obra firma.",
+    "No obra firma del oferente.", "No hay firma.", "Ausencia de firma.", "Firma en blanco.",
+    "No aparece firmada.", "No cuenta con firma.", "Sin sello ni firma.", "Careciendo de firma.",
+    "Firma incompleta.", "La firma es ilegible.", "La firma no coincide con la del oferente.",
+    "No se observa firma.", "No presenta rúbrica.", "El documento no está suscripto.",
+    "Sin la firma.", "No está rubricada.", "No ha sido firmada.", "Está sin firmar.",
+    "Falta firma del oferente.", "No tiene la firma.", "No contiene la firma.",
+    "No se encuentra firmada.", "Nulo por falta de firma.", "Falta la firma.",
+    "No figura la firma del oferente.", "No se ve la firma.", "Firmada por otra persona.",
+]
+
+
+@pytest.mark.parametrize("phrase", TESTER_PHRASES)
+def test_any_other_thing_said_about_the_signature_in_the_datum_stops_the_rule(phrase):
+    """REQ-213 (H-412-1): la regla rige solo si lo que dice el modelo es «no se puede comprobar»; con
+    cualquier otra frase sobre la firma en el dato de la condición, o una que no se reconoce, no."""
+    sign = record(SIGN_CONDITION, "no_determinado", datum=phrase)
+    assert rules.apply(make_pair([DOC_OK, sign]), CTX) is None
+
+
+@pytest.mark.parametrize("phrase", TESTER_PHRASES)
+def test_any_other_thing_said_about_the_signature_in_the_explanation_stops_the_rule(phrase):
+    """REQ-213 (H-412-1): lo mismo cuando está en la explicación del grupo o del punto."""
+    assert rules.apply(make_pair([DOC_OK, SIGN_OPEN], explanation=NOTE + " " + phrase), CTX) is None
+    group = combine.GroupResult(0, "no_determinado", doubt="sin_dato", explanation=phrase)
+    pair = make_pair([DOC_OK, SIGN_OPEN], groups=[group])
+    assert rules.apply(pair, CTX) is None
+
+
+def test_a_signature_condition_without_datum_and_a_silent_explanation_applies():
+    """REQ-213 (H-412-1): la condición de firma sin dato alguno habilita, también con una explicación
+    que no dice nada de la firma."""
+    pair = make_pair([DOC_OK, SIGN_OPEN], explanation="La oferta trae la declaración jurada.")
+    assert rules.apply(pair, CTX) == "cumple_firma_sin_comprobar"
+
+
+def test_the_system_notes_do_not_count_as_what_the_model_said():
+    """REQ-213 (H-412-1): las notas que arma el sistema («Falta el dato de la condición…», «tiene un dato
+    de la lectura sin la oración…») nombran la condición y no frenan la regla."""
+    note = (NOTE + " Falta el dato de la condición: «La declaración debe estar firmada por el "
+            "oferente». La condición «Firmada por el oferente» tiene un dato de la lectura sin la "
+            "oración de la oferta que lo muestre, o que no alcanza para decidir.")
+    assert rules.apply(make_pair([DOC_OK, SIGN_OPEN], explanation=note), CTX) == (
+        "cumple_firma_sin_comprobar")
+
+
+@pytest.mark.parametrize("dato", ["Declaración sin firma", "El documento no está firmado",
+                                  "Firma ausente al pie"])
+def test_a_datum_of_another_condition_that_says_unsigned_stops_the_rule(dato):
+    """REQ-213 (H-412-2): el dato de cualquier condición del punto, no solo el de la de firma, que dice
+    que el documento está sin firma, frena la regla."""
+    other = record(DOC_CONDITION, "cumple", datum=dato, cite=offer_cite())
+    assert rules.apply(make_pair([other, SIGN_OPEN]), CTX) is None
+
+
+def test_a_citation_text_of_another_condition_that_says_unsigned_stops_the_rule():
+    """REQ-213 (H-412-2): lo mismo con el texto de la cita de otra condición."""
+    cite = {**offer_cite(), "texto": "Declaración sin firma del oferente."}
+    other = record(DOC_CONDITION, "cumple", datum=DECLARATION, cite=cite)
+    assert rules.apply(make_pair([other, SIGN_OPEN]), CTX) is None
+
+
+@pytest.mark.parametrize("explanation", [
+    "Falta el anexo II y no consta la firma del oferente.",
+    "No consta la firma del oferente. No cumple con el plazo.",
+])
+def test_an_explanation_that_says_something_else_is_missing_stops_the_rule(explanation):
+    """REQ-213 (H-412-2): la explicación del modelo no se pierde: si dice que falta otra cosa, la regla
+    no rige."""
+    assert rules.apply(make_pair([DOC_OK, SIGN_OPEN], explanation=explanation), CTX) is None
+
+
+def test_the_original_explanation_is_kept_in_the_record():
+    """REQ-213 (H-412-2, P6): si rige, la explicación original del modelo queda en `facts.firma.lectura`,
+    además del texto fijo."""
+    pair = make_pair([DOC_OK, SIGN_OPEN])
+    rules.apply(pair, CTX)
+    assert pair.combined.facts["firma"]["lectura"] == NOTE
+    assert pair.combined.explanation != NOTE
+
+
+def test_the_document_is_the_citation_of_a_met_condition_not_any_citation():
+    """REQ-213 (H-412-3): el punto tiene una cita de la oferta pero ninguna condición que no es de firma
+    quedó «cumple» con ella: no rige. El archivo de `facts.firma` es el de esa condición."""
+    assert rules.apply(make_pair([SIGN_OPEN]), CTX) is None
+    pair = make_pair([DOC_OK, SIGN_OPEN], citations=[located("otro.pdf", 7)])
+    rules.apply(pair, CTX)
+    assert pair.combined.facts["firma"]["documentos"] == [
+        {"archivo": "declaracion.pdf", "pagina": 2}]
+    assert "otro.pdf" not in pair.combined.explanation
+
+
+def test_a_signature_condition_with_a_not_applicable_datum_stops_the_rule():
+    """REQ-213 (aviso A-412-2): un dato «No aplica…» en la condición de firma no es «no se puede
+    comprobar»."""
+    sign = record(SIGN_CONDITION, "no_determinado", datum="No aplica: la oferta eligió otra forma.",
+                  model_result="cumple")
+    assert rules.apply(make_pair([DOC_OK, sign]), CTX) is None
+
+
+@pytest.mark.parametrize("text", ["Deberá firmar el contrato el adjudicatario",
+                                  "La firma del contrato se hará en 10 días",
+                                  "Firmar el convenio marco", "Firma de la orden de compra"])
+def test_signing_the_contract_is_a_later_act_not_the_signature_of_the_document(text):
+    """REQ-213 (aviso A-412-2): «firmar el contrato» o «firma del contrato» no es una condición de
+    firma del documento."""
+    assert not signature.names_signature(text)
+    assert rules.apply(make_pair([DOC_OK, record(text, "no_determinado")]), CTX) is None
+
+
 # --- El orden de la cadena -----------------------------------------------------------------------
 
 
@@ -363,7 +482,7 @@ def test_end_to_end_the_data_without_a_sentence_form_is_cumple_with_the_warning(
     """REQ-213: la otra forma: la condición «Firmada por el oferente» trae un dato de la lectura sin
     la oración de la oferta que lo muestre."""
     model.evaluates(lambda call: model_says(call, [
-        doc_condition(), ("Firmada por el oferente", "Firma del oferente", 0, "cumple")],
+        doc_condition(), ("Firmada por el oferente", "No consta la firma en el texto extraído.", 0, "cumple")],
         explanation="La condición «Firmada por el oferente» tiene un dato de la lectura sin la "
                     "oración de la oferta que lo muestre.")
         if declaration_call(call) else None)
@@ -441,3 +560,46 @@ def test_the_individual_confirmation_of_the_signature_point_works(signature_poin
     assert review.state_of(signature_point) == "confirmado"
     assert review.effective_outcome(signature_point) == "cumple"
 
+
+
+def test_end_to_end_a_signature_citation_that_was_not_found_stays_undetermined(
+        offer, operator_user, procedure, model):
+    """REQ-213: el modelo dice que la declaración está firmada con una cita que no está en la oferta
+    (no se ubicó): el punto queda sin determinar."""
+    def function(call):
+        if not declaration_call(call):
+            return None
+        alias = call.alias_with(DECLARATION)
+        return says("no_determinado", (alias, DECLARATION), (alias, "Un texto que no está."),
+                    conditions=[doc_condition(),
+                                (SIGN_CONDITION, "La declaración está firmada", 2, "cumple")],
+                    explanation=NOTE)
+
+    model.evaluates(function)
+    _, runs = run_all(operator_user, procedure)
+    result = declaration_result(runs, procedure)
+    assert result.outcome == "no_determinado"
+    assert result.facts.get("regla") != "cumple_firma_sin_comprobar"
+
+
+def test_end_to_end_a_signature_condition_with_a_not_applicable_datum_stays_undetermined(
+        offer, operator_user, procedure, model):
+    """REQ-213: la condición de firma con el dato «No aplica…» no habilita la regla."""
+    model.evaluates(lambda call: model_says(call, [
+        doc_condition(), (SIGN_CONDITION, "No aplica: la oferta eligió otra forma.", 1, "cumple")])
+        if declaration_call(call) else None)
+    _, runs = run_all(operator_user, procedure)
+    result = declaration_result(runs, procedure)
+    assert result.outcome == "no_determinado"
+    assert result.facts.get("regla") != "cumple_firma_sin_comprobar"
+
+
+def test_end_to_end_a_model_that_says_the_signature_is_absent_stays_undetermined(
+        offer, operator_user, procedure, model):
+    """REQ-213 (H-412-1): «firma ausente» en el dato y «no obra firma» en la explicación."""
+    model.evaluates(lambda call: model_says(call, [
+        doc_condition(), (SIGN_CONDITION, "Firma ausente", 0, "no_consta")],
+        explanation="No obra firma del oferente.") if declaration_call(call) else None)
+    _, runs = run_all(operator_user, procedure)
+    result = declaration_result(runs, procedure)
+    assert result.outcome == "no_determinado"

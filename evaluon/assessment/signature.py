@@ -18,23 +18,26 @@ Rige **solo si se dan todas** estas cosas; ante la duda no rige y el punto queda
    con su cita de la oferta ubicada por el sistema (o con un dato del Portal);
 3. las condiciones que faltan son **todas** de firma (`SIGNATURE_FORMS`, lista cerrada, sobre texto
    sin acentos ni mayúsculas);
-4. ninguna condición ni el resultado del modelo dicen «no cumple» y el modelo no dijo que el
-   documento no está firmado (`SAYS_UNSIGNED`); ni citó, para la firma, un texto que no se encontró
-   en los documentos de la oferta (`cita_no_ubicada`: una lectura que no es de fiar);
-5. hay al menos una cita de la oferta, ubicada por el sistema, para el requisito: el documento está.
+4. ninguna condición ni el resultado del modelo dicen «no cumple»; lo que el modelo escribió sobre la
+   firma (el dato de la condición de firma y las explicaciones del grupo y del punto) es de la forma
+   «no se puede comprobar» (`CANNOT_CHECK`, lista cerrada de frases positivas) o no dice nada de la
+   firma; ningún dato ni cita de ninguna condición, ni la explicación, dicen que el documento está sin
+   firma o que falta otra cosa; y el modelo no citó para la firma un texto que no se encontró en la
+   oferta (`cita_no_ubicada`);
+5. el documento está: una condición del requisito que no es de firma quedó «cumple» con su cita de la
+   oferta (un requisito solo de firma no alcanza), y el punto tiene citas de la oferta.
 
-**Cómo se distingue «no se puede comprobar la firma» de «el documento no está firmado».** Con lo que
-el modelo devuelve por cada condición (`condicion`, `dato`, `cita`, `resultado`) y su explicación:
-- «no se puede comprobar»: la condición de firma sin resultado («no consta» o «no determinado»), sea
-  sin dato («Falta el dato de la condición…») o con un dato sin la oración que lo muestre, y un
-  texto que solo dice que la firma no consta o no se ve en lo leído («no consta la firma»);
-- «no está firmado»: la condición de firma con resultado «no cumple» del modelo (aunque el sistema
-  la haya bajado por no tener cita), o un dato o una explicación que dicen que falta o que no hay
-  firma («sin firma», «no está firmado», «carece de firma», «falta la firma», «no lleva firma»,
-  «no firmó»): ahí la regla no rige.
+**Cómo se distingue «no se puede comprobar la firma» de «el documento no está firmado».** Por lo que el
+modelo escribe, con criterio positivo (H-412-1): solo habilitan «no consta», «no se puede/pudo
+verificar, comprobar, determinar, apreciar, constatar, ver o visualizar», «no es/resulta posible
+verificar…», «no surge», «texto extraído», o la condición de firma sin dato alguno. Cualquier otra
+cosa sobre la firma («ausente», «en blanco», «falta», «incompleta», «ilegible», «no hay», «no obra»,
+«no aparece», «no cuenta con», «No aplica…») o algo que no se reconoce deja el punto como estaba;
+`SAYS_UNSIGNED` y `SAYS_OTHER_PROBLEM` son una segunda guarda. Las notas que arma el sistema («Falta el
+dato de la condición…») no cuentan como lo que dijo el modelo.
 
 Si rige: el resultado pasa a «Cumple» con `facts.regla = cumple_firma_sin_comprobar` y `facts.firma`
-(las condiciones de firma, con su texto, y el archivo y la página de cada cita del documento); las
+(las condiciones de firma, con su texto, el archivo y la página de cada cita del documento, y `lectura`, la explicación original del modelo); las
 citas de la oferta se conservan. No lleva pregunta a la Comisión: es un «Cumple» que ella confirma de a
 uno, después de mirar el original (el punto no entra en la confirmación en bloque:
 `services/review.block_checks`). La lectura completa no es condición (hay evidencia positiva citada)
@@ -73,27 +76,61 @@ SIGNATURE_FORMS = (
                r"|[ ,.;:)]*$)"),
 )
 
-# Lo que dice que el documento NO está firmado (no que la firma no se ve en el texto): con esto la
-# regla no rige. «No consta la firma», «no se ve la firma» y «no figura la firma» no están acá: dicen
-# que el texto no la muestra, que es justo lo que esta regla cubre.
+# Lo que dice que el documento NO está firmado (no que la firma no se ve en el texto): segunda guarda
+# de la regla. La primera es la lista positiva de `CANNOT_CHECK`: lo que no está en ella no habilita.
 SAYS_UNSIGNED = tuple(re.compile(p) for p in (
-    r"\bsin (?:la |su |una |ninguna )?(?:firma|firmar|firmad[oa]|rubrica|suscripcion)\b",
+    r"\bsin (?:la |su |una |ninguna |el |ni )?(?:\w+ ni )?(?:firma|firmar|firmad[oa]|rubrica|suscripcion)\b",
     r"\bno (?:esta|estan|fue|fueron|ha sido|han sido|se encuentra|se encuentran) (?:\w+ ){0,2}?"
     r"(?:firmad|suscript|suscrit|rubricad)\w*",
     r"\bno (?:firmad|suscript|suscrit|rubricad)\w*",
     r"\bno (?:lleva|llevan|tiene|tienen|posee|poseen|presenta|presentan|incluye|incluyen|trae|"
-    r"traen|contiene|contienen) (?:la |su |ninguna |una )?(?:firma|rubrica)\b",
+    r"traen|contiene|contienen|cuenta con|hay|obra|aparece|aparecen|se observa|se advierte) "
+    r"(?:la |su |ninguna |una |las )?(?:firma|firmas|rubrica)\b",
+    r"\bno (?:aparece|aparecen|esta|estan) (?:\w+ ){0,2}?(?:firmad|rubricad|suscript)\w*",
     r"\bno (?:firmo|firmaron|suscribio|suscribieron)\b",
     r"\bcarece(?:n)? de (?:la |su |una )?(?:firma|rubrica)\b",
+    r"\bcareciendo de (?:la |su |una )?(?:firma|rubrica)\b",
     r"\bfalta(?:n)? (?:la |su |una |de )?(?:firma|firmas|rubrica)\b",
+    r"\b(?:ausencia|ausente|falta|espacio|campo|lugar|casillero)\b[^.]{0,30}\b(?:firma|rubrica)",
+    r"\b(?:firma|firmas|rubrica)\b[^.]{0,40}\b(?:ausente|ausentes|en blanco|incomplet\w*|ilegible\w*|"
+    r"invalid\w*|nula|falsa|vacia|no coincide\w*)",
 ))
+
+# Lo que, en el texto que el modelo escribe sobre la firma (explicaciones y dato de la condición de
+# firma), la regla habilita: lo único que dice que la firma no se puede ver en el texto. Lista
+# cerrada; cualquier otra cosa sobre la firma (ausente, en blanco, falta, incompleta, no hay, no obra,
+# no aparece, no cuenta con…) o algo que no se reconoce, deja el punto como estaba.
+CANNOT_CHECK = tuple(re.compile(p) for p in (
+    r"\bno consta\b",
+    r"\bno se (?:puede|pudo|logra|permite|alcanza a) (?:\w+ ){0,2}?"
+    r"(?:verificar|comprobar|determinar|apreciar|constatar|ver|visualizar)\b",
+    r"\bno (?:es|resulta|fue) posible (?:\w+ ){0,2}?"
+    r"(?:verificar|comprobar|determinar|apreciar|constatar|ver|visualizar)\b",
+    r"\bno surge\b",
+    r"\btexto extraido\b",
+))
+# Lo que dice que falta otra cosa o que algo está mal, en cualquier oración que no sea la nota que arma
+# el sistema (H-412-2): «falta el anexo II», «no cumple», «no hay», «no obra»…
+SAYS_OTHER_PROBLEM = re.compile(
+    r"\bfalta\w*|\bausen\w*|\bno cumple\w*|\bno hay\b|\bno obra\b|\bincomplet\w*|\bilegible\w*"
+    r"|\binvalid\w*|\bno coincide\w*|\bcarece\w*|\bsin (?:firma|firmar|anexo|el|la)\b")
+_MENTIONS_SIGNATURE = re.compile(r"\bfirm\w*|\brubric\w*|\bsuscri\w*")
+# Las notas que arma el sistema (`prompting.missing_note`): nombran la condición y no son lo que dijo
+# el modelo.
+_SYSTEM_NOTE = re.compile(
+    r"^falta el dato de (?:la|las) condicion|tiene(?:n)? un dato de la lectura sin la oracion"
+    r"|^la cita que dio la lectura para|no se encontro letra por letra")
+# Firmar el contrato, el convenio… es un acto posterior a la oferta, no la firma del documento.
+_LATER_ACT = re.compile(r"\bfirma(?:r|rse)? (?:de|del|de la|el|la|los|las) (?:contrato|convenio|orden|acta)")
 
 _OPEN = ("no_consta", "no_determinado")
 
 
 def names_signature(text):
-    """Si el texto de una condición nombra la firma por una de las formas cerradas."""
+    """Si el texto de una condición nombra la firma del documento por una de las formas cerradas."""
     folded = fold(text)
+    if _LATER_ACT.search(folded):
+        return False
     return any(form.search(folded) for form in SIGNATURE_FORMS)
 
 
@@ -101,6 +138,27 @@ def says_unsigned(text):
     """Si el texto dice que el documento no está firmado (no solo que la firma no se ve)."""
     folded = fold(text)
     return any(form.search(folded) for form in SAYS_UNSIGNED)
+
+
+def _sentences(text):
+    plain = fold(text).replace("«", "").replace("»", "")
+    return [x.strip() for x in re.split(r"(?<=[.!?])\s+", plain) if x.strip()]
+
+
+def says_only_cannot_check(text):
+    """Si lo que el modelo escribió sobre la firma es de la forma «no se puede comprobar» y nada más
+    (H-412-1): sin las notas del sistema, ninguna oración dice que falta algo o que está mal, ni que el
+    documento no está firmado, y toda oración que nombra la firma trae una frase de `CANNOT_CHECK`.
+    Un texto vacío cuenta: no dice nada sobre la firma."""
+    for sentence in _sentences(text):
+        if _SYSTEM_NOTE.search(sentence):
+            continue
+        if SAYS_OTHER_PROBLEM.search(sentence) or says_unsigned(sentence):
+            return False
+        if _MENTIONS_SIGNATURE.search(sentence) and not any(c.search(sentence)
+                                                           for c in CANNOT_CHECK):
+            return False
+    return True
 
 
 def _doubtful_groups(pair):
@@ -118,40 +176,56 @@ def _document_of(cite):
     return {"archivo": title, "pagina": getattr(cite, "page", None)} if title else None
 
 
+def _cite_text(cite):
+    if isinstance(cite, dict):
+        return cite.get("texto") or ""
+    return getattr(cite, "text", "") or ""
+
+
 def _read(pair):
-    """`(condiciones de firma que faltan, citas de la oferta)` si la lectura cumple las condiciones 2,
-    3 y 4 de la regla; `None` si no."""
+    """`(condiciones de firma que faltan, citas del documento pedido)` si la lectura cumple las
+    condiciones 2, 3 y 4 de la regla; `None` si no. El documento está si una condición del requisito
+    que no es de firma quedó «cumple» con su cita de la oferta (H-412-3)."""
     groups = _doubtful_groups(pair)
     by_group = getattr(pair, "conditions", None) or {}
     if not groups:
         return None
-    missing, texts = [], []
+    missing, document_cites = [], []
     for group in groups:
         if group.doubt != combine.NO_DATA or group.external:
             return None
         records = by_group.get(group.index) or []
         if not records:
             return None
-        texts += [group.explanation or ""]
+        if not says_only_cannot_check(group.explanation or ""):
+            return None
         for record in records:
             result = record.get("resultado")
             model = record.get("resultado_modelo") or result
             if "no_cumple" in (result, model):
                 return None          # una condición falla o el modelo la dio por no cumplida
+            cite = record.get("cita")
+            # H-412-2: ningún dato ni cita de ninguna condición dice que el documento está sin firma.
+            if says_unsigned(record.get("dato") or "") or (cite and says_unsigned(_cite_text(cite))):
+                return None
             if names_signature(record.get("condicion") or ""):
-                texts.append(record.get("dato") or "")
                 if record.get("cita_no_ubicada"):
                     return None      # el modelo citó un texto que no está en la oferta: no se confía
+                datum = record.get("dato") or ""
+                if datum.strip() and not (says_only_cannot_check(datum) and any(
+                        c.search(fold(datum)) for c in CANNOT_CHECK)):
+                    return None      # «No aplica…», «ausente»…: no es «no se puede comprobar»
                 if result in _OPEN:
                     missing.append(record["condicion"])
                 elif result != "cumple":
                     return None
-            elif result != "cumple" or not record.get("cita"):
+            elif result != "cumple" or not cite:
                 return None          # falta algo que no es la firma: el punto queda como estaba
-    if not missing or any(says_unsigned(t) for t in texts):
+            elif isinstance(cite, dict) and cite.get("tipo") == "oferta":
+                document_cites.append(cite)
+    if not missing or not document_cites:
         return None
-    return missing, [c for g in groups for r in by_group.get(g.index) or []
-                     for c in [r.get("cita")] if c]
+    return missing, document_cites
 
 
 def _documents(citations, record_cites):
@@ -185,9 +259,9 @@ def rule(pair, ctx):
     if read is None:
         return None
     missing, record_cites = read
-    if says_unsigned(combined.explanation or ""):
+    if not says_only_cannot_check(combined.explanation or ""):
         return None
-    documents = _documents(combined.citations, record_cites)
+    documents = _documents([], record_cites)
     if not documents:
         return None
     names = "; ".join(f"«{c.strip(' .')}»" for c in missing)
@@ -199,4 +273,5 @@ def rule(pair, ctx):
         combined, outcome=combine.OUT_CUMPLE, doubt="", question="", ask=False, proposed="",
         explanation=explanation,
         facts={**combined.facts, "regla": RULE,
-               "firma": {"condiciones": list(missing), "documentos": documents}})
+               "firma": {"condiciones": list(missing), "documentos": documents,
+                         "lectura": combined.explanation}})
