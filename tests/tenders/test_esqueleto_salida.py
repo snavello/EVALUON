@@ -17,7 +17,6 @@ tipos de consecuencia, tipos y objetivos de un cambio de circular) son las del c
 Los textos de prueba son inventados (P4).
 """
 
-import importlib.util
 import json
 import re
 
@@ -28,6 +27,7 @@ from evaluon.tenders.models import DiscardReason
 from evaluon.tenders.proposal import (
     circular_changes,
     circulars,
+    classification,
     completeness,
     consequences,
     extraction,
@@ -48,10 +48,11 @@ SCHEMAS = {
     "circulares": lambda aliases: circulars.build_schema(["Q1"]),
     "circulares_cambios": lambda aliases: circular_changes.build_schema(),
     "respaldo": norm_support.build_schema,
+    "clasificacion": classification.build_schema,  # T-388
 }
 # Las que devuelven un objeto por alias: el esqueleto trae un alias de muestra.
 BY_ALIAS = {"extraccion", "completitud", "union", "filtro_a", "filtro_b", "consecuencias",
-            "respaldo"}
+            "respaldo", "clasificacion"}
 
 
 def instruction_text(name):
@@ -127,13 +128,7 @@ def test_the_skeleton_of_each_current_instruction_matches_its_schema(name):
 def test_every_current_matrix_instruction_with_a_model_output_is_checked():
     """REQ-119: la prueba cubre cada instrucción vigente de la matriz que pide una salida al modelo
     (todas menos el bloque de definiciones y la unificación, que es de código)."""
-    # T-387: la `clasificacion` es nueva y su esquema lo escribe T-388 (`classification.py`). La
-    # excepción vale solo mientras ese módulo no exista (hasta entonces el esqueleto de su instrucción
-    # lo compara `test_instrucciones_largo.py` con el esquema del plan 028): en cuanto existe, la
-    # prueba exige su esquema en `SCHEMAS`.
-    without_module = {"clasificacion"} if importlib.util.find_spec(
-        "evaluon.tenders.proposal.classification") is None else set()
-    names = set(settings.MATRIX_PROMPT_VERSIONS) - {"definiciones", "unificacion", "filtro"} - without_module
+    names = set(settings.MATRIX_PROMPT_VERSIONS) - {"definiciones", "unificacion", "filtro"}
     assert names | {"filtro_a", "filtro_b"} == set(SCHEMAS)
 
 
