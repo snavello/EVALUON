@@ -179,6 +179,8 @@ class Doubt(models.TextChoices):
     NO_SE_PUDO_LEER = "no_se_pudo_leer", "No se pudo leer"
     EN_PORTAL = "en_portal", "El documento está en el Portal"
     FALTA_COINCIDENCIA = "falta_coincidencia", "Falta de coincidencia con el Portal"
+    # T-386 (spec 028, REQ-211; ADR-0092): el pedido al modelo no respondió tras el reintento.
+    NO_SE_PUDO_EVALUAR = "no_se_pudo_evaluar", "No se pudo evaluar"
 
 
 class Opinion(models.TextChoices):
@@ -402,6 +404,10 @@ class Purpose(models.TextChoices):
     GRUPO = "grupo", "Lectura de un grupo de documentos"
     CONTRASTE = "contraste", "Contraste"
     REESCRITURA = "reescritura", "Reescritura del requisito"
+    # T-386 (spec 028; ADR-0087, ADR-0089): la condición, la ausencia propuesta y su revisión.
+    CONDICION = "condicion", "Verificación de una condición"
+    AUSENCIA = "ausencia", "Propuesta de ausencia"
+    REV_AUSENCIA = "rev_ausencia", "Revisión de la ausencia"
 
 
 class Step(models.Model):

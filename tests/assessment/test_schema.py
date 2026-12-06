@@ -92,7 +92,8 @@ def test_the_four_outcomes_and_eleven_doubts_are_the_plans():
     assert set(am.Doubt.values) == {"duda", "sin_corroborar", "contradiccion",
                                     "lectura_incompleta", "externo", "sin_cita",
                                     "sin_dato", "pendiente_informe_tecnico",
-                                    "no_se_pudo_leer", "en_portal", "falta_coincidencia"}
+                                    "no_se_pudo_leer", "en_portal", "falta_coincidencia",
+                                    "no_se_pudo_evaluar"}
 
 
 # --- Una restricción por clase de cita (REQ-053) ----------------------------------------------
@@ -357,7 +358,7 @@ def test_a_result_opinion_and_facts_are_optional_and_validated(rows):
         run=run, offer=run.offer, requirement=rows.requirement,
         outcome=am.Outcome.NO_DETERMINADO, doubt="pendiente_informe_tecnico",
         opinion=am.Opinion.NO_CUMPLE,
-        facts={"regla": "tecnica_categoria", "version_reglas": "reglas-v17"})
+        facts={"regla": "tecnica_categoria", "version_reglas": "reglas-v18"})
     assert am.Result.objects.get(pk=result.pk).facts["regla"] == "tecnica_categoria"
     run = _new_run(rows, number=3)
     with pytest.raises(IntegrityError), transaction.atomic():
@@ -462,7 +463,7 @@ def test_the_rules_version_is_set():
     """REQ-063: la versión de las reglas existe para copiarla al registro de la evaluación."""
     from django.conf import settings
 
-    assert settings.ASSESSMENT_RULES_VERSION == "reglas-v17"
+    assert settings.ASSESSMENT_RULES_VERSION == "reglas-v18"
 
 
 def test_the_decision_literal_marker_is_registered(pytestconfig):
