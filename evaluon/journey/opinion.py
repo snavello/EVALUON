@@ -892,10 +892,25 @@ def _generic_line(view):
     part = view.where.part
     illegible = (view.result.facts or {}).get("ilegible") or view.result.doubt == Doubt.NO_SE_PUDO_LEER
     if illegible:
-        lead = f"Comprobar que «{part}». " if part else "Comprobar lo que pide este punto del pliego. "
+        lead = (f"Comprobar lo que pide el pliego: «{part}». " if part
+                else "Comprobar lo que pide este punto del pliego. ")
         return MissingLine([(lead, False), (ILLEGIBLE_TAIL, True)])
     subject = f"«{part}» " if part else "Lo que pide este punto del pliego "
     return MissingLine([(subject, False), (NOT_ON_OFFER, True)])
+
+
+def first_conclusion(facts):
+    """Lo que concluyó la primera lectura, «cumple» o «no cumple», de lo guardado en
+    `facts["condiciones"][i]["resultado_modelo"]` (lo que dijo el modelo de cada condición, antes de
+    la revisión), con la regla de `prompting.derive_result`: una que no cumple basta; si no, todas
+    cumplen. Vacío si no se puede saber."""
+    said = [c.get("resultado_modelo") for c in (facts or {}).get("condiciones") or []
+            if isinstance(c, dict)]
+    if not said:
+        return ""
+    if "no_cumple" in said:
+        return "no cumple"
+    return "cumple" if all(s == "cumple" for s in said) else ""
 
 
 def missing_lines(view):
@@ -923,6 +938,8 @@ def missing_lines(view):
                  if isinstance(c.get("condicion"), str) and c.get("condicion").strip()]
         subject = (texts[0] if len(texts) == 1 else view.where.part) or "este requisito"
         held = "no lo sostuvo entero" if answer == "parcial" else "no la sostuvo"
+        said = first_conclusion(facts)
+        concluded = f"concluyó «{said}»" if said else "llegó a una conclusión"
         details = []
         if first:
             details.append(f"Primera lectura: {view.say(first)}")
@@ -930,7 +947,7 @@ def missing_lines(view):
             details.append(f"Al revisarla contra el texto citado: {view.say(reason)}")
         lines.append(MissingLine(
             [(f"«{subject}» ", False),
-             (f"· la primera lectura concluyó «cumple» y la revisión {held}.", True)], details))
+             (f"· la primera lectura {concluded} y la revisión {held}.", True)], details))
     return lines or [_generic_line(view)]
 
 
