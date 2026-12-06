@@ -127,10 +127,10 @@ def _version_of(offer):
 
 def item_rows(offer, version=None, requirements=None):
     """`{renglón: requisito}` de las filas técnicas por renglón de la matriz de la oferta.
-    `requirements` son los requisitos firmes de la matriz si quien llama ya los tiene."""
+    `requirements` son los requisitos que se evalúan de la matriz si quien llama ya los tiene."""
     if requirements is None:
         version = version or _version_of(offer)
-        requirements = sheets.firm_requirements(version) if version else []
+        requirements = sheets.evaluable_requirements(version) if version else []
     rows = {}
     for requirement in requirements:
         if sheets.is_item_row(requirement):
@@ -196,7 +196,7 @@ def has_ok(offer, item):
 
 def status_of(offer, version=None, requirements=None):
     """Las filas técnicas por renglón de la oferta con su ok vigente y la propuesta del informe
-    del área, en orden de renglón. `requirements` son los de la matriz (`firm_requirements`)
+    del área, en orden de renglón. `requirements` son los de la matriz (`evaluable_requirements`)
     si quien llama ya los tiene."""
     proposals = proposals_of(offer)
     rows = sorted(item_rows(offer, version, requirements).items())

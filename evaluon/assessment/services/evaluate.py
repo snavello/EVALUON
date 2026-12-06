@@ -232,6 +232,12 @@ def _requested_requirements(version, requirements):
     if not ids or any(i not in firm for i in ids):
         raise EvaluationRefused("Hay requisitos pedidos que no son de la matriz validada.",
                                 "invalid_request")
+    evaluable = {r.pk for r in sheets.evaluable_requirements(version)}
+    if any(i not in evaluable for i in ids):
+        # REQ-206: un requisito posterior a la adjudicación o de la Administración no se evalúa.
+        raise EvaluationRefused(
+            "Hay requisitos pedidos que no se evalúan contra la oferta: son posteriores a la "
+            "adjudicación o de la Administración.", "invalid_request")
     return list(dict.fromkeys(ids))
 
 
@@ -1382,11 +1388,11 @@ def _verify(request, offer, pairs, ctx, user, audit_channel):
 
 
 def _requirements(request, version):
-    firm = sheets.firm_requirements(version)
+    evaluable = sheets.evaluable_requirements(version)
     if request.requirements is None:
-        return firm
+        return evaluable
     wanted = set(request.requirements)
-    return [r for r in firm if r.pk in wanted]
+    return [r for r in evaluable if r.pk in wanted]
 
 
 def _counts(pairs, steps):
