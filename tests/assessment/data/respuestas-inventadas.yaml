@@ -1,0 +1,30 @@
+# Respuestas conocidas INVENTADAS (P4) con la forma del archivo real de la Comisión (REQ-212; T-384).
+# El archivo real vive fuera del repositorio. Acá, las cláusulas y las anclas son las del pliego del
+# caso chico (`fichas-esperadas.yaml`); los totales, los oferentes y las notas son inventados.
+# La herramienta usa solo `oferentes[].id`, `oferentes[].total_ofertado` y, de cada respuesta,
+# `oferente`, `clausula`, `ancla` y `resultado`. Lo demás (y `excluidas`) no se mira.
+caso: caso-chico-inventado
+procedimiento: CASO-CHICO-FICHAS
+oferentes:
+  - {id: A, total_ofertado: "535000.00", forma_de_garantia: Pagare, oferta_en_procedimiento_10: 1, oferta_en_procedimiento_9: 1}
+  - {id: B, total_ofertado: "612000.50", forma_de_garantia: Poliza, oferta_en_procedimiento_10: 2, oferta_en_procedimiento_9: 2}
+  - {id: C, total_ofertado: "999999.99", forma_de_garantia: Efectivo, oferta_en_procedimiento_10: 3, oferta_en_procedimiento_9: 3}
+respuestas:
+  # Ubicadas. El ancla es igual a la cita del requisito.
+  - {oferente: A, clausula: sec-i/2.1, ancla: "Presentar la declaración jurada de habilidad para contratar firmada por el oferente.", resultado: cumple, accion: corregir, nota: "inventada", origen: {oferta: 1, fila: 10, evaluacion: 1}}
+  # El ancla es más larga que la cita del requisito (la cita es su comienzo).
+  - {oferente: A, clausula: sec-i/2.2, ancla: "Acompañar la constancia de inscripción del oferente en el registro de proveedores. Los proveedores no inscriptos deberán inscribirse antes de la apertura.", resultado: cumple, accion: corregir, nota: "inventada", origen: {oferta: 1, fila: 11, evaluacion: 2}}
+  # El ancla es más corta que la cita, en mayúsculas y con espacios de más.
+  - {oferente: A, clausula: sec-i/4.1, ancla: "COTIZAR  en pesos con impuestos   incluidos", resultado: cumple, accion: corregir, nota: "inventada", origen: {oferta: 1, fila: 12, evaluacion: 3}}
+  - {oferente: A, clausula: sec-i/4.2, ancla: "Mantener la validez de la oferta por sesenta días corridos desde la apertura.", resultado: no_aplica, accion: corregir, nota: "inventada", origen: {oferta: 1, fila: 13, evaluacion: 4}}
+  - {oferente: B, clausula: sec-i/2.1, ancla: "Presentar la declaración jurada de habilidad para contratar firmada por el oferente.", resultado: cumple, accion: corregir, nota: "inventada", origen: {oferta: 2, fila: 10, evaluacion: 5}}
+  # El ancla contiene la cita del requisito, pero no empieza con ella (trae un prefijo de numeración).
+  - {oferente: B, clausula: sec-i/3.1, ancla: "Cláusula 3.1. Constituir una garantía de mantenimiento de la oferta del cinco por ciento del monto cotizado.", resultado: no_se_encontro_documento, accion: corregir, nota: "inventada", origen: {oferta: 2, fila: 11, evaluacion: 6}}
+  # No ubicadas.
+  - {oferente: C, clausula: sec-i/2.1, ancla: "Presentar la declaración jurada de habilidad para contratar firmada por el oferente.", resultado: cumple, accion: corregir, nota: "inventada", origen: {oferta: 3, fila: 10, evaluacion: 7}}
+  - {oferente: A, clausula: sec-i/9.9, ancla: "Una cláusula que el pliego no tiene.", resultado: cumple, accion: corregir, nota: "inventada", origen: {oferta: 1, fila: 14, evaluacion: 8}}
+  - {oferente: A, clausula: sec-i/2.3, ancla: "Un texto que no es el de esa cláusula.", resultado: cumple, accion: corregir, nota: "inventada", origen: {oferta: 1, fila: 15, evaluacion: 9}}
+  # El ancla coincide con dos requisitos del grupo sec-i/2 (2.2 y 2.3).
+  - {oferente: A, clausula: sec-i/2, ancla: "Acompañar la constancia de inscripción del oferente en el registro de proveedores. Acompañar el certificado fiscal de libre deuda vigente.", resultado: cumple, accion: corregir, nota: "inventada", origen: {oferta: 1, fila: 16, evaluacion: 10}}
+excluidas:   # no se cuentan
+  - {oferente: B, clausula: sec-i/2.2, ancla: "Acompañar la constancia", resultado: cumple, accion: corregir, nota: "inventada", origen: {oferta: 2, fila: 12, evaluacion: 11}, motivo: "inventado: excluida de la medida"}

@@ -61,10 +61,11 @@ def test_the_conditions_are_read_from_the_result_facts():
 def test_the_tab_and_the_pair_page_list_each_condition_with_its_result(
         client, procedure, offer, operator_user):
     """REQ-104: en la pestaña y en el detalle del par se ve cada condición con su dato y su
-    resultado, por separado; la que falta dice «sin dato»."""
+    resultado, por separado; la que falta dice «sin dato». Un punto que el sistema no afirma las
+    dice de otra forma (T-382, REQ-199: solo las que no cumplen, en «Qué falta»); la lista por
+    condición queda en los puntos que afirman."""
     row = requirement(procedure, "declaración jurada")
-    save_result(operator_user, procedure, offer, row, "no_determinado",
-                {"condiciones": CONDITIONS})
+    save_result(operator_user, procedure, offer, row, "cumple", {"condiciones": CONDITIONS})
     log_in(client, operator_user)
     tab = client.get(reverse("expedientes:evaluacion", args=[procedure.pk])).content.decode()
     detail = client.get(reverse("expedientes:s4_par", args=[procedure.pk, offer.pk, row.pk])

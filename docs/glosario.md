@@ -461,17 +461,17 @@ Qué significa cada prefijo:
 | **T-379** | 026 | El requisito se muestra con la oración completa del pliego y su número de punto en todas las pantallas | terminada |
 | **T-380** | 026 | Cada punto abre con la opinión del sistema (resultado, por qué, con qué evidencia), con los archivos nombrados, el… | terminada |
 | **T-381** | 026 | Un punto sin determinar se llama por su causa (tres nombres en lugar de «No determinado») en todas las pantallas y en… | terminada |
-| **T-382** | 027 | La opinión que no afirma dice qué falta, qué encontró y dónde se buscó, y la consulta externa se llama por su nombre en… | pendiente |
-| **T-383** | 027 | Confirmar en bloque, por oferta, los puntos que el sistema propone «Cumple» o «No aplica» con fundamento, con el aviso… | pendiente |
-| **T-384** | 028 | La herramienta de medición lee las respuestas conocidas por cláusula y por oferente y dice cuántas no pudo ubicar | pendiente |
-| **T-385** | 028 | Tomar la línea de base: una corrida de la herramienta con el código actual sobre el caso-00 (Coordinador) | pendiente |
-| **T-386** | 028 | Esquema y configuración compartida: clase del requisito, motivo «no se pudo evaluar», propósitos y pasada nuevos… | pendiente |
-| **T-387** | 028 | Las cuatro instrucciones nuevas con su versión, su tabla de decisiones y su huella | pendiente |
+| **T-382** | 027 | La opinión que no afirma dice qué falta, qué encontró y dónde se buscó, y la consulta externa se llama por su nombre en… | terminada |
+| **T-383** | 027 | Confirmar en bloque, por oferta, los puntos que el sistema propone «Cumple» o «No aplica» con fundamento, con el aviso… | terminada |
+| **T-384** | 028 | La herramienta de medición lee las respuestas conocidas por cláusula y por oferente y dice cuántas no pudo ubicar | terminada |
+| **T-385** | 028 | Tomar la línea de base: una corrida de la herramienta con el código actual sobre el caso-00 (Coordinador) | en curso |
+| **T-386** | 028 | Esquema y configuración compartida: clase del requisito, motivo «no se pudo evaluar», propósitos y pasada nuevos… | terminada |
+| **T-387** | 028 | Las cuatro instrucciones nuevas con su versión, su tabla de decisiones y su huella | en verificación |
 | **T-388** | 028 | La propuesta de la matriz clasifica cada requisito y guarda la clase | pendiente |
 | **T-389** | 028 | La Comisión ve y corrige la clase en la matriz y la valida con el resto | pendiente |
 | **T-390** | 028 | Ubicar las citas con comparación tolerante, largo mínimo y unicidad | pendiente |
 | **T-391** | 028 | Las cuentas las hace el código: garantía sobre el total, tope en módulos del pagaré y plazos en días | pendiente |
-| **T-392** | 028 | Un pedido que no responde se reintenta y deja solo ese punto sin determinar | pendiente |
+| **T-392** | 028 | Un pedido que no responde se reintenta y deja solo ese punto sin determinar | en verificación |
 | **T-393** | 028 | La evaluación no pide los requisitos posteriores a la adjudicación ni los de la Administración | pendiente |
 | **T-394** | 028 | «No aplica» fundado para toda cláusula condicional | pendiente |
 | **T-395** | 028 | El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión | pendiente |

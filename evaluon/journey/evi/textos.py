@@ -88,8 +88,8 @@ PASOS = {
     4: TextosPaso(
         que_es=("El sistema revisa cada oferta contra cada requisito de la matriz y propone un resultado: "
                 "cumple o no cumple. Cuando no puede afirmar ninguno de los dos, dice por qué: «No encontrado "
-                "en la oferta», «Evidencia insuficiente en la oferta» o «Se resuelve con un documento que "
-                "falta». Cada propuesta cita el texto del pliego y el de la oferta."),
+                "en la oferta», «Evidencia insuficiente en la oferta» o «Se resuelve con una consulta "
+                "externa». Cada propuesta cita el texto del pliego y el de la oferta."),
         sirve="Le ahorra buscar a mano en cada documento. Es una propuesta: todavía no decide nada.",
         hacer=("Pida evaluar las ofertas. Se evalúan todas juntas, con la matriz validada.",
                "Suba la hoja de compliance de cada oferta.",
@@ -97,13 +97,13 @@ PASOS = {
                "Cuando el informe técnico esté aprobado, dé el ok."),
         terminos=(
             Termino("Qué quieren decir «No encontrado en la oferta», «Evidencia insuficiente en la oferta» "
-                    "y «Se resuelve con un documento que falta»",
+                    "y «Se resuelve con una consulta externa»",
                     "Son los tres casos en que el sistema no afirma que la oferta cumple ni que no cumple. "
                     "«No encontrado en la oferta»: el sistema leyó los archivos y no hay un texto ni un dato "
                     "que responda al requisito. «Evidencia insuficiente en la oferta»: encontró un texto, pero "
-                    "no alcanza para afirmar que cumple ni que no cumple. «Se resuelve con un documento que "
-                    "falta»: no se verifica leyendo la oferta; falta cargar un documento (hoy, la hoja de "
-                    "compliance). En los tres, la Comisión decide: puede confirmar, corregir o rechazar lo "
+                    "no alcanza para afirmar que cumple ni que no cumple. «Se resuelve con una consulta "
+                    "externa»: no se verifica leyendo la oferta, sino con una consulta que se hace fuera "
+                    "del sistema y se carga en la hoja de compliance. En los tres, la Comisión decide: puede confirmar, corregir o rechazar lo "
                     "que se propone."),
             Termino("Qué es una hoja de compliance",
                     "Es un documento que se sube una vez por oferta. Reúne los chequeos que la Comisión hace "
@@ -129,7 +129,7 @@ PASOS = {
                 "cuándo."),
         sirve="Acá se resuelve lo que el sistema no puede decidir solo. La decisión es siempre de la Comisión.",
         hacer=("Abra el cuadro de cumplimiento y empiece por los puntos «No encontrado en la oferta», "
-               "«Evidencia insuficiente en la oferta» y «Se resuelve con un documento que falta».",
+               "«Evidencia insuficiente en la oferta» y «Se resuelve con una consulta externa».",
                "Revise los «no cumple» que propuso el sistema.",
                "Confirme los «cumple».",
                "Decida los puntos por decidir y resuelva las observaciones."),

@@ -53,8 +53,10 @@ def test_la_celda_abierta_trae_pliego_oferta_ubicaciones_y_motivo(client, caso_v
     assert len(re.findall(r'<a class="cu-cel [^"]* sel"', html)) == 1  # solo una celda marcada
     # La duda de otra celda: el nombre de su causa y una frase llana (feature 026, REQ-196, REQ-198).
     _, duda, offer, req = abrir(client, caso, 0, "declaración jurada")
-    assert ("No encontrado en la oferta</b> <span class=\"op-llano\">— ningún archivo leído trae un "
-            "texto que lo responda</span>") in duda[duda.index('id="cu-panel"'):]
+    # Feature 027 (T-382, REQ-200): la frase dice qué falta y de qué punto del pliego.
+    assert re.search(r'No encontrado en la oferta</b> <span class="op-llano">— (falta «[^»]+» · '
+                     r'punto [\d.]+ del pliego|la oferta no trae lo que pide (el|este) punto[^<]*)'
+                     r'</span>', duda[duda.index('id="cu-panel"'):])
 
 
 def test_el_panel_lleva_desde_cuadro_y_el_filtro_en_los_tres_formularios(client, caso_varios_en_curso):

@@ -108,3 +108,24 @@ a.cu-cel:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 /* La leyenda «sin confirmar» no baja de 12 px. */
 .cu-nota { font-size: .75rem; }
+
+/* Confirmar en bloque (027, T-383, REQ-204): la franja de arriba del cuadro y la lista de cada oferta. */
+.cu-bloque { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .625rem; margin: 0 0 .75rem; padding: .625rem .75rem; border: 1px solid var(--line); border-radius: var(--ev-radio-tarjeta); background: var(--tile); max-width: 62rem; }
+.cu-bloque p { margin: 0; flex: 1 1 22rem; font-size: var(--ev-t-sm); }
+.cu-bloque .btn { text-decoration: none; }
+.bl-pagina .bl-form { max-width: 62rem; border: 1px solid var(--line); border-radius: var(--ev-radio-tarjeta); background: var(--bg); color: var(--ink); }
+.bl-cab, .bl-pie { padding: .875rem 1.125rem; }
+.bl-cab p { margin: 0; font-size: var(--ev-t-sm); max-width: 80ch; }
+.bl-cab .bl-aplica { margin: 0 0 .375rem; font-size: var(--ev-t-base); }
+.bl-lista { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.bl-lista li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .125rem .75rem; padding: .625rem 1.125rem; border-bottom: 1px solid var(--line); font-size: var(--ev-t-sm); }
+.bl-lista li:last-child { border-bottom: 0; }
+.bl-lista input { margin-top: .25rem; width: 1.05rem; height: 1.05rem; }
+.bl-lista label { display: block; cursor: pointer; }
+.bl-lista .bl-op { margin: .1875rem 0 0; }
+.bl-lista .bl-f { margin: .1875rem 0 0; color: var(--ink-2); overflow-wrap: anywhere; }
+.bl-lista li.no > div { opacity: .5; }
+.bl-pie { display: flex; flex-wrap: wrap; gap: .5rem .625rem; align-items: center; }
+.bl-pie .btn { text-decoration: none; }
+.bl-pie .ayuda { margin: 0; flex: 1 1 14rem; }
+body.app .cu-bloque a.btn.secundario { background: var(--bg); border: 1px solid var(--line); }

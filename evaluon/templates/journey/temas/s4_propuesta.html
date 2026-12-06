@@ -23,7 +23,7 @@
   {% if t.externals %}
   <section class="externos" id="s4-externos" aria-labelledby="s4-externos-titulo">
     <h4 id="s4-externos-titulo"><span class="marca-externa">Externo</span> Requisitos que se cumplen con información externa <span class="cta">{{ t.externals|length }}</span></h4>
-    <p class="ayuda">No se resuelven con la oferta sino con una consulta fuera de ella. Se cargan en la hoja de compliance de cada oferta (una por oferta): mientras falte, esos requisitos quedan «Se resuelve con un documento que falta». El sistema no los infiere.</p>
+    <p class="ayuda">No se resuelven con la oferta sino con una consulta fuera de ella. Se cargan en la hoja de compliance de cada oferta (una por oferta): mientras falte, esos requisitos quedan «Se resuelve con una consulta externa». El sistema no los infiere.</p>
     <ul class="externos-req">
       {% for e in t.externals %}
       <li><b>Requisito {{ e.number }}</b> · <span class="suave">{{ e.checks }}</span>
