@@ -55,6 +55,7 @@ from tests.journey.test_opinion_fundada import (
     both_read,
     cell_text,
     cuadro,
+    evaluation,
     log_in,
     opinion_block,
     panel,
@@ -1203,19 +1204,19 @@ def ver(caso, numero, result, *lineas, enlaces=()):
         vistos = re.findall(r'<a href="([^"]+)"[^>]*>ver</a>',
                             bloque.split('<details class="op-detalle">')[0])
         assert vistos == list(enlaces), (pantalla, vistos)
-    guardar(numero, bloques["punto"], result)
+    guardar(numero, bloques["punto"], caso, result)
     return bloques["punto"]
 
 
-def guardar(numero, bloque, result):
+def guardar(numero, bloque, caso, result):
     """Si se pide (`FICHAS_T413`), deja la ficha rendida para que se lea: una carpeta con un archivo por
     situación."""
     carpeta = os.environ.get("FICHAS_T413")
     if carpeta and "test_t413_s" in os.environ.get("PYTEST_CURRENT_TEST", ""):
         Path(carpeta).mkdir(parents=True, exist_ok=True)
-        oraciones = points.sentences_of([result.requirement])[result.requirement_id]
-        pliego = " ".join(f"<b>Punto {o.label}.</b> «{o.text}»" for o in oraciones)
-        bloque = f'<p class="pliego-arriba">El pliego pide: {pliego}</p>' + bloque
+        pagina = par_page(caso.client, caso.procedure, result)
+        linea = re.search(r'<p class="op-pliego-pide">.*?</p>', pagina, re.S)
+        bloque = (linea.group(0) if linea else "") + bloque  # la línea real, arriba de la opinión
         (Path(carpeta) / f"{numero:02d}.html").write_text(
             f'<h2>{numero} · {SITUACIONES[numero]}</h2>\n{bloque}', encoding="utf-8")
 
@@ -1524,3 +1525,28 @@ def test_t413_sin_el_original_no_ofrece_el_enlace_ver(caso):
     sin = render_to_string("journey/_opinion.html", {"o": found, "sin_original": True})
     assert re.search(r">ver</a>", con) and not re.search(r">ver</a>", sin)
     assert "constancia.pdf, pág. 1" in a_la_vista(sin)[1]
+
+
+def test_t413_el_pliego_pide_va_a_la_vista_arriba_de_la_opinion(caso):
+    """REQ-205: arriba de la opinión, a la vista y fuera de sus tres líneas, «El pliego pide: «…»» con la
+    oración del punto: en la página del punto, en el panel del Cuadro y en la ficha de «Por hacer»; una
+    sola vez; cortada en palabra entera si pasa de 300 caracteres; el texto completo sigue plegado."""
+    requisito(caso, "constancia de inscripción", "Acompañar la constancia de inscripción del oferente.")
+    result = punto(caso, "constancia de inscripción", Outcome.NO_DETERMINADO, Doubt.SIN_DATO)
+    linea = '<p class="op-pliego-pide"><b>El pliego pide:</b> «Acompañar la constancia de inscripción del oferente.»</p>'
+    pantallas = {"punto": par_page(caso.client, caso.procedure, result),
+                 "panel": panel(cuadro(caso.client, caso.procedure, result)),
+                 "por hacer": evaluation(caso.client, caso.procedure)}
+    for nombre, html in pantallas.items():
+        assert html.count(linea) == 1, nombre
+        assert html.index(linea) < html.index('<section class="op '), nombre
+        assert "Ver el texto completo del pliego" in visible(html), nombre
+        assert "El pliego pide: «" not in a_la_vista(opinion_block(html))[1], nombre
+    larga = ("Constituir una garantía de mantenimiento de la oferta " * 12).strip()
+    assert len(larga) > 300
+    requisito(caso, "garantía de mantenimiento", larga)
+    otro = punto(caso, "Constituir una garantía", Outcome.NO_DETERMINADO, Doubt.SIN_DATO)
+    html = par_page(caso.client, caso.procedure, otro)
+    dicho = re.search(r'El pliego pide:</b> «(.*?)»</p>', html).group(1)
+    assert dicho.endswith("…") and len(dicho) <= 301 and not dicho.rstrip("…").endswith("Constituir un")
+    assert dicho.rstrip("…") == larga[:len(dicho) - 1]

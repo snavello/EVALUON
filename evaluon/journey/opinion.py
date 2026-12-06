@@ -780,6 +780,19 @@ class Opinion:
     reach: object = None  # `Reach`: las páginas sin leer de este punto y si podían responderlo (REQ-208)
 
     @cached_property
+    def pliego_pide(self):
+        """Lo que pide el punto del pliego, para la línea «El pliego pide:» arriba de la opinión (T-413): la
+        oración entera del requisito (o la cita guardada); cortada en palabra entera si pasa de
+        `PLIEGO_PIDE_MAX` caracteres. Vacío si no hay."""
+        # La oración entera, nunca el fragmento solo (REQ-192).
+        text = next((" ".join(s.text.split()) for s in self.sentences if s.text.strip()),
+                    "") or " ".join((self.pliego_fallback or "").split())
+        if len(text) > PLIEGO_PIDE_MAX:
+            cut = text.rfind(" ", 0, PLIEGO_PIDE_MAX)
+            text = text[:cut if cut > PLIEGO_PIDE_MAX // 2 else PLIEGO_PIDE_MAX].rstrip(" ,;:") + "…"
+        return text
+
+    @cached_property
     def summary(self):
         """Lo que se ve de la ficha del punto: el resultado y su razón, la prueba y qué hacer, en tres
         líneas como máximo (T-413; REQ-205, REQ-207, REQ-208, REQ-210, REQ-213). Todo lo demás de esta
@@ -856,6 +869,7 @@ class Opinion:
 
 # --- La opinión que no afirma (feature 027, T-382; REQ-199, REQ-201, REQ-202, REQ-203) --------------
 
+PLIEGO_PIDE_MAX = 300  # largo máximo de lo que pide el pliego, arriba de la opinión
 LAYOUT_MISSING = "falta"
 LAYOUT_EXTERNAL = "externa"
 FILES_SHOWN = 5  # archivos que se listan a la vista en «Dónde se buscó»; con más, la cantidad y plegados

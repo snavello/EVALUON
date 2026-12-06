@@ -106,3 +106,7 @@
 .op .op-detalle { margin: 10px 0 0; }
 .op .op-detalle > summary { cursor: pointer; font-size: var(--ev-t-xs); font-weight: 600; color: var(--ink-2); padding: 4px 0; }
 .op .op-detalle > .op-res { margin: 6px 0 12px; }
+
+/* T-413: «El pliego pide:» arriba de la opinión, a la vista; sobrio, como una nota. */
+.op-pliego-pide { margin: 10px 0 0; padding: 6px 12px; border-left: 3px solid var(--ink-2); background: var(--tile); font-size: var(--ev-t-sm); line-height: 1.45; max-width: 100ch; overflow-wrap: anywhere; }
+.ph .dec > .op-pliego-pide { margin: 12px 18px 0; }
