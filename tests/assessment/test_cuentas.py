@@ -123,7 +123,7 @@ def test_policy_numbers_years_and_clause_numbers_are_not_amounts(offer, portal):
     """REQ-210: el número de póliza, el año, el de expediente y el de cláusula no son montos."""
     portal_total(offer, portal)
     text = ("Póliza N° 12.345.678, expediente EX-2026-00.123.456, emitida en 2026 conforme la "
-            "cláusula 11.10 por la suma de $ 4.819.384,48.")
+            "cláusula 11.10: la aseguradora garantiza la suma de $ 4.819.384,48.")
     pair = pair_with(PERCENT_TEXT, text)
     apply(pair, offer)
     assert pair.combined.outcome == "cumple"
@@ -140,7 +140,7 @@ def test_more_than_one_amount_is_not_chosen(offer, portal):
     pair = pair_with(PERCENT_TEXT, "Suma asegurada $ 4.819.384,48.", "Suma asegurada $ 9.000.000,00.")
     apply(pair, offer)
     assert pair.combined.outcome == "no_determinado"
-    assert "más de un monto" in pair.combined.explanation
+    assert "más de un importe" in pair.combined.explanation
 
 
 def test_a_missing_total_is_named(offer):
@@ -188,7 +188,7 @@ def test_the_literal_amounts_match_the_portal_reader():
     """REQ-210: el lector de montos con su literal da los mismos valores que `portal_facts.amounts`
     sobre un texto sin números de póliza (no inventa ni pierde cifras)."""
     text = "Suma asegurada $ 4.819.384,48; premio $ 125.000,00; cláusula 11.10; plazo de 30 días."
-    mine = [v for _, v, other, _ in calculations.read_amounts(text) if not other]
+    mine = [a.value for a in calculations.read_amounts(text) if not a.other]
     assert mine == portal_facts.amounts(text, without_other_concepts=True)
 
 
@@ -285,7 +285,7 @@ def test_a_delivery_over_the_maximum_days_does_not_cumple(offer):
 
 def test_a_minimum_period_is_read_as_a_minimum(offer):
     """REQ-210: el mantenimiento de la oferta por 60 días como mínimo; 90 lo respeta y 30 no."""
-    text = "El plazo mínimo de mantenimiento de la oferta es de 60 días corridos."
+    text = "El plazo de mantenimiento de la oferta no será menor a 60 días corridos."
     good = pair_with(text, "Mantenemos la oferta por 90 días corridos.")
     apply(good, offer)
     bad = pair_with(text, "Mantenemos la oferta por 30 días corridos.")
@@ -306,19 +306,27 @@ def test_calendar_days_against_business_days_are_not_converted(offer):
 
 def test_a_period_whose_direction_is_unknown_is_not_concluded(offer):
     """REQ-210: sin saber si el plazo es máximo o mínimo y con cifras distintas no se concluye."""
-    pair = pair_with("El plazo de la prestación es de 30 días corridos.", "Se ofrece 40 días corridos.")
+    pair = pair_with("El plazo de la prestación es de 30 días corridos.",
+                     "La prestación se ofrece en 40 días corridos.")
     apply(pair, offer)
     assert pair.combined.outcome == "no_determinado"
     assert "máximo o un mínimo" in pair.combined.explanation
 
 
 def test_without_an_offered_period_the_chain_goes_on_as_before(offer):
-    """REQ-210: sin el plazo de la oferta en los textos citados (o con dos distintos) la regla no actúa:
-    un plazo que la oferta no dice lo rige el pliego (cumple por ausencia, ADR-0058)."""
-    for texts in (("La entrega se hará contra orden de compra.",),
-                  ("Entrega en 20 días corridos.", "Entrega en 40 días corridos.")):
-        pair = pair_with(DAYS_TEXT, *texts)
-        assert calculations.rule(pair, SimpleNamespace(offer=offer)) is None
+    """REQ-210: sin el plazo de la oferta en los textos citados la regla no actúa: un plazo que la
+    oferta no dice lo rige el pliego (cumple por ausencia, ADR-0058)."""
+    pair = pair_with(DAYS_TEXT, "La entrega se hará contra orden de compra.")
+    assert calculations.rule(pair, SimpleNamespace(offer=offer)) is None
+    assert "cuenta" not in pair.combined.facts
+
+
+def test_two_different_periods_of_the_same_concept_are_not_chosen(offer):
+    """REQ-210: dos plazos distintos del mismo concepto: no se calcula y lo dice."""
+    pair = pair_with(DAYS_TEXT, "Entrega en 20 días corridos.", "Entrega en 40 días corridos.")
+    apply(pair, offer)
+    assert pair.combined.outcome == "no_determinado"
+    assert "más de un plazo" in pair.combined.explanation
 
 
 def test_a_requirement_of_no_type_follows_the_chain_as_before(offer):
@@ -345,3 +353,226 @@ def test_a_missing_figure_does_not_override_what_the_reading_already_decided(off
                            ("no_determinado", "sin_cita")):
         pair = pair_with(PERCENT_TEXT, "La póliza se adjunta.", outcome=outcome, doubt=doubt)
         assert calculations.rule(pair, SimpleNamespace(offer=offer)) is None
+
+
+# --- T-391, segunda vuelta: identificación positiva de las cifras (hallazgos 1 a 9 de la verificación) --
+
+def run(requirement, offer, *texts, outcome="no_determinado", doubt="sin_dato"):
+    pair = pair_with(requirement, *texts, outcome=outcome, doubt=doubt)
+    apply(pair, offer)
+    return pair.combined
+
+
+GOOD_FIGURE = [
+    # (caso, texto de la oferta)
+    ("p01", "Suma asegurada: $ 4.819.384,48; Prima: $ 52.000,00; Premio: $ 60.000,00; "
+            "Sellado: $ 1.200,00; Impuestos: $ 3.000,00."),
+    ("p02", "Suma asegurada: $ 4.819.384,48. Deducible: $ 100.000,00."),
+    ("p03", "Suma asegurada: $ 4.819.384,48. Total a pagar: $ 63.000,00."),
+    ("p05", "Suma asegurada: pesos cuatro millones ochocientos diecinueve mil trescientos ochenta y "
+            "cuatro con 48/100 ($ 4.819.384,48)."),
+    ("p10", "Suma asegurada: 4819384,48 pesos."),
+    ("p11", "Suma asegurada: ARS 4.819.384,48."),
+    ("p15", "Póliza Nº 1.234.567; suma asegurada $ 4.819.384,48."),
+    ("p29", "Suma asegurada $ 4.819.384,48; capital asegurado $ 4.819.384,48."),
+    ("q08", "Monto asegurado: $ 4.819.384,48, equivalente al 5 % del total."),
+    ("fechas", "Emitida el 15/12/2026, CUIT 30-71234567-9, teléfono (011) 4343-5678. Monto de la "
+               "garantía: $ 4.819.384,48."),
+]
+
+
+@pytest.mark.parametrize("case,text", GOOD_FIGURE, ids=[c for c, _ in GOOD_FIGURE])
+def test_a_labelled_guarantee_amount_is_the_one_taken(offer, portal, case, text):
+    """REQ-210: los casos que ya salían bien siguen bien: la cifra con rótulo de garantía se toma y las
+    de prima, premio, sellado, impuestos, deducible o total a pagar, no."""
+    portal_total(offer, portal)
+    done = run(PERCENT_TEXT, offer, text)
+    assert done.outcome == "cumple", done.explanation
+    taken = {f["nombre"]: f for f in done.facts["cuenta"]["cifras"]}["monto de la garantía"]
+    assert taken["literal"] in ("4.819.384,48", "4819384,48")
+
+
+def test_two_policies_with_the_same_sum_are_one_amount(offer, portal):
+    """REQ-210 (p06): dos pólizas con la misma suma son un solo valor."""
+    portal_total(offer, portal)
+    done = run(PERCENT_TEXT, offer, "Póliza 1: suma asegurada $ 4.819.384,48.",
+               "Póliza 2: suma asegurada $ 4.819.384,48.")
+    assert done.outcome == "cumple"
+
+
+NOT_A_GUARANTEE = [
+    # (caso, texto de la oferta, ¿hay solo importes de otro concepto?)
+    ("p04", "Premio total: $ 4.819.384,48.", True),
+    ("p13", "La garantía equivale al 5 % de la oferta de $ 96.387.689,50.", False),
+    ("p14", "Póliza de Caución Nº 1.234.567 emitida por Aseguradora SA.", False),
+    ("p18", "Se ofrecen 1.500 unidades según artículo 18.", False),
+    ("p20", "Cuota del seguro: $ 52.000,00.", True),
+    ("p21", "Costo del seguro $ 52.000,00.", True),
+    ("p22", "Importe a abonar: $ 63.000,00.", True),
+    ("p30", "Prima total $ 52.000,00.", True),
+    ("p31", "Gastos administrativos $ 5.000,00.", True),
+    ("p32", "Franquicia $ 5.000,00.", True),
+    ("q01", "Resolución General 4.000.", False),
+    ("q02", "Ley de Mipymes 25.300.", False),
+    ("q03", "Decreto 1.030/2016, art. 1.109.", False),
+    ("q05", "Nº 12.345.678.", False),
+    ("q10", "Suma asegurada $ 4,8 millones.", False),
+    ("garantia-y-premio", "Suma asegurada y premio: $ 52.000,00.", True),
+]
+
+
+@pytest.mark.parametrize("case,text,other", NOT_A_GUARANTEE, ids=[c for c, _, _ in NOT_A_GUARANTEE])
+def test_a_figure_without_a_positive_label_is_not_the_guarantee(offer, portal, case, text, other):
+    """REQ-210 (hallazgos 1 y 5): una cifra sin rótulo de garantía (el premio y la prima aunque digan
+    «total», la cuota, el costo, el total ofertado, números de póliza, de norma o de artículo,
+    cantidades, magnitudes) no es el monto: no se calcula y el punto dice que falta."""
+    portal_total(offer, portal)
+    done = run(PERCENT_TEXT, offer, text)
+    assert done.outcome == "no_determinado" and done.facts["cuenta"]["resultado"] == "no_se_calculo"
+    assert "falta el monto de la garantía" in done.explanation
+    # Con la lectura ya concluida: si solo hay importes de otro concepto, el sistema no deja pasar un
+    # «cumple» que pudo salir del premio; si no, el resultado de la lectura queda y se guarda la huella.
+    kept = run(PERCENT_TEXT, offer, text, outcome="cumple", doubt="")
+    if other:
+        assert kept.outcome == "no_determinado"
+    else:
+        assert kept.outcome == "cumple" and kept.facts["cuenta"]["resultado"] == "no_se_calculo"
+        assert "falta el monto de la garantía" in kept.facts["cuenta"]["faltante"]
+
+
+def test_two_labelled_amounts_with_different_values_are_not_chosen(offer, portal):
+    """REQ-210 (p07, p08, p09): dos importes con rótulo de garantía y valores distintos (dos pólizas, un
+    endoso, otro proceso): no se calcula y lo dice; con la lectura en «cumple», su resultado queda con
+    la huella de que la cuenta no se hizo."""
+    portal_total(offer, portal)
+    texts = ("Suma asegurada $ 4.819.384,48.", "Suma asegurada $ 9.000.000,00.")
+    done = run(PERCENT_TEXT, offer, *texts)
+    assert done.outcome == "no_determinado" and "más de un importe" in done.explanation
+    kept = run(PERCENT_TEXT, offer, *texts, outcome="cumple", doubt="")
+    assert kept.outcome == "cumple"
+    assert kept.facts["cuenta"]["resultado"] == "no_se_calculo"
+    assert "más de un importe" in kept.facts["cuenta"]["faltante"]
+
+
+def test_when_the_rule_cannot_calculate_the_chain_goes_on_with_the_trace(offer, portal):
+    """REQ-210 (hallazgo 6): sobre una lectura que ya concluyó, la regla no devuelve resultado (la cadena
+    sigue como hoy), pero deja `facts["cuenta"]` en el par para que la pantalla diga que no hubo cuenta."""
+    portal_total(offer, portal)
+    pair = pair_with(PERCENT_TEXT, "Se adjunta la póliza.", outcome="cumple", doubt="")
+    assert calculations.rule(pair, SimpleNamespace(offer=offer)) is None
+    assert pair.combined.outcome == "cumple"
+    assert pair.combined.facts["cuenta"]["resultado"] == "no_se_calculo"
+
+
+def test_the_total_is_not_taken_as_the_guarantee_even_with_a_guarantee_label(offer, portal):
+    """REQ-210 (p13): un importe igual al total ofertado no es la garantía."""
+    portal_total(offer, portal)
+    done = run(PERCENT_TEXT, offer, "Garantía por la suma de $ 96.387.689,50.")
+    assert done.outcome == "no_determinado" and "total ofertado" in done.explanation
+
+
+@pytest.mark.parametrize("amount,outcome", [
+    ("5.000,00", "cumple"), ("5.000,01", "cumple"), ("4.999,99", "cumple"),
+    ("5.000,02", "no_cumple"), ("4.999,98", "no_cumple")])
+def test_the_tolerance_is_exactly_one_cent(offer, portal, amount, outcome):
+    """REQ-210: con total de 100.000,00 el 5 % es 5.000,00; hasta un centavo cumple, dos no."""
+    portal_total(offer, portal, total="100000.00")
+    done = run(PERCENT_TEXT, offer, f"Suma asegurada: $ {amount}.")
+    assert done.outcome == outcome
+
+
+def test_the_requirement_cite_has_the_figure_when_the_clause_is_long(offer, portal):
+    """REQ-210 (hallazgo 8): el recorte de la cita del pliego se arma alrededor de la cifra."""
+    portal_total(offer, portal)
+    long_text = ("Las ofertas deberán presentarse en la forma y en los plazos que fija este pliego, con "
+                 "la documentación completa, firmada en todas sus hojas por el representante legal, y "
+                 "acompañada de las constancias que acrediten la personería de quien firma. " * 2
+                 + PERCENT_TEXT.replace("será del 5 %", "será, a todo evento y sin excepción, del 5 %")
+                 + " Cualquier otra condición accesoria se resolverá según la normativa aplicable "
+                 "y las circulares que se emitan durante el proceso de contratación respectivo.")
+    assert len(long_text) > 600
+    done = run(long_text, offer, "Suma asegurada: $ 4.819.384,48.")
+    cite = {f["nombre"]: f for f in done.facts["cuenta"]["cifras"]}["porcentaje de la garantía"]["cita"]
+    assert "5 %" in cite["texto"] and len(cite["texto"]) <= calculations.CLIP + 4
+
+
+# --- Tope en módulos: forma de garantía y dirección --------------------------------------------
+
+@pytest.mark.parametrize("amount,outcome", [
+    ("390.000,00", "cumple"), ("390.000,01", "no_cumple"), ("389.999,99", "cumple")])
+def test_the_promissory_note_equal_to_the_cap_is_inside(offer, amount, outcome):
+    """REQ-210: el tope es «menor o igual»: 390.000,00 cumple y un centavo más no."""
+    done = run(MODULES_TEXT, offer, f"Pagaré a la vista por la suma de $ {amount}.")
+    assert done.outcome == outcome
+
+
+@pytest.mark.parametrize("text", [
+    "El pagaré será de al menos 260 módulos, con un valor del módulo de $ 1.500,00. La garantía rige "
+    "hasta la adjudicación.",
+    "El pagaré no será inferior a 260 módulos, con un valor del módulo de $ 1.500,00. Vigente hasta "
+    "el acto de apertura."])
+def test_a_minimum_of_modules_is_not_a_cap(offer, text):
+    """REQ-210 (hallazgo 4): «al menos N módulos» es un mínimo y un «hasta» de otra frase no lo vuelve
+    tope: no se calcula."""
+    done = run(text, offer, "Pagaré a la vista por la suma de $ 100.000,00.")
+    assert done.outcome == "no_determinado" and "mínimo" in done.explanation
+    kept = run(text, offer, "Pagaré a la vista por la suma de $ 100.000,00.", outcome="cumple",
+               doubt="")
+    assert kept.outcome == "cumple" and kept.facts["cuenta"]["resultado"] == "no_se_calculo"
+
+
+def test_a_policy_is_not_compared_with_the_promissory_note_cap(offer):
+    """REQ-210 (hallazgo 4): una póliza de caución no se compara contra el tope del pagaré."""
+    done = run(MODULES_TEXT, offer, "Póliza de caución por la suma de $ 100.000,00.")
+    assert done.outcome == "no_determinado" and "falta el monto del pagaré" in done.explanation
+
+
+def test_the_portal_guarantee_is_used_only_when_it_is_a_promissory_note(offer, portal):
+    """REQ-210 (hallazgo 7): la póliza del Portal no es el monto del pagaré; se lee el texto de la oferta."""
+    data = portal_total(offer, portal)
+    pm.PortalGuarantee.objects.create(
+        offer_data=data, guarantee_type="Garantía de mantenimiento de oferta",
+        guarantee_form="Póliza de caución", amount=Decimal("1000.00"), item=portal)
+    done = run(MODULES_TEXT, offer, "Pagaré a la vista por la suma de $ 400.000,00.")
+    assert done.outcome == "no_cumple"
+    assert done.facts["cuenta"]["cifras"][-1]["fuente"] == "oferta"
+
+
+# --- Plazos: dirección explícita y concepto ----------------------------------------------------
+
+@pytest.mark.parametrize("requirement,offered,outcome", [
+    ("El plazo de entrega no será menor a 30 días corridos.", "20", "no_cumple"),
+    ("El plazo de entrega no será menor a 30 días corridos.", "40", "cumple"),
+    ("El plazo de entrega no podrá ser inferior a 30 días corridos.", "20", "no_cumple"),
+    ("El plazo de entrega será de hasta 30 días corridos.", "20", "cumple"),
+    ("La entrega se hará dentro de los 30 días corridos.", "45", "no_cumple"),
+    ("El plazo de entrega no podrá exceder 30 días corridos.", "45", "no_cumple"),
+    ("El plazo de entrega será de al menos 30 días corridos.", "20", "no_cumple"),
+])
+def test_the_direction_comes_only_from_an_explicit_expression(offer, requirement, offered, outcome):
+    """REQ-210 (hallazgo 2): «no será menor a» o «no podrá ser inferior a» son mínimos aunque diga
+    «plazo de entrega»; «hasta», «dentro de los» y «no podrá exceder» son máximos."""
+    done = run(requirement, offer, f"La entrega se realizará en {offered} días corridos.")
+    assert done.outcome == outcome
+
+
+def test_delivery_alone_is_not_a_maximum(offer):
+    """REQ-210 (hallazgo 2): «plazo de entrega» sin expresión de máximo o mínimo y cifras distintas: no se
+    calcula."""
+    text = "El plazo de entrega será de 30 días corridos."
+    done = run(text, offer, "La entrega se realizará en 20 días corridos.")
+    assert done.outcome == "no_determinado" and "máximo o" in done.explanation
+    kept = run(text, offer, "La entrega se realizará en 20 días corridos.", outcome="cumple", doubt="")
+    assert kept.outcome == "cumple" and kept.facts["cuenta"]["resultado"] == "no_se_calculo"
+
+
+@pytest.mark.parametrize("requirement,offer_text", [
+    ("El plazo para presentar la garantía es de 5 días hábiles.", "Entrega en 5 días hábiles."),
+    ("El plazo de entrega será de 30 días corridos como máximo.", "Validez de la oferta: 60 días corridos."),
+    ("El plazo de entrega será de 30 días corridos como máximo.", "Pago a 30 días corridos."),
+])
+def test_a_period_of_another_concept_is_not_a_candidate(offer, requirement, offer_text):
+    """REQ-210 (hallazgo 3): el «N días» de la oferta cuenta solo si nombra el mismo concepto."""
+    pair = pair_with(requirement, offer_text)
+    assert calculations.rule(pair, SimpleNamespace(offer=offer)) is None
+    assert pair.combined.outcome == "no_determinado" and "cuenta" not in pair.combined.facts
