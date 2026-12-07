@@ -184,7 +184,7 @@ def test_stray_text_with_a_price_movement_word_outside_the_strong_list(stray):
 
 
 def test_p6_the_facts_keep_the_datum_and_mark_it_unused_and_the_version_is_v21():
-    """REQ-214 (E, P6): `dato_modelo` tal cual, `dato_usado_como_filtro` falso, regla y revisión; reglas-v21."""
+    """REQ-214 (E, P6): `dato_modelo` tal cual, `dato_usado_como_filtro` falso, regla y revisión; reglas-v23."""
     from django.conf import settings
     datum = "No consta declaración explícita en la oferta"
     pair = met_pair(datum)
@@ -193,7 +193,7 @@ def test_p6_the_facts_keep_the_datum_and_mark_it_unused_and_the_version_is_v21()
     assert result.outcome == "cumple" and result.facts["regla"] == imposed.RULE
     part = result.facts[imposed.FACTS_KEY][0]
     assert part["dato_modelo"] == datum and part["dato_usado_como_filtro"] is False and part["revision"]
-    assert settings.ASSESSMENT_RULES_VERSION == "reglas-v21"
+    assert settings.ASSESSMENT_RULES_VERSION == "reglas-v23"
 
 
 def test_p6_the_kept_point_also_records_the_datum():

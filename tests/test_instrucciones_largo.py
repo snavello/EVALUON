@@ -66,7 +66,7 @@ SIMPLIFIED = {
     "matriz-respaldo-v3": {"path": "evaluon/tenders/prompts/matriz-respaldo-v3.md"},
     # T-281: la evaluación (decisora), el contraste, las cláusulas y la reescritura.
     "evaluacion-v14": {"path": "evaluon/assessment/prompts/evaluacion-v14.md"},  # T-285
-    "contraste-v5": {"path": "evaluon/assessment/prompts/contraste-v5.md"},
+    "contraste-v6": {"path": "evaluon/assessment/prompts/contraste-v6.md"},  # T-418 (028)
     "clausulas-v6": {"path": "evaluon/assessment/prompts/clausulas-v6.md"},
     "reescritura-v3": {"path": "evaluon/offers/prompts/reescritura-v3.md"},
     # T-282: las auxiliares (visión, ficha, ficha por renglón, informe técnico, nombre del oferente,
@@ -101,7 +101,7 @@ SIMPLIFIED_SCHEMAS = {
     # T-281: los que se mandan con los pedidos de la evaluación (el de lectura, con un alias de cada
     # clase), del contraste, del contraste por cláusula y de la reescritura.
     "evaluacion-v14": "tests.test_instrucciones_largo:evaluation_output_schema",  # T-285
-    "contraste-v5": "evaluon.assessment.prompting:CONTRAST_SCHEMA",
+    "contraste-v6": "evaluon.assessment.prompting:CONTRAST_SCHEMA",
     "clausulas-v6": "evaluon.assessment.prompting:CLAUSES_SCHEMA",
     "reescritura-v3": "evaluon.offers.services.sheets:REWRITE_SCHEMA",
     # T-282: los de la ficha (fila común y renglón), el informe técnico, el nombre del oferente, los
@@ -300,7 +300,7 @@ def test_the_limits_are_the_ones_of_the_plan():
     assert limits_of("matriz-externa-v2") == (90, 9000)
     for other in ("matriz-completitud-v7", "matriz-union-v2", "matriz-consecuencias-v3",
                   "matriz-circulares-v8", "matriz-circulares-cambios-v7", "matriz-respaldo-v3",
-                  "contraste-v5", "clausulas-v6",
+                  "contraste-v6", "clausulas-v6",
                   "reescritura-v3", "vision-v6", "ficha-v4", "ficha-renglon-v6",
                   "informe-tecnico-v3", "oferente-nombre-v3", "procedimiento-datos-v3",
                   "consulta-v6", "verificador-v3",

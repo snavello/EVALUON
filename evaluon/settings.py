@@ -565,7 +565,9 @@ ASSESSMENT_ABSENCE_REVIEW_MAX_OUTPUT_TOKENS = 1200
 # T-416 (spec 028, REQ-214, REQ-062): `reglas-v21`, el comentario libre del modelo deja de ser filtro de las partes
 # impuestas (decide la revisión dirigida; solo lo frena un veto cerrado), la marca del IVA del Portal con un texto
 # citado suelto y la garantía individualizada que el Portal ya trae.
-ASSESSMENT_RULES_VERSION = "reglas-v21"
+# T-418 (spec 028, REQ-213, ADR-0093): `reglas-v23`, el contraste (`contraste-v6`) dice por campos cerrados si el
+# documento está y qué le impide corroborar; si solo falta ver la firma, el punto queda «Cumple» con aviso.
+ASSESSMENT_RULES_VERSION = "reglas-v23"
 # Versión de cada instrucción: archivo `evaluon/assessment/prompts/<versión>.md` (T-150). T-281
 # (spec 016, REQ-119; ADR-0070): instrucciones cortas, solo con las definiciones y las decisiones
 # vigentes y el esqueleto de la salida, sin ejemplos (tabla en specs/016-calidad-medible/
@@ -574,7 +576,7 @@ ASSESSMENT_PROMPT_VERSIONS = {
     # T-285 (ajuste único del paso 2): la evaluación v14 corrige, como definiciones generales, lo que
     # mostró la medición T-283 (D-283-5 a D-283-7).
     "evaluacion": "evaluacion-v14",
-    "contraste": "contraste-v5",
+    "contraste": "contraste-v6",
     "clausulas": "clausulas-v6",
     # T-387 (spec 028; ADR-0087, ADR-0089): la condición de un requisito condicional (REQ-205), la
     # propuesta de cumplimiento por ausencia de un requisito (REQ-207) y su revisión por oferta

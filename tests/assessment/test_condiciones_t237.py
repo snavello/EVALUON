@@ -57,7 +57,8 @@ def test_the_evaluation_schema_goes_reasoning_citations_flags_conditions_then_ve
 def test_the_contrast_and_clauses_schemas_reason_first():
     """REQ-104, REQ-106: el contraste razona antes de responder; el contraste por cláusula,
     antes de la lista, y en cada cláusula el motivo va antes del estado."""
-    assert list(prompting.CONTRAST_SCHEMA["properties"]) == ["razonamiento", "respuesta"]
+    assert list(prompting.CONTRAST_SCHEMA["properties"]) == [
+        "razonamiento", "documento_presente", "objecion", "respuesta"]   # T-418: la respuesta, al final
     clauses = prompting.CLAUSES_SCHEMA["properties"]
     assert list(clauses)[0] == "razonamiento"
     item = list(clauses["clausulas"]["items"]["properties"])
