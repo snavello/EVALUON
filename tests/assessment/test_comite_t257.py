@@ -124,7 +124,7 @@ def test_the_condition_of_an_option_the_offer_does_not_use_does_not_apply(offer,
     assert name == "condicion_no_se_da"
     assert result.facts["aplica"] is False
     assert result.facts["condicion_verificada"]["opcion"] == "mipyme"
-    assert result.facts["version_reglas"] == settings.ASSESSMENT_RULES_VERSION == "reglas-v18"
+    assert result.facts["version_reglas"] == settings.ASSESSMENT_RULES_VERSION == "reglas-v21"
     assert result.question == "" and not result.ask and result.citations == []
     assert "MiPyME" in result.explanation and "Nota de presentación" in result.explanation
     assert not_applicable.result_label(result) == "No aplica (condición que no se da)"
@@ -410,7 +410,7 @@ def test_the_portal_price_is_taken_as_final_with_vat(offer, portal):
     assert "precio final con IVA incluido" in result.explanation
     criterion = result.facts["criterios"][0]
     assert criterion["nombre"] == "iva_precio_final_portal"
-    assert criterion["version_reglas"] == "reglas-v18" and "2026-10-12" in criterion["decision"]
+    assert criterion["version_reglas"] == "reglas-v21" and "2026-10-12" in criterion["decision"]
     assert result.facts["condiciones"][1]["cubierta_por"] == "iva_precio_final_portal"
 
 
@@ -459,7 +459,7 @@ def test_a_negative_or_suppletory_requirement_nothing_contradicts_is_met_by_abse
     assert result.citations == [] and result.question == ""
     criterion = result.facts["criterios"][0]
     assert criterion["nombre"] == "ausencia_verificada" and criterion["documentos_leidos"] == TITLES
-    assert criterion["version_reglas"] == "reglas-v18" and "2026-10-12" in criterion["decision"]
+    assert criterion["version_reglas"] == "reglas-v21" and "2026-10-12" in criterion["decision"]
     assert result.facts["condiciones"][0]["por_ausencia"] is True
 
 

@@ -60,6 +60,17 @@ T-257 (mesa de comité, A-2 y H6; decisión del 2026-10-12 «Precio del Portal =
 - un requisito que pide datos de la garantía que el Portal no guarda (número, compañía) no se da
   por cumplido con la fila de la garantía.
 
+T-415 (segunda vuelta de la medición):
+
+- A3: el criterio del IVA solo cubre la condición del impuesto sin mención de la oferta; con una mención sin ninguna
+  forma fuerte (`criteria.strong_price_talk`) la condición se marca `forma_impuesta: iva_portal` y la resuelve el paso
+  de las partes impuestas (`imposed.py`);
+- A4: antes de decir «falta coincidencia» se rescata la coincidencia de los textos citados de la oferta solo en dos
+  formas cerradas (`rescued_values`): el total después de un `$` con la palabra «total» en el rótulo, y la cuenta
+  cantidad × precio = total de una línea con el precio y la cantidad del Portal;
+- A6: la garantía que el pliego pide individualizada (condición y requisito de forma cerrada) ya está en el Portal con
+  su tipo (mantenimiento de oferta), su forma y un monto mayor que cero: `portal_cumple` (`_individualized`).
+
 El texto de la cita lo escribe el sistema desde las columnas del Portal, tal cual están en la
 fila (nunca el modelo). Un "cumple" por esta regla nunca sale sin la cita del Portal (P3).
 """
@@ -400,6 +411,92 @@ def offered_values(kind, texts):
         values.extend(cuits(text) if kind == CUIT
                       else amounts(text, without_other_concepts=True))
     return values
+
+
+# T-415 (A4, corrección de la verificación): la coincidencia con el Portal que no leen los `datos` del modelo se
+# rescata de los textos citados de la oferta SOLO en dos formas cerradas; todo lo demás queda como antes (falta de
+# coincidencia si había valores y ninguno coincide). Nunca por un número suelto.
+#
+# 1. El total (kind `total`): el importe va inmediatamente después de un `$` y, en la misma oración, a lo sumo 40
+#    caracteres antes del `$`, está la palabra «total»; sin una garantía, una póliza, un anticipo o un impuesto en ese
+#    rótulo ni otro concepto (`_other_concept`).
+# 2. El precio de un renglón (kind `cotizacion`): en UNA misma línea hay tres números q, p, t con q × p = t (un
+#    centavo de tolerancia), y p y q son el precio y la cantidad que el Portal informa para un renglón de la oferta.
+# El rótulo del total es una forma cerrada: «total» y, solo si acaso, «ofertado», «general», «cotizado», «de la
+# oferta» o «de la cotización», luego «:» opcional, y el `$`. Cualquier otra palabra (renglón, parcial,
+# alternativa, tributos, anterior, mensual, por unidad, estimado…) no rescata.
+_TOTAL_BARE = re.compile(r"^\s*total\s?:?\s?$")
+_TOTAL_QUALIFIED = re.compile(
+    r"total (?:ofertado|general|cotizado|de la oferta|de la cotizacion)\s?:?\s?$")
+# Lo que, en los 40 caracteres anteriores al rótulo calificado y en la misma línea, lo vuelve un total parcial. La
+# cuenta de alternativas del caso real («Cantidad de alternativas presentadas: 6») se exceptúa literalmente.
+_BEFORE_QUALIFIER = re.compile(r"\b(?:renglon|alternativa|parcial|unidad|mensual|cuota|ano|item|lote|opcion|sub)")
+_ALTERNATIVES_COUNT = re.compile(r"cantidad de alternativas presentadas:? ?\d+")
+
+
+def _total_label(label):
+    """Si `label` (el texto plegado de la línea hasta el `$`) termina en un rótulo de total cerrado: «total» solo,
+    únicamente si es lo primero de la línea, o «total» con un calificador (`_TOTAL_QUALIFIED`) en cualquier lugar,
+    sin una palabra de parcial en los 40 caracteres anteriores (`_BEFORE_QUALIFIER`)."""
+    if _TOTAL_BARE.search(label):
+        return True
+    found = _TOTAL_QUALIFIED.search(label)
+    if not found:
+        return False
+    before = _ALTERNATIVES_COUNT.sub(" ", label[:found.start()])[-40:]
+    return not _BEFORE_QUALIFIER.search(before)
+
+
+_NOT_TOTAL_LABEL = re.compile(r"garantia|poliza|caucion|anticipo|\biva\b|impuesto|seguro|prima|\bsellado")
+_LINE_NUMBER = re.compile(
+    r"(?<![\w.,/:-])(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)(?![\w/:-]|[.,]\d)")
+TOTAL_LABEL_WINDOW = 40
+
+
+def _totals_after_dollar(texts):
+    """Los importes con el rótulo cerrado (`_total_label`) justo antes del `$`; si los textos traen dos importes
+    distintos con ese rótulo, no hay rescate."""
+    found = []
+    for text in texts:
+        for match in _MONEY.finditer(text or ""):
+            sign, token = match.groups()
+            if not sign or _other_concept(text, match):
+                continue
+            line_start = text.rfind("\n", 0, match.start()) + 1
+            label = fold(text[line_start:match.start()])
+            if not _total_label(label) or _NOT_TOTAL_LABEL.search(label[-TOTAL_LABEL_WINDOW:]):
+                continue
+            value = _parse_amount(token)
+            if value is not None:
+                found.append(value)
+    return found if len({v for v in found}) == 1 else []
+
+
+def _rows_with_quote(texts, quotes):
+    """Los precios del Portal `(precio, cantidad)` de `quotes` que una línea de los textos trae con su cuenta
+    cantidad × precio = total."""
+    found = []
+    for text in texts:
+        for line in (text or "").split("\n"):
+            numbers = [v for v in (_parse_amount(m.group(1)) for m in _LINE_NUMBER.finditer(line))
+                       if v is not None]
+            for price, quantity in quotes:
+                if (price in numbers and quantity in numbers and any(
+                        abs(quantity * price - total) <= TOLERANCE for total in numbers)):
+                    found.append(price)
+    return found
+
+
+def rescued_values(kind, offer, texts):
+    """Los valores de los textos citados de la oferta que coinciden con el Portal por una de las dos formas
+    cerradas de arriba (T-415, A4). Vacío para cualquier otra clase de dato."""
+    if kind == TOTAL:
+        return _totals_after_dollar(texts)
+    if kind == COTIZACION:
+        quotes = [(q.price, q.quantity) for q in PortalQuote.objects.filter(
+            offer=offer, line__procedure_id=offer.procedure_id, price__isnull=False, quantity__isnull=False)]
+        return _rows_with_quote(texts, quotes)
+    return []
 
 
 # T-231 (E-7): una diferencia de redondeo de un centavo no es falta de coincidencia (el Portal y la
@@ -890,7 +987,7 @@ def _cited(item):
     return isinstance(cite, dict) and cite.get("tipo") == "oferta"
 
 
-def criteria_doubt(pair, records):
+def criteria_doubt(pair, records, *, strays=True):
     """Por qué no rigen la ausencia ni el IVA en esta celda (D-257-2, D-257-3), o `""`: la lectura
     incompleta, una duda (sin corroborar, sin cita, contradicción), algo que la contradice, o un
     texto de la oferta que el modelo citó y que no sostiene una condición que cumple (en el grupo y
@@ -902,12 +999,17 @@ def criteria_doubt(pair, records):
         return "hay un texto dudoso o el contraste no corroboró una conclusión"
     if criteria.contradicted(pair):
         return "un texto de la oferta lo contradice"
-    backing = {r["cita"].get("texto", "") for r in records
-               if r.get("resultado") == "cumple" and _cited(r)}
-    stray = [t for t in criteria.offer_citations(pair) if t not in backing]
-    if stray:
+    if strays and stray_citations(pair, records):
         return "el modelo citó un texto de la oferta que no sostiene una condición"
     return ""
+
+
+def stray_citations(pair, records):
+    """Los textos de la oferta que el modelo citó para el punto y que no sostienen una condición «cumple» (T-416: la
+    marca del IVA del Portal y las partes impuestas no se frenan por ellos, pero los miran)."""
+    backing = {r["cita"].get("texto", "") for r in records
+               if r.get("resultado") == "cumple" and _cited(r)}
+    return [t for t in criteria.offer_citations(pair) if t not in backing]
 
 
 def threshold_condition(condition, requirement_text):
@@ -940,14 +1042,24 @@ def cover(records, kind, comparison, combined, pair=None, ctx=None, requirement_
       (`cubierta_por` «umbral»).
     - El IVA rige solo sin duda (`criteria_doubt`), para una condición sin cita propia, y si ni los
       documentos ni lo que el modelo citó o anotó dicen nada del impuesto o del precio
-      (`criteria.price_talk`). La ausencia ya no cubre condiciones sueltas: rige solo la de la
-      oración entera (`absence.py`).
+      (`criteria.price_talk`). Si la oferta nombra el impuesto o el precio pero sin ninguna forma fuerte
+      (`criteria.strong_price_talk`), la condición del impuesto no se cubre: queda marcada
+      `forma_impuesta: iva_portal` para el paso de las partes impuestas (T-415, A3). La ausencia ya no cubre
+      condiciones sueltas: rige solo la de la oración entera (`absence.py`).
     - Una condición que el modelo dio por «no cumple» no se cubre."""
     pair = pair if pair is not None else SimpleNamespace(combined=combined, groups=[],
                                                          conditions={})
     doubt = criteria_doubt(pair, records)
+    # T-416: un texto citado que no sostiene ninguna condición («stray») frena el criterio directo pero no la marca
+    # del IVA del Portal: la parte pasa a la revisión dirigida, que lee la oferta completa.
+    hard_doubt = criteria_doubt(pair, records, strays=False)
+    stray = bool(doubt and not hard_doubt)
     talk = criteria.price_talk(pair, ctx)
     iva_ok = criteria.IVA in comparison.criteria and not doubt and not talk
+    # T-415 (A3): la oferta nombra el impuesto o el precio pero sin ninguna forma fuerte (`criteria.strong_price_talk`):
+    # el criterio no rige solo; la parte que nombra el impuesto la marca para el paso de las partes impuestas.
+    iva_weak = (criteria.IVA in comparison.criteria and not hard_doubt and (talk or stray)
+                and not criteria.strong_price_talk(pair, ctx))
     if not records:
         return [], [criteria.IVA] if iva_ok else []
     shown, used = [], []
@@ -958,6 +1070,8 @@ def cover(records, kind, comparison, combined, pair=None, ctx=None, requirement_
             if criteria.names_tax(text):
                 how = criteria.IVA if iva_ok and not _cited(item) and not (
                     item.get("dato") or "").strip() else None
+                if how is None and iva_weak and not _cited(item):
+                    item = {**item, "forma_impuesta": "iva_portal"}
             elif (_COVERS[kind].search(text) and asks_only_portal_data(text, kind)
                   and not _OTHER_DATA.search(text)):
                 how = "portal"
@@ -1069,6 +1183,104 @@ def _merge_portal(combined, extra):
     return cites
 
 
+# --- La garantía individualizada que el Portal ya trae (T-415, A6; REQ-062) ---------------------------------
+
+# La condición de forma cerrada, sobre texto sin acentos ni mayúsculas: «la garantía (de mantenimiento de la
+# oferta) deberá ser / será individualizada (en ocasión de presentarse la oferta | al presentar la oferta | en la
+# oferta)». Cualquier otra palabra no es de la forma.
+_INDIVIDUALIZED_CONDITION = re.compile(
+    r"(?:la )?garantia(?: de (?:mantenimiento de (?:la )?oferta|mantenimiento|(?:la )?oferta))?"
+    r" (?:debera ser|sera) individualizada"
+    r" (?:en ocasion de presentarse la oferta|al presentar(?:se)? la oferta|en la oferta)")
+# Lo que puede acompañar al requisito sin pedir nada más: la consecuencia de no cumplirlo.
+_INDIVIDUALIZED_CONSEQUENCE = re.compile(
+    r"el incumplimiento de dicho requisito provocara la desestimacion de la oferta"
+    r"(?: sin posibilidad de subsanacion)?")
+# El modelo dice que la garantía NO está individualizada: no se cubre.
+_INDIVIDUALIZ_VERB = re.compile(r"\bindividuali(?:z(?!acion(?:es)?\b)|c)\w*")
+_INDIVIDUALIZ_NOUN = re.compile(r"\bindividualizacion(?:es)?\b")
+_LACK = re.compile(r"\b(?:falta|faltan|falto|carece|omite|omitio|sin|ausencia|inexistente)\b")
+# Lo que la forma de la garantía del Portal no puede ser: un marcador y no una forma.
+_FORM_MARKERS = frozenset((
+    "-", "n/d", "s/d", "sin dato", "no informada", "pendiente", "ninguna", "sin datos", "no disponible",
+    "a determinar", "no especificada", "no consta", "por definir", "sin especificar", "desconocida",
+    "no informado", "a confirmar", "vacio"))
+
+
+def says_not_individualized(text):
+    """Si el texto frena la cobertura (T-415, cierre de H13): alguna oración trae cualquier forma verbal o participio
+    `individualiz…`/`individualic…` (todo lo que no es el sustantivo «individualización(es)»), haya o no negación, o
+    trae el sustantivo junto a una palabra de falta (`_LACK`)."""
+    for sentence in re.split(r"[.;]", fold(text or "")):
+        if _INDIVIDUALIZ_VERB.search(sentence):
+            return True
+        if _INDIVIDUALIZ_NOUN.search(sentence) and _LACK.search(sentence):
+            return True
+    return False
+
+
+def _requirement_is_individualization(text):
+    """Si el texto del requisito son solo oraciones de la forma cerrada (`_INDIVIDUALIZED_CONDITION`, con a lo
+    sumo su consecuencia `_INDIVIDUALIZED_CONSEQUENCE`) y al menos una es la individualización."""
+    folded = criteria._CLAUSE_NUMBER.sub("", fold(text or "")).strip()
+    sentences = [s.strip(" .;") for s in re.split(r"(?<!\d)\.\s+", folded) if s.strip(" .;")]
+    return (bool(sentences)
+            and all(_INDIVIDUALIZED_CONDITION.fullmatch(s) or _INDIVIDUALIZED_CONSEQUENCE.fullmatch(s)
+                    for s in sentences)
+            and any(_INDIVIDUALIZED_CONDITION.fullmatch(s) for s in sentences))
+
+
+def _offer_guarantee(data):
+    """La garantía de la oferta que el Portal trae con su tipo (mantenimiento de oferta), su forma y un monto
+    mayor que cero, o `None`."""
+    for guarantee in data.guarantees.all():
+        kind = fold(guarantee.guarantee_type)
+        form = fold(guarantee.guarantee_form or "").strip(" .")
+        if ("mantenim" in kind and "oferta" in kind and re.search(r"[a-z]{4,}", form)
+                and form not in _FORM_MARKERS and not form.startswith(("no ", "sin ")) and guarantee.amount is not None and guarantee.amount > 0):
+            return guarantee
+    return None
+
+
+def _individualized(kind, pair, data, portal, records):
+    """`(condiciones, detalle, valores)` si todo lo que le falta al punto es que la garantía esté individualizada
+    y el Portal ya trae la garantía de la oferta (`_offer_guarantee`), o `None` (T-415, A6). Rige solo si el
+    requisito entero es de la forma cerrada, el punto está sin determinar por falta de dato, ninguna condición ni
+    ningún grupo concluyó «no cumple», y las demás condiciones están cumplidas; la condición individualizada queda
+    cubierta por el dato del Portal (`cubierta_por`)."""
+    combined = pair.combined
+    if (kind != GARANTIA or data is None or not records
+            or combined.outcome != combine.OUT_NO_DETERMINADO
+            or combined.doubt not in ("", combine.NO_DATA) or combined.proposed
+            or criteria.contradicted(pair)
+            or not _requirement_is_individualization(pair.text.text)):
+        return None
+    guarantee = _offer_guarantee(data)
+    if guarantee is None:
+        return None
+    shown, covered = [], 0
+    for item in records:
+        if item.get("resultado") == "cumple":
+            shown.append(item)
+            continue
+        model = item.get("resultado_modelo") or item.get("resultado")
+        folded = fold(item.get("condicion", ""))
+        if (model not in ("no_consta", "no_determinado")
+                or not _INDIVIDUALIZED_CONDITION.fullmatch(criteria._CLAUSE_NUMBER.sub("", folded).strip(" .;"))
+                or says_not_individualized(item.get("dato") or "")
+                or any(says_not_individualized(getattr(g, "explanation", "") or "")
+                       for g in getattr(pair, "groups", None) or [])):
+            return None
+        shown.append({**item, "resultado": "cumple", "cubierta_por": "portal"})
+        covered += 1
+    if not covered:
+        return None
+    observed = ", ".join(_money(d.value) for d in portal)
+    detail = (f"La garantía está individualizada en el Portal: tipo {guarantee.guarantee_type}, forma "
+              f"{guarantee.guarantee_form}, monto {_amount(guarantee.amount)}, como pide el pliego.")
+    return shown, detail, observed
+
+
 def rule(pair, ctx):
     """La regla 4 de `rules.py`: devuelve el resultado nuevo del par o `None` si el requisito no
     pide un dato del Portal o el Portal no lo tiene para la oferta."""
@@ -1088,6 +1300,13 @@ def rule(pair, ctx):
                          _other_values(ctx.offer, kind) if kind in OTHER_KINDS else [])
     values = offered_values(kind, [found.text for found in located])
     matching = [d for d in portal if any(_equal(kind, v, d.value) for v in values)]
+    if values and not matching:
+        # T-415 (A4): antes de afirmar que falta coincidencia se miran todos los importes de los textos citados de
+        # la oferta (los `datos` y las citas del resultado), con o sin separador de miles: si el dato del Portal
+        # está entre ellos, coincide.
+        wide = rescued_values(kind, ctx.offer, [found.text for found in located]
+                              + [found.text for found in combined.citations])
+        matching = [d for d in portal if any(_equal(kind, v, d.value) for v in wide)]
     facts = _facts_of(combined, kind, portal, matching)
     cites = _merge_portal(combined, [d.citation() for d in portal])
     if values and not matching:
@@ -1134,6 +1353,18 @@ def rule(pair, ctx):
             explanation=f"Falta coincidencia: {why} La Comisión verifica cuál rige.",
             facts={**facts, **kept, "regla": RULE_MISMATCH})
 
+    if comparison.state in (NO_COMPARABLE, COINCIDE):
+        individualized = _individualized(kind, pair, data, portal, records)
+        if individualized is not None:
+            # T-415 (A6): la garantía que el pliego pide individualizada ya está en el Portal (con su tipo, su
+            # forma y su monto): la condición queda cubierta y, con lo demás cumplido, el punto es del Portal.
+            shown, detail, observed = individualized
+            comparison = Comparison(COINCIDE, detail, "garantía individualizada", observed)
+            return replace(
+                combined, outcome=combine.OUT_CUMPLE, doubt="", portal=cites, question="", ask=False,
+                proposed="", explanation=f"Fuente: Portal. {detail}",
+                facts={**facts, "comparacion": comparison.facts(), "condiciones": shown,
+                       "regla": RULE_CUMPLE})
     if comparison.state == NO_COMPARABLE:
         if from_offer:
             # La oferta ya concluyó con su propio texto: queda y se agrega la cita del Portal.

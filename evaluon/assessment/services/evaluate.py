@@ -53,7 +53,7 @@ from django.utils import timezone
 from evaluon.accounts.models import CommissionRole
 from evaluon.accounts.permissions import require_commission_role
 from evaluon.ai import InputTooLongError, ServiceTimeoutError, ServiceUnavailableError, generation
-from evaluon.assessment import absence
+from evaluon.assessment import absence, imposed
 from evaluon.assessment import citations as citing
 from evaluon.assessment import combine, criteria, documents, externals, grounds, portal_block
 from evaluon.assessment import condition as tender_condition
@@ -460,6 +460,8 @@ class PairData:
     # Lo que se dejó en el par sobre la ausencia (`absence.Verdict`, T-395, REQ-207): la propuesta del
     # modelo y la revisión de esta oferta, o `None` si el punto no era candidato a la ausencia.
     absence: object = None
+    # Lo que se dejó en el par sobre las partes impuestas por el pliego (`imposed.Verdict`, T-414, REQ-214).
+    imposed: object = None
 
 
 class Context:
@@ -1418,12 +1420,12 @@ def _absence_proposal(ctx, pair, proposals):
     return proposal
 
 
-def _absence_review_budget(ctx, pair, reason):
+def _absence_review_budget(ctx, pair, reason, block=None):
     """El tope de tokens de los documentos del grupo de la revisión: lo que entra en el contexto del
     motor de lotes después de la instrucción, el Portal, el requisito con su punto, el motivo y la
     salida."""
     portal_text, _ = ctx.portal_block()
-    own = "\n\n".join((pair.text.render(), reason, prompting.ABSENCE_REVIEW_CLOSING))
+    own = "\n\n".join((block or pair.text.render(), reason, prompting.ABSENCE_REVIEW_CLOSING))
     fixed = (generation.count_tokens_batch(prompting.load_prompt("ausencia_revision"))
              + (generation.count_tokens_batch(portal_text) if portal_text else 0)
              + generation.count_tokens_batch(own))
@@ -1431,13 +1433,13 @@ def _absence_review_budget(ctx, pair, reason):
         fixed, sizing.reserved_output(settings.ASSESSMENT_MAX_OUTPUT_TOKENS))
 
 
-def _absence_review(ctx, pair, proposal):
+def _absence_review(ctx, pair, proposal, block=None):
     """La revisión de un candidato (`ausencia-revision-v1`): lee el primer grupo de documentos por
     relevancia para el requisito (`_plan_for`) y dice si algo lo contradice; el sistema ubica sus
     citas en los archivos. Con un grupo que no entra o con un pedido sin salida válida, la revisión
     queda con su problema y la ausencia no se confirma. Un pedido que no responde lanza
     `RequestUnanswered`."""
-    budget = _absence_review_budget(ctx, pair, proposal.reason)
+    budget = _absence_review_budget(ctx, pair, proposal.reason, block)
     instruction = prompting.prompt_record("ausencia_revision")
     if budget <= 0:
         return absence.Review(problem=absence.REVIEW_TOO_LONG, instruction=instruction)
@@ -1449,7 +1451,7 @@ def _absence_review(ctx, pair, proposal):
     portal_text, portal_map = ctx.portal_block()
     schema = prompting.absence_review_schema(list(doc_map), list(portal_map))
     system = prompting.load_prompt("ausencia_revision")
-    block = pair.text.render()
+    block = block or pair.text.render()
     output = sizing.reserved_output(settings.ASSESSMENT_MAX_OUTPUT_TOKENS)
     pieces_record = [p.record() for p in pieces]
     titles = list(dict.fromkeys(p.doc.document.title for p in pieces))
@@ -1548,6 +1550,56 @@ def _review_absences(ctx, pairs, proposals):
             continue
         decided.facts = {**decided.facts, "version_reglas": settings.ASSESSMENT_RULES_VERSION}
         pair.combined, pair.rule = decided, absence.RULE
+        ctx.report(f"Una regla fija decidió el requisito {pair.requirement.number}",
+                   ctx.total, ctx.total)
+
+
+def _by_parts(pair, found):
+    """Si el punto se revisa por partes. Un requisito cuya ausencia entera ya se propuso y se revisó no se vuelve
+    a revisar; uno cuya propuesta falló (salida inválida, cita no literal, sin respuesta) tampoco; y la
+    prohibición de condicionar la oferta, si el modelo dijo que no rige por defecto, queda como la dejó T-395
+    (el modelo y la revisión pueden frenarla). Lo demás (el mantenimiento que el modelo no propuso por pedir
+    «garantizar») se revisa por partes."""
+    verdict = getattr(pair, "absence", None)
+    if verdict is None:
+        return True
+    proposal = verdict.proposal
+    if proposal.valid or proposal.problem != absence.NO_PROPOSAL_NOT_DEFAULT:
+        return False
+    return all(form != "no_se_admite" for _, form in found)
+
+
+def _review_imposed(ctx, pairs):
+    """El paso de las partes impuestas por el pliego (REQ-214; ADR-0094; T-414), después de la ausencia: para cada
+    punto con partes impuestas (`imposed.candidate`), la revisión dirigida de la ausencia (`ausencia-revision-v1`,
+    la misma instrucción, sin cambios) de cada parte. Lo decide `imposed.rule` con código; sin «Cumple» queda el
+    resultado anterior con `facts.impuestas`."""
+    candidates = [(pair, found) for pair in pairs
+                  if (found := imposed.candidate(pair, ctx)) is not None and _by_parts(pair, found)]
+    for number, (pair, found) in enumerate(candidates, start=1):
+        ctx.report(f"Comprobando las partes impuestas del requisito {pair.requirement.number} "
+                   f"({number} de {len(candidates)})", number - 1, len(candidates))
+        verdict = imposed.Verdict()
+        for text, form in found:
+            part = imposed.Part(text, form)
+            proposal = absence.Proposal(pair.requirement.number, reason=imposed.REASON, quote=text,
+                                        said="si")
+            try:
+                part.review = _absence_review(ctx, pair, proposal, f"Requisito del pliego (parte impuesta del requisito "
+                                                  f"{pair.requirement.number}):\n<<<{text}>>>")
+            except RequestUnanswered as error:
+                _unanswered_absence(ctx, pair, error, "revision_parte_impuesta")
+                part.review = absence.Review(
+                    problem=absence.REVIEW_UNANSWERED, steps=list(error.positions),
+                    instruction=prompting.prompt_record("ausencia_revision"))
+            verdict.parts.append(part)
+        pair.imposed = verdict
+        decided = imposed.rule(pair, ctx)
+        if decided is None:
+            pair.combined = imposed.keep(pair, ctx)
+            continue
+        decided.facts = {**decided.facts, "version_reglas": settings.ASSESSMENT_RULES_VERSION}
+        pair.combined, pair.rule = decided, imposed.RULE
         ctx.report(f"Una regla fija decidió el requisito {pair.requirement.number}",
                    ctx.total, ctx.total)
 
@@ -2021,6 +2073,8 @@ def evaluate_offer(request, offer, user, *, channel=RunChannel.SCREEN,
                     **pair.combined.facts, "condicion_verificada": pair.condition.record()})
         # REQ-207: la propuesta y la revisión de la ausencia, después de las reglas del par.
         _review_absences(ctx, pairs, proposals)
+        # REQ-214: las partes que el pliego impone y la oferta, leída completa, no contradice.
+        _review_imposed(ctx, pairs)
         # T-299 (REQ-124): el verificador externo de citas, si corre, antes de armar la pregunta.
         verified = _verify(request, offer, pairs, ctx, user, audit_channel)
         # T-235 (REQ-105): la pregunta a la Comisión la arma el código con el requisito, la
