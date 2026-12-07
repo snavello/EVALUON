@@ -578,3 +578,300 @@ def test_p6_the_rules_version_is_v20():
     """P6: la versión de las reglas cambió con el cambio de lo que deciden."""
     from django.conf import settings
     assert settings.ASSESSMENT_RULES_VERSION == "reglas-v20"
+
+
+# =================================================================================================================
+# REVERIFICACIÓN (74dc71ba): A5 retirado; A4 rescata solo dos formas; A6 con negación verbal; A3 con lista acotada
+# =================================================================================================================
+
+def xf(h, *args):
+    """Un caso que hoy muestra una fuga: `pytest.param` con xfail estricto y el número de hallazgo."""
+    return pytest.param(*args, marks=pytest.mark.xfail(strict=True, reason=h))
+
+
+def test_rv_a5_is_gone_from_the_code():
+    """REQ-213 (A5 retirado): no queda `after_verifier` ni `closed_missing`."""
+    from evaluon.assessment import signature
+    assert not hasattr(signature, "after_verifier") and not hasattr(signature, "closed_missing")
+
+
+# --- A4: el total ---------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("text", [
+    "Total de la garantía $ 5.000,00",
+    "Subtotal $ 5.000,00",
+    "Total sin IVA $ 5.000,00",
+    "Total IVA $ 5.000,00",
+    "Total impuestos $ 5.000,00",
+    "Total de la póliza de caución $ 5.000,00",
+    "Total del anticipo $ 5.000,00",
+    "Total\n$ 5.000,00",
+    "Total de unidades 5000",
+    "Total: 5.000,00",
+    "Total Ofertado en USD u$s 5.000,00",
+    "El total de la prima del seguro es $ 5.000,00",
+])
+def test_rv_a4_a_label_that_is_not_the_general_total_is_not_rescued(text):
+    """REQ-062 (A4, P3): garantía, subtotal, sin IVA, impuestos, póliza, anticipo, sin `$`: no se rescata."""
+    assert portal_facts.rescued_values(portal_facts.TOTAL, None, [text]) == [], text
+
+
+@pytest.mark.parametrize("text", [
+    xf("H8", "Total renglón 1 $ 5.000,00"),
+    xf("H8", "Total parcial $ 5.000,00"),
+    xf("H8", "Total alternativa 2 $ 5.000,00"),
+    xf("H8", "Total del renglón 3: $ 5.000,00"),
+    xf("H8", "Total tributos $ 5.000,00"),
+    xf("H8", "Total anterior $ 5.000,00"),
+    xf("H8", "Total mensual $ 5.000,00"),
+    xf("H8", "Total por unidad $ 5.000,00"),
+    xf("H8", "Total estimado del contrato anterior $ 5.000,00"),
+])
+def test_rv_a4_a_partial_total_is_not_the_general_total(text):
+    """REQ-062 (A4, P3): el total de un renglón, parcial, por unidad o de otro concepto no es el total general."""
+    assert portal_facts.rescued_values(portal_facts.TOTAL, None, [text]) == [], text
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("text", [
+    xf("H8", "Total renglón 1 $ 150.000,00\nTotal Ofertado: $ 650.000,00"),
+    xf("H8", "Total parcial $ 150.000,00. Total general $ 650.000,00"),
+    "Total Ofertado: $ 650.000,00",
+])
+def test_rv_a4_two_totals_in_the_same_citation(offer, portal, text):
+    """REQ-062 (A4, P3): el Portal informa el total del primer renglón (150.000) y la oferta dice 650.000 de total:
+    solo el general cuenta; con el parcial igual al Portal no puede salir «Cumple» si el general difiere."""
+    portal_data(portal, offer, total="150000.00")
+    outcome, pair = verdict_of(offer, "150000.00", [text], ["Total Ofertado: $ 650.000,00"])
+    assert outcome == "portal_falta_coincidencia", (outcome, pair.combined.explanation)
+
+
+# --- A4: el renglón ---------------------------------------------------------------------------------------------
+
+def quote_line(offer, procedure, portal, price, quantity):
+    from tests.assessment.test_portal_facts import line_quotes
+    line_quotes(offer, procedure, portal, numbers=(1,), quoted=(1,))
+    pm.PortalQuote.objects.filter(offer=offer).update(price=Decimal(price), quantity=Decimal(quantity))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("row", [
+    "1 | Descripción | 10 | $ 200,00 | $ 2.000,00",                       # el precio y la cantidad no son los del Portal
+    "1 | 100 | 20 | $ 200,00 | $ 2.500,00",                               # la cuenta no cierra
+    "1 | 100 | 20 | $ 150,00 | $ 3.000,00",                               # 100×20 no es 3000
+    "Cantidad 20\nPrecio 100\nTotal $ 2.000,00",                           # en líneas distintas
+])
+def test_rv_a4_a_row_without_the_exact_account_is_not_rescued(offer, procedure, portal, row):
+    """REQ-062 (A4, P3): el Portal tiene precio 100 y cantidad 20 para el renglón 1; el texto no trae la cuenta
+    en una sola línea con esos dos números y su producto."""
+    quote_line(offer, procedure, portal, "100", "20")
+    found = portal_facts.rescued_values(portal_facts.COTIZACION, offer, [row])
+    assert found == [], row
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("row", [
+    xf("H9", "1 | Código 100 | Plazo 20 días | Marca ACME | $ 200,00 | $ 2.000,00"),
+    xf("H9", "Renglón 1: 100 piezas, 20 días de entrega, total $ 2.000,00; precio unitario $ 200,00"),
+])
+def test_rv_a4_the_account_holds_by_chance_with_numbers_that_are_not_price_and_quantity(offer, procedure, portal, row):
+    """REQ-062 (A4, P3): el Portal dice precio 100 y cantidad 20; la oferta cotiza 200 por unidad y su total 2000.
+    100 es un código o unas piezas y 20 unos días; 100 × 20 = 2000 es casualidad: no es el precio de la oferta."""
+    quote_line(offer, procedure, portal, "100", "20")
+    assert portal_facts.rescued_values(portal_facts.COTIZACION, offer, [row]) == [], row
+
+
+@pytest.mark.django_db
+@pytest.mark.xfail(strict=True, reason="H9")
+def test_rv_a4_price_and_quantity_swapped(offer, procedure, portal):
+    """REQ-062 (A4, P3): el Portal dice precio 100 y cantidad 50; la oferta pide 100 unidades a 50 (mismo total):
+    el precio de la oferta (50) no es el del Portal (100)."""
+    quote_line(offer, procedure, portal, "100", "50")
+    row = "1 | ALIMENTO | Cantidad 100 | Precio unitario $ 50,00 | Total $ 5.000,00"
+    assert portal_facts.rescued_values(portal_facts.COTIZACION, offer, [row]) == [], row
+
+
+@pytest.mark.django_db
+def test_rv_a4_the_real_row_is_rescued_control(offer, procedure, portal):
+    """REQ-062 (A4): control positivo: precio, cantidad y total de la oferta son los del Portal."""
+    quote_line(offer, procedure, portal, "100", "20")
+    assert portal_facts.rescued_values(portal_facts.COTIZACION, offer, ["1 | X | 20 | $ 100,00 | $ 2.000,00"]) \
+        == [Decimal("100.0000")]
+
+
+@pytest.mark.django_db
+def test_rv_a4_the_quantity_equal_to_the_price_case_against_the_previous_code(offer, procedure, portal):
+    """REQ-062 (A4): el caso 6 de H1 (cantidad igual al precio del Portal): con el código actual no hay rescate."""
+    quote_line(offer, procedure, portal, "2700", "100")
+    row = "1 1 ALIMENTO PARA PERROS 2700 kg precio 6865 total 18535500"
+    assert portal_facts.rescued_values(portal_facts.COTIZACION, offer, [row]) == []
+
+
+# --- A6: negación verbal --------------------------------------------------------------------------------------
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("datum", [
+    "No se individualiza la garantía",
+    "La garantía presentada no resulta individualizada",
+    "La garantía no se individualizó en la oferta",
+    "Nunca fue individualizada",
+    "Tampoco individualiza la oferta",
+    "Sin que se individualice la oferta",
+    xf("H10", "No pudo individualizarse la garantía"),
+    xf("H10", "No logra individualizarla"),
+    xf("H10", "No permite individualizarla"),
+    xf("H10", "Ninguna garantía aparece individualizada"),
+    "La garantía quedó sin individualizar",
+    xf("H10", "La garantía se presenta sin individualizarse"),
+    xf("H10", "No individualizándose la oferta, la póliza es genérica"),
+    "La póliza no la individualiza",
+    "No consta que se haya individualizado",
+    xf("H10", "No fue posible individualizarla"),
+    "NO SE INDIVIDUALIZA",
+    "La oferta omite individualizar la garantía",
+    xf("H10", "La garantía es genérica y nada la individualiza"),
+    "Se presenta una garantía que no distingue la oferta; no está individualizada",
+])
+def test_rv_a6_a_verbal_negation_keeps_the_point_open(offer, portal, datum):
+    """REQ-062 (A6, P3): una negación del hecho (verbal o participio) deja el punto abierto."""
+    portal_data(portal, offer)
+    stays_open(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)]))
+
+
+@pytest.mark.django_db
+def test_rv_a6_the_negation_in_the_group_explanation_keeps_it_open(offer, portal):
+    """REQ-062 (A6, P3): la explicación del grupo que dice que no se individualizó frena."""
+    portal_data(portal, offer)
+    pair = guarantee_pair()
+    pair.groups[0].explanation = "La garantía no se individualiza en la oferta."
+    stays_open(offer, pair)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("datum", [
+    "No consta mención a la individualización",
+    "No se detalla la individualización por renglón",
+    "Se presenta un pagaré",
+])
+def test_rv_a6_the_noun_does_not_stop_by_decision(offer, portal, datum):
+    """REQ-062 (A6, decisión del Coordinador): el sustantivo no frena; la fuente es el Portal."""
+    portal_data(portal, offer)
+    assert apply_rule(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)])) \
+        == "portal_cumple"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("form", [xf("H11", f) for f in [
+    "sin datos", "no disponible", "a determinar", "no especificada", "no consta", "por definir", "sin especificar",
+    "desconocida", "no informado", "a confirmar", "vacío"]] + ["N/A", "n/c", "--", "...", "NO", "ninguna", "TBD",
+                                                               "s/d", "Sin dato", "No informada.", "Pendiente"])
+def test_rv_a6_a_marker_is_not_a_form(offer, portal, form):
+    """REQ-062 (A6, P3): un marcador de «sin dato» en la forma no es una forma de garantía."""
+    portal_data(portal, offer)
+    pm.PortalGuarantee.objects.update(guarantee_form=form)
+    stays_open(offer, guarantee_pair())
+
+
+# --- A3: la lista acotada ------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("text", [
+    "Los precios no incluyen\nIVA",
+    "Los precios NO INCLUYEN I.V.A.",
+    "Precios más I.V.A.",
+    "Precios +IVA",
+    "Precios + I.V.A.",
+    "Los precios (más IVA)",
+    "IVA no incluido en el precio",
+    "Impuestos: no incluidos en el precio",
+    "NO SE INCLUYEN IMPUESTOS",
+    "El IVA, a diferencia de lo demás cotizado en la planilla de precios, no se incluye",
+    "El IVA\nno se incluye",
+    "El impuesto al valor agregado no se incluye",
+    "Impuesto al Valor Agregado aparte",
+    "Impuesto al Valor Agregado: más del 21%",
+    "IVA adicional",
+    "El IVA se adicionará",
+    "Se adiciona IVA",
+    "Se debe sumar el IVA",
+    "Se deberá agregar el IVA",
+    "Deberá añadirse IVA",
+    "Se añadirá el impuesto",
+    "Precios netos de IVA",
+    "Neto de IVA",
+    "IVA excluido",
+    "Los impuestos excluidos",
+    "Se excluye el IVA",
+    "Se excluyen los impuestos",
+    "IVA discriminado",
+    "Los valores antes de IVA",
+    "Importes previos al IVA",
+    "Valores anteriores a impuestos",
+    "Los precios no incluyen el IVA correspondiente",
+    "Precios sin IVA",
+    "Precios SIN IVA",
+    "Precios sin I. V. A.",
+    "Los precios se ajustarán por inflación",
+    "Los precios son AJUSTABLES",
+    "Las cotizaciones serán actualizadas",
+    "Los importes se redeterminarán",
+    "Precios indexados",
+    "Los precios\nse reajustan",
+    "Los precios son variables",
+    "Valores netos",
+    "Los precios están sujetos a revisión",
+    "Precios sujetas a revision",
+    "El precio unitario neto",
+])
+def test_rv_a3_every_form_of_the_closed_list_stops(text):
+    """REQ-214 (A3, P3): una forma de la lista acotada frena por salto de línea, sigla con puntos, mayúsculas u
+    orden de palabras dentro de la ventana."""
+    assert criteria.strong_price_talk(empty_pair(), talk_ctx(text)), text
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("page", [
+    "Condición frente al IVA: Responsable Inscripto.",
+    "IVA 21%.",
+    "El IVA se acumulará al valor cotizado.",
+    "Precio de lista; el IVA queda fuera del precio.",
+    "El IVA no.",
+    "I.V.A. Responsable Inscripto.",
+    "Impuesto al Valor Agregado: Inscripto.",
+    "Constancia de inscripción en IVA y tributos.",
+])
+def test_rv_a3_a_mention_outside_the_list_never_gives_cumple_without_the_review(offer, portal, page):
+    """REQ-214 (A3, P3): (a) con la oferta nombrando el impuesto, la parte del IVA no sale «Cumple» directo; queda
+    pendiente de la revisión dirigida."""
+    from tests.assessment.test_t415_iva import applied, total_pair
+    portal_data(portal, offer)
+    pair = total_pair()
+    applied(offer, pair, page)
+    assert pair.combined.outcome != "cumple", (pair.rule, pair.combined.explanation)
+    assert pair.rule != "portal_cumple"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("contradicts", ["si", "", "duda", "no_claro", None])
+def test_rv_a3_b_a_review_that_contradicts_or_does_not_answer_never_gives_cumple(offer, portal, contradicts):
+    """REQ-214 (A3, P3): (b) la revisión de la parte del IVA que contradice o no responde frena."""
+    from tests.assessment.test_t415_iva import applied, reviewed, total_pair, WEAK
+    portal_data(portal, offer)
+    pair = total_pair()
+    ctx = applied(offer, pair, WEAK)
+    reviewed(pair, ctx, contradicts=contradicts)
+    result = imposed.rule(pair, ctx)
+    assert result is None or result.outcome != "cumple"
+
+
+@pytest.mark.django_db
+def test_rv_a3_a_tax_named_only_in_the_cited_text_also_goes_to_the_review(offer, portal):
+    """REQ-214 (A3, P3): la mención del impuesto en lo que el modelo citó (no en los documentos) también evita el
+    «Cumple» directo."""
+    from tests.assessment.test_t415_iva import PESOS, IVA_PART, ctx_with
+    portal_data(portal, offer)
+    combined = combine.Combined(outcome="no_determinado", doubt="sin_dato", question="¿IVA?", exigence="condicion",
+                                citations=[portal_located("Responsable Inscripto en IVA")])
+    pair = pair_with(VAT, combined, [condition(PESOS, "cumple", "ARS"), condition(IVA_PART, "no_consta")],
+                     absence_verdict=None)
+    pair.rule = rules.apply(pair, ctx_with(offer, "Cotizamos en pesos."))
+    assert pair.combined.outcome != "cumple" and pair.rule != "portal_cumple"
