@@ -128,49 +128,80 @@ PRICE_TALK = re.compile(
     r"|\bno (?:incluy\w+|comprend\w+|contempl\w+) (?:el |los |ni )?(?:iva|impuestos?)\b"
     r"|\b(?:iva|impuestos?) (?:no incluid\w+|aparte|a parte|adicional\w*)\b"
     r"|\bnet[oa]s?\b|\bantes de (?:el |los )?(?:iva|impuestos?)\b|\bexcluy\w+ (?:el |los )?(?:iva|impuestos?)\b")
-# El ajuste o condicionamiento del precio: frena solo si la misma oración habla del precio (un «ajuste» de la
-# suma asegurada de una póliza o una sociedad «sujeta a» otra cosa no condicionan el precio de la oferta).
-_PRICE_CONDITIONING = re.compile(
-    r"\bajust\w*|\bactualiz\w*|\brevis\w*|\bvariaci\w*|\bindexa\w*|\bredetermin\w*|\bsujet[oa]s? a\b"
-    r"|\bcondicionad[oa]s? a\b")
-# Lo que nombra el impuesto sin decir nada del precio: el IVA incluido, la condición del oferente frente al
-# impuesto, el CUIT, la alícuota de una factura o de una constancia.
-_NEUTRAL_TAX = re.compile(
-    r"\biva incluido\b|\bincluy\w+ (?:el |los )?(?:iva|impuestos?)\b|\bcon (?:el )?iva(?: incluido)?\b"
-    r"|\bresponsable inscripto\b|\bresponsable (?:en|del|frente al) iva\b|\bcondicion (?:frente al|ante el|"
-    r"ante) iva\b|\biva responsable\b|\bcuit\b|\balicuotas?\b[^.]{0,40}|\biva[ :]*\d+(?:[.,]\d+)? ?%?"
-    r"|\bexento\b[^.]{0,20}\biva\b|\bconstancia de inscripcion\b|\bfactura\w*")
-_TAX_WORD = re.compile(r"\b(?:iva|impuestos?|tributos?|gravad\w*|gravamen\w*|exent\w*)\b")
-_PRICE_WORD = re.compile(r"\b(?:precios?|cotiz\w*|importes?|montos?|totales?|valores?)\b")
+# T-401 (G7): toda mención del impuesto (IVA, impuestos, gravámenes, tributos, alícuota) en un texto de la oferta o
+# en un dato del modelo frena, salvo que la oración entera sea una mención neutra o confirmatoria de una lista
+# CERRADA. Cualquier negación o palabra de adición en la oración la saca de la lista. El ajuste o el
+# condicionamiento («ajust-», «actualiz-», «redetermin-», «index-», «sujet- a», «condicionad- a», «variación»)
+# frena siempre, salvo que la oración nombre la garantía, la póliza o la suma asegurada y no nombre el precio, la
+# oferta, la cotización, el importe, el valor ni el total.
+_CONDITIONING = re.compile(
+    r"\bajust\w*|\bactualiz\w*|\bredetermin\w*|\bindex\w*|\bsujet[oa]s? a\b|\bcondicionad[oa]s? a\b|\bvariaci\w*")
+_GUARANTEE = re.compile(r"\bgarantia\w*|\bpoliza\w*|\bsuma asegurada\b")
+_PRICE_WORD = re.compile(r"\bprecios?\b|\boferta\w*|\bcotiz\w*|\bimportes?\b|\bvalor\w*|\btotal\w*")
+_TAX_WORD = re.compile(r"\b(?:iva|impuestos?|gravamen\w*|tributos?|alicuotas?)\b")
+_NOT_NEUTRAL = re.compile(
+    r"\b(?:no|sin|ni|excluy\w*|exent\w*|libre|adicion\w*|mas|sum\w*|aparte|separad\w*|discriminad\w*|cargo"
+    r"|cuenta|fuera|luego|salvo|pero|antes|neto\w*)\b|\+")
+_N = r"[a-z]+"
+_NEUTRAL = tuple(re.compile(p) for p in (
+    r"(?:" + _N + r" ){0,8}(?:con )?iva incluido",
+    r"(?:(?:los|las|el|la) )?(?:precios?|importes?|valores?|montos?|cotizaciones)(?: " + _N + r"){0,8}? "
+    r"(?:incluyen?|con) (?:el |los )?(?:iva|impuestos?)(?: incluidos?)?",
+    r"(?:precios?|importes?|valores?|montos?) final(?:es)? con (?:el )?iva",
+    r"(?:" + _N + r" ){0,4}responsable inscripto(?: en (?:el )?iva)?",
+    r"condicion (?:frente al|ante el|ante) iva[: ]*(?:" + _N + r" ?){1,4}",
+    r"(?:" + _N + r" ){0,2}(?:alicuota (?:del )?)?iva[ :]*\d+(?:[.,]\d+)? ?%?",
+    # la repetición literal del criterio de la Comisión
+    r"los precios en el portal se consideran finales e incluyen impuestos salvo indicacion contraria"
+    r"(?:, la cual no consta en la oferta)?",
+))
+_NEUTRAL_CRITERION = _NEUTRAL[-1]
 # «I.V.A.», «I. V. A.»: la sigla con puntos se lee como «iva» antes de buscar (tercera pasada, Q7).
 _DOTTED_VAT = re.compile(r"\bi\s*\.\s*v\s*\.\s*a\b\.?")
 _SENTENCE_END = re.compile(r"[.;\n]+")
 
 
-def _talks_about_price(text, *, model_note=False):
-    """Si el texto dice lo contrario del IVA incluido o condiciona el precio (`PRICE_TALK`) o, ante una forma
-    dudosa, habla del precio y del impuesto en la misma oración sin ser una mención neutra (frena: es
-    conservador). `model_note`: es un dato que escribió el modelo; si solo cuenta que no encontró nada o
-    repite el criterio no frena por dudoso."""
-    dotted = _DOTTED_VAT.sub("iva", (text or "").lower())
-    if PRICE_TALK.search(fold(dotted)):
+def _neutral_sentence(sentence):
+    """Si la oración (sin acentos ni mayúsculas) es una mención neutra o confirmatoria del impuesto de la lista
+    cerrada `_NEUTRAL`. La frase literal del criterio se acepta entera; el resto, sin negación ni adición."""
+    if _NEUTRAL_CRITERION.fullmatch(sentence):
         return True
-    if model_note and _SAYS_NOTHING.search(fold(dotted)):
+    if _NOT_NEUTRAL.search(sentence):
         return False
-    for sentence in _SENTENCE_END.split(dotted):
-        if _PRICE_CONDITIONING.search(fold(sentence)) and _PRICE_WORD.search(fold(sentence)):
+    return any(pattern.fullmatch(sentence) for pattern in _NEUTRAL)
+
+
+def _sentences_of(text):
+    dotted = _DOTTED_VAT.sub("iva", (text or "").lower())
+    return [" ".join(fold(part).split()) for part in _SENTENCE_END.split(dotted) if part.strip()]
+
+
+def _talks_about_price(text, *, model_note=False):
+    """Si el texto dice lo contrario del IVA incluido, condiciona el precio o nombra el impuesto de una forma
+    que no está en la lista neutra (`_neutral_sentence`): frena. `model_note`: es un dato que escribió el modelo; la
+    oración que es solo una negación pura (`_pure_negative`) no frena."""
+    folded = fold(_DOTTED_VAT.sub("iva", (text or "").lower()))
+    if PRICE_TALK.search(folded):
+        return True
+    for sentence in _sentences_of(text):
+        if model_note and _pure_negative(sentence):
+            continue
+        if _TAX_WORD.search(sentence) and not _neutral_sentence(sentence):
             return True
-        plain = _NEUTRAL_TAX.sub(" ", fold(sentence))
-        if _TAX_WORD.search(plain) and _PRICE_WORD.search(plain):
+        if _CONDITIONING.search(sentence) and not (
+                _GUARANTEE.search(sentence) and not _PRICE_WORD.search(sentence)):
             return True
     return False
 
 
 def restates_criterion(note, ctx):
-    """Si el dato que el modelo escribió para una condición del impuesto solo repite el criterio de la Comisión
-    (T-401): nombra el impuesto, no dice lo contrario ni condiciona el precio (`_talks_about_price`) y no es un
-    texto de los documentos de la oferta (`offer_says`). Sin las páginas a mano no se puede saber: no cuenta."""
-    return (names_tax(note) and not _talks_about_price(note, model_note=True)
+    """Si el dato ENTERO que el modelo escribió para una condición del impuesto es la repetición del criterio de
+    la Comisión (una sola oración neutra de la lista cerrada) o una negación pura, nombra el impuesto y no es un
+    texto de los documentos de la oferta (`offer_says`). Una segunda oración o cláusula lo saca. Sin las páginas a
+    mano no se puede saber: no cuenta (T-401, G7)."""
+    sentences = _sentences_of(note)
+    return (len(sentences) == 1 and names_tax(note)
+            and (_neutral_sentence(sentences[0]) or _pure_negative(sentences[0]))
             and not offer_says(note, ctx))
 
 
@@ -248,7 +279,7 @@ _OBJECT_WORDS = frozenset((
     "informacion paritario paritarios aumento aumentos adicional adicionales condicionante condicionantes "
     "cotizacion variacion variaciones cambiaria cambiarias inscripcion registro mipyme mipymes vigencia "
     "tema economica oferente actualizacion actualizaciones revision revisiones redeterminacion indexacion "
-    "futuro futuros"
+    "futuro futuros iva impuesto impuestos gravamen gravamenes tributo tributos"
 ).split())
 _SUBJUNCTIVE = frozenset(
     "condicione condicionen limite limiten modifique modifiquen altere alteren supedite supediten afecte "

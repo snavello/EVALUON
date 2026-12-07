@@ -42,27 +42,37 @@ REASON = ("Es una imposición del pliego: rige sin que la oferta la escriba. Se 
           "dice otra cosa.")
 
 _ADJ = r"(?:fij[oa]s?|inamovibles?|invariables?|inalterables?)"
-_VERB_WORD = r"(?:que|no|se|deber\w*|podr\w*)"
+# El sujeto de «serán fijos» solo puede ser un sustantivo de precio (T-401, G8): nada antes ni después.
+_PRICE_NOUN = r"(?:precios?|importes?|valores?|cotizaciones|totales|unitarios)"
+_ADJUSTMENT = r"(?:ajuste|actualizacion|redeterminacion|reajuste)"
 FORMS = {
-    # «serán fijos e inamovibles»: el sujeto es un sustantivo, no un verbo.
+    # «los precios unitarios y totales serán fijos e inamovibles»
     "fijos": [re.compile(
-        r"(?:tanto )?(?:los |las |el |la )?(?!(?:\w+ )*?" + _VERB_WORD + r"\b)[a-z]+(?: [a-z]+){0,8}? "
-        r"(?:seran|sera|son|es) " + _ADJ + r"(?: (?:e|y) " + _ADJ + r")?")],
+        r"(?:tanto )?(?:(?:los|las|el|la) )?" + _PRICE_NOUN + r"(?: (?:y |como )?(?:(?:los|las|el|la) )?"
+        + _PRICE_NOUN + r")* (?:seran|sera|son|es) " + _ADJ + r"(?: (?:e|y) " + _ADJ + r")?")],
     # el plazo de mantenimiento con su cómputo, dicho como infinitivo («Mantener y garantizar la oferta por …»)
     # y la prórroga automática (la lista cerrada de `criteria.ABSENCE_FORMS`).
     "mantenimiento": [re.compile(
         r"(?:(?:debera|deberan) )?mantener(?: y garantizar)? (?:la|su|sus|las) ofertas? (?:por|durante) "
         + criteria._DAYS + criteria._FROM)] + list(criteria.ABSENCE_FORMS["mantenimiento"]),
-    # una facultad: «podrá + infinitivo», sin ningún pedido obligatorio.
-    "facultad": [re.compile(r"podra(?:n)? [a-z]+(?:ar|er|ir)\b(?!.*\b(?:y|e|ni|o|u)\b)[a-z ]*")],
-    # «se entenderá / considerará que …»
+    # una facultad del oferente, sin sujeto ni condición añadidos: «podrá cotizar alternativas», «por renglón»,
+    # «parcialmente», «presentar ofertas alternativas», o cotizar en el apartado de alternativas del Portal.
+    "facultad": [re.compile(
+        r"podra(?:n)? (?:cotizar|presentar) (?:(?:ofertas? )?(?:alternativas?|variantes)|por renglon(?:es)?"
+        r"|(?:en forma )?parcial(?:mente)?)"),
+        re.compile(r"podra cotizar dentro del apartado X del portal(?: de compras)? diferentes precios"
+                   r"(?: considerando los diferentes porcentajes de adjudicacion posibles)?")],
+    # «se entenderá / considerará que …»: complementos cerrados del mismo tipo.
     "se_entiende": [re.compile(
-        r"(?:se )?(?:entendera|entenderan|considerara|consideraran|presumira|presumiran) que "
-        r"(?!.*\b(?:y|e|ni|o|u|que)\b)[a-z ]+")],
-    # «no se admitirá / aceptará …»
+        r"(?:se )?(?:entendera|entenderan|considerara|consideraran) que (?:el precio|los precios|las cotizaciones"
+        r"|los importes|el valor|los valores) incluye(?:n)? (?:el |los |todos los )?(?:iva|impuestos?)"),
+        re.compile(r"(?:se )?(?:entendera|entenderan|considerara|consideraran) que la oferta se "
+                   r"(?:mantiene|prorroga)(?: automaticamente)?")],
+    # «no se admitirá / aceptará …»: solo lo que la oferta cumple sin escribir nada.
     "no_se_admite": [re.compile(
-        r"no se (?:admitira|admitiran|aceptara|aceptaran|permitira|permitiran|tomara|tomaran) "
-        r"(?!.*\b(?:y|e|ni|o|u|que)\b)[a-z ]+")]
+        r"no se (?:admitir|aceptar|permitir)(?:a|an) (?:ofertas? )?(?:con )?(?:(?:las|la|los) )?(?:"
+        r"(?:clausulas?|condiciones) de " + _ADJUSTMENT + r"(?: de (?:los )?precios)?|condicionamientos?"
+        r"|reservas?|cesion de (?:la|su) oferta(?: a terceros)?)")]
     + list(criteria.ABSENCE_FORMS["condicionar"]),
 }
 # Lo que nunca es una parte impuesta: un pedido (presentar, acompañar, adjuntar, declarar, indicar, constituir,
@@ -104,7 +114,7 @@ def form_of(text):
             and not criteria._NOT_ABSENCE.search(clean)):
         return "mantenimiento"
     # Lo que va entre comillas es el nombre de un apartado, no una cifra ni un pedido.
-    plain = " ".join(_QUOTED.sub(" ", clean).split())
+    plain = " ".join(_QUOTED.sub(" X ", clean).split())
     if _FIGURE.search(plain):
         return ""
     names = [name for name, patterns in FORMS.items()
@@ -112,9 +122,8 @@ def form_of(text):
     if not names:
         return ""
     name = names[0]
-    if VETO.search(plain) or criteria._NOT_ABSENCE.search(plain) or _OBLIGATION.search(plain):
-        return ""
-    if name != "facultad" and _QUOTE_VERB.search(plain):
+    # Todas las formas son listas cerradas (G8): lo único que se mira además es que no traiga una obligación.
+    if _OBLIGATION.search(plain) or criteria._NOT_ABSENCE.search(plain) and name not in ("facultad", "se_entiende"):
         return ""
     return name
 

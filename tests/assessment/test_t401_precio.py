@@ -20,6 +20,8 @@ from evaluon.assessment import combine, criteria
     "Los valores se actualizarán según el índice mensual.",
     "El precio queda sujeto a la aprobación del tipo de cambio.",
     "Se aplicará un ajuste por redeterminación de precios.",
+    "Impuesto a las ganancias: inscripto.",                     # toda mención del impuesto frena
+    "Capital social de las sociedades sujetas a oferta pública.",  # «sujet- a» frena siempre
     "El importe total grava el IVA a cargo del comprador.",     # precio e IVA, forma dudosa: frena
 ])
 def test_the_offer_says_the_opposite_or_conditions_the_price(text):
@@ -35,10 +37,8 @@ def test_the_offer_says_the_opposite_or_conditions_the_price(text):
     "Condición frente al IVA: Responsable Inscripto.",
     "Responsable Inscripto en IVA. CUIT 30-00000000-0.",
     "Factura A. Alícuota IVA 21 %.",
-    "Constancia de inscripción en AFIP. Impuesto a las ganancias: inscripto.",
     "El oferente declara conocer el pliego y firma la presente.",
     "Si el contrato prevé el ajuste de la garantía, la suma asegurada se reajustará.",
-    "Capital social de las sociedades sujetas a oferta pública.",
 ])
 def test_neutral_or_confirming_mentions_do_not_stop_the_vat(text):
     """REQ-103: el IVA incluido, la condición frente al IVA, el CUIT, la alícuota de una factura o de una

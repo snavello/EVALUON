@@ -21,7 +21,7 @@ from tests.assessment.test_evaluate import run_all
 
 @pytest.mark.parametrize("text, form", [
     ("Tanto los precios unitarios como los totales serán fijos e inamovibles", "fijos"),
-    ("Los valores ofertados son fijos e invariables.", "fijos"),
+    ("Los valores unitarios son fijos e invariables.", "fijos"),
     ("Mantener y garantizar la oferta por un plazo de TREINTA (30) días corridos contados a partir de la "
      "fecha del acto de apertura", "mantenimiento"),
     ("Los oferentes deberán mantener su oferta por un plazo de VEINTE (20) días corridos contados a "
@@ -31,7 +31,7 @@ from tests.assessment.test_evaluate import run_all
     ("podrá cotizar dentro del apartado “alternativa del CUARENTA POR CIENTO (40%)” del Portal diferentes "
      "precios", "facultad"),
     ("El oferente podrá presentarse en forma conjunta con otra firma", ""),   # «presentarse»: veto
-    ("Se entenderá que la oferta es válida en todo el país", "se_entiende"),
+    ("Se entenderá que los precios incluyen impuestos", "se_entiende"),
     ("No se admitirá la cesión de la oferta a terceros", "no_se_admite"),
     ("No se aceptarán ofertas condicionadas a variaciones del tipo de cambio", "no_se_admite"),
 ])
@@ -79,7 +79,7 @@ def test_each_veto_and_leak_is_not_an_imposition(text):
 # --- 2. La regla ----------------------------------------------------------------------------------
 
 FIXED = "Los precios unitarios serán fijos e inamovibles"
-FACULTY = "podrá cotizar dentro del apartado “alternativa del TREINTA POR CIENTO (30%)” del Portal"
+FACULTY = "podrá cotizar dentro del apartado “alternativa del TREINTA POR CIENTO (30%)” del Portal de Compras diferentes precios"
 DONE = "El oferente deberá cotizar el valor unitario de cada renglón"
 
 
