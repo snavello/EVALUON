@@ -995,8 +995,10 @@ def cover(records, kind, comparison, combined, pair=None, ctx=None, requirement_
       (`cubierta_por` «umbral»).
     - El IVA rige solo sin duda (`criteria_doubt`), para una condición sin cita propia, y si ni los
       documentos ni lo que el modelo citó o anotó dicen nada del impuesto o del precio
-      (`criteria.price_talk`). La ausencia ya no cubre condiciones sueltas: rige solo la de la
-      oración entera (`absence.py`).
+      (`criteria.price_talk`). Si la oferta nombra el impuesto o el precio pero sin ninguna forma fuerte
+      (`criteria.strong_price_talk`), la condición del impuesto no se cubre: queda marcada
+      `forma_impuesta: iva_portal` para el paso de las partes impuestas (T-415, A3). La ausencia ya no cubre
+      condiciones sueltas: rige solo la de la oración entera (`absence.py`).
     - Una condición que el modelo dio por «no cumple» no se cubre."""
     pair = pair if pair is not None else SimpleNamespace(combined=combined, groups=[],
                                                          conditions={})
