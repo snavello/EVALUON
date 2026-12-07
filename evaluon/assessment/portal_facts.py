@@ -422,7 +422,11 @@ def offered_values(kind, texts):
 #    rótulo ni otro concepto (`_other_concept`).
 # 2. El precio de un renglón (kind `cotizacion`): en UNA misma línea hay tres números q, p, t con q × p = t (un
 #    centavo de tolerancia), y p y q son el precio y la cantidad que el Portal informa para un renglón de la oferta.
-_TOTAL_LABEL = re.compile(r"\btotal\b")
+# El rótulo del total es una forma cerrada: «total» y, solo si acaso, «ofertado», «general», «cotizado», «de la
+# oferta» o «de la cotización», luego «:» opcional, y el `$`. Cualquier otra palabra (renglón, parcial,
+# alternativa, tributos, anterior, mensual, por unidad, estimado…) no rescata.
+_TOTAL_LABEL = re.compile(
+    r"(?:^|\W)total(?: (?:ofertado|general|cotizado|de la oferta|de la cotizacion))?\s?:?\s?$")
 _NOT_TOTAL_LABEL = re.compile(r"garantia|poliza|caucion|anticipo|\biva\b|impuesto|seguro|prima|\bsellado")
 _LINE_NUMBER = re.compile(
     r"(?<![\w.,/:-])(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)(?![\w/:-]|[.,]\d)")
@@ -430,6 +434,8 @@ TOTAL_LABEL_WINDOW = 40
 
 
 def _totals_after_dollar(texts):
+    """Los importes con el rótulo cerrado `_TOTAL_LABEL` justo antes del `$`; si los textos traen dos importes
+    distintos con ese rótulo, no hay rescate."""
     found = []
     for text in texts:
         for match in _MONEY.finditer(text or ""):
@@ -437,14 +443,13 @@ def _totals_after_dollar(texts):
             if not sign or _other_concept(text, match):
                 continue
             line_start = text.rfind("\n", 0, match.start()) + 1
-            before = fold(text[max(line_start, match.start() - TOTAL_LABEL_WINDOW):match.start()])
-            label = re.split(r"[.;]\s", before)[-1]
-            if not _TOTAL_LABEL.search(label) or _NOT_TOTAL_LABEL.search(label):
+            label = fold(text[line_start:match.start()])
+            if not _TOTAL_LABEL.search(label) or _NOT_TOTAL_LABEL.search(label[-TOTAL_LABEL_WINDOW:]):
                 continue
             value = _parse_amount(token)
             if value is not None:
                 found.append(value)
-    return found
+    return found if len({v for v in found}) == 1 else []
 
 
 def _rows_with_quote(texts, quotes):
@@ -1163,19 +1168,22 @@ _INDIVIDUALIZED_CONSEQUENCE = re.compile(
     r"el incumplimiento de dicho requisito provocara la desestimacion de la oferta"
     r"(?: sin posibilidad de subsanacion)?")
 # El modelo dice que la garantía NO está individualizada: no se cubre.
-_NOT_INDIVIDUALIZED = re.compile(
-    r"\b(?:no|sin|ni|nunca|tampoco|falta|carece|omite)\b(?:\W+\w+){0,4}?\W+"
-    r"(?:individualiza|individualizan|individualizo|individualizaron|individualizad[oa]s?|individualizar"
-    r"|individualice)\b")
+_NEGATION = re.compile(
+    r"\b(?:no|sin|ni|nunca|tampoco|falta|carece|omite|ninguna|ninguno|nada|nadie|imposible)\b")
+_INDIVIDUALIZ_VERB = re.compile(r"\bindividuali(?:z(?!acion(?:es)?\b)|c)\w*")
 # Lo que la forma de la garantía del Portal no puede ser: un marcador y no una forma.
-_FORM_MARKERS = frozenset(("-", "n/d", "s/d", "sin dato", "no informada", "pendiente", "ninguna"))
+_FORM_MARKERS = frozenset((
+    "-", "n/d", "s/d", "sin dato", "no informada", "pendiente", "ninguna", "sin datos", "no disponible",
+    "a determinar", "no especificada", "no consta", "por definir", "sin especificar", "desconocida",
+    "no informado", "a confirmar", "vacio"))
 
 
 def says_not_individualized(text):
-    """Si alguna oración del texto niega la individualización con una forma verbal o un participio
-    (`_NOT_INDIVIDUALIZED`, hasta 4 palabras entre la negación y el verbo). El sustantivo «individualización» no
-    cuenta (T-415, corrección de la verificación)."""
-    return any(_NOT_INDIVIDUALIZED.search(sentence) for sentence in re.split(r"[.;]", fold(text or "")))
+    """Si alguna oración del texto trae una negación (`_NEGATION`) y cualquier palabra que empiece con
+    «individualiz» que no sea el sustantivo «individualización(es)» (T-415, corrección de la reverificación: sin
+    ventana de palabras, con pronombres pegados y gerundio)."""
+    return any(_NEGATION.search(sentence) and _INDIVIDUALIZ_VERB.search(sentence)
+               for sentence in re.split(r"[.;]", fold(text or "")))
 
 
 def _requirement_is_individualization(text):
@@ -1196,7 +1204,7 @@ def _offer_guarantee(data):
         kind = fold(guarantee.guarantee_type)
         form = fold(guarantee.guarantee_form or "").strip(" .")
         if ("mantenim" in kind and "oferta" in kind and re.search(r"[a-z]{4,}", form)
-                and form not in _FORM_MARKERS and guarantee.amount is not None and guarantee.amount > 0):
+                and form not in _FORM_MARKERS and not form.startswith(("no ", "sin ")) and guarantee.amount is not None and guarantee.amount > 0):
             return guarantee
     return None
 

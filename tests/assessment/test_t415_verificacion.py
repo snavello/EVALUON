@@ -617,15 +617,15 @@ def test_rv_a4_a_label_that_is_not_the_general_total_is_not_rescued(text):
 
 
 @pytest.mark.parametrize("text", [
-    xf("H8", "Total renglón 1 $ 5.000,00"),
-    xf("H8", "Total parcial $ 5.000,00"),
-    xf("H8", "Total alternativa 2 $ 5.000,00"),
-    xf("H8", "Total del renglón 3: $ 5.000,00"),
-    xf("H8", "Total tributos $ 5.000,00"),
-    xf("H8", "Total anterior $ 5.000,00"),
-    xf("H8", "Total mensual $ 5.000,00"),
-    xf("H8", "Total por unidad $ 5.000,00"),
-    xf("H8", "Total estimado del contrato anterior $ 5.000,00"),
+    "Total renglón 1 $ 5.000,00",
+    "Total parcial $ 5.000,00",
+    "Total alternativa 2 $ 5.000,00",
+    "Total del renglón 3: $ 5.000,00",
+    "Total tributos $ 5.000,00",
+    "Total anterior $ 5.000,00",
+    "Total mensual $ 5.000,00",
+    "Total por unidad $ 5.000,00",
+    "Total estimado del contrato anterior $ 5.000,00",
 ])
 def test_rv_a4_a_partial_total_is_not_the_general_total(text):
     """REQ-062 (A4, P3): el total de un renglón, parcial, por unidad o de otro concepto no es el total general."""
@@ -634,8 +634,8 @@ def test_rv_a4_a_partial_total_is_not_the_general_total(text):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("text", [
-    xf("H8", "Total renglón 1 $ 150.000,00\nTotal Ofertado: $ 650.000,00"),
-    xf("H8", "Total parcial $ 150.000,00. Total general $ 650.000,00"),
+    "Total renglón 1 $ 150.000,00\nTotal Ofertado: $ 650.000,00",
+    "Total parcial $ 150.000,00. Total general $ 650.000,00",
     "Total Ofertado: $ 650.000,00",
 ])
 def test_rv_a4_two_totals_in_the_same_citation(offer, portal, text):
@@ -717,19 +717,19 @@ def test_rv_a4_the_quantity_equal_to_the_price_case_against_the_previous_code(of
     "Nunca fue individualizada",
     "Tampoco individualiza la oferta",
     "Sin que se individualice la oferta",
-    xf("H10", "No pudo individualizarse la garantía"),
-    xf("H10", "No logra individualizarla"),
-    xf("H10", "No permite individualizarla"),
-    xf("H10", "Ninguna garantía aparece individualizada"),
+    "No pudo individualizarse la garantía",
+    "No logra individualizarla",
+    "No permite individualizarla",
+    "Ninguna garantía aparece individualizada",
     "La garantía quedó sin individualizar",
-    xf("H10", "La garantía se presenta sin individualizarse"),
-    xf("H10", "No individualizándose la oferta, la póliza es genérica"),
+    "La garantía se presenta sin individualizarse",
+    "No individualizándose la oferta, la póliza es genérica",
     "La póliza no la individualiza",
     "No consta que se haya individualizado",
-    xf("H10", "No fue posible individualizarla"),
+    "No fue posible individualizarla",
     "NO SE INDIVIDUALIZA",
     "La oferta omite individualizar la garantía",
-    xf("H10", "La garantía es genérica y nada la individualiza"),
+    "La garantía es genérica y nada la individualiza",
     "Se presenta una garantía que no distingue la oferta; no está individualizada",
 ])
 def test_rv_a6_a_verbal_negation_keeps_the_point_open(offer, portal, datum):
@@ -761,7 +761,7 @@ def test_rv_a6_the_noun_does_not_stop_by_decision(offer, portal, datum):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("form", [xf("H11", f) for f in [
+@pytest.mark.parametrize("form", [f for f in [
     "sin datos", "no disponible", "a determinar", "no especificada", "no consta", "por definir", "sin especificar",
     "desconocida", "no informado", "a confirmar", "vacío"]] + ["N/A", "n/c", "--", "...", "NO", "ninguna", "TBD",
                                                                "s/d", "Sin dato", "No informada.", "Pendiente"])
