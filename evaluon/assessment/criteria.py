@@ -182,17 +182,55 @@ _SAYS_SOMETHING = re.compile(
     r"modific\w*|reserv\w*|exced\w*)")
 
 
-# T-401 (G2): un dato solo «no dice nada» si TODA la oración es la forma negativa: cualquier adversativa,
-# segunda cláusula, segunda oración o «y» seguido de un verbo dice algo. Ante la duda, dice algo.
-_SECOND_CLAUSE = re.compile(
-    r"\b(?:pero|sin embargo|aunque|salvo|excepto|si bien|no obstante|sino|ademas|aun asi|mientras|"
-    r"si|donde|que si|con excepcion)\b|[;:]|[.!?] +\w|\by (?:\w+ ){0,2}?\w+(?:a|an|e|en|o|as|ar|er|ir|ando"
-    r"|iendo|ara|aran|ia|ian|ria|rian|ira|iran)\b")
+# T-401 (G2, G6): un dato es negación pura SOLO si es una única oración con la forma cerrada «no se
+# encontró / detecta / consta / acompaña … + objeto» y el objeto está hecho solo de palabras de una lista
+# CERRADA (artículos, preposiciones, «ni», «o», sustantivos del tema y «que» + un subjuntivo de la lista).
+# Nada de comas (salvo antes de «ni» u «o»), punto y coma, dos puntos, guiones, paréntesis, barras, puntos
+# interiores ni saltos de línea. Cualquier palabra fuera de la lista (un verbo conjugado, un conector) dice
+# algo. Se acepta perder algún dato legítimo: lo que no puede pasar es un falso «no dice nada».
+_NEGATIVE_START = (r"(?:la oferta|los documentos|el portal|la documentacion) no (?:menciona|trae|contiene|indica"
+                   r"|dice)(?:n)?|no (?:se )?(?:encontr(?:o|aron)|detect(?:o|a|an|aron)|consta(?:n)?|menciona(?:n)?"
+                   r"|observa(?:n)?|advierte(?:n)?|acompana(?:n)?|figura(?:n)?|aparece(?:n)?|surge(?:n)?"
+                   r"|indica(?:n)?)|no hay")
+_OBJECT_WORDS = frozenset((
+    "ni o u de del a al en el la los las un una lo ninguno ninguna ningun algun alguna nada otro otra "
+    "otros otras sobre y"
+).split()) - {"y"} | frozenset((
+    "mencion menciones referencia referencias dato datos clausula clausulas ajuste ajustes condicion "
+    "condiciones reserva reservas restriccion restricciones texto textos documento documentos certificado "
+    "certificados portal oferta ofertas tamano empresa empresas plazo plazos precio precios pliego "
+    "informacion paritario paritarios aumento aumentos adicional adicionales condicionante condicionantes "
+    "cotizacion variacion variaciones cambiaria cambiarias inscripcion registro mipyme mipymes vigencia "
+    "tema economica oferente actualizacion actualizaciones revision revisiones redeterminacion indexacion "
+    "futuro futuros"
+).split())
+_SUBJUNCTIVE = frozenset(
+    "condicione condicionen limite limiten modifique modifiquen altere alteren supedite supediten afecte "
+    "afecten restrinja restrinjan sea este tenga posea revista".split())
 
 
 def _pure_negative(folded):
-    """Si la oración (sin acentos ni mayúsculas) es solo la forma negativa, sin segunda cláusula."""
-    return not _SECOND_CLAUSE.search(folded.strip())
+    """Si el dato (sin acentos ni mayúsculas) es solo la negación cerrada de arriba, sin nada más."""
+    text = folded.strip().strip("«»\"' ").rstrip(".").strip()
+    text = re.sub(r", (?=(?:ni|o|u) )", " ", text)
+    if re.search(r"[,;:()/\[\]{}\n\-.!?¿¡]", text):
+        return False
+    match = re.match(r"(?:" + _NEGATIVE_START + r") (.+)$", text)
+    if not match:
+        return False
+    words = match.group(1).split()
+    index = 0
+    while index < len(words):
+        word = words[index]
+        if word == "que":
+            # «que» + un subjuntivo de la lista cerrado (con a lo sumo «el/la … oferente» en el medio).
+            rest = words[index + 1:index + 4]
+            if not any(w in _SUBJUNCTIVE for w in rest):
+                return False
+        elif word not in _OBJECT_WORDS and word not in _SUBJUNCTIVE:
+            return False
+        index += 1
+    return True
 
 
 def only_says_nothing(record, ctx):

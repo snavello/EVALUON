@@ -26,7 +26,7 @@ def silent_record(dato, model="no_determinado"):
 
 
 @pytest.mark.parametrize("dato", [
-    "No consta en la oferta ni en el Portal que el oferente sea de ese tamaño.",
+    "No consta en la oferta ni en el Portal que el oferente sea mipyme.",
     "No se acompaña certificado de inscripción en la oferta.",
     "No se encontraron datos sobre el tamaño de la empresa.",
 ])

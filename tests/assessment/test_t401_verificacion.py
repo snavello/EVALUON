@@ -155,8 +155,8 @@ def test_unknown_never_not_applicable_bruteforce():
 
 def test_roman_lone_bar_is_the_numeral_one_by_design():
     """REQ-209: la barra suelta leída por la `I` se ubica (comportamiento buscado); la `l` suelta no."""
-    assert loc("el plazo es | de 30 dias corridos desde la apertura",
-               "el plazo es I de 30 dias corridos desde la apertura")[0]
+    assert loc("el Anexo | de 30 paginas corridas desde la apertura",
+               "el Anexo I de 30 paginas corridas desde la apertura")[0]
     assert not loc("Item l: provision de tinta en cartuchos y servicios", "Item I: provision de tinta en cartuchos y servicios")[0]
 
 

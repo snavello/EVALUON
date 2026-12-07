@@ -205,6 +205,20 @@ def _fold_token(chars):
 # distintos) y ninguna palabra con otra letra se toca.
 
 
+# El número romano solo se pliega detrás de un rótulo de división del documento (una barra de tabla entre
+# dos palabras cualquiera no es un número).
+ROMAN_LABELS = frozenset("anexo capitulo titulo clausula articulo apartado seccion punto inciso item "
+                         "parte libro modulo".split())
+
+
+def _has_roman_word(quote):
+    """Si la cita tiene una palabra de solo `I` mayúscula detrás de un rótulo (`ROMAN_LABELS`)."""
+    words = quote.split()
+    return any(re.sub(r"[^a-z]", "", _plain(before)) in ROMAN_LABELS
+               and re.fullmatch(r"I+", re.sub(r"[^A-Za-z]", "", word) or "x") is not None
+               for before, word in zip(words, words[1:]))
+
+
 def _fold_scan(text, roman=False):
     """El texto en palabras (separadas por un espacio) plegado a nivel 4, y para cada carácter
     del resultado el inicio y el fin de lo que ocupa en el original. Con `roman`, además, las
@@ -220,9 +234,13 @@ def _fold_scan(text, roman=False):
         skipped.update(range(mark.start(), end))
     chars, starts, ends = [], [], []
     token, orig = [], []
+    previous = [""]   # la palabra anterior, sin acentos ni mayúsculas
 
     def flush():
-        if roman == "quote":
+        label = previous[0] in ROMAN_LABELS
+        if not label:
+            is_roman = False
+        elif roman == "quote":
             # Lo que escribió el modelo: un número romano válido, hecho solo de `I` mayúscula.
             is_roman = bool(token) and all(o == "I" for o in orig)
         else:
@@ -241,6 +259,8 @@ def _fold_scan(text, roman=False):
                 chars.append(c)
                 starts.append(start)
                 ends.append(end)
+        if token:
+            previous[0] = re.sub(r"[^a-z]", "", "".join(c for c, _, _ in token))
         token.clear()
         orig.clear()
 
@@ -353,8 +373,10 @@ def locate_text_level(text, quote):
 
 def _locate_scanned(text, quote, minimum, roman):
     """El nivel 4 sobre el texto plegado (con o sin los números romanos de escaneo, `roman`)."""
-    scanned, starts, ends = (_scanned_roman_cached if roman else _scanned_cached)(text)
     needle = _fold_scan(quote or "", "quote" if roman else False)[0]
+    if roman and not _has_roman_word(quote or ""):
+        return NOT_FOUND   # la cita no trae ningún número romano tras un rótulo: no hay nada que plegar
+    scanned, starts, ends = (_scanned_roman_cached if roman else _scanned_cached)(text)
     if len(needle.replace(" ", "")) < minimum:
         return NOT_FOUND
     spans = []
