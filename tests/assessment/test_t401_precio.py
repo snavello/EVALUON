@@ -91,3 +91,32 @@ def test_a_datum_that_only_restates_the_criterion(note, expected):
     """REQ-103: el dato del modelo que repite el criterio no es un texto de la oferta; el que dice lo contrario
     o no nombra el impuesto, sí cuenta."""
     assert bool(criteria.restates_criterion(note, PAGES)) is expected, note
+
+
+from tests.assessment.test_comite_t257 import VAT, apply, condition, pair_with  # noqa: E402
+from tests.assessment.test_reverificacion_t257 import undetermined  # noqa: E402
+from tests.assessment.test_ordering import portal  # noqa: E402,F401 - fixture
+from tests.assessment.test_portal_facts import located, portal_data  # noqa: E402
+from tests.assessment.test_verificacion_t257 import cited  # noqa: E402
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.mark.parametrize("note, covers", [
+    ("Los precios en el Portal se consideran finales e incluyen impuestos.", True),
+    ("La planilla dice que los precios son netos de IVA.", False),
+])
+def test_the_vat_condition_with_a_datum_that_restates_the_criterion_is_covered(offer, portal, note, covers):
+    """REQ-103: el Portal con el total en pesos y la condición del IVA con un dato que repite el criterio:
+    el criterio rige y el punto sale «Cumple»; con un dato que dice lo contrario, no."""
+    portal_data(portal, offer)
+    quote = "Cotizamos en pesos argentinos."
+    records = [cited("Cotizar en pesos", "cumple", quote, "pesos"),
+               condition("Incluir el IVA", "no_determinado", note)]
+    from evaluon.assessment import rules
+    from tests.assessment.test_comite_t257 import ctx_of
+    ctx = ctx_of(offer)
+    ctx.offer_text = PAGES.offer_text   # con las páginas a mano se puede saber que el dato no es de la oferta
+    pair = pair_with(VAT, undetermined(citations=[located(quote)]), records)
+    rules.apply(pair, ctx)
+    assert (pair.combined.outcome == "cumple") is covers
