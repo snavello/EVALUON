@@ -78,6 +78,7 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 | T-411 | La regla de la condición: la cita que prueba que la condición no se da no cuenta como tema mostrado, y la condición que no se pudo saber lo dice aunque la lectura tenga citas (ajustes del ensayo) | REQ-205 | T-394, T-410 | en curso |
 | T-412 | Cumple con aviso cuando lo único que falta es ver la firma, y esos puntos no entran en la confirmación en bloque | REQ-213 | T-391, T-394 | en curso |
 | T-413 | Las pantallas dicen que la firma hay que mirarla en el original, con el enlace | REQ-213 | T-412, T-397 | pendiente |
+| T-414 | La parte del requisito que el pliego impone y la oferta, leída completa, no contradice se da por cumplida | REQ-214 | T-401 | en curso |
 
 **Qué tareas se pueden hacer a la vez** (no dependen entre sí y no comparten archivos):
 
