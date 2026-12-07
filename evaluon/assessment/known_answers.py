@@ -70,7 +70,7 @@ from django.utils import timezone
 
 from evaluon.accounts.models import CommissionRole
 from evaluon.accounts.permissions import require_commission_role
-from evaluon.assessment import absence, not_applicable
+from evaluon.assessment import absence, imposed, not_applicable
 from evaluon.assessment import evaluation as ev
 from evaluon.assessment import models as am
 from evaluon.assessment.services import evaluate as evaluate_service
@@ -361,7 +361,7 @@ def figures(observed, known):
             and known[key] in (am.Outcome.CUMPLE, am.Outcome.NO_CUMPLE)],
         "absence_where_not_cumple": [
             (*key, known[key], cell["obtenido"]) for key, cell in measured
-            if cell["regla"] == absence.RULE and cell["obtenido"] == am.Outcome.CUMPLE
+            if cell["regla"] in (absence.RULE, imposed.RULE) and cell["obtenido"] == am.Outcome.CUMPLE
             and known[key] != am.Outcome.CUMPLE],
     }
 

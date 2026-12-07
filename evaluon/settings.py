@@ -556,7 +556,9 @@ ASSESSMENT_ABSENCE_REVIEW_MAX_OUTPUT_TOKENS = 1200
 # sistema de consulta (Atenea es interno de ARCA y no figura en pliegos).
 # T-386 (spec 028): `reglas-v18`, la condición que no se da, la ausencia fundada, las cuentas
 # hechas por el código y el punto que no se pudo evaluar cambian lo que deciden las reglas.
-ASSESSMENT_RULES_VERSION = "reglas-v18"
+# T-414 (spec 028, REQ-214): `reglas-v19`, la parte que el pliego impone y la oferta, leída completa, no
+# contradice se da por cumplida (`imposed.py`).
+ASSESSMENT_RULES_VERSION = "reglas-v19"
 # Versión de cada instrucción: archivo `evaluon/assessment/prompts/<versión>.md` (T-150). T-281
 # (spec 016, REQ-119; ADR-0070): instrucciones cortas, solo con las definiciones y las decisiones
 # vigentes y el esqueleto de la salida, sin ejemplos (tabla en specs/016-calidad-medible/
