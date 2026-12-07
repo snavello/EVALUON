@@ -9,6 +9,7 @@
   {% if waiting and review.state == "propuesto" %}<p class="op-vigente">{% include "journey/_icono.html" with icon="pend" name="Espera el informe técnico" %} Espera el informe técnico del área: esta fila se resuelve con el ok de ese informe. <a href="{% url 'expedientes:evaluacion' pid %}#s4-informe">Cargar el informe técnico</a>.</p>{% endif %}
   {% if vigente %}<p class="op-vigente">{{ vigente }}</p>{% endif %}
 
+  {% include "journey/_pliego_pide.html" with o=opinion %}
   {% include "journey/_opinion.html" with o=opinion con_imagen=True %}
 
   <details class="op-puro"><summary>Ver el texto completo del pliego y de la oferta</summary>

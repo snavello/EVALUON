@@ -1,0 +1,4 @@
+{% comment %}La cuenta de un punto (feature 028, T-397; REQ-210): si la hizo el sistema, las dos cifras con su fuente y su cita y la frase llana; si no, por qué no. Parcial de `journey/_opinion.html`. Solo presentación (P3).{% endcomment %}{% if o.account %}<div class="op-fila op-cuenta"><span class="op-et">La cuenta</span><div class="op-cuerpo">
+    <p>{{ o.account.sentence }}</p>
+    {% if o.account.figures %}<ul class="op-ev">{% for f in o.account.figures %}<li><b>{{ f.name }}:</b> {{ f.value }} · {{ f.proof.where }}{% if f.proof.head %}: «{{ f.proof.head }}»{% endif %}{% if f.proof.folded %}<details class="fte-mas"><summary>Ver toda la cita ({{ f.proof.chars }} caracteres)</summary><blockquote class="cita">{{ f.proof.full }}</blockquote></details>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  </div></div>{% endif %}

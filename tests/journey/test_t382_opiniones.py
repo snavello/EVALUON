@@ -147,8 +147,10 @@ def test_una_mencion_que_no_alcanza_muestra_las_citas_y_que_se_leyo(procedure, t
     found, text = shown(result)
     print("\n[b]", text)
     title = b.documents.first().title
-    assert text.startswith("Opinión del sistema Evidencia insuficiente en la oferta — "
-                           "con lo que encontró no pudo decidir")
+    assert text.startswith("Opinión del sistema Evidencia insuficiente en la oferta. Se menciona la "
+                           "declaración, pero no se adjunta el documento. ")
+    assert ("Ver el detalle Evidencia insuficiente en la oferta — con lo que encontró no pudo decidir"
+            ) in text  # lo que antes se veía a la vista, plegado (T-413)
     assert f"«{CONDITION}» · lo que encontró no alcanza para afirmarlo. {DATUM}" in text
     assert f"Archivo «{title}», página 1:" in text and "ver el original" in text
     assert "Ningún texto que responda" not in text
@@ -271,7 +273,9 @@ def test_la_consulta_externa_dice_que_registro_y_que_no_sale_de_los_archivos(
                    steps=both_read(a), facts=facts)
     found, text = shown(result)
     print(f"\n[e-{len(consultas)}]", text)
-    assert text.startswith(f"Opinión del sistema Se resuelve con una consulta externa — {phrase}")
+    assert text.startswith("Opinión del sistema Se resuelve con una consulta externa. ")
+    assert text.count("Qué hacer: haga la consulta y cargue el resultado.") == 1
+    assert f"Ver el detalle Se resuelve con una consulta externa — {phrase}" in text  # plegado (T-413)
     assert falta.format(n=a.number) in text
     assert "Dónde se busca No sale de los archivos de la oferta: es una consulta que la Comisión hace " \
            "fuera del sistema. Cuando la hoja se sube en «Ofertas», este punto se evalúa con ella, " \

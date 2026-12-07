@@ -17,6 +17,7 @@ from django.views.decorators.http import require_GET
 
 from evaluon.assessment.services import export as service
 from evaluon.audit.models import Channel
+from evaluon.journey import por_hacer
 from evaluon.journey.sections.base import TemaStatus
 from evaluon.journey.tablero.tiles import Tile, detail_id
 from evaluon.tenders.models import Procedure
@@ -70,7 +71,8 @@ def download(request, procedure_id, document, fmt):
     motivo en llano si el generador falla (queda registrado)."""
     try:
         content, name, content_type = service.export(
-            request.user, procedure_id, document, fmt, channel=CHANNEL)
+            request.user, procedure_id, document, fmt, channel=CHANNEL,
+            names=por_hacer.export_names)
     except (service.ExportRefused, Procedure.DoesNotExist):
         raise Http404("No hay nada para exportar con ese pedido.")
     except service.ExportFailed:

@@ -72,6 +72,9 @@ def test_el_panel_del_cuadro_y_la_pagina_del_punto_dicen_la_oracion_una_vez_en_l
                                                             requisito.pk])).content.decode()
     for html in (panel, pagina):
         encabezado = html.split('<section class="op ', 1)[0]
+        # T-413: arriba de la opinión va «El pliego pide: «oración»» a la vista; el fragmento solo no.
+        assert encabezado.count("El pliego pide:") == 1
+        encabezado = re.sub(r'<p class="op-pliego-pide">.*?</p>', "", encabezado, flags=re.S)
         assert f"requisito {requisito.number} · punto 7.1 del pliego</h2>" in encabezado
         assert "par-requisito" not in html and FRAGMENTO not in encabezado
         opinion = html.split('<section class="op ', 1)[1].split("</section>", 1)[0]
@@ -87,6 +90,8 @@ def test_la_ficha_de_por_hacer_nombra_el_punto_y_trae_la_oracion_en_la_evidencia
     oferta = caso.offers[0]
     ficha = html.split(f'id="punto-{oferta.pk}-{caso.requisito.pk}"', 1)[1].split("</article>")[0]
     cabecera = ficha.split('<section class="op ', 1)[0]
+    assert cabecera.count("El pliego pide:") == 1  # T-413: la oración, a la vista, arriba de la opinión
+    cabecera = re.sub(r'<p class="op-pliego-pide">.*?</p>', "", cabecera, flags=re.S)
     assert f"Requisito {caso.requisito.number}</b> · punto 7.1 del pliego" in cabecera
     assert "dec-requisito" not in ficha and FRAGMENTO not in cabecera
     assert veces(ficha) == 1
