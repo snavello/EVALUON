@@ -63,7 +63,6 @@ _PERSON = (r"(?:la |el |los |las )?(?:oferente|representante|apoderad[oa]|titula
 SIGNATURE_FORMS = (
     re.compile(r"\bfirmad[oa]s?\b"),                 # firmado, firmada, firmados, firmadas
     re.compile(r"\bfirmar\b"),
-    re.compile(r"\bsuscribi(?:r|rse|rla|rlo|rlas|rlos)?\b"),  # suscribir (T-418: «suscribir y adjuntar»)
     re.compile(r"\bfirmantes?\b"),
     re.compile(r"\bsuscript[oa]s?\b"),               # suscripto, suscripta, ...
     re.compile(r"\bsuscrit[oa]s?\b"),                # suscrito, suscrita, ...
@@ -128,12 +127,29 @@ _LATER_ACT = re.compile(r"\b(?:firma|suscribi)(?:r|rse)? (?:de|del|de la|el|la|l
 _OPEN = ("no_consta", "no_determinado")
 
 
+# «Suscribir» (T-418, H-418-1): solo es la firma de un documento en la forma cerrada con documento:
+# (a) coordinado con adjuntar, presentar, acompañar o remitir («suscribir y adjuntar»), o (b) con un
+# documento de la oferta de esta lista cerrada como objeto, dentro de las cuatro palabras siguientes.
+# «Suscribir una póliza, un seguro, un convenio, acciones», «suscribirse al registro» no cuentan. Los
+# participios («suscripto», «suscrito») ya están en `SIGNATURE_FORMS`.
+_SUBSCRIBE = r"suscribi(?:r|rse|rla|rlo|rlas|rlos)?"
+_DELIVER = r"(?:adjuntar|presentar|acompanar|remitir)\w*"
+_OFFER_DOCUMENT = (r"(?:anexos?|declaracion(?:es)?|ddjj|formularios?|planillas?|notas?|documentos?|"
+                   r"documentacion|oferta|propuesta|presentacion|constancias?)")
+SUBSCRIBE_FORMS = (
+    re.compile(rf"\b{_SUBSCRIBE}\s*(?:y|e|,)\s+(?:luego |tambien )?{_DELIVER}\b"),
+    re.compile(rf"\b{_DELIVER}\s*(?:y|e|,)\s+{_SUBSCRIBE}\b"),
+    re.compile(rf"\b{_SUBSCRIBE}\b(?:\s+\w+){{0,3}}?\s+{_OFFER_DOCUMENT}\b"),
+)
+
+
 def names_signature(text):
     """Si el texto de una condición nombra la firma del documento por una de las formas cerradas."""
     folded = fold(text)
     if _LATER_ACT.search(folded):
         return False
-    return any(form.search(folded) for form in SIGNATURE_FORMS)
+    return (any(form.search(folded) for form in SIGNATURE_FORMS)
+            or any(form.search(folded) for form in SUBSCRIBE_FORMS))
 
 
 def says_unsigned(text):
@@ -316,6 +332,9 @@ def contrast_rule(pair, combined, answer, reason, detail, instruction=None):
         return None
     if (not detail or detail.get("documento_presente") != "si"
             or detail.get("objecion") != ["firma_no_verificable"]):
+        return None
+    # H-418-2: el pliego mismo tiene que nombrar la firma; lo que escribió la lectura no alcanza.
+    if not names_signature(getattr(getattr(pair, "text", None), "text", "") or ""):
         return None
     signed = _signature_conditions(pair)
     if not signed:

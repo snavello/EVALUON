@@ -287,3 +287,25 @@ def test_suscribir_names_the_signature_of_the_document(text):
 def test_subscribing_the_contract_is_a_later_act():
     """REQ-213: «suscribir el contrato» es un acto posterior a la oferta, no la firma del documento."""
     assert not signature.names_signature("El adjudicatario deberá suscribir el contrato")
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Suscribir y adjuntar los anexos", True),
+    ("Adjuntar y suscribir la documentación", True),
+    ("Deberá suscribir los anexos de la oferta", True),
+    ("Suscribir la declaración jurada", True),
+    ("Los anexos suscriptos por el oferente", True),
+    ("Suscribir una póliza de caución a favor del organismo", False),
+    ("Suscribirse al registro de proveedores", False),
+    ("Suscribir un convenio con la universidad", False),
+    ("Suscribir acciones del capital", False),
+])
+def test_subscribe_counts_only_in_the_closed_forms_with_a_document(text, expected):
+    """REQ-213 (H-418-1): «suscribir» es firma solo coordinado con adjuntar/presentar o con un documento
+    de la oferta como objeto."""
+    assert signature.names_signature(text) is expected
+
+
+def test_the_tender_text_itself_must_name_the_signature():
+    """REQ-213 (H-418-2): una condición de firma que solo aparece en la lectura no alcanza."""
+    assert apply(pair_of(MIXED, text="Presentar la constancia de inscripción")) is None
