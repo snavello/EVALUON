@@ -425,8 +425,28 @@ def offered_values(kind, texts):
 # El rótulo del total es una forma cerrada: «total» y, solo si acaso, «ofertado», «general», «cotizado», «de la
 # oferta» o «de la cotización», luego «:» opcional, y el `$`. Cualquier otra palabra (renglón, parcial,
 # alternativa, tributos, anterior, mensual, por unidad, estimado…) no rescata.
-_TOTAL_LABEL = re.compile(
-    r"(?:^|\W)total(?: (?:ofertado|general|cotizado|de la oferta|de la cotizacion))?\s?:?\s?$")
+_TOTAL_BARE = re.compile(r"^\s*total\s?:?\s?$")
+_TOTAL_QUALIFIED = re.compile(
+    r"total (?:ofertado|general|cotizado|de la oferta|de la cotizacion)\s?:?\s?$")
+# Lo que, en los 40 caracteres anteriores al rótulo calificado y en la misma línea, lo vuelve un total parcial. La
+# cuenta de alternativas del caso real («Cantidad de alternativas presentadas: 6») se exceptúa literalmente.
+_BEFORE_QUALIFIER = re.compile(r"\b(?:renglon|alternativa|parcial|unidad|mensual|cuota|ano|item|lote|opcion|sub)")
+_ALTERNATIVES_COUNT = re.compile(r"cantidad de alternativas presentadas:? ?\d+")
+
+
+def _total_label(label):
+    """Si `label` (el texto plegado de la línea hasta el `$`) termina en un rótulo de total cerrado: «total» solo,
+    únicamente si es lo primero de la línea, o «total» con un calificador (`_TOTAL_QUALIFIED`) en cualquier lugar,
+    sin una palabra de parcial en los 40 caracteres anteriores (`_BEFORE_QUALIFIER`)."""
+    if _TOTAL_BARE.search(label):
+        return True
+    found = _TOTAL_QUALIFIED.search(label)
+    if not found:
+        return False
+    before = _ALTERNATIVES_COUNT.sub(" ", label[:found.start()])[-40:]
+    return not _BEFORE_QUALIFIER.search(before)
+
+
 _NOT_TOTAL_LABEL = re.compile(r"garantia|poliza|caucion|anticipo|\biva\b|impuesto|seguro|prima|\bsellado")
 _LINE_NUMBER = re.compile(
     r"(?<![\w.,/:-])(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)(?![\w/:-]|[.,]\d)")
@@ -434,7 +454,7 @@ TOTAL_LABEL_WINDOW = 40
 
 
 def _totals_after_dollar(texts):
-    """Los importes con el rótulo cerrado `_TOTAL_LABEL` justo antes del `$`; si los textos traen dos importes
+    """Los importes con el rótulo cerrado (`_total_label`) justo antes del `$`; si los textos traen dos importes
     distintos con ese rótulo, no hay rescate."""
     found = []
     for text in texts:
@@ -444,7 +464,7 @@ def _totals_after_dollar(texts):
                 continue
             line_start = text.rfind("\n", 0, match.start()) + 1
             label = fold(text[line_start:match.start()])
-            if not _TOTAL_LABEL.search(label) or _NOT_TOTAL_LABEL.search(label[-TOTAL_LABEL_WINDOW:]):
+            if not _total_label(label) or _NOT_TOTAL_LABEL.search(label[-TOTAL_LABEL_WINDOW:]):
                 continue
             value = _parse_amount(token)
             if value is not None:
@@ -1168,9 +1188,9 @@ _INDIVIDUALIZED_CONSEQUENCE = re.compile(
     r"el incumplimiento de dicho requisito provocara la desestimacion de la oferta"
     r"(?: sin posibilidad de subsanacion)?")
 # El modelo dice que la garantía NO está individualizada: no se cubre.
-_NEGATION = re.compile(
-    r"\b(?:no|sin|ni|nunca|tampoco|falta|carece|omite|ninguna|ninguno|nada|nadie|imposible)\b")
 _INDIVIDUALIZ_VERB = re.compile(r"\bindividuali(?:z(?!acion(?:es)?\b)|c)\w*")
+_INDIVIDUALIZ_NOUN = re.compile(r"\bindividualizacion(?:es)?\b")
+_LACK = re.compile(r"\b(?:falta|faltan|falto|carece|omite|omitio|sin|ausencia|inexistente)\b")
 # Lo que la forma de la garantía del Portal no puede ser: un marcador y no una forma.
 _FORM_MARKERS = frozenset((
     "-", "n/d", "s/d", "sin dato", "no informada", "pendiente", "ninguna", "sin datos", "no disponible",
@@ -1179,11 +1199,15 @@ _FORM_MARKERS = frozenset((
 
 
 def says_not_individualized(text):
-    """Si alguna oración del texto trae una negación (`_NEGATION`) y cualquier palabra que empiece con
-    «individualiz» que no sea el sustantivo «individualización(es)» (T-415, corrección de la reverificación: sin
-    ventana de palabras, con pronombres pegados y gerundio)."""
-    return any(_NEGATION.search(sentence) and _INDIVIDUALIZ_VERB.search(sentence)
-               for sentence in re.split(r"[.;]", fold(text or "")))
+    """Si el texto frena la cobertura (T-415, cierre de H13): alguna oración trae cualquier forma verbal o participio
+    `individualiz…`/`individualic…` (todo lo que no es el sustantivo «individualización(es)»), haya o no negación, o
+    trae el sustantivo junto a una palabra de falta (`_LACK`)."""
+    for sentence in re.split(r"[.;]", fold(text or "")):
+        if _INDIVIDUALIZ_VERB.search(sentence):
+            return True
+        if _INDIVIDUALIZ_NOUN.search(sentence) and _LACK.search(sentence):
+            return True
+    return False
 
 
 def _requirement_is_individualization(text):

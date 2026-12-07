@@ -52,7 +52,7 @@ def test_a4_a_total_that_is_in_no_cited_text_is_still_a_lack_of_coincidence(offe
 @pytest.mark.parametrize("citation", [
     "Total Ofertado: $ 650000,00",
     "Total Ofertado: $ 650.000,00",
-    "Importe total $650000.00",
+    "Total $650000.00",
     "Total Ofertado: $ 650000",
 ])
 def test_a4_the_total_with_or_without_thousands_and_with_comma_or_point_coincides(offer, portal, citation):

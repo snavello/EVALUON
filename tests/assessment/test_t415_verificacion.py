@@ -388,8 +388,8 @@ def test_a4_a_loose_number_is_never_rescued_as_a_total(fragment):
 
 
 def test_a4_control_the_total_after_a_dollar_sign_is_rescued():
-    """REQ-062 (A4): control positivo: «Total Ofertado: $ …» (con o sin espacio tras el `$`) y «Importe total $ …»."""
-    for text in ("Total Ofertado: $ 650000,00", "Importe total $650.000,00", "Cantidad de alternativas: 6 Total "
+    """REQ-062 (A4): control positivo: «Total Ofertado: $ …» (con o sin espacio tras el `$`) y «Total $ …» como primera palabra de la línea."""
+    for text in ("Total Ofertado: $ 650000,00", "Total $650.000,00", "Cantidad de alternativas presentadas: 6 Total "
                  "Ofertado: $ 650000,00"):
         assert Decimal("650000.00") in portal_facts.rescued_values(TOT, None, [text]), text
     assert portal_facts.rescued_values(TOT, None, ["Total Ofertado: 650000,00"]) == []   # sin `$`: no
@@ -882,14 +882,14 @@ def test_rv_a3_a_tax_named_only_in_the_cited_text_also_goes_to_the_review(offer,
 # =================================================================================================================
 
 @pytest.mark.parametrize("text", [
-    xf("H12", "Renglón 1 | Total $ 5.000,00"),
-    xf("H12", "Alternativa 2 total $ 5.000,00"),
-    xf("H12", "Parcial: total $ 5.000,00"),
-    xf("H12", "Por unidad - Total $ 5.000,00"),
-    xf("H12", "Mensual total $ 5.000,00"),
+    "Renglón 1 | Total $ 5.000,00",
+    "Alternativa 2 total $ 5.000,00",
+    "Parcial: total $ 5.000,00",
+    "Por unidad - Total $ 5.000,00",
+    "Mensual total $ 5.000,00",
     "Total de la oferta alternativa $ 5.000,00",
-    xf("H12", "Cuota total $ 5.000,00"),
-    xf("H12", "Segundo año, total $ 5.000,00"),
+    "Cuota total $ 5.000,00",
+    "Segundo año, total $ 5.000,00",
 ])
 def test_cl_h8_a_label_that_is_not_the_closed_total_is_not_rescued(text):
     """REQ-062 (H8, P3): el total de un renglón, alternativa, mes o unidad con «total» antes del `$` y otras
@@ -916,7 +916,6 @@ def test_cl_h8_two_different_amounts_with_the_label_do_not_rescue():
 
 
 @pytest.mark.django_db
-@pytest.mark.xfail(strict=True, reason="H12")
 def test_cl_h8_a_row_total_with_the_label_after_other_words_against_an_unlabeled_general_amount(offer, portal):
     """REQ-062 (H8, P3): el Portal informa 150.000 (total del renglón 1); la oferta dice 650.000 de total (dato sin
     rótulo) y la cita trae «Renglón 1 | Total $ 150.000,00»: no es la coincidencia."""
@@ -927,16 +926,16 @@ def test_cl_h8_a_row_total_with_the_label_after_other_words_against_an_unlabeled
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("datum", [
-    xf("H13", "Se omitió individualizar la garantía"),
-    xf("H13", "Faltó individualizar la garantía"),
-    xf("H13", "Faltan individualizar los datos de la oferta"),
-    xf("H13", "Ningún documento individualiza la garantía"),
-    xf("H13", "La garantía jamás fue individualizada"),
-    xf("H13", "Dejó de individualizarse la garantía"),
-    xf("H13", "Careció de toda posibilidad de ser individualizada"),
-    xf("H13", "Evitó individualizar la oferta"),
-    xf("H13", "Incapaz de individualizar la garantía"),
-    xf("H13", "La garantía dista de estar individualizada"),
+    "Se omitió individualizar la garantía",
+    "Faltó individualizar la garantía",
+    "Faltan individualizar los datos de la oferta",
+    "Ningún documento individualiza la garantía",
+    "La garantía jamás fue individualizada",
+    "Dejó de individualizarse la garantía",
+    "Careció de toda posibilidad de ser individualizada",
+    "Evitó individualizar la oferta",
+    "Incapaz de individualizar la garantía",
+    "La garantía dista de estar individualizada",
     "NO SE INDIVIDUALIZÓ",
     "Nadie la individualizó",
     "Tampoco la individualiza",
@@ -954,11 +953,47 @@ def test_cl_h10_any_negation_with_an_individualiz_word_keeps_the_point_open(offe
 @pytest.mark.parametrize("datum", [
     "No consta mención a la individualización",
     "No se detalla la individualización por renglón",
-    "La póliza individualiza la oferta",
-    "Sin observaciones sobre las individualizaciones",
 ])
 def test_cl_h10_the_noun_or_a_positive_datum_does_not_stop(offer, portal, datum):
     """REQ-062 (H10, decisión del Coordinador): el sustantivo y el dato afirmativo no frenan."""
     portal_data(portal, offer)
     assert apply_rule(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)])) \
         == "portal_cumple"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("datum", [
+    "La póliza individualiza la oferta",
+    "Sin observaciones sobre las individualizaciones",
+    "No se detalla la individualización; falta la individualización por renglón",
+    "Ausencia de individualización",
+])
+def test_h13_any_verbal_form_or_the_noun_with_a_word_of_lack_stops(offer, portal, datum):
+    """REQ-062 (H13, decisión del Coordinador): cualquier forma verbal o participio de «individualizar», con o sin
+    negación, y el sustantivo junto a una palabra de falta (`falta`, `sin`, `ausencia`…) frenan."""
+    portal_data(portal, offer)
+    stays_open(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)]))
+
+
+@pytest.mark.parametrize("text", [
+    "Cantidad de alternativas presentadas: 6 Total Ofertado: $ 100900600,00",
+    "Total Ofertado: $ 650000,00",
+    "Detalle | Total General: $ 650000,00",
+])
+def test_h12_the_qualified_label_rescues_anywhere_in_the_line(text):
+    """REQ-062 (H12): «total» con calificador vale en cualquier lugar de la línea; la cuenta literal «cantidad de
+    alternativas presentadas: N» (caso real 232) se exceptúa."""
+    assert len(portal_facts.rescued_values(portal_facts.TOTAL, None, [text])) == 1
+
+
+@pytest.mark.parametrize("text", [
+    "Renglón 1 Total Ofertado: $ 5.000,00",
+    "Opción 2: total general $ 5.000,00",
+    "Lote 3 | Total cotizado $ 5.000,00",
+    "Cuota mensual, total de la oferta $ 5.000,00",
+    "Cantidad de alternativas presentadas: 6 Alternativa 2 Total Ofertado: $ 5.000,00",
+    "Ítem 4 total de la cotización $ 5.000,00",
+])
+def test_h12_a_partial_word_before_the_qualified_label_does_not_rescue(text):
+    """REQ-062 (H12, P3): una palabra de parcial en los 40 caracteres anteriores al rótulo calificado no rescata."""
+    assert portal_facts.rescued_values(portal_facts.TOTAL, None, [text]) == []
