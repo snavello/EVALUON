@@ -987,7 +987,7 @@ def _cited(item):
     return isinstance(cite, dict) and cite.get("tipo") == "oferta"
 
 
-def criteria_doubt(pair, records):
+def criteria_doubt(pair, records, *, strays=True):
     """Por qué no rigen la ausencia ni el IVA en esta celda (D-257-2, D-257-3), o `""`: la lectura
     incompleta, una duda (sin corroborar, sin cita, contradicción), algo que la contradice, o un
     texto de la oferta que el modelo citó y que no sostiene una condición que cumple (en el grupo y
@@ -999,12 +999,17 @@ def criteria_doubt(pair, records):
         return "hay un texto dudoso o el contraste no corroboró una conclusión"
     if criteria.contradicted(pair):
         return "un texto de la oferta lo contradice"
-    backing = {r["cita"].get("texto", "") for r in records
-               if r.get("resultado") == "cumple" and _cited(r)}
-    stray = [t for t in criteria.offer_citations(pair) if t not in backing]
-    if stray:
+    if strays and stray_citations(pair, records):
         return "el modelo citó un texto de la oferta que no sostiene una condición"
     return ""
+
+
+def stray_citations(pair, records):
+    """Los textos de la oferta que el modelo citó para el punto y que no sostienen una condición «cumple» (T-416: la
+    marca del IVA del Portal y las partes impuestas no se frenan por ellos, pero los miran)."""
+    backing = {r["cita"].get("texto", "") for r in records
+               if r.get("resultado") == "cumple" and _cited(r)}
+    return [t for t in criteria.offer_citations(pair) if t not in backing]
 
 
 def threshold_condition(condition, requirement_text):
@@ -1045,11 +1050,15 @@ def cover(records, kind, comparison, combined, pair=None, ctx=None, requirement_
     pair = pair if pair is not None else SimpleNamespace(combined=combined, groups=[],
                                                          conditions={})
     doubt = criteria_doubt(pair, records)
+    # T-416: un texto citado que no sostiene ninguna condición («stray») frena el criterio directo pero no la marca
+    # del IVA del Portal: la parte pasa a la revisión dirigida, que lee la oferta completa.
+    hard_doubt = criteria_doubt(pair, records, strays=False)
+    stray = bool(doubt and not hard_doubt)
     talk = criteria.price_talk(pair, ctx)
     iva_ok = criteria.IVA in comparison.criteria and not doubt and not talk
     # T-415 (A3): la oferta nombra el impuesto o el precio pero sin ninguna forma fuerte (`criteria.strong_price_talk`):
     # el criterio no rige solo; la parte que nombra el impuesto la marca para el paso de las partes impuestas.
-    iva_weak = (criteria.IVA in comparison.criteria and not doubt and talk
+    iva_weak = (criteria.IVA in comparison.criteria and not hard_doubt and (talk or stray)
                 and not criteria.strong_price_talk(pair, ctx))
     if not records:
         return [], [criteria.IVA] if iva_ok else []

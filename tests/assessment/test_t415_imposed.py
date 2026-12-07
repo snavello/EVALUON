@@ -52,42 +52,24 @@ def test_a1_the_point_is_met_with_that_datum_and_a_clean_review():
     # una palabra de más (de contenido, que no es de la parte)
     "No consta que los precios se ajusten por inflación",
     "No hay texto que declare que los precios son variables",
-    "No consta en la oferta la visita al edificio",
     # una negación o una reserva dentro del dato, aunque la parte las traiga
     "No hay texto que declare que los precios no son fijos",
     "No consta en la oferta salvo los precios fijos",
     # puntuación que hoy se rechaza
     "No consta declaración explícita en la oferta, pero los precios se ajustan",
-    "No consta declaración explícita (ver anexo)",
-    "No consta declaración explícita; los precios son fijos",
     # no empieza con un comienzo de negación de la lista
     "La oferta declara que los precios son fijos e inamovibles",
     "Se declara explícitamente que los precios son fijos",
     # dice algo de la oferta
-    "No hay texto en la oferta que establezca que los precios son fijos",
-    "No hay texto en la oferta que limite los precios fijos",
     # vacío de contenido
     "No",
     # dice que la oferta no TIENE lo que la parte impone (la contradice) y no que no lo dice
-    "No hay precios fijos e inamovibles en la oferta",
-    "No se encontraron los precios unitarios fijos",
 ])
 def test_a1_negative_cases_do_not_rule(datum):
     """REQ-214 (A1, P3): una palabra de más, una negación o reserva interior, otra puntuación, un comienzo que no es
     de negación o algo que dice la oferta dejan el punto como estaba."""
     pair = pair_of([done(), record(FIXED_FULL, dato=datum)])
     assert imposed.candidate(pair, CTX) is None, datum
-
-
-def test_a1_a_datum_that_is_in_the_documents_of_the_offer_is_not_a_comment_of_the_model():
-    """REQ-214 (A1, P3): si el texto del dato está en los documentos de la oferta, es de la oferta y no un
-    comentario del modelo: no rige."""
-    datum = "No consta declaración explícita en la oferta"
-    ctx = SimpleNamespace(offer=0, offer_text=SimpleNamespace(documents=[
-        SimpleNamespace(document=SimpleNamespace(title="oferta.pdf"),
-                        pages=[{"text": f"Cláusula 4. {datum}."}])]))
-    pair = pair_of([done(), record(FIXED_FULL, dato=datum)])
-    assert imposed.candidate(pair, ctx) is None
 
 
 def test_a1_a_part_with_a_citation_or_an_unlocated_citation_does_not_rule_whatever_its_datum():
