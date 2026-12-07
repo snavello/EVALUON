@@ -41,6 +41,34 @@ FACTS_KEY = "impuestas"
 REASON = ("Es una imposición del pliego: rige sin que la oferta la escriba. Se busca si algún texto de la oferta "
           "dice otra cosa.")
 
+# T-401 (G13): el mantenimiento, sin ningún patrón de texto libre.
+_DAYS_N = r"(?:" + criteria._NUMBER + r")dias(?: corridos| habiles)?"
+_FROM_N = (r"(?:,? (?:contados?|computados?))?(?: (?:a partir de|desde)(?: la fecha (?:del|de))?(?: el| la)?"
+           r" (?:acto de )?apertura(?: de (?:las )?ofertas)?)?")
+_WITHDRAW = (r"(?:salvo que|si) (?:el oferente )?(?:no )?manifestara(?: en forma (?:expresa|fehaciente))? su "
+             r"voluntad de (?:no renovarla|no renovar la oferta|retirarla)(?: con una antelacion(?: minima)? de "
+             + _DAYS_N + r" al vencimiento(?: de cada plazo)?)?")
+_MAINTAIN = re.compile(
+    r"(?:(?:el|los) oferentes? )?(?:(?:debera|deberan) mantener|mantendra|mantendran|mantener)(?: y garantizar)?"
+    r" (?:su|la|sus|las) ofertas? (?:por|durante) (?:(?:el|un) (?:termino|plazo|lapso) de )?" + _DAYS_N + _FROM_N)
+_EXTEND = re.compile(
+    r"(?:" + _WITHDRAW + r", )?(?:(?:dicho|el) plazo se prorrogara|la oferta se considerara prorrogada)"
+    r"(?: automaticamente)? por (?:(?:un|el) (?:lapso|periodo) igual al inicial|iguales periodos|periodos iguales"
+    r"|" + _DAYS_N + r")(?: y asi sucesivamente)?(?:, " + _WITHDRAW + r")?")
+# El nombre entrecomillado de un apartado (G14): de 1 a 4 palabras de una lista cerrada, sin coma.
+_QUOTE_WORDS = frozenset("oferta ofertas alternativa alternativas variante variantes cotizacion apartado de la "
+                         "el".split())
+
+
+def _quotes_are_closed(text):
+    """Si cada nombre entrecomillado del texto tiene de 1 a 4 palabras de `_QUOTE_WORDS` y ninguna coma."""
+    for match in _QUOTED.finditer(text):
+        words = re.findall(r"[^\W\d_]+|\S", match.group(0).strip("“”«»\" "))
+        if not 1 <= len(words) <= 4 or any(w not in _QUOTE_WORDS for w in words):
+            return False
+    return True
+
+
 _ADJ = r"(?:fij[oa]s?|inamovibles?|invariables?|inalterables?)"
 # El sujeto de «serán fijos» solo puede ser un sustantivo de precio (T-401, G8): nada antes ni después.
 _PRICE_NOUN = r"(?:precios?|importes?|valores?|cotizaciones|totales|unitarios)"
@@ -50,11 +78,8 @@ FORMS = {
     "fijos": [re.compile(
         r"(?:tanto )?(?:(?:los|las|el|la) )?" + _PRICE_NOUN + r"(?: (?:y |como )?(?:(?:los|las|el|la) )?"
         + _PRICE_NOUN + r")* (?:seran|sera|son|es) " + _ADJ + r"(?: (?:e|y) " + _ADJ + r")?")],
-    # el plazo de mantenimiento con su cómputo, dicho como infinitivo («Mantener y garantizar la oferta por …»)
-    # y la prórroga automática (la lista cerrada de `criteria.ABSENCE_FORMS`).
-    "mantenimiento": [re.compile(
-        r"(?:(?:debera|deberan) )?mantener(?: y garantizar)? (?:la|su|sus|las) ofertas? (?:por|durante) "
-        + criteria._DAYS + criteria._FROM)] + list(criteria.ABSENCE_FORMS["mantenimiento"]),
+    # el mantenimiento de la oferta y su prórroga automática: palabra por palabra de listas cerradas (T-401, G13).
+    "mantenimiento": [_MAINTAIN, _EXTEND],
     # una facultad del oferente, sin sujeto ni condición añadidos: «podrá cotizar alternativas», «por renglón»,
     # «parcialmente», «presentar ofertas alternativas», o cotizar en el apartado de alternativas del Portal.
     "facultad": [re.compile(
@@ -72,8 +97,13 @@ FORMS = {
     "no_se_admite": [re.compile(
         r"no se (?:admitir|aceptar|permitir)(?:a|an) (?:ofertas? )?(?:con )?(?:(?:las|la|los) )?(?:"
         r"(?:clausulas?|condiciones) de " + _ADJUSTMENT + r"(?: de (?:los )?precios)?|condicionamientos?"
-        r"|reservas?|cesion de (?:la|su) oferta(?: a terceros)?)")]
-    + list(criteria.ABSENCE_FORMS["condicionar"]),
+        r"|reservas?|cesion de (?:la|su) oferta(?: a terceros)?)"),
+        # ofertas condicionadas, con un complemento cerrado (T-401, G13)
+        re.compile(r"no se (?:aceptar|admitir)(?:a|an)(?: las)? ofertas(?: que esten)? condicionadas"
+                   r"(?: a (?:futuros? )?(?:aumentos? (?:paritarios?|salariales)|ajustes?(?: de precios?)?"
+                   r"|variaciones? del tipo de cambio|cualquier otra condicion)"
+                   r"(?: o a (?:futuros? )?(?:aumentos? (?:paritarios?|salariales)|ajustes?(?: de precios?)?"
+                   r"|variaciones? del tipo de cambio|cualquier otra condicion))?)?")],
 }
 # Lo que nunca es una parte impuesta: un pedido (presentar, acompañar, adjuntar, declarar, indicar, constituir,
 # acreditar, suscribir, incluir, cotizar, completar…), un documento o una garantía, y un deber («deberá», «tendrá
@@ -114,6 +144,8 @@ def form_of(text):
             and not criteria._NOT_ABSENCE.search(clean)):
         return "mantenimiento"
     # Lo que va entre comillas es el nombre de un apartado, no una cifra ni un pedido.
+    if not _quotes_are_closed(clean):
+        return ""
     plain = " ".join(_QUOTED.sub(" X ", clean).split())
     if _FIGURE.search(plain):
         return ""

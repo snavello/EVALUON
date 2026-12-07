@@ -956,12 +956,8 @@ def cover(records, kind, comparison, combined, pair=None, ctx=None, requirement_
         text = fold(item.get("condicion", ""))
         if item.get("resultado") not in ("cumple", "no_cumple"):
             if criteria.names_tax(text):
-                dato = (item.get("dato") or "").strip()
-                # T-401: un dato que solo repite el criterio («los precios del Portal son finales e incluyen
-                # impuestos») o que cuenta que no se encontró nada no es un texto de la oferta.
-                free = (not dato or criteria.restates_criterion(dato, ctx)
-                        or criteria.says_no_content(item, ctx))
-                how = criteria.IVA if iva_ok and not _cited(item) and free else None
+                how = criteria.IVA if iva_ok and not _cited(item) and not (
+                    item.get("dato") or "").strip() else None
             elif (_COVERS[kind].search(text) and asks_only_portal_data(text, kind)
                   and not _OTHER_DATA.search(text)):
                 how = "portal"

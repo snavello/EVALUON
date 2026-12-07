@@ -28,7 +28,7 @@ from tests.assessment.test_evaluate import run_all
      "partir de la fecha del acto de apertura", "mantenimiento"),
     ("La oferta se considerará prorrogada automáticamente por un lapso igual al inicial y así "
      "sucesivamente", "mantenimiento"),
-    ("podrá cotizar dentro del apartado “alternativa del CUARENTA POR CIENTO (40%)” del Portal diferentes "
+    ("podrá cotizar dentro del apartado “oferta alternativa” del Portal diferentes "
      "precios", "facultad"),
     ("El oferente podrá presentarse en forma conjunta con otra firma", ""),   # «presentarse»: veto
     ("Se entenderá que los precios incluyen impuestos", "se_entiende"),
@@ -79,7 +79,7 @@ def test_each_veto_and_leak_is_not_an_imposition(text):
 # --- 2. La regla ----------------------------------------------------------------------------------
 
 FIXED = "Los precios unitarios serán fijos e inamovibles"
-FACULTY = "podrá cotizar dentro del apartado “alternativa del TREINTA POR CIENTO (30%)” del Portal de Compras diferentes precios"
+FACULTY = "podrá cotizar dentro del apartado “oferta alternativa” del Portal de Compras diferentes precios"
 DONE = "El oferente deberá cotizar el valor unitario de cada renglón"
 
 
