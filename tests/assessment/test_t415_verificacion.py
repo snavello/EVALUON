@@ -997,3 +997,36 @@ def test_h12_the_qualified_label_rescues_anywhere_in_the_line(text):
 def test_h12_a_partial_word_before_the_qualified_label_does_not_rescue(text):
     """REQ-062 (H12, P3): una palabra de parcial en los 40 caracteres anteriores al rótulo calificado no rescata."""
     assert portal_facts.rescued_values(portal_facts.TOTAL, None, [text]) == []
+
+
+# =================================================================================================================
+# VEREDICTO FINAL (eb6a9bb6): variantes de redacción de las mismas dos compuertas (observaciones, lista de revisión)
+# =================================================================================================================
+
+@pytest.mark.xfail(strict=True, reason="H14")
+@pytest.mark.parametrize("text", [
+    "Sede Norte: Total general $ 5.000,00",
+    "Anexo II - Total ofertado $ 5.000,00",
+    "Zona 2 | Total general $ 5.000,00",
+    "Semestre 1 total cotizado: $ 5.000,00",
+    "Plan B: total de la oferta $ 5.000,00",
+])
+def test_fv_h14_a_qualified_total_after_other_partial_words_is_not_the_general_total(text):
+    """REQ-062 (H14, observación): el rótulo calificado acepta cualquier palabra de parcial que no esté en la lista
+    de `_BEFORE_QUALIFIER`."""
+    assert portal_facts.rescued_values(portal_facts.TOTAL, None, [text]) == [], text
+
+
+@pytest.mark.django_db
+@pytest.mark.xfail(strict=True, reason="H15")
+@pytest.mark.parametrize("datum", [
+    "Insuficiente individualización de la garantía",
+    "La individualización es dudosa",
+    "La garantía está pendiente de individualización",
+    "Se desconoce la individualización",
+    "Individualización incompleta",
+])
+def test_fv_h15_a_noun_with_a_word_of_lack_outside_the_list_keeps_the_point_open(offer, portal, datum):
+    """REQ-062 (H15, observación): el sustantivo solo frena junto a `_LACK`; otras palabras de falta pasan."""
+    portal_data(portal, offer)
+    stays_open(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)]))
