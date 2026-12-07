@@ -1,0 +1,233 @@
+"""Lo que el pliego impone y la oferta, leída completa, no contradice se da por cumplido (REQ-214; ADR-0094;
+spec 028; constitución P3 y P6; T-414).
+
+Muchos requisitos traen PARTES (condiciones) que el pliego impone y que ninguna oferta tiene por qué escribir:
+«los precios serán fijos e inamovibles», «la oferta se mantiene por N días», «podrá cotizar una alternativa». El
+sistema buscaba un texto de la oferta que lo confirmara, no lo encontraba y dejaba el punto sin determinar. La
+ausencia de T-395 (`absence.py`) lo resuelve solo cuando el requisito ENTERO es una prohibición o una regla
+supletoria. Este módulo la extiende a la parte.
+
+Una parte (la condición del modelo) es **impuesta** si pasa una compuerta cerrada (`form_of`): una de las formas de
+`FORMS` y ninguna palabra del veto (`VETO`: presentar, acompañar, declarar, indicar, constituir, acreditar, suscribir,
+incluir, un documento, una garantía, una cifra a comparar con la oferta…). Ante la duda, no rige.
+
+Rige solo si se dan **todas** estas cosas:
+
+1. el punto está sin determinar (`no_determinado` por falta de dato; sin regla o con `portal_cubre_parte`), con la
+   lectura completa (`criteria.complete`), sin una conclusión «no cumple», sin duda ni texto de la oferta que el
+   modelo haya citado y que no sostenga una condición cumplida (`portal_facts.criteria_doubt`);
+2. cada condición está cumplida con su fuente (`resultado = cumple`: cita ubicada, dato del Portal o cuenta) o es una
+   parte impuesta;
+3. cada parte impuesta no trae cita ni dato que diga algo (el dato, si lo hay, es negación pura:
+   `criteria.says_no_content`);
+4. la revisión dirigida de la ausencia (`ausencia-revision-v1`, la misma instrucción de T-395, sin cambios) de cada
+   parte no encuentra nada que la contradiga (`absence.decide`).
+
+El punto sale «Cumple» con `facts.regla = cumple_con_partes_impuestas` y `facts.impuestas` (cada parte con su forma,
+su revisión y la cuenta de archivos leídos). Con un texto que contradice, no sale «Cumple»: queda como estaba, con la
+cita a la vista (`keep`). La Comisión confirma cada punto.
+"""
+
+import re
+from dataclasses import dataclass, field, replace
+
+from evaluon.assessment import absence, combine, criteria, portal_facts
+from evaluon.assessment.externals import fold
+
+RULE = "cumple_con_partes_impuestas"
+FACTS_KEY = "impuestas"
+
+# Por qué la revisión de una parte no deja «Cumple»: los de `absence.WHY`.
+REASON = ("Es una imposición del pliego: rige sin que la oferta la escriba. Se busca si algún texto de la oferta "
+          "dice otra cosa.")
+
+_ADJ = r"(?:fij[oa]s?|inamovibles?|invariables?|inalterables?)"
+_VERB_WORD = r"(?:que|no|se|deber\w*|podr\w*)"
+FORMS = {
+    # «serán fijos e inamovibles»: el sujeto es un sustantivo, no un verbo.
+    "fijos": [re.compile(
+        r"(?:tanto )?(?:los |las |el |la )?(?!(?:\w+ )*?" + _VERB_WORD + r"\b)[a-z]+(?: [a-z]+){0,8}? "
+        r"(?:seran|sera|son|es) " + _ADJ + r"(?: (?:e|y) " + _ADJ + r")?")],
+    # el plazo de mantenimiento con su cómputo, dicho como infinitivo («Mantener y garantizar la oferta por …»)
+    # y la prórroga automática (la lista cerrada de `criteria.ABSENCE_FORMS`).
+    "mantenimiento": [re.compile(
+        r"(?:(?:debera|deberan) )?mantener(?: y garantizar)? (?:la|su|sus|las) ofertas? (?:por|durante) "
+        + criteria._DAYS + criteria._FROM)] + list(criteria.ABSENCE_FORMS["mantenimiento"]),
+    # una facultad: «podrá + infinitivo», sin ningún pedido obligatorio.
+    "facultad": [re.compile(r"podra(?:n)? [a-z]+(?:ar|er|ir)\b[^;:]*")],
+    # «se entenderá / considerará que …»
+    "se_entiende": [re.compile(
+        r"(?:se )?(?:entendera|entenderan|considerara|consideraran|presumira|presumiran) que [^;:]+")],
+    # «no se admitirá / aceptará …»
+    "no_se_admite": [re.compile(
+        r"no se (?:admitira|admitiran|aceptara|aceptaran|permitira|permitiran|tomara|tomaran) [^;:]+")]
+    + list(criteria.ABSENCE_FORMS["condicionar"]),
+}
+# Lo que nunca es una parte impuesta: un pedido (presentar, acompañar, adjuntar, declarar, indicar, constituir,
+# acreditar, suscribir, incluir, cotizar, completar…), un documento o una garantía, y un deber («deberá», «tendrá
+# que», «obligatorio»: la facultad no obliga a nada). Las cifras y los montos se miran aparte (`_has_figure`).
+VETO = re.compile(
+    r"\bpresent\w*|\bacompan\w*|\badjunt\w*|\bdeclar\w*|\bindic\w*|\bconstitu\w*|\bacredit\w*|\bsuscri\w*"
+    r"|\bfirm\w*|\binclu\w*|\bcomplet\w*|\binform\w*|\bconsign\w*|\bdetall\w*|\bentreg\w*|\bofrec\w*"
+    r"|\bexig\w*|\brequer\w*|\bobligator\w*|\bobligad\w*|\bnecesari\w*|\bdebiendo\b|\btendra(?:n)? que\b"
+    r"|\babon\w*|\bpag\w*|\bdeposit\w*|\bintegr\w*|\bejecut\w*|\bdescont\w*|\bmulta\w*|\bsancion\w*"
+    r"|\bsiempre que\b|\bsiempre y cuando\b|\ba condicion de\b|\bsalvo\b|\bexcepto\b"
+    r"|\bsin\b|\bmenos\b|\bmas de\b|\bmaximo\b|\bminimo\b|\bhasta\b|\bdesde\b(?!.*apertura)")
+# «cotizar» pide algo cuando es una obligación; solo la facultad («podrá cotizar») es una imposición.
+_QUOTE_VERB = re.compile(r"\bcotiz\w*")
+_OBLIGATION = re.compile(r"\bdebera(?:n)?\b|\bdeben\b|\bdebe\b|\bdeber\b")
+_FIGURE = re.compile(
+    r"\d|[$%]|por ciento|por mil|\bpesos\b|\bdolares\b|\beuros?\b|\bmodulos?\b|\bveces\b"
+    r"|\b(?:dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|veinte|treinta|cuarenta|cincuenta"
+    r"|sesenta|setenta|ochenta|noventa|cien|ciento|mil|millon\w*|mitad|tercio|doble|triple)\b")
+_QUOTED = re.compile(r"[“«\"][^”»\"]*[”»\"]")
+
+
+def _clean(text):
+    """El texto de la parte sin acentos, sin el número de cláusula y sin el punto final."""
+    folded = fold(text)
+    folded = criteria._CLAUSE_NUMBER.sub("", folded).strip()
+    return folded.rstrip(".;, ").strip()
+
+
+def form_of(text):
+    """El nombre de la forma cerrada (`FORMS`) de la parte `text`, o `""` si no es una imposición del pliego:
+    una forma no reconocida, una palabra del veto o una cifra a comparar. Ante la duda, no rige."""
+    clean = _clean(text or "")
+    if not clean:
+        return ""
+    # El mantenimiento con su plazo en días es una imposición aunque traiga una cifra (el plazo es el del
+    # pliego, no un valor a comparar con la oferta; `calculations` tiene los plazos apagados).
+    if (any(p.fullmatch(clean) for p in FORMS["mantenimiento"])
+            and not criteria._NOT_ABSENCE.search(clean)):
+        return "mantenimiento"
+    # Lo que va entre comillas es el nombre de un apartado, no una cifra ni un pedido.
+    plain = " ".join(_QUOTED.sub(" ", clean).split())
+    if _FIGURE.search(plain):
+        return ""
+    names = [name for name, patterns in FORMS.items()
+             if name != "mantenimiento" and any(p.fullmatch(plain) for p in patterns)]
+    if not names:
+        return ""
+    name = names[0]
+    if VETO.search(plain) or criteria._NOT_ABSENCE.search(plain) or _OBLIGATION.search(plain):
+        return ""
+    if name != "facultad" and _QUOTE_VERB.search(plain):
+        return ""
+    return name
+
+
+@dataclass
+class Part:
+    """Una parte impuesta: su texto, su forma y la revisión de la ausencia dirigida a ella."""
+
+    text: str
+    form: str
+    review: object = None
+
+    def record(self, files):
+        return {"parte": self.text, "forma": self.form, "archivos_leidos": files,
+                "revision": self.review.record() if self.review is not None else None}
+
+
+@dataclass
+class Verdict:
+    """Lo que se dejó en el par sobre las partes impuestas: cada parte con su revisión."""
+
+    parts: list = field(default_factory=list)
+
+    def met(self):
+        """Si la revisión de TODAS las partes dejó «Cumple» (`absence.decide`)."""
+        return bool(self.parts) and all(
+            absence.decide(_proposal(p), p.review)[0] == absence.MET for p in self.parts)
+
+
+def _proposal(part):
+    """La propuesta válida que la revisión de `absence.decide` necesita: la parte misma, por defecto."""
+    return absence.Proposal(0, reason=REASON, quote=part.text, said="si")
+
+
+def _records(pair):
+    """Las condiciones del punto como están guardadas (con `cubierta_por` si el Portal las cubrió)."""
+    combined = pair.combined
+    records = (combined.facts or {}).get("condiciones") if combined is not None else None
+    return [dict(r) for r in (records or criteria.conditions_of(pair))]
+
+
+def candidate(pair, ctx):
+    """`[(texto, forma)]` de las partes impuestas del punto, o `None` si la regla no puede regir (ver el módulo).
+    No pide nada al modelo."""
+    combined = getattr(pair, "combined", None)
+    if combined is None or combined.outcome != combine.OUT_NO_DETERMINADO:
+        return None
+    if getattr(pair, "rule", None) not in (None, "", portal_facts.RULE_PARTIAL):
+        return None
+    if combined.doubt not in ("", combine.NO_DATA) or combined.proposed:
+        return None
+    records = _records(pair)
+    if not records or not criteria.documents_read(ctx):
+        return None
+    if portal_facts.criteria_doubt(pair, records):
+        return None
+    parts = []
+    for item in records:
+        if item.get("resultado") == "cumple":
+            continue
+        model = item.get("resultado_modelo") or item.get("resultado")
+        if model not in ("no_consta", "no_determinado") or item.get("cita") or item.get("cita_no_ubicada"):
+            return None
+        if (item.get("dato") or "").strip() and not criteria.says_no_content(item, ctx):
+            return None
+        form = form_of(item.get("condicion", ""))
+        if not form:
+            return None
+        parts.append((item.get("condicion", "").strip(), form))
+    return parts or None
+
+
+def rule(pair, ctx):
+    """El resultado nuevo del par con las partes impuestas dadas por cumplidas, o `None` (ver el módulo)."""
+    verdict = getattr(pair, "imposed", None)
+    if verdict is None or not verdict.met() or candidate(pair, ctx) is None:
+        return None
+    combined = pair.combined
+    titles = criteria.documents_read(ctx)
+    texts = [p.text for p in verdict.parts]
+    shown = []
+    for item in _records(pair):
+        if item.get("resultado") != "cumple":
+            item = {**item, "resultado": "cumple", "por_impuesta": True}
+        shown.append(item)
+    explanation = (f"La oferta no trae nada que contradiga: {'; '.join(f'«{t}»' for t in texts)}. "
+                   f"Se leyeron completos los {len(titles)} archivos de la oferta.")
+    return replace(
+        combined, outcome=combine.OUT_CUMPLE, doubt="", question="", ask=False, proposed="",
+        explanation=explanation,
+        facts={**combined.facts, "regla": RULE, "condiciones": shown,
+               "criterios": [criteria.record(criteria.IMPOSED, documentos_leidos=titles)],
+               FACTS_KEY: [p.record(len(titles)) for p in verdict.parts]})
+
+
+def keep(pair, ctx):
+    """Lo que queda cuando las partes no se dieron por cumplidas: el resultado anterior con `facts.impuestas`
+    (P6) y, si la revisión de una parte encontró un texto que la contradice, esa cita a la vista. Nunca «Cumple»."""
+    verdict = getattr(pair, "imposed", None)
+    combined = pair.combined
+    if verdict is None or combined is None:
+        return combined
+    titles = criteria.documents_read(ctx)
+    facts = {**combined.facts, FACTS_KEY: [p.record(len(titles)) for p in verdict.parts]}
+    citations, notes = list(combined.citations), []
+    known = {c.span for c in citations if hasattr(c, "span")}
+    for part in verdict.parts:
+        answer, why = absence.decide(_proposal(part), part.review)
+        if answer == absence.CONTRADICTED:
+            citations += [c for c in part.review.located if c.span not in known]
+            shown = "; ".join(absence._quote_text(q) for q in part.review.quotes)
+            notes.append(f"La revisión de la parte «{part.text}» encontró un texto que podría contradecirla: "
+                         f"{shown}. Por eso no se da por cumplida.")
+        elif answer == absence.UNVERIFIED and absence.WHY.get(why):
+            notes.append(f"La parte «{part.text}» se propuso como impuesta por el pliego, pero {absence.WHY[why]}. "
+                         "Por eso no se da por cumplida.")
+    explanation = f"{combined.explanation} {' '.join(notes)}".strip() if notes else combined.explanation
+    return replace(combined, citations=citations, explanation=explanation, facts=facts)

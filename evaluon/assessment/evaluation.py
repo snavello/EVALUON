@@ -182,7 +182,7 @@ QUESTIONS_SAMPLE_FILE = "muestra-preguntas.md"
 CRITERIA_SAMPLE_FILE = "muestra-criterios.md"
 # T-257 (constitución 1.4, P3): el «cumple» por ausencia tiene su fundamento sin cita de la oferta
 # (los documentos leídos y que ninguno lo contradice): no es un «cumple» sin cita.
-GROUNDED_WITHOUT_CITATION = (criteria.ABSENCE,)
+GROUNDED_WITHOUT_CITATION = (criteria.ABSENCE, criteria.IMPOSED)
 
 
 def criteria_of(result):

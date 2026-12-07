@@ -32,10 +32,12 @@ from evaluon.assessment.externals import fold
 
 IVA = "iva_precio_final_portal"
 ABSENCE = "ausencia_verificada"
+IMPOSED = "parte_impuesta_verificada"
 
 DECISIONS = {
     IVA: "2026-10-12, «Precio del Portal = final con IVA»",
     ABSENCE: "2026-10-12, «Cumple por ausencia, con fundamento»",
+    IMPOSED: "2026-12-06, «Sí, cumplida» (REQ-214, ADR-0094)",
 }
 NOTES = {
     IVA: ("Criterio de la Comisión (2026-10-12): el precio cotizado en el Portal se toma como "
