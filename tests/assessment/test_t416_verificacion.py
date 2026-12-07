@@ -282,3 +282,99 @@ def test_d_the_guarantee_of_the_portal_is_still_required(offer, portal):
         pm.PortalGuarantee.objects.update(**change)
         stays_open(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", "")]))
         pm.PortalOfferData.objects.all().delete()
+
+
+# =================================================================================================================
+# REVERIFICACIÓN (8096ed4e): la compuerta de la garantía invertida
+# =================================================================================================================
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("datum", [
+    xf("H5", "No se presentó garantía ni detalle de ella"),
+    xf("H5", "La garantía no fue presentada, no se detalla"),
+    xf("H5", "La garantía no fue presentada en detalle"),
+    xf("H5", "No se presentó la garantía individualizada"),
+    "No se acompañó garantía y tampoco se especifica su monto",
+])
+def test_rv2_h5_a_lack_exempted_by_a_detail_word_that_belongs_to_another_clause(offer, portal, datum):
+    """REQ-062 (D, P3): «no se presentó» frena aunque la misma oración hable del detalle: la exención por una palabra
+    de detalle (`_DETAIL`, 6 palabras siguientes) no distingue si lo que falta es la garantía o el detalle."""
+    portal_data(portal, offer)
+    stays_open(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)]))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("datum", [
+    xf("H6", "El seguro no fue presentado"),
+    xf("H6", "El instrumento de respaldo no fue acompañado"),
+    xf("H6", "La oferta no trae el documento requerido"),
+    xf("H6", "La garantía está vencida"),
+    xf("H6", "La garantía fue rechazada"),
+    xf("H6", "La garantía se presentará más adelante"),
+    xf("H6", "Garantía pendiente de presentación"),
+    xf("H6", "La póliza corresponde a otro procedimiento"),
+    xf("H6", "La garantía es una hipoteca"),
+    xf("H6", "La garantía es de títulos públicos"),
+    xf("H6", "La garantía es una carta de crédito"),
+])
+def test_rv2_h6_other_wordings_of_a_missing_or_different_garantee(offer, portal, datum):
+    """REQ-062 (D, observación): redacciones fuera de las palabras de la compuerta: otro nombre del documento, vencida,
+    rechazada, a futuro, de otro procedimiento y formas fuera de `_FORM_WORDS`."""
+    portal_data(portal, offer)
+    stays_open(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)]))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("datum", [
+    "No se presentó la garantía",
+    "La garantía no fue presentada",
+    "Falta la garantía de mantenimiento",
+    "Sin póliza",
+    "No hay garantía",
+    "La garantía es de $ 1,00",
+    "La garantía es de 100 pesos",
+    "La garantía es del 5%",
+    "La garantía es de cinco mil pesos",
+    "La garantía fue presentada el 12 de marzo",
+    "La garantía es en efectivo",
+    "Se presenta un pagaré",
+    "La garantía es un cheque",
+    "No se acompañó garantía alguna, solo la oferta",
+    "Inexistencia de póliza",
+    "La póliza fue retirada",
+    "NO SE PRESENTÓ GARANTÍA",
+    "No se presentó la póliza de caución; se presentó un pagaré",
+])
+def test_rv2_control_what_must_stop_stops(offer, portal, datum):
+    """REQ-062 (D, P3): control: estas redacciones frenan (el Portal trae 21.750,00 en póliza de caución)."""
+    portal_data(portal, offer)
+    stays_open(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)]))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("datum", [
+    "No se detalla la individualización por renglón",
+    "No consta a qué renglón corresponde",
+    "La garantía no individualiza la oferta",
+    "No se individualiza la garantía",
+    "Falta el detalle de la garantía",
+    "La garantía no especifica el renglón",
+    "Se presenta una póliza de caución por $ 21.750,00",
+    "La póliza de caución es de 21750",
+    "Se presenta póliza de caución",
+])
+def test_rv2_control_the_lack_of_detail_and_the_portal_amount_do_not_stop(offer, portal, datum):
+    """REQ-062 (D, decisión del Coordinador): la falta de detalle y el monto o la forma del Portal no frenan."""
+    portal_data(portal, offer)
+    assert apply_rule(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)])) \
+        == "portal_cumple", datum
+
+
+@pytest.mark.django_db
+def test_rv2_the_explanation_of_the_group_goes_through_the_same_gate(offer, portal):
+    """REQ-062 (D, P3): la explicación del grupo con una cifra distinta o con la garantía no presentada frena."""
+    portal_data(portal, offer)
+    for text in ("La garantía es de $ 5,00.", "No se presentó la garantía."):
+        pair = guarantee_pair()
+        pair.groups[0].explanation = text
+        stays_open(offer, pair)
