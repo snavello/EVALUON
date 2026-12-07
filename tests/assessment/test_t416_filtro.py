@@ -2,8 +2,8 @@
 la revisión dirigida (`ausencia-revision-v1`, sin cambios), salvo un veto cerrado (`imposed.datum_veto`). Textos
 inventados (P4); sin modelo.
 
-Formas 1 a 5 (las que midió la segunda vuelta con el caso real), un test por cada veto (a) a (e), los casos en contra
-y P6 (`facts.impuestas` deja el dato del modelo tal cual y que no se usó de filtro).
+Formas 1 a 4 (las que midió la segunda vuelta con el caso real; la forma 5, la garantía individualizada, se retiró
+por decisión del Coordinador), un test por cada veto (a) a (e), los casos en contra y P6 (`facts.impuestas` deja el dato del modelo tal cual y que no se usó de filtro).
 """
 
 from types import SimpleNamespace
@@ -15,13 +15,6 @@ from tests.assessment.test_comite_t257 import VAT, condition, pair_with
 from tests.assessment.test_ordering import portal  # noqa: F401 - fixture
 from tests.assessment.test_portal_facts import located, portal_data
 from tests.assessment.test_t414_impuestas import CTX, done, pair_of, record, verdict_for
-from tests.assessment.test_t415_portal import (
-    CITE,
-    INDIVIDUALIZED,
-    apply_rule,
-    guarantee_pair,
-    stays_open,
-)
 
 pytestmark = pytest.mark.django_db
 
@@ -177,52 +170,6 @@ def test_form4_the_alternative_apartment_comment_passes_to_the_review():
     assert imposed.candidate(pair_of([done(), record(FACULTY_65, dato=datum)]), CTX) == [(FACULTY_65, "facultad")]
 
 
-# --- Forma 5: la garantía individualizada --------------------------------------------------------------------
-
-
-def test_form5_the_lack_of_detail_of_the_individualization_does_not_stop_the_portal_guarantee(offer, portal):
-    """REQ-062 (forma 5, D): con tipo, forma y monto en el Portal, el comentario del modelo sobre la falta de detalle de
-    la individualización no frena; la explicación del grupo tampoco."""
-    portal_data(portal, offer, amount="5045030.00")
-    datum = ("Se presenta una póliza de caución por $5.045.030 y el Portal la registra como garantía de "
-             "mantenimiento, pero no se detalla la individualización por renglón ni la forma de individualización")
-    pair = guarantee_pair(records=[{**condition(INDIVIDUALIZED, "no_determinado", datum), "cita": CITE}])
-    pair.groups[0].explanation = "No consta en los documentos la individualización de la garantía exigida."
-    assert apply_rule(offer, pair) == "portal_cumple"
-
-
-@pytest.mark.parametrize("datum", [
-    "La garantía no se presentó con la oferta",
-    "No se constituyó la póliza de caución",
-    "No se acompañó el pagaré",
-    "Falta la garantía de mantenimiento",
-    "Sin garantía en los documentos",
-    "Se presenta una póliza por $ 1.000,00",
-    "Se presenta un pagaré",
-    "Se presenta un aval bancario",
-])
-def test_form5_a_guarantee_not_presented_or_with_another_amount_or_form_stops(offer, portal, datum):
-    """REQ-062 (D): frena si dice que la garantía no se presentó, constituyó o acompañó, o da un monto o una forma
-    distintos de los del Portal (póliza de caución, 21750,00)."""
-    portal_data(portal, offer)
-    stays_open(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)]))
-
-
-def test_form5_a_not_presented_in_the_group_explanation_also_stops(offer, portal):
-    """REQ-062 (D): la explicación del grupo que dice que no se presentó frena."""
-    portal_data(portal, offer)
-    pair = guarantee_pair()
-    pair.groups[0].explanation = "La garantía no se presentó."
-    stays_open(offer, pair)
-
-
-def test_form5_the_noun_and_the_negation_of_the_individualization_do_not_stop(offer, portal):
-    """REQ-062 (D): «no está individualizada» ya no frena: lo cumple el registro del Portal."""
-    portal_data(portal, offer)
-    pair = guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", "La garantía no está individualizada")])
-    assert apply_rule(offer, pair) == "portal_cumple"
-
-
 # --- Los vetos (a) a (e) ---------------------------------------------------------------------------------------
 
 
@@ -363,15 +310,6 @@ def test_p6_the_rules_version_is_v21():
     """P6: la versión de las reglas es `reglas-v21`."""
     from django.conf import settings
     assert settings.ASSESSMENT_RULES_VERSION == "reglas-v21"
-
-
-@pytest.mark.parametrize("amount", ["$5.045.030", "5045030", "5.045.030,00", "$ 5.045.030,00"])
-def test_form5_the_same_amount_of_the_portal_written_in_any_way_does_not_stop(offer, portal, amount):
-    """REQ-062 (D, corrección): «$5.045.030», «5045030» y «5.045.030,00» son el mismo monto del Portal."""
-    portal_data(portal, offer, amount="5045030.00")
-    datum = f"Se presenta una póliza de caución por {amount} y el Portal la registra como garantía de mantenimiento"
-    assert apply_rule(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)])) \
-        == "portal_cumple"
 
 
 def test_veto_e_a_negation_in_another_clause_does_not_exempt_the_verb():

@@ -1196,21 +1196,10 @@ _INDIVIDUALIZED_CONDITION = re.compile(
 _INDIVIDUALIZED_CONSEQUENCE = re.compile(
     r"el incumplimiento de dicho requisito provocara la desestimacion de la oferta"
     r"(?: sin posibilidad de subsanacion)?")
-# T-416 (D, corregido por la verificación): con los tres datos del Portal, el comentario del modelo sobre la falta de
-# detalle de la individualización no frena (la cumple el registro del Portal), pero el dato de la condición y la
-# explicación del grupo frenan si, en la misma oración que nombra la garantía, hay una negación o una falta cuyo
-# objeto no es la individualización o el detalle (`_GUARANTEE_NAME`, `_LACK`, `_DETAIL`: 6 palabras siguientes), si
-# traen cualquier cifra, número en letras, porcentaje o moneda extranjera que no sea el monto del Portal, o si dan
-# una forma distinta.
-_GUARANTEE_NAME = re.compile(r"\b(?:garantia|poliza|pagare|caucion|aval|fianza)\b")
-_LACK = re.compile(r"\b(?:no|ni|sin|falta\w*|inexist\w*|retir\w*|carece\w*|omit\w*|ausen\w*)\b")
-_DETAIL = re.compile(r"\b(?:individualiz|detall|especific|desglos|discrimin)\w*")
-_FIGURE_WORDS = re.compile(
-    r"\b(?:uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|veinte|treinta|cuarenta|cincuenta"
-    r"|sesenta|setenta|ochenta|noventa|cien|ciento|mil|millon|millones|por ciento|dolar|dolares|euro|euros|usd"
-    r"|moneda extranjera)\b|%")
-_DIGITS = re.compile(r"\d[\d.,]*\d|\d")
-_FORM_WORDS = ("pagare", "poliza", "caucion", "aval", "fianza", "efectivo", "deposito", "transferencia", "cheque")
+# El modelo dice que la garantía NO está individualizada: no se cubre.
+_INDIVIDUALIZ_VERB = re.compile(r"\bindividuali(?:z(?!acion(?:es)?\b)|c)\w*")
+_INDIVIDUALIZ_NOUN = re.compile(r"\bindividualizacion(?:es)?\b")
+_LACK = re.compile(r"\b(?:falta|faltan|falto|carece|omite|omitio|sin|ausencia|inexistente)\b")
 # Lo que la forma de la garantía del Portal no puede ser: un marcador y no una forma.
 _FORM_MARKERS = frozenset((
     "-", "n/d", "s/d", "sin dato", "no informada", "pendiente", "ninguna", "sin datos", "no disponible",
@@ -1218,24 +1207,16 @@ _FORM_MARKERS = frozenset((
     "no informado", "a confirmar", "vacio"))
 
 
-def contradicts_guarantee(text, guarantee):
-    """Si el texto del modelo frena la cobertura de la garantía `guarantee` del Portal (T-416, D; ver arriba)."""
-    folded = fold(text or "")
-    for sentence in re.split(r";|\.(?!\d)", folded):
-        words = re.findall(r"\w+", sentence)
-        if _GUARANTEE_NAME.search(sentence):
-            for index, word in enumerate(words):
-                if _LACK.fullmatch(word) and not _DETAIL.search(" ".join(words[index + 1:index + 7])):
-                    return True
-        if _FIGURE_WORDS.search(sentence):
+def says_not_individualized(text):
+    """Si el texto frena la cobertura (T-415, cierre de H13): alguna oración trae cualquier forma verbal o participio
+    `individualiz…`/`individualic…` (todo lo que no es el sustantivo «individualización(es)»), haya o no negación, o
+    trae el sustantivo junto a una palabra de falta (`_LACK`)."""
+    for sentence in re.split(r"[.;]", fold(text or "")):
+        if _INDIVIDUALIZ_VERB.search(sentence):
             return True
-        for token in _DIGITS.findall(sentence):
-            value = _parse_amount(token.strip(".,"))
-            if value is None or abs(value - guarantee.amount) > TOLERANCE:
-                return True
-    form = fold(guarantee.guarantee_form or "")
-    named = [w for w in _FORM_WORDS if w in folded]
-    return bool(named) and not any(w in form for w in named)
+        if _INDIVIDUALIZ_NOUN.search(sentence) and _LACK.search(sentence):
+            return True
+    return False
 
 
 def _requirement_is_individualization(text):
@@ -1286,8 +1267,8 @@ def _individualized(kind, pair, data, portal, records):
         folded = fold(item.get("condicion", ""))
         if (model not in ("no_consta", "no_determinado")
                 or not _INDIVIDUALIZED_CONDITION.fullmatch(criteria._CLAUSE_NUMBER.sub("", folded).strip(" .;"))
-                or contradicts_guarantee(item.get("dato") or "", guarantee)
-                or any(contradicts_guarantee(getattr(g, "explanation", "") or "", guarantee)
+                or says_not_individualized(item.get("dato") or "")
+                or any(says_not_individualized(getattr(g, "explanation", "") or "")
                        for g in getattr(pair, "groups", None) or [])):
             return None
         shown.append({**item, "resultado": "cumple", "cubierta_por": "portal"})

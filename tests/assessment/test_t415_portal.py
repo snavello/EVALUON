@@ -146,7 +146,7 @@ CITE = {"tipo": "oferta", "documento": "pagare.pdf", "pagina": 1, "texto": "El d
 
 def guarantee_pair(*, records=None, text=INDIVIDUALIZED_REQ, outcome="no_determinado"):
     records = records if records is not None else [
-        {**condition(INDIVIDUALIZED, "no_determinado", "Se presenta una póliza de caución; no se detalla la individualización "
+        {**condition(INDIVIDUALIZED, "no_determinado", "Se presenta un pagaré; no se detalla la individualización "
                                                           "por renglón"), "cita": CITE}]
     combined = combine.Combined(outcome=outcome, doubt="sin_dato", question="¿Individualizada?",
                                 exigence="condicion", citations=[located(CITE["texto"])])
@@ -221,6 +221,8 @@ def test_a6_without_the_portal_data_of_the_offer_nothing_changes(offer):
     # el modelo la dio por «no cumple»
     [condition(INDIVIDUALIZED, "no_cumple", "no está individualizada")],
     # el modelo dice que no está individualizada
+    [condition(INDIVIDUALIZED, "no_determinado", "La garantía no está individualizada en la oferta")],
+    [condition(INDIVIDUALIZED, "no_determinado", "Sin individualizar")],
     # sin condiciones del modelo
     [],
 ])
@@ -256,6 +258,32 @@ def test_a6_the_offer_that_already_concluded_keeps_its_conclusion(offer, portal)
     portal_data(portal, offer)
     pair = guarantee_pair(outcome="cumple")
     assert apply_rule(offer, pair) == "portal_cita_agregada"
+
+
+@pytest.mark.parametrize("datum", [
+    "No se individualiza la garantía",
+    "La garantía presentada no resulta individualizada",
+    "La garantía no se individualizó en la oferta",
+    "Nunca individualizaron la garantía",
+    "Ni siquiera se individualiza",
+    "Falta que se individualice la garantía",
+    "La oferta omite individualizar la garantía",
+    "Sin individualizar",
+])
+def test_a6_a_verbal_negation_of_the_individualization_in_the_datum_keeps_it_open(offer, portal, datum):
+    """REQ-062 (A6, corrección de la verificación): una negación hasta 4 palabras antes de una forma verbal o un
+    participio de «individualizar» frena."""
+    portal_data(portal, offer)
+    pair = guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)])
+    stays_open(offer, pair)
+
+
+def test_a6_a_negation_in_the_explanation_of_the_group_keeps_it_open(offer, portal):
+    """REQ-062 (A6): la explicación del grupo que niega la individualización también frena."""
+    portal_data(portal, offer)
+    pair = guarantee_pair()
+    pair.groups[0].explanation = "Se presenta un pagaré, pero no se individualizó en la oferta."
+    stays_open(offer, pair)
 
 
 def test_a6_the_noun_individualization_does_not_stop_it(offer, portal):
