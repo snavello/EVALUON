@@ -558,10 +558,10 @@ ASSESSMENT_ABSENCE_REVIEW_MAX_OUTPUT_TOKENS = 1200
 # hechas por el código y el punto que no se pudo evaluar cambian lo que deciden las reglas.
 # T-414 (spec 028, REQ-214): `reglas-v19`, la parte que el pliego impone y la oferta, leída completa, no
 # contradice se da por cumplida (`imposed.py`).
-# T-415 (spec 028, REQ-214, REQ-213, REQ-062): `reglas-v20`, segunda vuelta de la medición: el comentario del
-# modelo que niega la parte misma, el nombre entrecomillado con su porcentaje, el IVA del Portal cuando la oferta
-# nombra el impuesto sin ajustar el precio, la coincidencia con el Portal leída de todos los importes del texto,
-# la firma que el verificador es el único en objetar y la garantía individualizada que el Portal ya trae.
+# T-415 (spec 028, REQ-214, REQ-062): `reglas-v20`, segunda vuelta de la medición: el comentario del modelo que
+# niega la parte misma, el nombre entrecomillado con su porcentaje, el IVA del Portal cuando la oferta nombra el
+# impuesto sin una frase que lo deje aparte, la coincidencia con el Portal rescatada de dos formas cerradas y la
+# garantía individualizada que el Portal ya trae.
 ASSESSMENT_RULES_VERSION = "reglas-v20"
 # Versión de cada instrucción: archivo `evaluon/assessment/prompts/<versión>.md` (T-150). T-281
 # (spec 016, REQ-119; ADR-0070): instrucciones cortas, solo con las definiciones y las decisiones

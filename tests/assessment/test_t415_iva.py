@@ -51,19 +51,9 @@ def talk_pair(*texts):
     "A los precios se les sumará el impuesto",
     "Los precios se ajustarán por inflación",
     "Precios sujetos a redeterminación",
-    "Sujetos a revisión mensual",
-    "IVA 21%",
-    "Importe del IVA: $ 1.000,00",
     "IVA aparte",
-    "El IVA se factura por separado",
-    "Libre de IVA",
-    "Operación exenta del impuesto",
     "I.V.A. no incluido",
-    "Impuesto al Valor Agregado: se agrega al precio",
-    "Los precios no comprenden tributos",
     "Los precios no incluyen\nIVA",
-    "El IVA será abonado por la Administración",
-    "El IVA corresponde al comprador",
     "Condición frente al IVA: Responsable Inscripto.\nPrecios sin cargo de entrega más impuestos",
 ])
 def test_a3_a_strong_form_always_stops_the_criterion(text):
@@ -149,10 +139,8 @@ def test_a3_with_a_weak_mention_the_tax_part_becomes_an_imposed_part_and_the_poi
     "Los precios no incluyen IVA.",
     "Precios más IVA.",
     "Los precios se ajustarán por inflación. Condición frente al IVA: Responsable Inscripto.",
-    "IVA 21%. Responsable Inscripto.",
     "Los precios son netos. Responsable Inscripto en IVA.",
     "Condición frente al IVA: Responsable Inscripto. Precios sujetos a redeterminación.",
-    "El IVA se factura por separado.",
 ])
 def test_a3_a_strong_form_leaves_everything_as_before(offer, portal, page):
     """REQ-214, REQ-103 (A3, P3): con una forma fuerte en los documentos la parte no se marca, no es candidata y el
@@ -261,3 +249,25 @@ def test_a3_the_total_is_the_only_data_of_the_portal_for_the_tax_form(offer, por
     pair = total_pair()
     applied(offer, pair, WEAK)
     assert pair.combined.facts["comparacion"]["estado"] == "coincide"
+
+
+@pytest.mark.parametrize("page", [
+    "IVA 21%. Responsable Inscripto.",
+    "El IVA se factura por separado.",
+    "Importe del IVA: $ 1.000,00. Responsable Inscripto.",
+    "El IVA será abonado por la Administración.",
+    "Libre de IVA por exención. Responsable Inscripto.",
+    "Los precios no contemplan el IVA.",
+])
+def test_a3_a_form_outside_the_closed_list_goes_to_the_directed_review_never_straight_to_cumple(offer, portal, page):
+    """REQ-214, REQ-103 (A3, decisión del Coordinador): una forma que no está en la lista corta no frena: la parte del
+    IVA queda marcada `iva_portal` y es candidata a la revisión dirigida (nunca «Cumple» directo: la regla del Portal
+    deja `portal_cubre_parte`); si la revisión halla un texto, no sale «Cumple»."""
+    portal_data(portal, offer)
+    pair = total_pair()
+    ctx = applied(offer, pair, page)
+    assert pair.rule == "portal_cubre_parte" and pair.combined.outcome == "no_determinado"
+    assert pair.combined.facts["condiciones"][1]["forma_impuesta"] == "iva_portal"
+    assert imposed.candidate(pair, ctx) == [(IVA_PART, "iva_portal")]
+    reviewed(pair, ctx, contradicts="si")
+    assert imposed.rule(pair, ctx) is None

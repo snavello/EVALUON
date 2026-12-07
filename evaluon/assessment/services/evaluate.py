@@ -57,7 +57,7 @@ from evaluon.assessment import absence, imposed
 from evaluon.assessment import citations as citing
 from evaluon.assessment import combine, criteria, documents, externals, grounds, portal_block
 from evaluon.assessment import condition as tender_condition
-from evaluon.assessment import not_applicable, prompting, reach, rules, signature, sizing
+from evaluon.assessment import not_applicable, prompting, reach, rules, sizing
 from evaluon.assessment import unreadable, verifier
 from evaluon.assessment.models import (
     Answer,
@@ -1870,16 +1870,11 @@ def _verify(request, offer, pairs, ctx, user, audit_channel):
     ctx.report("Verificando las citas con el modelo externo", ctx.total, ctx.total)
     cells = [verifier.Cell(requirement=pair.requirement, text=pair.text, combined=pair.combined,
                            external_flagged=pair.external_flagged,
-                           group_documents=_group_documents(ctx, pair),
-                           conditions=tuple(_pair_conditions(pair)) if pair.rule is None else ())
-             for pair in pairs]
+                           group_documents=_group_documents(ctx, pair)) for pair in pairs]
     done = verifier.verify(cells, offer=offer, run_id=f"pedido-{request.pk}", finder=ctx.finder,
                            user=user, channel=audit_channel, clock=ctx.clock)
     for pair, item in zip(pairs, done.checked):
         pair.combined = item.combined
-        if pair.rule is None and item.combined.facts.get("regla") == signature.RULE:
-            # T-415 (A5): el verificador dejó «Cumple» con el aviso de la firma: la celda dice la regla.
-            pair.rule = signature.RULE
         if item.anomaly:
             pair.anomalies.append({**item.anomaly, "requirement": pair.requirement.number})
     return done

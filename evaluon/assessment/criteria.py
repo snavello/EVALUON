@@ -159,29 +159,29 @@ def price_talk(pair, ctx=None):
 
 
 # T-415 (A3): el criterio de la Comisión sobre el IVA («el precio cotizado en el Portal se toma como precio final
-# con IVA incluido, salvo que la oferta diga lo contrario») sigue frenado por cualquier forma FUERTE: la que dice
-# o deja entrever que el precio no es final (un impuesto aparte, un precio neto, un ajuste, una cifra de
-# impuesto). La lista es cerrada y se amplió a propósito: lo que no es de la lista pero nombra el impuesto
-# (la condición del oferente frente al IVA) no frena el criterio, pero tampoco lo aplica sola: la parte que nombra
-# el impuesto pasa por la revisión dirigida de las partes impuestas (`imposed.py`).
+# con IVA incluido, salvo que la oferta diga lo contrario») sigue frenado por una FRASE concreta que dice que el
+# precio no es final. La lista es corta y cerrada (corrección de la verificación: una lista amplia frenaba por
+# textos que no hablan del precio cotizado, como la prima de una póliza); lo demás que nombra el impuesto (la
+# condición del oferente frente al IVA) no frena el criterio, pero tampoco lo aplica solo: la parte que nombra el
+# impuesto pasa por la revisión dirigida de las partes impuestas (`imposed.py`), que es la segunda barrera.
 #
-# 1. En cualquier lugar del texto: ajustes de precio, precios netos, impuestos excluidos o exentos, la alícuota, la
-#    percepción o la retención, y lo que se «suma» o «agrega» a los precios.
-_STRONG_ANYWHERE = re.compile(
-    r"\bajust\w*|\bactualiz\w*|\brevis\w*|\bvariaci\w*|\bindexa\w*|\bredetermin\w*|\bnet[oa]s?\b"
-    r"|\bgravad\w*|\bgravamen\w*|\bgravar\w*|\bexent\w*|\bexclu\w*|\bpercepci\w*|\bretenci\w*"
-    r"|\balicuotas?\b|\bse (?:les? )?(?:sumar|agregar|adicionar|incrementar)\w*"
-    r"|\ba los precios\b(?:\W+\w+){0,8}?\W+(?:sum|agreg|adicion|increment)\w*"
-    r"|\bsujet\w+ a\b(?:\W+\w+){0,3}?\W+(?:revision|actualizacion|redeterminacion|ajuste)")
-# 2. Cerca de una palabra del impuesto (hasta 6 palabras antes o después, en la misma oración): una negación, un
-#    «más» o «+», una cifra, un signo de pesos o de porcentaje, y lo que lo deja aparte, lo discrimina o lo
-#    suma.
-_TAX_WORD = re.compile(r"iva|impuestos?|tributos?|alicuotas?")
-_STRONG_NEAR = re.compile(
-    r"no|ni|sin|mas|\+|\d+|%|\$|aparte|separado|separada|adicional\w*|agreg\w*|sum\w*|discrimin\w*|libres?"
-    r"|deduc\w*|descont\w*|increment\w*|recarg\w*|cargo|comprador|factur\w*|tarifa\w*|abon\w*|pag\w*"
-    r"|cobr\w*|liquid\w*|administracion|comitente|contratante|sobre|ademas|trasl\w*|detall\w*|corresponde\w*")
-_NEAR_WORDS = 8
+# 1. Cerca del impuesto (`iva`, `impuestos`, `tributos`; 3 palabras a cada lado, misma oración): «más», «+», «sin»,
+#    «aparte», «adicional(es)», «adicionar…/adiciona», «sumar…», «agregar…» (no «agregado»), «añadir…», «neto»,
+#    «excluido», «excluye(n)», «discriminado», «antes», «previo(s)», «anterior(es)», y «no» con «inclu…»; además
+#    «no se incluye(n)» en la misma oración que el impuesto, a cualquier distancia.
+# 2. Cerca de un sustantivo de precio (`precio`, `cotización`, `importe`, `valores`, `tarifa`; 5 palabras a cada lado,
+#    misma oración): «ajust…», «actualiz…», «redetermin…», «index…», «reajust…», «variable(s)», «sujeto a revisión»,
+#    «neto».
+_TAX_WORD = re.compile(r"iva|impuestos?|tributos?")
+_STRONG_NEAR_TAX = re.compile(
+    r"mas|[+]|sin|aparte|adicionales?|adiciona\w*|adicionar\w*|sumar\w*|agregar\w*|anadir\w*|anadira|net[oa]s?"
+    r"|excluid[oa]s?|excluyen?|discriminad[oa]s?|antes|previos?|anteriores?")
+_NO_INCLUDE_SENTENCE = re.compile(r"\bno se incluyen?\b")
+_PRICE_WORD = re.compile(r"precios?|cotizacion|cotizaciones|importes?|valores|tarifas?")
+_STRONG_NEAR_PRICE = re.compile(
+    r"\b(?:ajust\w*|actualiz\w*|redetermin\w*|index\w*|reajust\w*|variables?|netos?|sujet[oa]s? a revision)\b")
+_TAX_WINDOW = 3
+_PRICE_WINDOW = 5
 # Solo el punto y el punto y coma cortan: el salto de línea de una página puede partir la oración («no incluyen
 # / IVA»).
 _SENTENCE = re.compile(r"[.;]+")
@@ -196,21 +196,28 @@ def _is_model_comment(record, ctx):
 def _strong_text(text):
     folded = _DOTTED_VAT.sub("iva", fold(text or ""))
     folded = re.sub(r"\bimpuesto al valor agregado\b", "iva", folded)
-    if _STRONG_ANYWHERE.search(folded):
-        return True
     for sentence in _SENTENCE.split(folded):
-        words = re.findall(r"[^\W_]+|[+%$]", sentence)
+        words = re.findall(r"[^\W_]+|[+]", sentence)
+        taxed = False
         for index, word in enumerate(words):
-            if _TAX_WORD.fullmatch(word) and any(
-                    _STRONG_NEAR.fullmatch(w)
-                    for w in words[max(index - _NEAR_WORDS, 0):index + _NEAR_WORDS + 1]):
-                return True
+            if _TAX_WORD.fullmatch(word):
+                taxed = True
+                near = words[max(index - _TAX_WINDOW, 0):index] + words[index + 1:index + _TAX_WINDOW + 1]
+                if any(_STRONG_NEAR_TAX.fullmatch(w) for w in near) or (
+                        "no" in near and any(w.startswith("inclu") for w in near)):
+                    return True
+            elif _PRICE_WORD.fullmatch(word):
+                near = words[max(index - _PRICE_WINDOW, 0):index + _PRICE_WINDOW + 1]
+                if _STRONG_NEAR_PRICE.search(" ".join(near)):
+                    return True
+        if taxed and _NO_INCLUDE_SENTENCE.search(sentence):
+            return True
     return False
 
 
 def strong_price_talk(pair, ctx=None):
-    """Si lo que la oferta dice del impuesto o del precio trae alguna forma fuerte (`_STRONG_ANYWHERE`,
-    `_STRONG_NEAR`): con una, el precio del Portal no se presume final con IVA y todo queda como antes de T-415.
+    """Si lo que la oferta dice del impuesto o del precio trae alguna forma fuerte (`_STRONG_NEAR_TAX`,
+    `_STRONG_NEAR_PRICE`): con una, el precio del Portal no se presume final con IVA y todo queda como antes de T-415.
     Sin ninguna (y con alguna mención, `price_talk`), el IVA del Portal pasa por la revisión de las partes
     impuestas. Los comentarios del modelo que niegan no cuentan como lo que dice la oferta."""
     return any(_strong_text(t) for t in _price_texts(pair, ctx, comments=False))

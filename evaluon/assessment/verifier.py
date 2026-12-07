@@ -31,9 +31,7 @@ uno registra sus pedidos, hace cumplir el tope y guarda el lote apenas existe: O
 después espera cada uno con `ledger.finish` (T-302, D-301-5; O-302-6).
 
 **Qué hace con la respuesta** (`decide`): `si`, la celda queda; `no` o `parcial`, «no determinado»
-`sin_corroborar` con las mismas citas (salvo T-415, A5: un `parcial` cuyo único faltante es la evidencia de la
-firma, en forma cerrada y con todo lo demás cumplido con cita, deja «Cumple» con el aviso de mirar la firma en el
-original: `signature.after_verifier`, REQ-213); la pregunta la arma siempre el código
+`sin_corroborar` con las mismas citas; la pregunta la arma siempre el código
 (`combine.compose_question`: requisito, conclusión y texto de la oferta, una sola vez) y cierra con
 lo que el verificador dijo que falta (`falta`) o, si no sirve, con su razonamiento (T-302, D-301-3 y
 D-301-4); el verificador ya no escribe la pregunta. Una respuesta
@@ -63,7 +61,7 @@ from django.utils import timezone
 
 from evaluon.ai.external import client, guard, ledger
 from evaluon.assessment import citations as citing
-from evaluon.assessment import combine, externals, grounds, not_applicable, portal_facts, signature
+from evaluon.assessment import combine, externals, grounds, not_applicable, portal_facts
 from evaluon.assessment import models as am
 from evaluon.assessment.prompting import prompt_hash
 from evaluon.audit import services as audit
@@ -147,9 +145,6 @@ class Cell:
     combined: object
     external_flagged: bool = False
     group_documents: tuple = ()
-    # T-415 (A5): las condiciones del modelo para el punto, ya controladas (`facts.condiciones`); sirven solo para
-    # saber si lo único que objeta el verificador es la firma (`signature.after_verifier`).
-    conditions: tuple = ()
 
 
 @dataclass
@@ -314,12 +309,7 @@ def decide(cell, answer, *, reasoning="", missing="", event_id=None, anomaly=Non
     combined = cell.combined
     used = False
     after = combined
-    signed = signature.after_verifier(cell, answer, missing, reasoning) if answer == "parcial" else None
-    if signed is not None:
-        # T-415 (A5, REQ-213): lo único que falta, según el verificador, es la evidencia de la firma: «Cumple» con
-        # el aviso de mirarla en el original; el punto no pasa a «no determinado».
-        after = signed
-    elif answer in ("no", "parcial") and combined.outcome in CONCLUSIONS:
+    if answer in ("no", "parcial") and combined.outcome in CONCLUSIONS:
         ask = missing_closing(missing, combined.outcome)
         used = bool(ask)
         ask = (ask or missing_closing(reasoning, combined.outcome, label=REASONED_LABEL)
@@ -567,8 +557,7 @@ def _saved_cells(run, results, citations):
             requirement=result.requirement, text=grounds.requirement_text(result.requirement),
             combined=_saved_combined(result, citations[result.pk]),
             external_flagged=any((step.parsed or {}).get("externo") is True for step in own),
-            group_documents=group,
-            conditions=tuple(dict(r) for r in (result.facts or {}).get("condiciones") or [])))
+            group_documents=group))
     return cells
 
 

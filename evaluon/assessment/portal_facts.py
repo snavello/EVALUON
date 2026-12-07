@@ -65,9 +65,9 @@ T-415 (segunda vuelta de la medición):
 - A3: el criterio del IVA solo cubre la condición del impuesto sin mención de la oferta; con una mención sin ninguna
   forma fuerte (`criteria.strong_price_talk`) la condición se marca `forma_impuesta: iva_portal` y la resuelve el paso
   de las partes impuestas (`imposed.py`);
-- A4: antes de decir «falta coincidencia» se miran todos los importes de los textos citados de la oferta, con o sin
-  separador de miles (`wide_values`); un número que identifica algo (DNI, CUIT, póliza, expediente, un código) no es
-  un importe (`_identifier`, `offered_values`);
+- A4: antes de decir «falta coincidencia» se rescata la coincidencia de los textos citados de la oferta solo en dos
+  formas cerradas (`rescued_values`): el total después de un `$` con la palabra «total» en el rótulo, y la cuenta
+  cantidad × precio = total de una línea con el precio y la cantidad del Portal;
 - A6: la garantía que el pliego pide individualizada (condición y requisito de forma cerrada) ya está en el Portal con
   su tipo (mantenimiento de oferta), su forma y un monto mayor que cero: `portal_cumple` (`_individualized`).
 
@@ -357,13 +357,11 @@ def _is_clause_number(text, match):
     return not _MONEY_WORD_AFTER.match(fold(text[match.end():match.end() + 12]))
 
 
-def amounts(text, *, without_other_concepts=False, without_identifiers=False):
+def amounts(text, *, without_other_concepts=False):
     """Los montos que se leen en `text`: los que llevan `$`, separador de miles o dos decimales
     (un número suelto, como un día o un porcentaje, no es un monto, ni lo es el número de una
     cláusula como «11.10.»; T-240, H-1). Argentina: punto de miles y coma decimal. Con
-    `without_other_concepts`, sin los montos rotulados como otro concepto (`_other_concept`); con
-    `without_identifiers`, sin los números que identifican algo (un DNI, un CUIT, una póliza, un expediente:
-    `_identifier`; T-415, A4)."""
+    `without_other_concepts`, sin los montos rotulados como otro concepto (`_other_concept`)."""
     found = []
     text = text or ""
     for match in _MONEY.finditer(text):
@@ -372,8 +370,6 @@ def amounts(text, *, without_other_concepts=False, without_identifiers=False):
         if money and _is_clause_number(text, match):
             continue
         if money and without_other_concepts and _other_concept(text, match):
-            continue
-        if money and without_identifiers and _identifier(text, match):
             continue
         value = _parse_amount(token) if money else None
         if value is not None:
@@ -408,53 +404,74 @@ def cuits(text):
     return ["".join(m.groups()) for m in _CUIT.finditer(text or "")]
 
 
-# T-415 (A4): un número que identifica algo no es un importe: el que sigue a la palabra que lo rotula (documento,
-# CUIT, póliza, expediente, matrícula, número, ley, decreto, teléfono, código…), en la misma frase y a lo sumo a 3
-# signos de distancia.
-_IDENTIFIER_LABEL = re.compile(
-    r"\b(?:dni|d\.?\s?n\.?\s?i|cuit|cuil|poliza|expediente|matricula|nro|numero|num|ley|decreto|resolucion"
-    r"|disposicion|telefono|tel|codigo|cod|legajo|licitacion|contratacion|orden de compra)\b\.?\W{0,3}$"
-    r"|\bn\s?[°º]\W{0,3}$")
-
-
-def _identifier(text, match):
-    """Si el número de `match` está rotulado como un identificador (`_IDENTIFIER_LABEL`)."""
-    before = fold(text[max(match.start() - 40, 0):match.start()])
-    label = re.split(r"[;\n]|\.\s", before)[-1]
-    return bool(_IDENTIFIER_LABEL.search(label))
-
-
 def offered_values(kind, texts):
     """Los valores de la oferta del mismo tipo que el dato del Portal, leídos del texto literal."""
     values = []
     for text in texts:
         values.extend(cuits(text) if kind == CUIT
-                      else amounts(text, without_other_concepts=True, without_identifiers=True))
+                      else amounts(text, without_other_concepts=True))
     return values
 
 
-# T-415 (A4): un número suelto de tres cifras o más («6865», «18535500», «100900600,00»), con o sin separador de
-# miles, con coma o punto decimal. No es un importe el que forma parte de un código («2.1.2-2875.802088»: pegado
-# a un guion, una barra, dos puntos o un punto), una fecha, un CUIT ni lo que rotula `_IDENTIFIER_LABEL`.
-_PLAIN_NUMBER = re.compile(
-    r"(?<![\w.,/:-])(\d{1,3}(?:\.\d{3})+(?:,\d{1,4})?|\d{3,}(?:[.,]\d{1,4})?)(?![\w/:-]|[.,]\d)")
+# T-415 (A4, corrección de la verificación): la coincidencia con el Portal que no leen los `datos` del modelo se
+# rescata de los textos citados de la oferta SOLO en dos formas cerradas; todo lo demás queda como antes (falta de
+# coincidencia si había valores y ninguno coincide). Nunca por un número suelto.
+#
+# 1. El total (kind `total`): el importe va inmediatamente después de un `$` y, en la misma oración, a lo sumo 40
+#    caracteres antes del `$`, está la palabra «total»; sin una garantía, una póliza, un anticipo o un impuesto en ese
+#    rótulo ni otro concepto (`_other_concept`).
+# 2. El precio de un renglón (kind `cotizacion`): en UNA misma línea hay tres números q, p, t con q × p = t (un
+#    centavo de tolerancia), y p y q son el precio y la cantidad que el Portal informa para un renglón de la oferta.
+_TOTAL_LABEL = re.compile(r"\btotal\b")
+_NOT_TOTAL_LABEL = re.compile(r"garantia|poliza|caucion|anticipo|\biva\b|impuesto|seguro|prima|\bsellado")
+_LINE_NUMBER = re.compile(
+    r"(?<![\w.,/:-])(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)(?![\w/:-]|[.,]\d)")
+TOTAL_LABEL_WINDOW = 40
 
 
-def wide_values(kind, texts):
-    """Todos los importes de los textos de la oferta, con o sin separador de miles, con coma o punto decimal
-    (T-415, A4): los de `offered_values` y los números sueltos de tres cifras o más que no son un identificador.
-    Sirve para decir que el dato del Portal está entre lo que la oferta trae; no para afirmar una diferencia."""
-    values = list(offered_values(kind, texts))
-    if kind == CUIT:
-        return values
+def _totals_after_dollar(texts):
+    found = []
     for text in texts:
-        for match in _PLAIN_NUMBER.finditer(text or ""):
-            if _identifier(text, match):
+        for match in _MONEY.finditer(text or ""):
+            sign, token = match.groups()
+            if not sign or _other_concept(text, match):
                 continue
-            value = _parse_amount(match.group(1))
-            if value is not None and value not in values:
-                values.append(value)
-    return values
+            line_start = text.rfind("\n", 0, match.start()) + 1
+            before = fold(text[max(line_start, match.start() - TOTAL_LABEL_WINDOW):match.start()])
+            label = re.split(r"[.;]\s", before)[-1]
+            if not _TOTAL_LABEL.search(label) or _NOT_TOTAL_LABEL.search(label):
+                continue
+            value = _parse_amount(token)
+            if value is not None:
+                found.append(value)
+    return found
+
+
+def _rows_with_quote(texts, quotes):
+    """Los precios del Portal `(precio, cantidad)` de `quotes` que una línea de los textos trae con su cuenta
+    cantidad × precio = total."""
+    found = []
+    for text in texts:
+        for line in (text or "").split("\n"):
+            numbers = [v for v in (_parse_amount(m.group(1)) for m in _LINE_NUMBER.finditer(line))
+                       if v is not None]
+            for price, quantity in quotes:
+                if (price in numbers and quantity in numbers and any(
+                        abs(quantity * price - total) <= TOLERANCE for total in numbers)):
+                    found.append(price)
+    return found
+
+
+def rescued_values(kind, offer, texts):
+    """Los valores de los textos citados de la oferta que coinciden con el Portal por una de las dos formas
+    cerradas de arriba (T-415, A4). Vacío para cualquier otra clase de dato."""
+    if kind == TOTAL:
+        return _totals_after_dollar(texts)
+    if kind == COTIZACION:
+        quotes = [(q.price, q.quantity) for q in PortalQuote.objects.filter(
+            offer=offer, line__procedure_id=offer.procedure_id, price__isnull=False, quantity__isnull=False)]
+        return _rows_with_quote(texts, quotes)
+    return []
 
 
 # T-231 (E-7): una diferencia de redondeo de un centavo no es falta de coincidencia (el Portal y la
@@ -1147,8 +1164,18 @@ _INDIVIDUALIZED_CONSEQUENCE = re.compile(
     r"(?: sin posibilidad de subsanacion)?")
 # El modelo dice que la garantía NO está individualizada: no se cubre.
 _NOT_INDIVIDUALIZED = re.compile(
-    r"\bno (?:esta|estan|fue|fueron|ha sido|han sido|se encuentra|se encuentran|aparece|figura) (?:\w+ ){0,2}"
-    r"individualizad\w*|\bno individualiz\w*|\bsin individualiz\w*")
+    r"\b(?:no|sin|ni|nunca|tampoco|falta|carece|omite)\b(?:\W+\w+){0,4}?\W+"
+    r"(?:individualiza|individualizan|individualizo|individualizaron|individualizad[oa]s?|individualizar"
+    r"|individualice)\b")
+# Lo que la forma de la garantía del Portal no puede ser: un marcador y no una forma.
+_FORM_MARKERS = frozenset(("-", "n/d", "s/d", "sin dato", "no informada", "pendiente", "ninguna"))
+
+
+def says_not_individualized(text):
+    """Si alguna oración del texto niega la individualización con una forma verbal o un participio
+    (`_NOT_INDIVIDUALIZED`, hasta 4 palabras entre la negación y el verbo). El sustantivo «individualización» no
+    cuenta (T-415, corrección de la verificación)."""
+    return any(_NOT_INDIVIDUALIZED.search(sentence) for sentence in re.split(r"[.;]", fold(text or "")))
 
 
 def _requirement_is_individualization(text):
@@ -1167,8 +1194,9 @@ def _offer_guarantee(data):
     mayor que cero, o `None`."""
     for guarantee in data.guarantees.all():
         kind = fold(guarantee.guarantee_type)
-        if ("mantenim" in kind and "oferta" in kind and (guarantee.guarantee_form or "").strip()
-                and guarantee.amount is not None and guarantee.amount > 0):
+        form = fold(guarantee.guarantee_form or "").strip(" .")
+        if ("mantenim" in kind and "oferta" in kind and re.search(r"[a-z]{4,}", form)
+                and form not in _FORM_MARKERS and guarantee.amount is not None and guarantee.amount > 0):
             return guarantee
     return None
 
@@ -1198,7 +1226,9 @@ def _individualized(kind, pair, data, portal, records):
         folded = fold(item.get("condicion", ""))
         if (model not in ("no_consta", "no_determinado")
                 or not _INDIVIDUALIZED_CONDITION.fullmatch(criteria._CLAUSE_NUMBER.sub("", folded).strip(" .;"))
-                or _NOT_INDIVIDUALIZED.search(fold(item.get("dato") or ""))):
+                or says_not_individualized(item.get("dato") or "")
+                or any(says_not_individualized(getattr(g, "explanation", "") or "")
+                       for g in getattr(pair, "groups", None) or [])):
             return None
         shown.append({**item, "resultado": "cumple", "cubierta_por": "portal"})
         covered += 1
@@ -1233,8 +1263,8 @@ def rule(pair, ctx):
         # T-415 (A4): antes de afirmar que falta coincidencia se miran todos los importes de los textos citados de
         # la oferta (los `datos` y las citas del resultado), con o sin separador de miles: si el dato del Portal
         # está entre ellos, coincide.
-        wide = wide_values(kind, [found.text for found in located]
-                           + [found.text for found in combined.citations])
+        wide = rescued_values(kind, ctx.offer, [found.text for found in located]
+                              + [found.text for found in combined.citations])
         matching = [d for d in portal if any(_equal(kind, v, d.value) for v in wide)]
     facts = _facts_of(combined, kind, portal, matching)
     cites = _merge_portal(combined, [d.citation() for d in portal])

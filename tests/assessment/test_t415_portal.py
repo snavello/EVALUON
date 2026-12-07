@@ -1,8 +1,8 @@
 """T-415, ajustes A4 y A6 de la regla del Portal (REQ-062; plan 004, «El Portal como fuente»; spec 028). Textos y
 números inventados con la misma forma que los de la medición (P4); sin modelo.
 
-A4. La falta de coincidencia con el Portal se mira contra todos los importes de los textos citados de la oferta (con
-    o sin separador de miles) y no toma por importe un código, un CUIT, una fecha, un DNI ni un número de póliza.
+A4. Antes de decir «falta coincidencia» se rescata la coincidencia de los textos citados solo en dos formas cerradas:
+    el total después de un `$` con «total» en el rótulo, y la cuenta cantidad × precio = total de una línea.
 A6. La garantía que el pliego pide individualizada ya está en el Portal con su tipo, su forma y su monto.
 """
 
@@ -52,11 +52,12 @@ def test_a4_a_total_that_is_in_no_cited_text_is_still_a_lack_of_coincidence(offe
 @pytest.mark.parametrize("citation", [
     "Total Ofertado: $ 650000,00",
     "Total Ofertado: $ 650.000,00",
-    "Total Ofertado: 650000.00",
+    "Importe total $650000.00",
     "Total Ofertado: $ 650000",
 ])
 def test_a4_the_total_with_or_without_thousands_and_with_comma_or_point_coincides(offer, portal, citation):
-    """REQ-062 (A4): con o sin separador de miles, con coma o punto decimal."""
+    """REQ-062 (A4): con o sin separador de miles, con coma o punto decimal, siempre después de un `$` con «total»
+    en el rótulo."""
     portal_data(portal, offer, total="650000.00")
     pair = pair_of(TOTAL_REQ, combine.Combined(outcome="cumple", citations=[located(citation)]),
                    datos=["$ 1.500,00 | $ 150.000,00"])
@@ -64,10 +65,11 @@ def test_a4_the_total_with_or_without_thousands_and_with_comma_or_point_coincide
 
 
 def test_a4_the_dni_of_the_representative_is_not_an_amount(offer, procedure, portal):
-    """REQ-062 (A4): el DNI de quien firma («DNI 12.345.678») no es un importe: con la fila de la oferta que trae
-    el precio sin separador de miles, no hay valor para comparar y no hay falta de coincidencia."""
+    """REQ-062 (A4): la fila de la oferta trae cantidad 2700, precio 6865 y total 18535500 (2700 × 6865) sin
+    separador de miles; el Portal informa ese precio y esa cantidad para el renglón: coincide aunque otro fragmento
+    de los `datos` traiga el DNI de quien firma («DNI 12.345.678», que no es el importe)."""
     line_quotes(offer, procedure, portal, numbers=(1,), quoted=(1,))
-    pm.PortalQuote.objects.filter(offer=offer).update(price=Decimal("6865.0000"))
+    pm.PortalQuote.objects.filter(offer=offer).update(price=Decimal("6865.0000"), quantity=Decimal("2700.0000"))
     row = "1 1 2.1.2- 2875.802088 ALIMENTO PARA PERROS 2700 2700 kg 6865 18535500"
     person = "MARIANA PEREZ, DNI 12.345.678 y domiciliada en la calle Falsa 123, piso 3, de esta Ciudad"
     pair = pair_of(PER_LINE_REQ, combine.Combined(outcome="cumple", citations=[located(row)]),
@@ -76,34 +78,34 @@ def test_a4_the_dni_of_the_representative_is_not_an_amount(offer, procedure, por
     assert pair.combined.doubt != "falta_coincidencia"
 
 
-@pytest.mark.parametrize("fragment", [
-    "Póliza de Seguro de Caución N° 356.116",
-    "expediente 123.456.789",
-    "CUIT 20-20817049-0",
-    "Teléfono 4321-5678",
-    "Fecha de apertura 03/12/2025 16:00",
+@pytest.mark.parametrize("row", [
+    "1 1 2.1.2- 2875.802088 ALIMENTO PARA PERROS 2700 2700 kg 6865 18535500",
+    "1 | 3.1.4-1234.567890 | ALIMENTO | 2700,00 | kg | $ 6.865,00 | $ 18.535.500,00 |",
 ])
-def test_a4_an_identifier_a_date_or_a_cuit_is_not_an_amount(fragment):
-    """REQ-062 (A4): un número de póliza, de expediente, un CUIT, un teléfono o una fecha no son importes."""
-    assert portal_facts.offered_values(portal_facts.COTIZACION, [fragment]) == []
-    assert portal_facts.wide_values(portal_facts.COTIZACION, [fragment]) == []
+def test_a4_the_row_with_quantity_price_and_total_rescues_the_unit_price(offer, procedure, portal, row):
+    """REQ-062 (A4): en UNA línea de la cita, cantidad × precio = total con el precio y la cantidad del Portal."""
+    line_quotes(offer, procedure, portal, numbers=(1,), quoted=(1,))
+    pm.PortalQuote.objects.filter(offer=offer).update(price=Decimal("6865.0000"), quantity=Decimal("2700.0000"))
+    assert Decimal("6865") in portal_facts.rescued_values(portal_facts.COTIZACION, offer, [row])
 
 
-def test_a4_a_number_that_is_part_of_a_code_is_not_an_amount():
-    """REQ-062 (A4): «2.1.2-2875.802088» y «ABC6865» son códigos, no importes; «6865» suelto sí lo es."""
-    assert portal_facts.wide_values(portal_facts.COTIZACION, ["2.1.2-2875.802088 y ABC6865 y 2.1.2-6865"]) == []
-    assert portal_facts.wide_values(portal_facts.COTIZACION, ["precio 6865 por kg"]) == [Decimal("6865")]
-
-
-@pytest.mark.parametrize("texts, expected", [
-    (["$ 7.390,00 | $ 19.953.000,00"], [Decimal("7390.00"), Decimal("19953000.00")]),
-    (["Total Ofertado: $ 100900600,00"], [Decimal("100900600.00")]),
-    (["1 1 2.1.2- 2875.802088 ALIMENTO 2700 2700 kg 6865 18535500"],
-     [Decimal("2700"), Decimal("6865"), Decimal("18535500")]),
+@pytest.mark.parametrize("row", [
+    # el precio sin la cuenta
+    "1 1 ALIMENTO PARA PERROS 2700 kg precio 6865",
+    # la cuenta no da
+    "1 1 ALIMENTO 2700 2700 kg 6865 18535501",
+    "1 1 ALIMENTO 2700 2700 kg 6865 18000000",
+    # la cantidad no es la del Portal
+    "1 1 ALIMENTO 2600 2600 kg 6865 17849000",
+    # los tres números en líneas distintas
+    "ALIMENTO 2700 kg\nprecio 6865\ntotal 18535500",
 ])
-def test_a4_all_the_amounts_of_the_text_are_read(texts, expected):
-    """REQ-062 (A4): todos los importes del texto, con o sin separador de miles."""
-    assert portal_facts.wide_values(portal_facts.COTIZACION, texts) == expected
+def test_a4_a_row_without_the_exact_account_does_not_rescue_anything(offer, procedure, portal, row):
+    """REQ-062 (A4, P3): un número igual al precio sin la cuenta q × p = t con el precio y la cantidad del Portal en
+    una misma línea no rescata nada."""
+    line_quotes(offer, procedure, portal, numbers=(1,), quoted=(1,))
+    pm.PortalQuote.objects.filter(offer=offer).update(price=Decimal("6865.0000"), quantity=Decimal("2700.0000"))
+    assert portal_facts.rescued_values(portal_facts.COTIZACION, offer, [row]) == []
 
 
 def test_a4_a_number_labeled_as_identifier_does_not_hide_a_real_difference(offer, portal):
@@ -256,3 +258,45 @@ def test_a6_the_offer_that_already_concluded_keeps_its_conclusion(offer, portal)
     portal_data(portal, offer)
     pair = guarantee_pair(outcome="cumple")
     assert apply_rule(offer, pair) == "portal_cita_agregada"
+
+
+@pytest.mark.parametrize("datum", [
+    "No se individualiza la garantía",
+    "La garantía presentada no resulta individualizada",
+    "La garantía no se individualizó en la oferta",
+    "Nunca individualizaron la garantía",
+    "Ni siquiera se individualiza",
+    "Falta que se individualice la garantía",
+    "La oferta omite individualizar la garantía",
+    "Sin individualizar",
+])
+def test_a6_a_verbal_negation_of_the_individualization_in_the_datum_keeps_it_open(offer, portal, datum):
+    """REQ-062 (A6, corrección de la verificación): una negación hasta 4 palabras antes de una forma verbal o un
+    participio de «individualizar» frena."""
+    portal_data(portal, offer)
+    pair = guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)])
+    stays_open(offer, pair)
+
+
+def test_a6_a_negation_in_the_explanation_of_the_group_keeps_it_open(offer, portal):
+    """REQ-062 (A6): la explicación del grupo que niega la individualización también frena."""
+    portal_data(portal, offer)
+    pair = guarantee_pair()
+    pair.groups[0].explanation = "Se presenta un pagaré, pero no se individualizó en la oferta."
+    stays_open(offer, pair)
+
+
+def test_a6_the_noun_individualization_does_not_stop_it(offer, portal):
+    """REQ-062 (A6, decisión del Coordinador): «no se detalla la individualización por renglón» es un sustantivo
+    y no frena: la fuente es el Portal."""
+    portal_data(portal, offer)
+    pair = guarantee_pair()
+    assert apply_rule(offer, pair) == "portal_cumple"
+
+
+@pytest.mark.parametrize("form", ["-", "N/D", "s/d", "sin dato", "No informada", "Pendiente", "Ninguna", "ab"])
+def test_a6_a_marker_or_a_word_of_less_than_four_letters_is_not_a_form(offer, portal, form):
+    """REQ-062 (A6): la forma del Portal necesita una palabra de 4 letras o más y no ser un marcador."""
+    portal_data(portal, offer)
+    pm.PortalGuarantee.objects.update(guarantee_form=form)
+    stays_open(offer, guarantee_pair())

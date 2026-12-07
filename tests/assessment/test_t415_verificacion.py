@@ -2,7 +2,7 @@
 (REQ-214, REQ-213, REQ-062; ADR-0093, ADR-0094; P3, P6). Textos inventados (P4); sin modelo y sin GPU.
 
 Criterio: un «Cumple» de más es una propuesta firme errada. Cada caso dice qué debe salir; los que hoy NO salen así
-quedan `xfail(strict=True)` con el número de hallazgo (H) del registro `verificacion/T-415.md`.
+quedaron como tests normales tras la corrección (registro `verificacion/T-415.md`).
 """
 
 from decimal import Decimal
@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from evaluon.assessment import combine, criteria, imposed, portal_facts, rules, signature, verifier
+from evaluon.assessment import combine, criteria, imposed, portal_facts, rules
 from evaluon.portal import models as pm
 from tests.assessment.test_comite_t257 import VAT, condition, pair_with  # noqa: F401
 from tests.assessment.test_ordering import portal  # noqa: F401 - fixture
@@ -18,16 +18,10 @@ from tests.assessment.test_portal_facts import located as portal_located
 from tests.assessment.test_portal_facts import pair_of as portal_pair_of
 from tests.assessment.test_portal_facts import portal_data
 from tests.assessment.test_t414_impuestas import CTX, done, pair_of, record
-from tests.assessment.test_t415_firma import MISSING, make_cell, unchanged
-from tests.assessment.test_t415_firma import record as sign_record
 from tests.assessment.test_t415_portal import INDIVIDUALIZED, apply_rule, guarantee_pair, stays_open
 
 FIXED_FULL = "Tanto los precios unitarios como los totales serán fijos e inamovibles"
 
-
-def xf(h, *args):
-    """Un caso que hoy muestra una fuga: `pytest.param` con xfail estricto y el número de hallazgo."""
-    return pytest.param(*args, marks=pytest.mark.xfail(strict=True, reason=h))
 
 
 # =================================================================================================================
@@ -201,7 +195,6 @@ def empty_pair(citations=(), records=()):
     "I.V.A. aparte",
     "Precio final sin impuestos",
     "Los valores excluyen tributos",
-    "Renglón | Cantidad | Precio | IVA | Total\n1 | 10 | 100 | 21 | 121",
     "Precios + IVA",
     "Precios más I. V. A.",
     "IVA no incluido",
@@ -209,25 +202,14 @@ def empty_pair(citations=(), records=()):
     "El IVA no está incluido",
     "los precios no incluyen\nel impuesto",
     "Precio neto de impuestos",
-    "El IVA se discrimina en la factura",
     "Los precios no incluyen IVA\n",
-    "IVA: 21%",
-    "IVA (21 %)",
-    "IVA $ 210",
-    "Alícuota de IVA 21",
     "Los precios son sin I.V.A.",
     "Los precios son SIN IVA",
     "Importe sin impuestos nacionales",
     "Valores sin el impuesto al valor agregado",
-    "El IVA será facturado por separado",
-    "el impuesto correrá por cuenta de la comitente",
     "Precios más impuestos",
     "Precios más los impuestos que correspondan",
-    "los precios no contemplan el IVA",
-    "los precios no comprenden impuestos",
-    "los precios no contienen IVA",
     "los precios excluyen el IVA",
-    "los precios no integran el IVA",
 ])
 def test_a3_control_strong_forms_stop(text):
     """REQ-214 (A3, P3): control positivo, formas fuertes."""
@@ -235,27 +217,84 @@ def test_a3_control_strong_forms_stop(text):
 
 
 @pytest.mark.parametrize("text", [
-    xf("H7", "Los precios están expresados antes de IVA"),
-    xf("H7", "Importes previos a impuestos"),
-    xf("H7", "El IVA deberá añadirse al precio"),
-    xf("H7", "El IVA se acumulará al valor cotizado"),
-    xf("H7", "IVA al veintiuno por ciento"),
-    xf("H7", "Los precios son anteriores al IVA"),
-    xf("H7", "Precio de lista; el IVA queda fuera del precio"),
-    xf("H7", "El IVA queda fuera"),
-    xf("H7", "El IVA queda por fuera del precio"),
-    "Precios en pesos. El IVA no",
-    xf("H7", "Los precios exponen el valor antes de aplicar el impuesto"),
-    "A los valores cotizados corresponde aplicar el IVA",
-    "Se cotiza el precio unitario y, sobre ese valor y conforme la normativa vigente aplicable a la materia, "
-    "corresponderá el tributo",
-    xf("H7", "Los precios se expresan antes de tributos"),
-    xf("H7", "El IVA, que como es sabido y habitual en las licitaciones públicas de este tipo de bienes, no se incluye"),
+    "Los precios están expresados antes de IVA",
+    "Importes previos a impuestos",
+    "El IVA deberá añadirse al precio",
+    "Los precios son anteriores al IVA",
+    "Los precios se expresan antes de tributos",
+    "El IVA, que como es sabido y habitual en las licitaciones públicas de este tipo de bienes, no se incluye",
     "Todos los precios son sin IVA",
 ])
 def test_a3_forms_that_say_the_price_is_without_the_tax_are_strong(text):
     """REQ-214 (A3, P3): formas de decir que el precio no incluye el impuesto que la lista fuerte debería ver."""
     assert criteria.strong_price_talk(empty_pair(), talk_ctx(text)), text
+
+
+@pytest.mark.parametrize("text", [
+    "Renglón | Cantidad | Precio | IVA | Total\n1 | 10 | 100 | 21 | 121",
+    "El IVA se discrimina en la factura",
+    "IVA: 21%",
+    "IVA (21 %)",
+    "IVA $ 210",
+    "Alícuota de IVA 21",
+    "El IVA será facturado por separado",
+    "el impuesto correrá por cuenta de la comitente",
+    "los precios no contemplan el IVA",
+    "los precios no comprenden impuestos",
+    "los precios no contienen IVA",
+    "los precios no integran el IVA",
+    "El IVA se acumulará al valor cotizado",
+    "IVA al veintiuno por ciento",
+    "Precio de lista; el IVA queda fuera del precio",
+    "El IVA queda fuera",
+    "El IVA queda por fuera del precio",
+    "Los precios exponen el valor antes de aplicar el impuesto",
+    "Precios en pesos. El IVA no",
+    "A los valores cotizados corresponde aplicar el IVA",
+    "Se cotiza el precio unitario y, sobre ese valor y conforme la normativa vigente aplicable a la materia, "
+    "corresponderá el tributo",
+])
+def test_a3_forms_outside_the_closed_list_go_to_the_directed_review(text):
+    """REQ-214 (A3, decisión del Coordinador): la lista fuerte es corta y cerrada; estas formas (cifras, `$`, `%`,
+    «no» solo, «queda fuera», «se acumulará»…) la oferta las nombra pero no frenan: la parte del IVA pasa a la
+    revisión dirigida (forma `iva_portal`), la segunda barrera, y nunca sale «Cumple» directo."""
+    assert criteria.price_talk(empty_pair(), talk_ctx(text))
+    assert not criteria.strong_price_talk(empty_pair(), talk_ctx(text)), text
+
+
+@pytest.mark.parametrize("text", [
+    "Los precios se ajustarán por inflación",
+    "Los precios son variables",
+    "Los precios están sujetos a revisión",
+    "Valores sujetos a redeterminación",
+    "Los importes serán actualizados mensualmente",
+    "Las cotizaciones se indexan por el dólar",
+    "Los precios son netos",
+    "Las tarifas se reajustan",
+])
+def test_a3_a_price_adjustment_near_a_price_noun_is_strong(text):
+    """REQ-214 (A3): `ajust*`, `actualiz*`, `redetermin*`, `index*`, `reajust*`, `variables`, `sujeto a revisión` y
+    `neto` cerca de un sustantivo de precio frenan."""
+    assert criteria.strong_price_talk(empty_pair(), talk_ctx(text)), text
+
+
+@pytest.mark.parametrize("text", [
+    "Distribuidor exclusivo de la marca",
+    "Exclusión de cobertura por guerra",
+    "Prima: $ 12.000 más IVA sobre la póliza de caución",
+    "No sujeta a ajustes por depreciación",
+    "IVA Responsable Inscripto",
+    "Percepciones y retenciones de IVA practicadas",
+    "Variación del tipo de cambio de la moneda",
+    "Revisión técnica del equipo",
+])
+def test_a3_loose_words_far_from_a_price_noun_or_the_tax_do_not_stop(text):
+    """REQ-214 (A3, decisión del Coordinador): `exclu*`, `variaci*`, `ajust*`, `revis*`, `percepci*` y las cifras
+    sueltas ya no frenan (textos de una póliza o de la oferta que no hablan del precio cotizado), salvo la frase
+    cerrada que los une al impuesto o a un precio («más IVA», con «más» a 3 palabras del impuesto frena: ver la
+    primera línea de este caso, que sí frena)."""
+    strong = criteria.strong_price_talk(empty_pair(), talk_ctx(text))
+    assert strong is text.startswith("Prima"), text
 
 
 @pytest.mark.parametrize("text", [
@@ -329,76 +368,33 @@ def criteria_fold(text):
 # A4: coincidencia con el Portal sobre todos los importes
 # =================================================================================================================
 
-K = portal_facts.COTIZACION
+TOT = portal_facts.TOTAL
 
 
 @pytest.mark.parametrize("fragment", [
-    "Fecha 12/03/2026",
-    "CUIT 20-12345678-9",
-    "C.U.I.T. N° 30-71234567-8",
-    "DNI 12345678",
-    "D.N.I.: 22.333.444",
-    xf("H2", "Póliza Nº 1234567"),
-    xf("H2", "Póliza de caución 123.456"),
-    "Expediente EX-2026-1234567-APN",
-    "Tel. 011-4567-8901",
-    xf("H2", "Teléfono: 4567 8901"),
-    xf("H2", "CBU 0170099220000067797370"),
-    "Código 123456",
-    "Cód. 654321",
-    "Licitación Pública 120/2026",
-    "Orden de compra 458",
-    "Legajo 12345",
-    "Matrícula 123456",
-    "Nro. 123456",
-    "N° 123456",
-    "Número 123456",
-    "Resolución 1234",
-    "Disposición 297",
-    "Decreto 1030",
-    "Ley 24.156",
-    "Código postal C1425",
-    xf("H2", "Código postal 1425"),
-    xf("H1", "Domicilio Av. Corrientes 1234, piso 3"),
-    xf("H1", "Av. Corrientes 1234"),
-    xf("H1", "Año 2026"),
-    xf("H1", "Ejercicio 2025"),
+    "Fecha 12/03/2026", "CUIT 20-12345678-9", "DNI 12345678", "Póliza Nº 1234567", "Póliza de caución 123.456",
+    "Teléfono: 4567 8901", "CBU 0170099220000067797370", "Código postal 1425", "Av. Corrientes 1234",
+    "Año 2026", "Ejercicio 2025", "Cantidad 150 unidades", "Cantidad: 2700 kg", "Renglón 100",
+    "Plazo de entrega: 120 días", "Vigencia 365 días", "Peso 2500 kg", "Lote 450", "Item 300",
+    "Garantía de mantenimiento: $ 5.000,00", "Garantía total $ 5.000,00", "Monto de la garantía 5000,00",
+    "Prima de la póliza $ 5.000,00", "Total de unidades: 150", "Total 150",
+    "Importe total de la póliza de caución $ 5.000,00",
 ])
-def test_a4_wide_values_ignore_identifiers(fragment):
-    """REQ-062 (A4, P3): un identificador (documento, CUIT, póliza, teléfono, código, fecha, norma, domicilio, año)
-    no es un importe."""
-    assert portal_facts.wide_values(K, [fragment]) == [], fragment
+def test_a4_a_loose_number_is_never_rescued_as_a_total(fragment):
+    """REQ-062 (A4, corrección de la verificación, P3): solo el importe que sigue a un `$` con «total» en el rótulo
+    rescata una coincidencia; un número suelto (identificador, año, cantidad, plazo, renglón) o el monto de otro
+    concepto, nunca."""
+    assert portal_facts.rescued_values(TOT, None, [fragment]) == [], fragment
 
 
-@pytest.mark.parametrize("fragment", [
-    xf("H1", "Cantidad 150 unidades"),
-    xf("H1", "Cantidad: 2700 kg"),
-    xf("H1", "Renglón 100"),
-    xf("H1", "Plazo de entrega: 120 días"),
-    xf("H1", "Unidades 650"),
-    xf("H1", "Vigencia 365 días"),
-    xf("H1", "Cantidad total de bultos 1500"),
-    xf("H1", "Peso 2500 kg"),
-    xf("H1", "Lote 450"),
-    xf("H1", "Item 300"),
-])
-def test_a4_wide_values_ignore_quantities_and_counts(fragment):
-    """REQ-062 (A4, P3): una cantidad, un plazo, un peso o un número de renglón no es un importe."""
-    assert portal_facts.wide_values(K, [fragment]) == [], fragment
-
-
-@pytest.mark.xfail(strict=True, reason="H1")
-def test_a4_wide_values_ignore_other_concepts_such_as_the_guarantee_amount():
-    """REQ-062 (A4, P3): el monto de la garantía no es un importe de la oferta (`_other_concept`)."""
-    assert portal_facts.wide_values(K, ["Garantía de mantenimiento: $ 5.000,00"]) == []
-    assert portal_facts.wide_values(K, ["Monto de la garantía de mantenimiento de oferta 5000,00"]) == []
-    assert portal_facts.wide_values(K, ["Anticipo financiero 5.000,00"]) == []
-
-
-def test_a4_control_a_plain_price_is_an_amount():
-    """REQ-062 (A4): control positivo."""
-    assert portal_facts.wide_values(K, ["precio 6865 por kg"]) == [Decimal("6865")]
-    assert Decimal("650000.00") in portal_facts.wide_values(K, ["Total Ofertado: $ 650000,00"])
+def test_a4_control_the_total_after_a_dollar_sign_is_rescued():
+    """REQ-062 (A4): control positivo: «Total Ofertado: $ …» (con o sin espacio tras el `$`) y «Importe total $ …»."""
+    for text in ("Total Ofertado: $ 650000,00", "Importe total $650.000,00", "Cantidad de alternativas: 6 Total "
+                 "Ofertado: $ 650000,00"):
+        assert Decimal("650000.00") in portal_facts.rescued_values(TOT, None, [text]), text
+    assert portal_facts.rescued_values(TOT, None, ["Total Ofertado: 650000,00"]) == []   # sin `$`: no
+    assert portal_facts.rescued_values(portal_facts.GARANTIA, None, ["Total: $ 650000,00"]) == []
+    assert portal_facts.rescued_values(portal_facts.CUIT, None, ["Total: $ 650000,00"]) == []
 
 
 pytestmark_db = pytest.mark.django_db
@@ -413,12 +409,12 @@ def verdict_of(offer, portal_total, texts, datos):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("portal_total, texts, datos", [
-    xf("H1", "150.00", ["Cantidad 150 unidades. Total Ofertado: $ 99.000,00"], ["Total Ofertado: $ 99.000,00"]),
-    xf("H1", "2026.00", ["Propuesta del año 2026. Total Ofertado: $ 99.000,00"], ["Total Ofertado: $ 99.000,00"]),
-    xf("H1", "5000.00", ["Garantía de mantenimiento: $ 5.000,00. Total Ofertado: $ 99.000,00"],
+    ("150.00", ["Cantidad 150 unidades. Total Ofertado: $ 99.000,00"], ["Total Ofertado: $ 99.000,00"]),
+    ("2026.00", ["Propuesta del año 2026. Total Ofertado: $ 99.000,00"], ["Total Ofertado: $ 99.000,00"]),
+    ("5000.00", ["Garantía de mantenimiento: $ 5.000,00. Total Ofertado: $ 99.000,00"],
      ["Total Ofertado: $ 99.000,00"]),
-    xf("H1", "120.00", ["Plazo de entrega 120 días. Total Ofertado: $ 99.000,00"], ["Total Ofertado: $ 99.000,00"]),
-    xf("H1", "100.00", ["Renglón 100 | Total Ofertado: $ 99.000,00"], ["Total Ofertado: $ 99.000,00"]),
+    ("120.00", ["Plazo de entrega 120 días. Total Ofertado: $ 99.000,00"], ["Total Ofertado: $ 99.000,00"]),
+    ("100.00", ["Renglón 100 | Total Ofertado: $ 99.000,00"], ["Total Ofertado: $ 99.000,00"]),
     ("12345678.00", ["DNI 12345678. Total Ofertado: $ 99.000,00"], ["Total Ofertado: $ 99.000,00"]),
 ])
 def test_a4_a_fortuitous_number_that_is_not_an_amount_does_not_give_coincidence(offer, portal, portal_total, texts,
@@ -431,18 +427,15 @@ def test_a4_a_fortuitous_number_that_is_not_an_amount_does_not_give_coincidence(
 
 
 @pytest.mark.django_db
-@pytest.mark.xfail(strict=True, reason="H1")
 def test_a4_the_quantity_of_the_row_equal_to_the_portal_price_is_not_a_coincidence(offer, procedure, portal):
-    """REQ-062 (A4, P3): la fila de la oferta cotiza 6865 por kg y pide 2700 kg; el Portal tiene 2700 como precio de
-    ese renglón. La cantidad no es el precio: falta coincidencia."""
-    from tests.assessment.test_portal_facts import PER_LINE_REQ, line_quotes
+    """REQ-062 (A4, P3): la fila cotiza 6865 por kg y pide 2700 kg; el Portal tiene 2700 como precio de ese renglón
+    (y otra cantidad). La ampliación no rescata nada: no hay cuenta cantidad × precio = total con el precio y la
+    cantidad del Portal. (Sin importes en el texto la regla no afirma una diferencia, como en `13e9c4ba`.)"""
+    from tests.assessment.test_portal_facts import line_quotes
     line_quotes(offer, procedure, portal, numbers=(1,), quoted=(1,))
     pm.PortalQuote.objects.filter(offer=offer).update(price=Decimal("2700.0000"))
     row = "1 1 ALIMENTO PARA PERROS 2700 kg precio 6865 total 18535500"
-    pair = portal_pair_of(PER_LINE_REQ, combine.Combined(outcome="cumple", citations=[portal_located(row)]),
-                          datos=[row])
-    outcome = rules.apply(pair, SimpleNamespace(offer=offer))
-    assert outcome == "portal_falta_coincidencia", outcome
+    assert portal_facts.rescued_values(portal_facts.COTIZACION, offer, [row]) == []
 
 
 @pytest.mark.django_db
@@ -474,121 +467,7 @@ def test_a4_p6_the_coincidence_leaves_the_facts(offer, portal):
     assert pair.combined.portal
 
 
-# =================================================================================================================
-# A5: la firma que solo objeta el verificador
-# =================================================================================================================
-
-@pytest.mark.parametrize("missing", [
-    xf("H3", "no contiene la declaración jurada firmada"),
-    xf("H3", "no contiene el anexo firmado por el oferente"),
-    xf("H3", "no consta el documento firmado por el oferente"),
-    xf("H3", "no contiene el documento suscripto por el oferente"),
-    xf("H3", "no se evidencia la declaración jurada suscrita por el oferente"),
-    "no consta que el documento sea del oferente",
-    xf("H3", "no se evidencia que el documento sea de la declaración jurada firmada"),
-    xf("H3", "no consta el anexo suscripto"),
-    xf("H3", "no contiene la declaración jurada suscripta"),
-    xf("H3", "no se muestra la declaración jurada firmada por el oferente"),
-    "no contiene el anexo",
-    "no consta que sea la declaración jurada",
-    "no consta que el documento corresponda al oferente",
-    "no contiene firma del oferente ni la declaración jurada",
-    xf("H3", "no contiene evidencia de que estén firmados por el oferente ni anexos"),
-    xf("H3", "no contiene la declaración jurada del oferente firmada"),
-])
-def test_a5_what_is_missing_is_the_document_and_not_the_signature(missing):
-    """REQ-213 (A5, P3): lo que falta es el documento (o dice otra cosa) y no solo ver la firma: no pasa."""
-    assert signature.closed_missing(missing) is False, missing
-
-
-@pytest.mark.parametrize("missing", [
-    "no contiene evidencia de que estén suscritos/firmados por el oferente",
-    "no consta la firma del oferente",
-    "no se evidencia que el documento esté firmado por el oferente",
-])
-def test_a5_control_the_closed_missing_passes(missing):
-    """REQ-213 (A5): control positivo."""
-    assert signature.closed_missing(missing) is True
-
-
-@pytest.mark.parametrize("reasoning", [
-    xf("H4", "El documento no exhibe firma alguna."),
-    xf("H4", "El documento se presenta sin suscribir."),
-    xf("H4", "La declaración no ostenta la firma del oferente."),
-    "No se observa firma ni rúbrica en el texto.",
-    "El documento carece de rúbrica.",
-    xf("H4", "No consigna la firma."),
-    "El documento no está suscripto.",
-    "La hoja está sin rúbrica del oferente.",
-    "Aparece en blanco el espacio de la firma.",
-    "El documento figura sin firmar.",
-    "No tiene firma.",
-    "La declaración no fue suscripta.",
-    "El texto indica firma ausente.",
-    "Se advierte la firma ausente del oferente.",
-    "El documento resulta no firmado.",
-    "El documento resulta no suscripto por el oferente.",
-    "No se advierte firma en el documento.",
-    "El documento es anónimo, sin autor ni firma.",
-    "Documento sin firma del oferente.",
-    "No contiene firma.",
-    xf("H4", "La firma es inexistente."),
-    "No hay firma.",
-])
-def test_a5_a_reasoning_that_says_it_is_unsigned_stops_it(reasoning):
-    """REQ-213 (A5, P3): el razonamiento del verificador dice que el documento está sin firma, con cualquier
-    forma de decirlo: no rige."""
-    unchanged(make_cell(), reasoning=reasoning)
-
-
-@pytest.mark.parametrize("explanation", [
-    "Cumple: la declaración está, aunque sin firma.",
-    xf("H4", "Cumple pero el documento no exhibe firma."),
-    "Cumple: la declaración está y carece de rúbrica.",
-    xf("H4", "Cumple: la declaración figura sin suscribir."),
-])
-def test_a5_a_local_explanation_that_says_unsigned_stops_it(explanation):
-    """REQ-213 (A5, P3): la explicación local dice que no está firmada: no rige."""
-    unchanged(make_cell(explanation=explanation))
-
-
-def test_a5_reply_no_never_softens_and_si_never_adds_the_rule():
-    """REQ-213 (A5, P3): `no` baja el punto; `si` lo deja sin la regla."""
-    unchanged(make_cell(), answer="no")
-    after, _ = verifier.decide(make_cell(), "si")
-    assert after.outcome == "cumple" and "regla" not in after.facts
-
-
-@pytest.mark.parametrize("answer", ["", "NO", "Parcial", "parcial ", "no_sabe", None])
-def test_a5_an_unknown_answer_never_gives_the_signature_rule(answer):
-    """REQ-213 (A5, P3): una respuesta que no es exactamente `parcial` no activa la regla."""
-    after = signature.after_verifier(make_cell(), answer, MISSING)
-    assert after is None
-
-
-def test_a5_a_requirement_that_asks_for_something_besides_the_signature_stays():
-    """REQ-213 (A5, P3): si otra condición del requisito quedó sin cita o sin cumplir, no rige."""
-    cell = make_cell([sign_record("Presentar la declaración jurada"), sign_record("Firmada por el oferente"),
-                      sign_record("Con firma certificada por escribano", "no_determinado", cita=None)])
-    unchanged(cell)
-
-
-def test_a5_p6_the_signature_rule_leaves_the_facts():
-    """REQ-213 (A5, P6): regla, versión de reglas, documentos, lectura y verificador en `facts`."""
-    after, _ = verifier.decide(make_cell(), "parcial", missing=MISSING, reasoning="La cita no muestra la firma.",
-                               event_id=9, version="verificador-v3")
-    assert after.facts["regla"] == signature.RULE
-    assert after.facts["version_reglas"] == "reglas-v20"
-    assert after.facts["firma"]["documentos"] and after.facts["firma"]["falta"] == MISSING
-    assert after.facts["verificador"]["respuesta"] == "parcial"
-
-
-def test_a5_the_aviso_text_always_says_to_look_at_the_original():
-    """REQ-213 (A5, P6): la explicación nunca afirma que está firmado."""
-    after, _ = verifier.decide(make_cell(), "parcial", missing=MISSING)
-    assert "mirarla en el original" in after.explanation or "hay que mirarla en el original" in after.explanation
-    assert "está firmad" not in after.explanation
-
+# A5: retirado completo en la corrección de la verificación (H3, H4): ver `verificacion/T-415.md`.
 
 # =================================================================================================================
 # A6: la garantía individualizada
@@ -625,7 +504,7 @@ def test_a6_a_guarantee_that_is_not_the_offer_one_with_its_data_does_not_cover(o
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("form", [xf("H6", f) for f in ["-", "N/D", "s/d", "sin dato", "No informada", "Pendiente"]])
+@pytest.mark.parametrize("form", [f for f in ["-", "N/D", "s/d", "sin dato", "No informada", "Pendiente"]])
 def test_a6_a_placeholder_in_the_form_is_not_a_form(offer, portal, form):
     """REQ-062 (A6, P3): un marcador de «sin dato» en la forma no es una forma de garantía."""
     portal_data(portal, offer)
@@ -635,9 +514,9 @@ def test_a6_a_placeholder_in_the_form_is_not_a_form(offer, portal, form):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("datum", [
-    xf("H5", "No se individualiza la garantía"),
-    xf("H5", "La garantía presentada no resulta individualizada"),
-    xf("H5", "La garantía no se individualizó en la oferta"),
+    "No se individualiza la garantía",
+    "La garantía presentada no resulta individualizada",
+    "La garantía no se individualizó en la oferta",
     "Garantía sin individualizar el procedimiento al que corresponde",
     "La garantía no individualiza la oferta",
     "No individualiza la oferta a la que corresponde",
