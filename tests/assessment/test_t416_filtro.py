@@ -363,3 +363,19 @@ def test_p6_the_rules_version_is_v21():
     """P6: la versión de las reglas es `reglas-v21`."""
     from django.conf import settings
     assert settings.ASSESSMENT_RULES_VERSION == "reglas-v21"
+
+
+@pytest.mark.parametrize("amount", ["$5.045.030", "5045030", "5.045.030,00", "$ 5.045.030,00"])
+def test_form5_the_same_amount_of_the_portal_written_in_any_way_does_not_stop(offer, portal, amount):
+    """REQ-062 (D, corrección): «$5.045.030», «5045030» y «5.045.030,00» son el mismo monto del Portal."""
+    portal_data(portal, offer, amount="5045030.00")
+    datum = f"Se presenta una póliza de caución por {amount} y el Portal la registra como garantía de mantenimiento"
+    assert apply_rule(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)])) \
+        == "portal_cumple"
+
+
+def test_veto_e_a_negation_in_another_clause_does_not_exempt_the_verb():
+    """REQ-214 (H1): la negación tiene que estar en la misma cláusula que el verbo («y», «pero», «,» la cortan)."""
+    assert veto("No consta declaración explícita y la oferta condiciona los precios al dólar") != ""
+    assert veto("No hay texto, la oferta propone precios provisorios") != ""
+    assert veto("No consta que la oferta establezca precios fijos") == ""

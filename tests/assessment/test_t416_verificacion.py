@@ -60,14 +60,14 @@ def test_a_control_the_datum_that_says_something_against_is_vetoed(part, datum):
 
 @pytest.mark.parametrize("part, datum", [
     (FIXED, "Los documentos no mencionan reservas y la oferta condiciona los precios al valor del dólar"),
-    xf("H1", FIXED, "No consta declaración explícita y la oferta condiciona los precios al dólar"),
-    xf("H1", FIXED, "No hay texto que lo declare y la oferta propone precios provisorios"),
+    (FIXED, "No consta declaración explícita y la oferta condiciona los precios al dólar"),
+    (FIXED, "No hay texto que lo declare y la oferta propone precios provisorios"),
     xf("H1", FIXED, "Los precios son flexibles"),
     xf("H1", FIXED, "Los precios son móviles"),
     xf("H1", FIXED, "Los precios acompañan la inflación"),
     xf("H1", FIXED, "Los precios cambiarán según el mercado"),
     xf("H1", FIXED, "Los precios quedan a definir al momento de la entrega"),
-    xf("H1", FIXED, "Los precios están atados a la cotización del dólar"),
+    (FIXED, "Los precios están atados a la cotización del dólar"),
     xf("H1", FIXED, "Precios provisorios, a confirmar"),
     (MAINTAIN, "La oferta se mantiene por menos tiempo"),
     xf("H1", MAINTAIN, "La oferta vence antes de la adjudicación"),
@@ -172,8 +172,8 @@ def test_stray_text_with_a_price_adjustment_stops_the_candidate(stray):
 
 
 @pytest.mark.parametrize("stray", [
-    xf("H2", "El precio estará sujeto a variación según un índice"),
-    xf("H2", "Los importes quedan atados a la variación del dólar"),
+    "El precio estará sujeto a variación según un índice",
+    "Los importes quedan atados a la variación del dólar",
     xf("H2", "Los precios acompañan la inflación mensual"),
 ])
 def test_stray_text_with_a_price_movement_word_outside_the_strong_list(stray):
@@ -227,21 +227,21 @@ def test_d_control_the_garantee_not_presented_or_other_amount_or_form_stops(offe
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("datum", [
-    xf("H3", "La garantía no fue presentada"),
-    xf("H3", "Garantía no presentada"),
-    xf("H3", "La oferta no trae garantía"),
-    xf("H3", "No incluye la garantía"),
-    xf("H3", "La oferta no contiene la póliza de garantía"),
-    xf("H3", "No se encontró la garantía en la oferta"),
-    xf("H3", "No consta la presentación de la garantía"),
-    xf("H3", "La garantía no figura entre los documentos"),
-    xf("H3", "La garantía no aparece"),
-    xf("H3", "La garantía fue retirada por el oferente"),
-    xf("H3", "Inexistencia de garantía"),
-    xf("H4", "La garantía es por 1000 pesos"),
-    xf("H4", "La garantía es del 1% de la oferta"),
-    xf("H4", "La garantía es por mil pesos"),
-    xf("H4", "La garantía está en moneda extranjera por 500 dólares"),
+    "La garantía no fue presentada",
+    "Garantía no presentada",
+    "La oferta no trae garantía",
+    "No incluye la garantía",
+    "La oferta no contiene la póliza de garantía",
+    "No se encontró la garantía en la oferta",
+    "No consta la presentación de la garantía",
+    "La garantía no figura entre los documentos",
+    "La garantía no aparece",
+    "La garantía fue retirada por el oferente",
+    "Inexistencia de garantía",
+    "La garantía es por 1000 pesos",
+    "La garantía es del 1% de la oferta",
+    "La garantía es por mil pesos",
+    "La garantía está en moneda extranjera por 500 dólares",
 ])
 def test_d_the_garantee_that_the_offer_does_not_have_or_has_with_another_amount_keeps_the_point_open(offer, portal, datum):
     """REQ-062 (D, P3): el modelo dice, con otras palabras, que la garantía no se presentó o con otro monto: el

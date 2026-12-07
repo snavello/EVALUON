@@ -279,7 +279,7 @@ def _iva_portal(pair, ctx, item):
 #    comienzo de negación de decir («no hay texto…», «no consta…») y la cola «salvo/pero … no consta»;
 # e) una afirmación en afirmativo de que la oferta (o los documentos) dicen, ofrecen, establecen, condicionan,
 #    proponen… (`_OFFER_SAYS`, `_PASSIVE_SAYS`), sin negación ni «si» antes del verbo en la oración.
-_PRICE_MOVE = re.compile(r"\b(?:ajust|actualiz|redetermin|reajust|index|variaci|variabl|revis)\w*|\bvari(?:a|an|ar|e|en|o)\b")
+_PRICE_MOVE = re.compile(r"\b(?:ajust|actualiz|redetermin|reajust|index|variaci|variabl|revis|atad)\w*|\bvari(?:a|an|ar|e|en|o)\b")
 _OFFER_SUBJECT = (r"(?:la oferta|el oferente|la propuesta|los documentos|el documento|la documentacion"
                   r"|la cotizacion|las cotizaciones)")
 _SAY_VERBS = (r"(?:dice|declara|ofrece|establece|condiciona|propone|indica|menciona|manifiesta|fija|estipula"
@@ -326,7 +326,10 @@ def datum_veto(item, ctx):
     for sentence in re.split(r"[.;]", folded):
         for pattern in (_OFFER_SAYS, _PASSIVE_SAYS):
             for found in pattern.finditer(sentence):
-                if not _SENTENCE_NEGATION.search(sentence[:found.start()]):
+                # La negación que exime tiene que estar en la misma cláusula que el verbo (T-416, H1): «y», «pero»,
+                # «aunque», «,» y «;» la cortan.
+                clause = re.split(r",|;|\by\b|\bpero\b|\baunque\b", sentence[:found.start()])[-1]
+                if not _SENTENCE_NEGATION.search(clause):
                     return "e"
     return ""
 
@@ -355,7 +358,8 @@ def candidate(pair, ctx):
     if portal_facts.criteria_doubt(pair, records, strays=False):
         return None
     # Un texto citado que no sostiene ninguna condición no frena (T-416), pero no puede traer una forma fuerte.
-    if any(criteria._strong_text(t) for t in portal_facts.stray_citations(pair, records)):
+    if any(criteria._strong_text(t) or _PRICE_MOVE.search(fold(t))
+           for t in portal_facts.stray_citations(pair, records)):
         return None
     parts = []
     for item in records:

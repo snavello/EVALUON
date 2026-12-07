@@ -1196,15 +1196,20 @@ _INDIVIDUALIZED_CONDITION = re.compile(
 _INDIVIDUALIZED_CONSEQUENCE = re.compile(
     r"el incumplimiento de dicho requisito provocara la desestimacion de la oferta"
     r"(?: sin posibilidad de subsanacion)?")
-# T-416 (D): el comentario del modelo sobre la falta de detalle de la individualización ya no frena: la
-# individualización la cumple el registro del Portal (REQ-062). Frena solo si dice que la garantía no se presentó,
-# no se constituyó ni se acompañó, o si da un monto o una forma distintos de los del Portal.
-_NOT_PRESENTED = re.compile(
-    r"\bno (?:se )?(?:presento|presenta|constituyo|constituye|acompano|acompana|adjunto|adjunta|aporto|aporta"
-    r"|entrego|entrega|hay|existe)\b(?:\W+\w+){0,3}?\W+(?:garantia|poliza|pagare|caucion|aval)"
-    r"|\b(?:garantia|poliza|pagare|caucion|aval)\b(?:\W+\w+){0,3}?\W+no (?:se )?(?:presento|presenta|constituyo"
-    r"|constituye|acompano|acompana|adjunto|adjunta|aporto|aporta|entrego|entrega)\b"
-    r"|\b(?:falta|sin|ausencia de|carece de)\b(?:\W+\w+){0,2}?\W+(?:garantia|poliza|pagare|caucion|aval)\b")
+# T-416 (D, corregido por la verificación): con los tres datos del Portal, el comentario del modelo sobre la falta de
+# detalle de la individualización no frena (la cumple el registro del Portal), pero el dato de la condición y la
+# explicación del grupo frenan si, en la misma oración que nombra la garantía, hay una negación o una falta cuyo
+# objeto no es la individualización o el detalle (`_GUARANTEE_NAME`, `_LACK`, `_DETAIL`: 6 palabras siguientes), si
+# traen cualquier cifra, número en letras, porcentaje o moneda extranjera que no sea el monto del Portal, o si dan
+# una forma distinta.
+_GUARANTEE_NAME = re.compile(r"\b(?:garantia|poliza|pagare|caucion|aval|fianza)\b")
+_LACK = re.compile(r"\b(?:no|ni|sin|falta\w*|inexist\w*|retir\w*|carece\w*|omit\w*|ausen\w*)\b")
+_DETAIL = re.compile(r"\b(?:individualiz|detall|especific|desglos|discrimin)\w*")
+_FIGURE_WORDS = re.compile(
+    r"\b(?:uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|veinte|treinta|cuarenta|cincuenta"
+    r"|sesenta|setenta|ochenta|noventa|cien|ciento|mil|millon|millones|por ciento|dolar|dolares|euro|euros|usd"
+    r"|moneda extranjera)\b|%")
+_DIGITS = re.compile(r"\d[\d.,]*\d|\d")
 _FORM_WORDS = ("pagare", "poliza", "caucion", "aval", "fianza", "efectivo", "deposito", "transferencia", "cheque")
 # Lo que la forma de la garantía del Portal no puede ser: un marcador y no una forma.
 _FORM_MARKERS = frozenset((
@@ -1214,13 +1219,20 @@ _FORM_MARKERS = frozenset((
 
 
 def contradicts_guarantee(text, guarantee):
-    """Si el texto del modelo dice que la garantía no se presentó, no se constituyó ni se acompañó, o da un monto
-    o una forma distintos de los de la garantía del Portal `guarantee` (T-416, D)."""
+    """Si el texto del modelo frena la cobertura de la garantía `guarantee` del Portal (T-416, D; ver arriba)."""
     folded = fold(text or "")
-    if any(_NOT_PRESENTED.search(sentence) for sentence in re.split(r"[.;]", folded)):
-        return True
-    if any(abs(value - guarantee.amount) > TOLERANCE for value in amounts(text or "")):
-        return True
+    for sentence in re.split(r";|\.(?!\d)", folded):
+        words = re.findall(r"\w+", sentence)
+        if _GUARANTEE_NAME.search(sentence):
+            for index, word in enumerate(words):
+                if _LACK.fullmatch(word) and not _DETAIL.search(" ".join(words[index + 1:index + 7])):
+                    return True
+        if _FIGURE_WORDS.search(sentence):
+            return True
+        for token in _DIGITS.findall(sentence):
+            value = _parse_amount(token.strip(".,"))
+            if value is None or abs(value - guarantee.amount) > TOLERANCE:
+                return True
     form = fold(guarantee.guarantee_form or "")
     named = [w for w in _FORM_WORDS if w in folded]
     return bool(named) and not any(w in form for w in named)
