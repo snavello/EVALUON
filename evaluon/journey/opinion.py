@@ -1312,6 +1312,8 @@ UNKNOWN_CONDITION = {
                     "encontró tal cual en los archivos"),
     "citas_sin_ubicar": ("la lectura citó un texto sobre la condición que no se encontró tal cual en "
                          "los archivos"),
+    "cita_sin_respuesta": ("la lectura encontró un texto sobre la condición, pero no llegó a decir si "
+                           "se da"),
     "salida_invalida": "la lectura de la condición no dio un resultado utilizable",
     "sin_respuesta": "el sistema no obtuvo respuesta a tiempo al comprobar la condición",
     "portal_sin_renglones": "el Portal de Compras no tiene los renglones del procedimiento",
