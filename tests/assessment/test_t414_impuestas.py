@@ -268,3 +268,53 @@ def test_the_measure_counts_the_imposed_parts_with_the_absence_in_threshold_3():
     assert ka.figures([cell], {(1, 1): am.Outcome.CUMPLE})["absence_where_not_cumple"] == []
     assert ka.figures([cell], {(1, 1): am.Outcome.NO_CUMPLE})["absence_where_not_cumple"] == [
         (1, 1, am.Outcome.NO_CUMPLE, am.Outcome.CUMPLE)]
+
+
+def test_end_to_end_a_requirement_already_reviewed_whole_is_not_reviewed_again_by_parts(
+        clean, operator_user, procedure, model):
+    """REQ-214: si la ausencia del requisito entero se propuso y se revisó, sus partes no se revisan de nuevo
+    (un solo pedido de revisión)."""
+    from tests.assessment.test_ausencia import ADJUSTMENT, ADJUSTMENT_QUOTE, proposing, silent_reading
+    number = with_requirement_text(procedure, operator_user, ADJUSTMENT)
+    model.evaluates(silent_reading("condicionadas"))
+    model.absences(proposing())
+    model.absence_reviews(lambda call: '{"contradice": "no"}')   # salida inválida: la ausencia no sale
+    _, runs = run_all(operator_user, procedure, offers=[clean])
+    assert point(runs, number).outcome == "no_determinado" and len(model.review_calls) == 2
+
+
+def test_end_to_end_a_requirement_the_model_did_not_propose_by_absence_is_reviewed_by_parts(
+        clean, operator_user, procedure, model):
+    """REQ-214 (el caso del mantenimiento): el modelo respondió «no» a la propuesta del requisito entero; sus
+    partes impuestas se revisan y el punto sale «Cumple»."""
+    from tests.assessment.test_ausencia import silent_reading
+    number = with_requirement_text(procedure, operator_user, (
+        "La oferta se considerará prorrogada automáticamente por un lapso igual al inicial y así "
+        "sucesivamente."))
+    model.evaluates(silent_reading("prorrogada"))   # propuesta por omisión: «no»
+    _, runs = run_all(operator_user, procedure, offers=[clean])
+    result = point(runs, number)
+    assert result.outcome == "cumple" and result.facts["regla"] == "cumple_con_partes_impuestas"
+    assert len(model.review_calls) == 1 and len(model.absence_calls) == 1
+
+
+def test_end_to_end_the_prohibition_the_model_did_not_propose_stays_for_the_reading(
+        clean, operator_user, procedure, model):
+    """REQ-214: la prohibición de condicionar que el modelo no propuso por ausencia queda como la dejó T-395:
+    el modelo puede frenarla."""
+    from tests.assessment.test_ausencia import ADJUSTMENT, silent_reading
+    number = with_requirement_text(procedure, operator_user, ADJUSTMENT)
+    model.evaluates(silent_reading("condicionadas"))
+    _, runs = run_all(operator_user, procedure, offers=[clean])
+    assert point(runs, number).outcome == "no_determinado" and model.review_calls == []
+
+
+@pytest.mark.parametrize("text", [
+    "No se aceptarán ofertas condicionadas y el oferente remitirá la nómina de personal",
+    "Se entenderá que la oferta es válida y el oferente remitirá la nómina",
+    "podrá cotizar alternativas y remitirá la nómina de personal",
+    "No se admitirá la cesión de la oferta ni se remitirá nómina",
+])
+def test_a_second_clause_is_not_an_imposition(text):
+    """REQ-214 (P3): una segunda cláusula unida por «y», «ni», «o» o «que» deja la parte fuera de la compuerta."""
+    assert imposed.form_of(text) == "", text

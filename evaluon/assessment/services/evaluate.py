@@ -1554,13 +1554,28 @@ def _review_absences(ctx, pairs, proposals):
                    ctx.total, ctx.total)
 
 
+def _by_parts(pair, found):
+    """Si el punto se revisa por partes. Un requisito cuya ausencia entera ya se propuso y se revisó no se vuelve
+    a revisar; uno cuya propuesta falló (salida inválida, cita no literal, sin respuesta) tampoco; y la
+    prohibición de condicionar la oferta, si el modelo dijo que no rige por defecto, queda como la dejó T-395
+    (el modelo y la revisión pueden frenarla). Lo demás (el mantenimiento que el modelo no propuso por pedir
+    «garantizar») se revisa por partes."""
+    verdict = getattr(pair, "absence", None)
+    if verdict is None:
+        return True
+    proposal = verdict.proposal
+    if proposal.valid or proposal.problem != absence.NO_PROPOSAL_NOT_DEFAULT:
+        return False
+    return all(form != "no_se_admite" for _, form in found)
+
+
 def _review_imposed(ctx, pairs):
     """El paso de las partes impuestas por el pliego (REQ-214; ADR-0094; T-414), después de la ausencia: para cada
     punto con partes impuestas (`imposed.candidate`), la revisión dirigida de la ausencia (`ausencia-revision-v1`,
     la misma instrucción, sin cambios) de cada parte. Lo decide `imposed.rule` con código; sin «Cumple» queda el
     resultado anterior con `facts.impuestas`."""
     candidates = [(pair, found) for pair in pairs
-                  if (found := imposed.candidate(pair, ctx)) is not None]
+                  if (found := imposed.candidate(pair, ctx)) is not None and _by_parts(pair, found)]
     for number, (pair, found) in enumerate(candidates, start=1):
         ctx.report(f"Comprobando las partes impuestas del requisito {pair.requirement.number} "
                    f"({number} de {len(candidates)})", number - 1, len(candidates))

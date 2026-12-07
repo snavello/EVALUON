@@ -54,13 +54,15 @@ FORMS = {
         r"(?:(?:debera|deberan) )?mantener(?: y garantizar)? (?:la|su|sus|las) ofertas? (?:por|durante) "
         + criteria._DAYS + criteria._FROM)] + list(criteria.ABSENCE_FORMS["mantenimiento"]),
     # una facultad: «podrá + infinitivo», sin ningún pedido obligatorio.
-    "facultad": [re.compile(r"podra(?:n)? [a-z]+(?:ar|er|ir)\b[^;:]*")],
+    "facultad": [re.compile(r"podra(?:n)? [a-z]+(?:ar|er|ir)\b(?!.*\b(?:y|e|ni|o|u)\b)[a-z ]*")],
     # «se entenderá / considerará que …»
     "se_entiende": [re.compile(
-        r"(?:se )?(?:entendera|entenderan|considerara|consideraran|presumira|presumiran) que [^;:]+")],
+        r"(?:se )?(?:entendera|entenderan|considerara|consideraran|presumira|presumiran) que "
+        r"(?!.*\b(?:y|e|ni|o|u|que)\b)[a-z ]+")],
     # «no se admitirá / aceptará …»
     "no_se_admite": [re.compile(
-        r"no se (?:admitira|admitiran|aceptara|aceptaran|permitira|permitiran|tomara|tomaran) [^;:]+")]
+        r"no se (?:admitira|admitiran|aceptara|aceptaran|permitira|permitiran|tomara|tomaran) "
+        r"(?!.*\b(?:y|e|ni|o|u|que)\b)[a-z ]+")]
     + list(criteria.ABSENCE_FORMS["condicionar"]),
 }
 # Lo que nunca es una parte impuesta: un pedido (presentar, acompañar, adjuntar, declarar, indicar, constituir,
