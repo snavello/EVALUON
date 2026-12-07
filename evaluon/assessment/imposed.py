@@ -267,6 +267,78 @@ def _iva_portal(pair, ctx, item):
             and not criteria.strong_price_talk(pair, ctx))
 
 
+# T-416: el comentario libre del modelo (`dato`) ya no es un filtro de las partes impuestas: decide la revisión dirigida
+# (`ausencia-revision-v1`, sin cambios). El dato solo frena si trae algo de lo que sigue (veto cerrado, ante la
+# duda no rige):
+#
+# a) una forma fuerte (`criteria._strong_text`) o una palabra de movimiento del precio (`_PRICE_MOVE`: ajuste,
+#    actualización, redeterminación, índice, variación, revisión);
+# b) un texto entre comillas de 3 o más palabras que no es de la condición misma (algo atribuido a la oferta);
+# c) una cifra, un porcentaje, un monto o un plazo que no está en la condición;
+# d) una reserva o una negación de `criteria._NOT_FROM_PART` («no», «sin», «pero», «salvo»…), una vez quitado el
+#    comienzo de negación de decir («no hay texto…», «no consta…») y la cola «salvo/pero … no consta»;
+# e) una afirmación en afirmativo de que la oferta (o los documentos) dicen, ofrecen, establecen, condicionan,
+#    proponen… (`_OFFER_SAYS`, `_PASSIVE_SAYS`), sin negación ni «si» antes del verbo en la oración.
+_PRICE_MOVE = re.compile(r"\b(?:ajust|actualiz|redetermin|reajust|index|variaci|variabl|revis)\w*|\bvari(?:a|an|ar|e|en|o)\b")
+_OFFER_SUBJECT = (r"(?:la oferta|el oferente|la propuesta|los documentos|el documento|la documentacion"
+                  r"|la cotizacion|las cotizaciones)")
+_SAY_VERBS = (r"(?:dice|declara|ofrece|establece|condiciona|propone|indica|menciona|manifiesta|fija|estipula"
+              r"|afirma|sostiene|expresa|limita|modifica|reserva|aplica|ajusta|incluye|cotiza|contiene|trae"
+              r"|exige|aclara|aclaro|dijo|declaro|ofrecio|establecio|condiciono|propuso)")
+_OFFER_SAYS = re.compile(r"\b" + _OFFER_SUBJECT + r"(?: \w+){0,2} " + _SAY_VERBS + r"n?\b")
+_PASSIVE_SAYS = re.compile(r"\bse (?:ofrece|establece|condiciona|propone|aclara|dice|declara|fija|estipula)\b")
+_SENTENCE_NEGATION = re.compile(r"\b(?:no|sin|ni|nunca|tampoco|si)\b")
+_NEGATED_SAY_START = re.compile(
+    r"^(?:(?:la oferta|los documentos|el portal|la documentacion) no (?:menciona|trae|contiene|indica|dice)(?:n)?"
+    r"|no (?:se )?(?:encontr(?:o|aron)|detect(?:o|a|an|aron)|consta(?:n)?|menciona(?:n)?|observa(?:n)?"
+    r"|advierte(?:n)?|acompana(?:n)?|figura(?:n)?|aparece(?:n)?|surge(?:n)?|indica(?:n)?)|no hay|no existe)\b")
+_RESERVE_TAIL = re.compile(
+    r"\b(?:salvo|excepto|pero|a menos que)\b[^.;]*?\bno (?:consta(?:n)?|hay|existe|se (?:menciona|indica|encontro"
+    r"|observa))\b[^.;]*$")
+_FIGURE_TOKEN = re.compile(
+    r"\d+(?:[.,]\d+)*|\b(?:dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|veinte|treinta"
+    r"|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|mil|millon|millones|mitad|tercio|doble|triple"
+    r"|veces|dolares|euros?|usd)\b")
+
+
+def datum_veto(item, ctx):
+    """El motivo por el que el dato del modelo de la parte `item` frena (`a`…`e`, ver arriba), o `""` si pasa a la
+    revisión dirigida. Un dato vacío pasa."""
+    datum = (item.get("dato") or "").strip()
+    if not datum:
+        return ""
+    condition = _clean(item.get("condicion", ""))
+    folded = fold(datum)
+    if criteria._strong_text(datum) or _PRICE_MOVE.search(folded):
+        return "a"
+    for quoted in _QUOTED.findall(datum):
+        inner = fold(quoted.strip("“”«»" + chr(34) + " "))
+        if len(re.findall(r"\w+", inner)) >= 3 and inner not in condition:
+            return "b"
+    in_condition = {m.replace(",", ".") for m in _FIGURE_TOKEN.findall(condition)}
+    for token in _FIGURE_TOKEN.findall(folded):
+        if token.replace(",", ".") not in in_condition:
+            return "c"
+    plain = _RESERVE_TAIL.sub("", folded).strip(" .,;")
+    plain = _NEGATED_SAY_START.sub("", plain, count=1)
+    if any(re.search(r"\b" + w + r"\b", plain) for w in criteria._NOT_FROM_PART):
+        return "d"
+    for sentence in re.split(r"[.;]", folded):
+        for pattern in (_OFFER_SAYS, _PASSIVE_SAYS):
+            for found in pattern.finditer(sentence):
+                if not _SENTENCE_NEGATION.search(sentence[:found.start()]):
+                    return "e"
+    return ""
+
+
+def _datum_of(pair, text):
+    """El dato del modelo de la condición `text`, tal cual (P6)."""
+    for item in _records(pair):
+        if item.get("condicion", "").strip() == text:
+            return item.get("dato") or ""
+    return ""
+
+
 def candidate(pair, ctx):
     """`[(texto, forma)]` de las partes impuestas del punto, o `None` si la regla no puede regir (ver el módulo).
     No pide nada al modelo."""
@@ -280,25 +352,35 @@ def candidate(pair, ctx):
     records = _records(pair)
     if not records or not criteria.documents_read(ctx):
         return None
-    if portal_facts.criteria_doubt(pair, records):
+    if portal_facts.criteria_doubt(pair, records, strays=False):
+        return None
+    # Un texto citado que no sostiene ninguna condición no frena (T-416), pero no puede traer una forma fuerte.
+    if any(criteria._strong_text(t) for t in portal_facts.stray_citations(pair, records)):
         return None
     parts = []
     for item in records:
         if item.get("resultado") == "cumple":
             continue
         model = item.get("resultado_modelo") or item.get("resultado")
-        if model not in ("no_consta", "no_determinado") or item.get("cita") or item.get("cita_no_ubicada"):
+        # T-416 (B): un «cumple» del modelo sin cita (que el sistema bajó) también es candidato; con cita, no.
+        if (model not in ("no_consta", "no_determinado", "cumple") or item.get("resultado") == "no_cumple"
+                or item.get("cita") or item.get("cita_no_ubicada")):
             return None
         form = form_of(item.get("condicion", "")) or (IVA_FORM if _iva_portal(pair, ctx, item) else "")
         if not form:
             return None
-        # El dato del modelo solo puede ser la negación pura (T-401) o la negación de la parte misma (T-415, A1).
-        if (item.get("dato") or "").strip() and not (
-                criteria.says_no_content(item, ctx)
-                or criteria.says_part_absent(item, item.get("condicion", ""), ctx)):
+        # T-416 (A): el dato del modelo no es un filtro; solo el veto cerrado `datum_veto` lo frena.
+        if datum_veto(item, ctx):
             return None
         parts.append((item.get("condicion", "").strip(), form))
     return parts or None
+
+
+def _records_of(pair, verdict, files):
+    """`facts.impuestas` (P6): cada parte con su revisión y, tal cual, el dato del modelo, con la marca de que no se
+    usó como filtro de la parte (decide la revisión dirigida; solo lo frena el veto cerrado)."""
+    return [{**p.record(files), "dato_modelo": _datum_of(pair, p.text), "dato_usado_como_filtro": False}
+            for p in verdict.parts]
 
 
 def rule(pair, ctx):
@@ -327,7 +409,7 @@ def rule(pair, ctx):
         combined, outcome=combine.OUT_CUMPLE, doubt="", question="", ask=False, proposed="",
         explanation=explanation,
         facts={**combined.facts, "regla": RULE, "condiciones": shown, "criterios": used,
-               FACTS_KEY: [p.record(len(titles)) for p in verdict.parts]})
+               FACTS_KEY: _records_of(pair, verdict, len(titles))})
 
 
 def keep(pair, ctx):
@@ -338,7 +420,7 @@ def keep(pair, ctx):
     if verdict is None or combined is None:
         return combined
     titles = criteria.documents_read(ctx)
-    facts = {**combined.facts, FACTS_KEY: [p.record(len(titles)) for p in verdict.parts]}
+    facts = {**combined.facts, FACTS_KEY: _records_of(pair, verdict, len(titles))}
     citations, notes = list(combined.citations), []
     known = {c.span for c in citations if hasattr(c, "span")}
     for part in verdict.parts:

@@ -562,7 +562,10 @@ ASSESSMENT_ABSENCE_REVIEW_MAX_OUTPUT_TOKENS = 1200
 # niega la parte misma, el nombre entrecomillado con su porcentaje, el IVA del Portal cuando la oferta nombra el
 # impuesto sin una frase que lo deje aparte, la coincidencia con el Portal rescatada de dos formas cerradas y la
 # garantía individualizada que el Portal ya trae.
-ASSESSMENT_RULES_VERSION = "reglas-v20"
+# T-416 (spec 028, REQ-214, REQ-062): `reglas-v21`, el comentario libre del modelo deja de ser filtro de las partes
+# impuestas (decide la revisión dirigida; solo lo frena un veto cerrado), la marca del IVA del Portal con un texto
+# citado suelto y la garantía individualizada que el Portal ya trae.
+ASSESSMENT_RULES_VERSION = "reglas-v21"
 # Versión de cada instrucción: archivo `evaluon/assessment/prompts/<versión>.md` (T-150). T-281
 # (spec 016, REQ-119; ADR-0070): instrucciones cortas, solo con las definiciones y las decisiones
 # vigentes y el esqueleto de la salida, sin ejemplos (tabla en specs/016-calidad-medible/

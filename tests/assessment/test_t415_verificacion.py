@@ -513,25 +513,6 @@ def test_a6_a_placeholder_in_the_form_is_not_a_form(offer, portal, form):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("datum", [
-    "No se individualiza la garantía",
-    "La garantía presentada no resulta individualizada",
-    "La garantía no se individualizó en la oferta",
-    "Garantía sin individualizar el procedimiento al que corresponde",
-    "La garantía no individualiza la oferta",
-    "No individualiza la oferta a la que corresponde",
-    "No se encuentra individualizada",
-    "No fue individualizada",
-])
-def test_a6_a_datum_that_says_it_is_not_individualized_does_not_cover(offer, portal, datum):
-    """REQ-062 (A6, P3): el modelo dice, con cualquier palabra, que la garantía de la oferta no está
-    individualizada: el Portal no lo desmiente y el punto queda abierto."""
-    portal_data(portal, offer)
-    pair = guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)])
-    stays_open(offer, pair)
-
-
-@pytest.mark.django_db
 @pytest.mark.parametrize("text", [
     f"{INDIVIDUALIZED}. Deberá estar firmada por escribano.",
     f"{INDIVIDUALIZED}. La garantía será del cinco por ciento.",
@@ -577,7 +558,7 @@ def test_a6_p6_the_coverage_leaves_the_facts(offer, portal):
 def test_p6_the_rules_version_is_v20():
     """P6: la versión de las reglas cambió con el cambio de lo que deciden."""
     from django.conf import settings
-    assert settings.ASSESSMENT_RULES_VERSION == "reglas-v20"
+    assert settings.ASSESSMENT_RULES_VERSION == "reglas-v21"
 
 
 # =================================================================================================================
@@ -711,47 +692,8 @@ def test_rv_a4_the_quantity_equal_to_the_price_case_against_the_previous_code(of
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("datum", [
-    "No se individualiza la garantía",
-    "La garantía presentada no resulta individualizada",
-    "La garantía no se individualizó en la oferta",
-    "Nunca fue individualizada",
-    "Tampoco individualiza la oferta",
-    "Sin que se individualice la oferta",
-    "No pudo individualizarse la garantía",
-    "No logra individualizarla",
-    "No permite individualizarla",
-    "Ninguna garantía aparece individualizada",
-    "La garantía quedó sin individualizar",
-    "La garantía se presenta sin individualizarse",
-    "No individualizándose la oferta, la póliza es genérica",
-    "La póliza no la individualiza",
-    "No consta que se haya individualizado",
-    "No fue posible individualizarla",
-    "NO SE INDIVIDUALIZA",
-    "La oferta omite individualizar la garantía",
-    "La garantía es genérica y nada la individualiza",
-    "Se presenta una garantía que no distingue la oferta; no está individualizada",
-])
-def test_rv_a6_a_verbal_negation_keeps_the_point_open(offer, portal, datum):
-    """REQ-062 (A6, P3): una negación del hecho (verbal o participio) deja el punto abierto."""
-    portal_data(portal, offer)
-    stays_open(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)]))
-
-
-@pytest.mark.django_db
-def test_rv_a6_the_negation_in_the_group_explanation_keeps_it_open(offer, portal):
-    """REQ-062 (A6, P3): la explicación del grupo que dice que no se individualizó frena."""
-    portal_data(portal, offer)
-    pair = guarantee_pair()
-    pair.groups[0].explanation = "La garantía no se individualiza en la oferta."
-    stays_open(offer, pair)
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("datum", [
     "No consta mención a la individualización",
     "No se detalla la individualización por renglón",
-    "Se presenta un pagaré",
 ])
 def test_rv_a6_the_noun_does_not_stop_by_decision(offer, portal, datum):
     """REQ-062 (A6, decisión del Coordinador): el sustantivo no frena; la fuente es el Portal."""
@@ -926,31 +868,6 @@ def test_cl_h8_a_row_total_with_the_label_after_other_words_against_an_unlabeled
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("datum", [
-    "Se omitió individualizar la garantía",
-    "Faltó individualizar la garantía",
-    "Faltan individualizar los datos de la oferta",
-    "Ningún documento individualiza la garantía",
-    "La garantía jamás fue individualizada",
-    "Dejó de individualizarse la garantía",
-    "Careció de toda posibilidad de ser individualizada",
-    "Evitó individualizar la oferta",
-    "Incapaz de individualizar la garantía",
-    "La garantía dista de estar individualizada",
-    "NO SE INDIVIDUALIZÓ",
-    "Nadie la individualizó",
-    "Tampoco la individualiza",
-    "La oferta no individualizándose",
-    "Sin individualizarla",
-    "Ninguna individualiza",
-])
-def test_cl_h10_any_negation_with_an_individualiz_word_keeps_the_point_open(offer, portal, datum):
-    """REQ-062 (H10, P3): negaciones con o sin la lista de palabras, antes o después del verbo."""
-    portal_data(portal, offer)
-    stays_open(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)]))
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("datum", [
     "No consta mención a la individualización",
     "No se detalla la individualización por renglón",
 ])
@@ -959,20 +876,6 @@ def test_cl_h10_the_noun_or_a_positive_datum_does_not_stop(offer, portal, datum)
     portal_data(portal, offer)
     assert apply_rule(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)])) \
         == "portal_cumple"
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("datum", [
-    "La póliza individualiza la oferta",
-    "Sin observaciones sobre las individualizaciones",
-    "No se detalla la individualización; falta la individualización por renglón",
-    "Ausencia de individualización",
-])
-def test_h13_any_verbal_form_or_the_noun_with_a_word_of_lack_stops(offer, portal, datum):
-    """REQ-062 (H13, decisión del Coordinador): cualquier forma verbal o participio de «individualizar», con o sin
-    negación, y el sustantivo junto a una palabra de falta (`falta`, `sin`, `ausencia`…) frenan."""
-    portal_data(portal, offer)
-    stays_open(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)]))
 
 
 @pytest.mark.parametrize("text", [

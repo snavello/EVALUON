@@ -987,7 +987,7 @@ def _cited(item):
     return isinstance(cite, dict) and cite.get("tipo") == "oferta"
 
 
-def criteria_doubt(pair, records):
+def criteria_doubt(pair, records, *, strays=True):
     """Por qué no rigen la ausencia ni el IVA en esta celda (D-257-2, D-257-3), o `""`: la lectura
     incompleta, una duda (sin corroborar, sin cita, contradicción), algo que la contradice, o un
     texto de la oferta que el modelo citó y que no sostiene una condición que cumple (en el grupo y
@@ -999,12 +999,17 @@ def criteria_doubt(pair, records):
         return "hay un texto dudoso o el contraste no corroboró una conclusión"
     if criteria.contradicted(pair):
         return "un texto de la oferta lo contradice"
-    backing = {r["cita"].get("texto", "") for r in records
-               if r.get("resultado") == "cumple" and _cited(r)}
-    stray = [t for t in criteria.offer_citations(pair) if t not in backing]
-    if stray:
+    if strays and stray_citations(pair, records):
         return "el modelo citó un texto de la oferta que no sostiene una condición"
     return ""
+
+
+def stray_citations(pair, records):
+    """Los textos de la oferta que el modelo citó para el punto y que no sostienen una condición «cumple» (T-416: la
+    marca del IVA del Portal y las partes impuestas no se frenan por ellos, pero los miran)."""
+    backing = {r["cita"].get("texto", "") for r in records
+               if r.get("resultado") == "cumple" and _cited(r)}
+    return [t for t in criteria.offer_citations(pair) if t not in backing]
 
 
 def threshold_condition(condition, requirement_text):
@@ -1045,11 +1050,15 @@ def cover(records, kind, comparison, combined, pair=None, ctx=None, requirement_
     pair = pair if pair is not None else SimpleNamespace(combined=combined, groups=[],
                                                          conditions={})
     doubt = criteria_doubt(pair, records)
+    # T-416: un texto citado que no sostiene ninguna condición («stray») frena el criterio directo pero no la marca
+    # del IVA del Portal: la parte pasa a la revisión dirigida, que lee la oferta completa.
+    hard_doubt = criteria_doubt(pair, records, strays=False)
+    stray = bool(doubt and not hard_doubt)
     talk = criteria.price_talk(pair, ctx)
     iva_ok = criteria.IVA in comparison.criteria and not doubt and not talk
     # T-415 (A3): la oferta nombra el impuesto o el precio pero sin ninguna forma fuerte (`criteria.strong_price_talk`):
     # el criterio no rige solo; la parte que nombra el impuesto la marca para el paso de las partes impuestas.
-    iva_weak = (criteria.IVA in comparison.criteria and not doubt and talk
+    iva_weak = (criteria.IVA in comparison.criteria and not hard_doubt and (talk or stray)
                 and not criteria.strong_price_talk(pair, ctx))
     if not records:
         return [], [criteria.IVA] if iva_ok else []
@@ -1187,10 +1196,16 @@ _INDIVIDUALIZED_CONDITION = re.compile(
 _INDIVIDUALIZED_CONSEQUENCE = re.compile(
     r"el incumplimiento de dicho requisito provocara la desestimacion de la oferta"
     r"(?: sin posibilidad de subsanacion)?")
-# El modelo dice que la garantía NO está individualizada: no se cubre.
-_INDIVIDUALIZ_VERB = re.compile(r"\bindividuali(?:z(?!acion(?:es)?\b)|c)\w*")
-_INDIVIDUALIZ_NOUN = re.compile(r"\bindividualizacion(?:es)?\b")
-_LACK = re.compile(r"\b(?:falta|faltan|falto|carece|omite|omitio|sin|ausencia|inexistente)\b")
+# T-416 (D): el comentario del modelo sobre la falta de detalle de la individualización ya no frena: la
+# individualización la cumple el registro del Portal (REQ-062). Frena solo si dice que la garantía no se presentó,
+# no se constituyó ni se acompañó, o si da un monto o una forma distintos de los del Portal.
+_NOT_PRESENTED = re.compile(
+    r"\bno (?:se )?(?:presento|presenta|constituyo|constituye|acompano|acompana|adjunto|adjunta|aporto|aporta"
+    r"|entrego|entrega|hay|existe)\b(?:\W+\w+){0,3}?\W+(?:garantia|poliza|pagare|caucion|aval)"
+    r"|\b(?:garantia|poliza|pagare|caucion|aval)\b(?:\W+\w+){0,3}?\W+no (?:se )?(?:presento|presenta|constituyo"
+    r"|constituye|acompano|acompana|adjunto|adjunta|aporto|aporta|entrego|entrega)\b"
+    r"|\b(?:falta|sin|ausencia de|carece de)\b(?:\W+\w+){0,2}?\W+(?:garantia|poliza|pagare|caucion|aval)\b")
+_FORM_WORDS = ("pagare", "poliza", "caucion", "aval", "fianza", "efectivo", "deposito", "transferencia", "cheque")
 # Lo que la forma de la garantía del Portal no puede ser: un marcador y no una forma.
 _FORM_MARKERS = frozenset((
     "-", "n/d", "s/d", "sin dato", "no informada", "pendiente", "ninguna", "sin datos", "no disponible",
@@ -1198,16 +1213,17 @@ _FORM_MARKERS = frozenset((
     "no informado", "a confirmar", "vacio"))
 
 
-def says_not_individualized(text):
-    """Si el texto frena la cobertura (T-415, cierre de H13): alguna oración trae cualquier forma verbal o participio
-    `individualiz…`/`individualic…` (todo lo que no es el sustantivo «individualización(es)»), haya o no negación, o
-    trae el sustantivo junto a una palabra de falta (`_LACK`)."""
-    for sentence in re.split(r"[.;]", fold(text or "")):
-        if _INDIVIDUALIZ_VERB.search(sentence):
-            return True
-        if _INDIVIDUALIZ_NOUN.search(sentence) and _LACK.search(sentence):
-            return True
-    return False
+def contradicts_guarantee(text, guarantee):
+    """Si el texto del modelo dice que la garantía no se presentó, no se constituyó ni se acompañó, o da un monto
+    o una forma distintos de los de la garantía del Portal `guarantee` (T-416, D)."""
+    folded = fold(text or "")
+    if any(_NOT_PRESENTED.search(sentence) for sentence in re.split(r"[.;]", folded)):
+        return True
+    if any(abs(value - guarantee.amount) > TOLERANCE for value in amounts(text or "")):
+        return True
+    form = fold(guarantee.guarantee_form or "")
+    named = [w for w in _FORM_WORDS if w in folded]
+    return bool(named) and not any(w in form for w in named)
 
 
 def _requirement_is_individualization(text):
@@ -1258,8 +1274,8 @@ def _individualized(kind, pair, data, portal, records):
         folded = fold(item.get("condicion", ""))
         if (model not in ("no_consta", "no_determinado")
                 or not _INDIVIDUALIZED_CONDITION.fullmatch(criteria._CLAUSE_NUMBER.sub("", folded).strip(" .;"))
-                or says_not_individualized(item.get("dato") or "")
-                or any(says_not_individualized(getattr(g, "explanation", "") or "")
+                or contradicts_guarantee(item.get("dato") or "", guarantee)
+                or any(contradicts_guarantee(getattr(g, "explanation", "") or "", guarantee)
                        for g in getattr(pair, "groups", None) or [])):
             return None
         shown.append({**item, "resultado": "cumple", "cubierta_por": "portal"})
