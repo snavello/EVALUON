@@ -875,3 +875,90 @@ def test_rv_a3_a_tax_named_only_in_the_cited_text_also_goes_to_the_review(offer,
                      absence_verdict=None)
     pair.rule = rules.apply(pair, ctx_with(offer, "Cotizamos en pesos."))
     assert pair.combined.outcome != "cumple" and pair.rule != "portal_cumple"
+
+
+# =================================================================================================================
+# CIERRE (bbcb0149): rótulo cerrado del total (H8) y negación + `individualiz…` (H10)
+# =================================================================================================================
+
+@pytest.mark.parametrize("text", [
+    xf("H12", "Renglón 1 | Total $ 5.000,00"),
+    xf("H12", "Alternativa 2 total $ 5.000,00"),
+    xf("H12", "Parcial: total $ 5.000,00"),
+    xf("H12", "Por unidad - Total $ 5.000,00"),
+    xf("H12", "Mensual total $ 5.000,00"),
+    "Total de la oferta alternativa $ 5.000,00",
+    xf("H12", "Cuota total $ 5.000,00"),
+    xf("H12", "Segundo año, total $ 5.000,00"),
+])
+def test_cl_h8_a_label_that_is_not_the_closed_total_is_not_rescued(text):
+    """REQ-062 (H8, P3): el total de un renglón, alternativa, mes o unidad con «total» antes del `$` y otras
+    palabras alrededor no es el total general."""
+    assert portal_facts.rescued_values(portal_facts.TOTAL, None, [text]) == [], text
+
+
+@pytest.mark.parametrize("text", [
+    "Total $ 5.000,00", "Total: $ 5.000,00", "TOTAL GENERAL: $ 5.000,00", "Total ofertado $ 5.000,00",
+    "Total de la oferta: $ 5.000,00", "Total de la cotización $ 5.000,00", "Total cotizado: $ 5.000,00",
+])
+def test_cl_h8_control_the_closed_label_is_rescued(text):
+    """REQ-062 (H8): control positivo."""
+    assert portal_facts.rescued_values(portal_facts.TOTAL, None, [text]) == [Decimal("5000.00")], text
+
+
+def test_cl_h8_two_different_amounts_with_the_label_do_not_rescue():
+    """REQ-062 (H8, P3): dos importes distintos con el rótulo cerrado, en el mismo texto o en textos distintos."""
+    assert portal_facts.rescued_values(portal_facts.TOTAL, None,
+                                       ["Total $ 5.000,00\nTotal $ 9.000,00"]) == []
+    assert portal_facts.rescued_values(portal_facts.TOTAL, None, ["Total: $ 5.000,00", "Total: $ 9.000,00"]) == []
+    assert portal_facts.rescued_values(portal_facts.TOTAL, None,
+                                       ["Total: $ 5.000,00", "Total: $ 5.000,00"]) == [Decimal("5000.00")] * 2
+
+
+@pytest.mark.django_db
+@pytest.mark.xfail(strict=True, reason="H12")
+def test_cl_h8_a_row_total_with_the_label_after_other_words_against_an_unlabeled_general_amount(offer, portal):
+    """REQ-062 (H8, P3): el Portal informa 150.000 (total del renglón 1); la oferta dice 650.000 de total (dato sin
+    rótulo) y la cita trae «Renglón 1 | Total $ 150.000,00»: no es la coincidencia."""
+    portal_data(portal, offer, total="150000.00")
+    outcome, pair = verdict_of(offer, "150000.00", ["Renglón 1 | Total $ 150.000,00"], ["$ 650.000,00"])
+    assert outcome == "portal_falta_coincidencia", (outcome, pair.combined.explanation)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("datum", [
+    xf("H13", "Se omitió individualizar la garantía"),
+    xf("H13", "Faltó individualizar la garantía"),
+    xf("H13", "Faltan individualizar los datos de la oferta"),
+    xf("H13", "Ningún documento individualiza la garantía"),
+    xf("H13", "La garantía jamás fue individualizada"),
+    xf("H13", "Dejó de individualizarse la garantía"),
+    xf("H13", "Careció de toda posibilidad de ser individualizada"),
+    xf("H13", "Evitó individualizar la oferta"),
+    xf("H13", "Incapaz de individualizar la garantía"),
+    xf("H13", "La garantía dista de estar individualizada"),
+    "NO SE INDIVIDUALIZÓ",
+    "Nadie la individualizó",
+    "Tampoco la individualiza",
+    "La oferta no individualizándose",
+    "Sin individualizarla",
+    "Ninguna individualiza",
+])
+def test_cl_h10_any_negation_with_an_individualiz_word_keeps_the_point_open(offer, portal, datum):
+    """REQ-062 (H10, P3): negaciones con o sin la lista de palabras, antes o después del verbo."""
+    portal_data(portal, offer)
+    stays_open(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)]))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("datum", [
+    "No consta mención a la individualización",
+    "No se detalla la individualización por renglón",
+    "La póliza individualiza la oferta",
+    "Sin observaciones sobre las individualizaciones",
+])
+def test_cl_h10_the_noun_or_a_positive_datum_does_not_stop(offer, portal, datum):
+    """REQ-062 (H10, decisión del Coordinador): el sustantivo y el dato afirmativo no frenan."""
+    portal_data(portal, offer)
+    assert apply_rule(offer, guarantee_pair(records=[condition(INDIVIDUALIZED, "no_determinado", datum)])) \
+        == "portal_cumple"
