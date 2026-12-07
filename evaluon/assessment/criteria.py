@@ -19,6 +19,10 @@ sobre el texto, versionado con `ASSESSMENT_RULES_VERSION`; desde T-395 la propue
 modelo y la lista cerrada de formas se retiró), las condiciones que revisó el modelo para el par y el
 registro de cada criterio en `facts` (P6).
 
+T-415 (A1, A3): `says_part_absent` (el dato del modelo que niega la parte misma) y `strong_price_talk` (las
+formas fuertes de lo que la oferta dice del impuesto o del precio: con una, el criterio del IVA no rige; sin
+ninguna y con una mención, la parte del IVA pasa a las partes impuestas).
+
 La ausencia es fundamento solo si la lectura de la oferta fue completa (sin páginas sin leer, sin
 documentos sin lectura y con todos los grupos leídos: `Combined.unread_warning` falso) y ninguna
 condición ni ningún grupo concluyó «no cumple» (P3, constitución 1.4).
@@ -131,19 +135,92 @@ def _talks_about_price(text):
     return bool(PRICE_TALK.search(folded))
 
 
-def price_talk(pair, ctx=None):
-    """Si la oferta dice algo sobre el impuesto o sobre el precio («netos», «sin IVA», «más IVA»,
-    «se ajustarán»): en sus documentos (si están a mano), en lo que el modelo citó y en el dato o la
-    explicación del modelo. Con eso el precio del Portal no se presume final con IVA (reverificación
-    de T-257, decisión del Coordinador)."""
+def _price_texts(pair, ctx=None, *, comments=True):
+    """Los textos donde se busca lo que la oferta dice del impuesto o del precio: lo que el modelo citó, el dato de
+    cada condición (con `comments`; sin él, solo los que no son un comentario del modelo que niega, ver
+    `_is_model_comment`) y los documentos de la oferta (si están a mano)."""
     texts = list(offer_citations(pair))
-    texts += [r.get("dato") or "" for r in conditions_of(pair)]
+    texts += [r.get("dato") or "" for r in conditions_of(pair)
+              if comments or not _is_model_comment(r, ctx)]
     offer_text = getattr(ctx, "offer_text", None) if ctx is not None else None
     for document in getattr(offer_text, "documents", None) or []:
         for page in getattr(document, "pages", None) or []:
             texts.append(page.get("text", "") if isinstance(page, dict)
                          else getattr(page, "text", ""))
-    return any(_talks_about_price(t) for t in texts if t)
+    return [t for t in texts if t]
+
+
+def price_talk(pair, ctx=None):
+    """Si la oferta dice algo sobre el impuesto o sobre el precio («netos», «sin IVA», «más IVA»,
+    «se ajustarán»): en sus documentos (si están a mano), en lo que el modelo citó y en el dato o la
+    explicación del modelo. Con eso el precio del Portal no se presume final con IVA (reverificación
+    de T-257, decisión del Coordinador)."""
+    return any(_talks_about_price(t) for t in _price_texts(pair, ctx))
+
+
+# T-415 (A3): el criterio de la Comisión sobre el IVA («el precio cotizado en el Portal se toma como precio final
+# con IVA incluido, salvo que la oferta diga lo contrario») sigue frenado por una FRASE concreta que dice que el
+# precio no es final. La lista es corta y cerrada (corrección de la verificación: una lista amplia frenaba por
+# textos que no hablan del precio cotizado, como la prima de una póliza); lo demás que nombra el impuesto (la
+# condición del oferente frente al IVA) no frena el criterio, pero tampoco lo aplica solo: la parte que nombra el
+# impuesto pasa por la revisión dirigida de las partes impuestas (`imposed.py`), que es la segunda barrera.
+#
+# 1. Cerca del impuesto (`iva`, `impuestos`, `tributos`; 3 palabras a cada lado, misma oración): «más», «+», «sin»,
+#    «aparte», «adicional(es)», «adicionar…/adiciona», «sumar…», «agregar…» (no «agregado»), «añadir…», «neto»,
+#    «excluido», «excluye(n)», «discriminado», «antes», «previo(s)», «anterior(es)», y «no» con «inclu…»; además
+#    «no se incluye(n)» en la misma oración que el impuesto, a cualquier distancia.
+# 2. Cerca de un sustantivo de precio (`precio`, `cotización`, `importe`, `valores`, `tarifa`; 5 palabras a cada lado,
+#    misma oración): «ajust…», «actualiz…», «redetermin…», «index…», «reajust…», «variable(s)», «sujeto a revisión»,
+#    «neto».
+_TAX_WORD = re.compile(r"iva|impuestos?|tributos?")
+_STRONG_NEAR_TAX = re.compile(
+    r"mas|[+]|sin|aparte|adicionales?|adiciona\w*|adicionar\w*|sumar\w*|agregar\w*|anadir\w*|anadira|net[oa]s?"
+    r"|excluid[oa]s?|excluyen?|discriminad[oa]s?|antes|previos?|anteriores?")
+_NO_INCLUDE_SENTENCE = re.compile(r"\bno se incluyen?\b")
+_PRICE_WORD = re.compile(r"precios?|cotizacion|cotizaciones|importes?|valores|tarifas?")
+_STRONG_NEAR_PRICE = re.compile(
+    r"\b(?:ajust\w*|actualiz\w*|redetermin\w*|index\w*|reajust\w*|variables?|netos?|sujet[oa]s? a revision)\b")
+_TAX_WINDOW = 3
+_PRICE_WINDOW = 5
+# Solo el punto y el punto y coma cortan: el salto de línea de una página puede partir la oración («no incluyen
+# / IVA»).
+_SENTENCE = re.compile(r"[.;]+")
+
+
+def _is_model_comment(record, ctx):
+    """Si el dato de la condición es un comentario del modelo que cuenta que no halló nada (no un texto de la
+    oferta): `says_no_content` o la negación de la parte misma (`says_part_absent`, A1)."""
+    return bool(says_no_content(record, ctx) or says_part_absent(record, record.get("condicion", ""), ctx))
+
+
+def _strong_text(text):
+    folded = _DOTTED_VAT.sub("iva", fold(text or ""))
+    folded = re.sub(r"\bimpuesto al valor agregado\b", "iva", folded)
+    for sentence in _SENTENCE.split(folded):
+        words = re.findall(r"[^\W_]+|[+]", sentence)
+        taxed = False
+        for index, word in enumerate(words):
+            if _TAX_WORD.fullmatch(word):
+                taxed = True
+                near = words[max(index - _TAX_WINDOW, 0):index] + words[index + 1:index + _TAX_WINDOW + 1]
+                if any(_STRONG_NEAR_TAX.fullmatch(w) for w in near) or (
+                        "no" in near and any(w.startswith("inclu") for w in near)):
+                    return True
+            elif _PRICE_WORD.fullmatch(word):
+                near = words[max(index - _PRICE_WINDOW, 0):index + _PRICE_WINDOW + 1]
+                if _STRONG_NEAR_PRICE.search(" ".join(near)):
+                    return True
+        if taxed and _NO_INCLUDE_SENTENCE.search(sentence):
+            return True
+    return False
+
+
+def strong_price_talk(pair, ctx=None):
+    """Si lo que la oferta dice del impuesto o del precio trae alguna forma fuerte (`_STRONG_NEAR_TAX`,
+    `_STRONG_NEAR_PRICE`): con una, el precio del Portal no se presume final con IVA y todo queda como antes de T-415.
+    Sin ninguna (y con alguna mención, `price_talk`), el IVA del Portal pasa por la revisión de las partes
+    impuestas. Los comentarios del modelo que niegan no cuentan como lo que dice la oferta."""
+    return any(_strong_text(t) for t in _price_texts(pair, ctx, comments=False))
 
 
 def _pages_of(ctx):
@@ -211,11 +288,16 @@ _SUBJUNCTIVE = frozenset(
     "afecten restrinja restrinjan sea este tenga posea revista".split())
 
 
+# La puntuación que un dato de negación no puede traer (comas, puntos y coma, dos puntos, paréntesis, barras,
+# guiones, puntos interiores, saltos de línea).
+_PUNCTUATION = re.compile(r"[,;:()/\[\]{}\n\-.!?¿¡]")
+
+
 def _pure_negative(folded):
     """Si el dato (sin acentos ni mayúsculas) es solo la negación cerrada de arriba, sin nada más."""
     text = folded.strip().strip("«»\"' ").rstrip(".").strip()
     text = re.sub(r", (?=(?:ni|o|u) )", " ", text)
-    if re.search(r"[,;:()/\[\]{}\n\-.!?¿¡]", text):
+    if _PUNCTUATION.search(text):
         return False
     match = re.match(r"(?:" + _NEGATIVE_START + r") (.+)$", text)
     if not match:
@@ -264,6 +346,61 @@ def says_no_content(record, ctx):
     return (model not in ("cumple", "no_cumple") and bool(text.strip())
             and bool(_SAYS_NOTHING.search(folded) or _NOT_BROUGHT.search(folded))
             and _pure_negative(folded) and not _SAYS_SOMETHING.search(folded) and not offer_says(text, ctx))
+
+
+# T-415 (A1, REQ-214): el comentario del modelo sobre una parte que el pliego impone puede ser la negación de la
+# parte misma («No hay texto en la oferta que declare explícitamente que los precios son fijos e inamovibles»).
+# Rige solo para una parte que ya pasó la compuerta de `imposed.form_of`, sin cita; todo lo demás sigue como antes
+# (`_pure_negative` no se afloja). El dato vale si empieza con un comienzo de negación de `_NEGATIVE_START`, no tiene
+# la puntuación de `_PUNCTUATION`, no está en los documentos de la oferta y **cada** palabra que sigue es del
+# vocabulario cerrado de la negación pura (`_OBJECT_WORDS`, `_SUBJUNCTIVE`), o una palabra del texto de la propia
+# parte, o una palabra de «decir» de `_SAYING_WORDS`. Una negación o una reserva (`_NOT_FROM_PART`: «no», «sin»,
+# «salvo»…) nunca vale, aunque la parte la traiga. Cualquier otra palabra: no rige.
+_SAYING_WORDS = frozenset(
+    "declare declaren declara declaran declaracion declaraciones explicita explicitas explicito explicitos "
+    "explicitamente expresa expresas expreso expresos expresamente texto textos mencion menciones mencione "
+    "mencionen indique indiquen diga digan manifieste manifiesten clausula clausulas oferta ofertas documento "
+    "documentos presentacion apartado que se es son sea sean sera seran".split())
+# Lo que el dato tiene que decir para ser el de una ausencia de la parte y no su contradicción («No hay precios
+# fijos» dice que la oferta no tiene precios fijos): una palabra de «decir» del medio (`_CORE_SAYING`) o un verbo de
+# decir en el comienzo de la negación (`_SAYING_START`).
+_CORE_SAYING = frozenset(
+    "declare declaren declara declaran declaracion declaraciones explicita explicitas explicito explicitos "
+    "explicitamente expresa expresas expreso expresos expresamente texto textos mencion menciones mencione "
+    "mencionen indique indiquen diga digan manifieste manifiesten clausula clausulas presentacion".split())
+_SAYING_START = re.compile(
+    r"(?:(?:la oferta|los documentos|el portal|la documentacion) no (?:menciona|indica|dice)(?:n)?"
+    r"|no (?:se )?(?:menciona|indica|consta)(?:n)?) ")
+_NOT_FROM_PART = frozenset(
+    "no ni sin nunca jamas tampoco salvo excepto pero aunque sino mas menos solo solamente unicamente".split())
+_WORD_OR_SIGN = re.compile(r"[^\W_]+|%")
+
+
+def says_part_absent(record, part_text, ctx):
+    """Si el «dato» de una condición de la lectura del modelo es la negación de la parte `part_text` misma
+    (T-415, A1; ver arriba): un comentario del modelo, no un texto de la oferta, que no dice nada más que la
+    parte negada. Sin las páginas a mano no se puede saber: no cuenta."""
+    text = record.get("dato") or ""
+    model = record.get("resultado_modelo") or record.get("resultado")
+    if model in ("cumple", "no_cumple") or not text.strip():
+        return False
+    folded = fold(text).strip().strip("«»\"' ").rstrip(".").strip()
+    if _PUNCTUATION.search(folded) or offer_says(text, ctx):
+        return False
+    match = re.match(r"(?:" + _NEGATIVE_START + r") (.+)$", folded)
+    if not match:
+        return False
+    part_words = set(_WORD_OR_SIGN.findall(fold(part_text or ""))) - _NOT_FROM_PART
+    words = _WORD_OR_SIGN.findall(match.group(1))
+    for word in words:
+        if word in _NOT_FROM_PART or not (word in _OBJECT_WORDS or word in _SUBJUNCTIVE
+                                          or word in _SAYING_WORDS or word in part_words):
+            return False
+    if not (_SAYING_START.match(folded) or any(word in _CORE_SAYING for word in words)):
+        return False
+    # Lo que la oferta «dice» (`_SAYS_SOMETHING`), sin las palabras de la propia parte («fijos» es de la parte).
+    rest = " ".join(w for w in words if w not in part_words)
+    return bool(words) and not _SAYS_SOMETHING.search(rest)
 
 
 # Las dudas que frenan la ausencia y el IVA (D-257-2, D-257-3): el contraste no corroboró, partes sin
