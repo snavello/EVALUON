@@ -26,6 +26,18 @@ Rige solo si se dan **todas** estas cosas:
 El punto sale «Cumple» con `facts.regla = cumple_con_partes_impuestas` y `facts.impuestas` (cada parte con su forma,
 su revisión y la cuenta de archivos leídos). Con un texto que contradice, no sale «Cumple»: queda como estaba, con la
 cita a la vista (`keep`). La Comisión confirma cada punto.
+
+T-415 (segunda vuelta de la medición), tres ajustes de la compuerta, todos cerrados (ante la duda no rige):
+
+- A1: el dato del modelo de una parte puede ser, además de la negación pura, la negación de la parte misma
+  (`criteria.says_part_absent`): «No hay texto en la oferta que declare explícitamente que los precios son fijos».
+- A2: el nombre entrecomillado de un apartado del Portal admite su porcentaje en forma cerrada: «del SESENTA Y CINCO
+  POR CIENTO (65%)» (números en letras de lista, el mismo número entre paréntesis; `_QUOTE_PERCENT`).
+- A3: forma propia `iva_portal`: la parte «las cotizaciones deberán incluir IVA» cuando el Portal informa el precio o
+  el total y el criterio de la Comisión del 2026-10-12 («el precio del Portal se toma como precio final con IVA
+  incluido, salvo que la oferta diga lo contrario») rige de no ser porque la oferta nombra el impuesto sin ninguna
+  forma fuerte (`criteria.strong_price_talk`). La marca la pone `portal_facts.cover`; la revisión dirigida puede
+  frenarla; con «Cumple» quedan los dos criterios en `facts.criterios` y la explicación dice las dos cosas.
 """
 
 import re
@@ -60,10 +72,43 @@ _QUOTE_WORDS = frozenset("oferta ofertas alternativa alternativas variante varia
                          "el".split())
 
 
+# T-415 (A2): el nombre entrecomillado de un apartado del Portal puede traer su porcentaje en forma cerrada: «del
+# sesenta y cinco por ciento (65%)». Los números en letras son los de esta lista, «y» une la decena con la
+# unidad, «del» o «al» lo preceden y el mismo porcentaje va entre paréntesis con dígitos y «%». Sin coma.
+_UNITS = {"uno": 1, "un": 1, "una": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7,
+          "ocho": 8, "nueve": 9, "diez": 10, "once": 11, "doce": 12, "trece": 13, "catorce": 14,
+          "quince": 15, "veinte": 20, "veinticinco": 25}
+_TENS = {"treinta": 30, "cuarenta": 40, "cincuenta": 50, "sesenta": 60, "setenta": 70, "ochenta": 80,
+         "noventa": 90}
+_NUMBER_WORD = r"(?:" + "|".join(sorted([*_UNITS, *_TENS, "cien", "ciento", "y"], key=len, reverse=True)) + r")"
+_QUOTE_PERCENT = re.compile(r"(?:(?:del|al) )?((?:" + _NUMBER_WORD + r" )+)por ciento \((\d{1,3}) ?%\)")
+
+
+def _words_value(words):
+    """El valor (entero) de un número en letras de la lista cerrada, o `None` si no es uno."""
+    total = 0
+    if words and words[0] in ("cien", "ciento"):
+        total, words = 100, words[1:]
+        if not words:
+            return total
+    if len(words) == 1 and (words[0] in _UNITS or words[0] in _TENS):
+        return total + _UNITS.get(words[0], _TENS.get(words[0]))
+    if len(words) == 3 and words[0] in _TENS and words[1] == "y" and 1 <= _UNITS.get(words[2], 0) <= 9:
+        return total + _TENS[words[0]] + _UNITS[words[2]]
+    return None
+
+
 def _quotes_are_closed(text):
-    """Si cada nombre entrecomillado del texto tiene de 1 a 4 palabras de `_QUOTE_WORDS` y ninguna coma."""
+    """Si cada nombre entrecomillado del texto tiene de 1 a 4 palabras de `_QUOTE_WORDS` y ninguna coma, con a lo
+    sumo un porcentaje en forma cerrada (`_QUOTE_PERCENT`: en letras y el mismo número entre paréntesis)."""
     for match in _QUOTED.finditer(text):
-        words = re.findall(r"[^\W\d_]+|\S", match.group(0).strip("“”«»\" "))
+        inner = " ".join(match.group(0).strip("“”«»\" ").split())
+        percent = _QUOTE_PERCENT.search(inner)
+        if percent:
+            if _words_value(percent.group(1).split()) != int(percent.group(2)):
+                return False
+            inner = f"{inner[:percent.start()]} {inner[percent.end():]}"
+        words = re.findall(r"[^\W\d_]+|\S", inner)
         if not 1 <= len(words) <= 4 or any(w not in _QUOTE_WORDS for w in words):
             return False
     return True
@@ -197,6 +242,31 @@ def _records(pair):
     return [dict(r) for r in (records or criteria.conditions_of(pair))]
 
 
+# T-415 (A3): la parte que pide el impuesto incluido en el precio cuando el Portal informa el precio o el total y el
+# criterio de la Comisión del 2026-10-12 («el precio del Portal se toma como precio final con IVA incluido, salvo
+# que la oferta diga lo contrario») rige de no ser porque la oferta nombra el impuesto sin decir nada fuerte (ver
+# `criteria.strong_price_talk`). Forma cerrada, sobre texto sin acentos: «las cotizaciones deberán incluir IVA».
+IVA_FORM = "iva_portal"
+_IVA_PORTAL = re.compile(
+    r"(?:(?:el |los |las |la )?(?:precios?|cotizaciones?|ofertas?|importes?|valores?) )?"
+    r"(?:(?:debera|deberan|deben|debe) )?(?:incluir|incluyan|incluya|incluyen|incluye)"
+    r" (?:el |los |todos los )?(?:iva|impuestos?)")
+
+
+def _iva_portal(pair, ctx, item):
+    """Si la condición `item` es la parte del IVA del Portal (T-415, A3): la marcó `portal_facts.cover` (el criterio
+    del Portal sería aplicable de no ser por la mención del impuesto), el punto es el que dejó el Portal con su dato
+    coincidente, la condición es de la forma cerrada `_IVA_PORTAL` y la oferta no dice nada fuerte del precio."""
+    facts = pair.combined.facts or {}
+    text = _clean(item.get("condicion", ""))
+    return (item.get("forma_impuesta") == IVA_FORM
+            and getattr(pair, "rule", None) == portal_facts.RULE_PARTIAL
+            and (facts.get("comparacion") or {}).get("estado") == portal_facts.COINCIDE
+            and bool(facts.get("portal")) and criteria.names_tax(text)
+            and bool(_IVA_PORTAL.fullmatch(text))
+            and not criteria.strong_price_talk(pair, ctx))
+
+
 def candidate(pair, ctx):
     """`[(texto, forma)]` de las partes impuestas del punto, o `None` si la regla no puede regir (ver el módulo).
     No pide nada al modelo."""
@@ -219,10 +289,13 @@ def candidate(pair, ctx):
         model = item.get("resultado_modelo") or item.get("resultado")
         if model not in ("no_consta", "no_determinado") or item.get("cita") or item.get("cita_no_ubicada"):
             return None
-        if (item.get("dato") or "").strip() and not criteria.says_no_content(item, ctx):
-            return None
-        form = form_of(item.get("condicion", ""))
+        form = form_of(item.get("condicion", "")) or (IVA_FORM if _iva_portal(pair, ctx, item) else "")
         if not form:
+            return None
+        # El dato del modelo solo puede ser la negación pura (T-401) o la negación de la parte misma (T-415, A1).
+        if (item.get("dato") or "").strip() and not (
+                criteria.says_no_content(item, ctx)
+                or criteria.says_part_absent(item, item.get("condicion", ""), ctx)):
             return None
         parts.append((item.get("condicion", "").strip(), form))
     return parts or None
@@ -243,11 +316,17 @@ def rule(pair, ctx):
         shown.append(item)
     explanation = (f"La oferta no trae nada que contradiga: {'; '.join(f'«{t}»' for t in texts)}. "
                    f"Se leyeron completos los {len(titles)} archivos de la oferta.")
+    used = [criteria.record(criteria.IMPOSED, documentos_leidos=titles)]
+    if any(p.form == IVA_FORM for p in verdict.parts):
+        # T-415 (A3): las dos cosas, el criterio de la Comisión y que la oferta, leída completa, no dice otra cosa.
+        used.insert(0, criteria.record(criteria.IVA))
+        tax = "; ".join(f"«{p.text}»" for p in verdict.parts if p.form == IVA_FORM)
+        explanation = (f"{criteria.NOTES[criteria.IVA]} La oferta nombra el impuesto, pero leída completa no dice "
+                       f"otra cosa sobre el precio: {tax}. {explanation}")
     return replace(
         combined, outcome=combine.OUT_CUMPLE, doubt="", question="", ask=False, proposed="",
         explanation=explanation,
-        facts={**combined.facts, "regla": RULE, "condiciones": shown,
-               "criterios": [criteria.record(criteria.IMPOSED, documentos_leidos=titles)],
+        facts={**combined.facts, "regla": RULE, "condiciones": shown, "criterios": used,
                FACTS_KEY: [p.record(len(titles)) for p in verdict.parts]})
 
 

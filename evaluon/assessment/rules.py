@@ -30,7 +30,9 @@ Orden (cada regla es una función `(pair, ctx) -> Combined | None` en su módulo
 8. Portal (`portal_facts.py`, REQ-062): T-169, con los criterios del 2026-10-12 (T-257);
 9. cumple con aviso de firma (`signature.py`, T-412, REQ-213, ADR-0093): el documento está con sus
    citas y lo único que falta es ver la firma, que no está en el texto; va después de todas las que
-   deciden por otra causa;
+   deciden por otra causa (T-415, A5: la misma regla la deja también el verificador externo cuando es el único que
+   objeta y lo único que dice que falta es la evidencia de la firma: `signature.after_verifier`, desde
+   `verifier.decide`; no es una regla de esta lista);
 10. cumple por ausencia (`absence.py`, T-257, decisión del 2026-10-12): el requisito negativo o
    supletorio que nada de la oferta contradice.
 

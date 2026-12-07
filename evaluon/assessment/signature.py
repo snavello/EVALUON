@@ -42,10 +42,17 @@ citas de la oferta se conservan. No lleva pregunta a la Comisión: es un «Cumpl
 uno, después de mirar el original (el punto no entra en la confirmación en bloque:
 `services/review.block_checks`). La lectura completa no es condición (hay evidencia positiva citada)
 y el aviso de páginas sin leer de la oferta sigue como esté.
+
+T-415 (A5): la segunda lectura de control (`verifier.py`) también puede dejar el punto en «Cumple» con este aviso
+cuando es la única que objeta y lo único que dice que falta es la evidencia de la firma (`after_verifier`; sus
+condiciones, más abajo). La regla de arriba corre sobre la lectura del modelo local; esta, sobre la respuesta del
+verificador, y deja `facts.firma.origen = verificador`.
 """
 
 import re
 from dataclasses import replace
+
+from django.conf import settings
 
 from evaluon.assessment import combine
 from evaluon.assessment.externals import fold
@@ -275,3 +282,96 @@ def rule(pair, ctx):
         facts={**combined.facts, "regla": RULE,
                "firma": {"condiciones": list(missing), "documentos": documents,
                          "lectura": combined.explanation}})
+
+
+# --- Cuando solo el verificador externo objeta la firma (T-415, A5; REQ-213) ---------------------------------
+#
+# El modelo local dijo «Cumple» con el documento citado y el verificador externo respondió `parcial`: lo único que
+# dice que falta es la evidencia de la firma («no contiene evidencia de que estén suscritos/firmados por el
+# oferente»). REQ-213: en ese caso el sistema propone «Cumple» con el aviso de mirar la firma en el original.
+# Rige solo si se dan **todas** estas cosas; ante la duda no rige y el verificador pasa el punto a «no determinado»
+# como siempre (P3):
+#
+# 1. el verificador respondió `parcial` (nunca `no`) y antes el punto era «cumple» sin regla y con citas;
+# 2. el requisito o alguna de sus condiciones pide la firma (`names_signature`);
+# 3. el modelo trajo las condiciones y todas estaban «cumple» con su cita de la oferta ubicada, ninguna dada por
+#    «no cumple» por el modelo, y ni sus datos, ni sus citas, ni la explicación local, ni el razonamiento del
+#    verificador dicen que el documento está sin firma;
+# 4. lo que el verificador dijo que falta (`falta`; vacío, no rige) nombra la firma con una forma de
+#    `SIGNATURE_FORMS` y todas sus demás palabras son de `VERIFIER_VOCABULARY` (lista cerrada); no dice que el
+#    documento está sin firma ni que falta otra cosa (`SAYS_UNSIGNED`, `SAYS_OTHER_PROBLEM`).
+#
+# Si rige, queda «Cumple» con `facts.regla = cumple_firma_sin_comprobar` y `facts.firma` de la misma forma que la
+# de la regla de arriba, más `origen: verificador` y `falta`; el punto tampoco entra en la confirmación en bloque.
+VERIFIER_VOCABULARY = frozenset(
+    "no contiene contienen consta constan se evidencia evidencian evidencias constancia constancias muestra "
+    "muestran oferente oferentes documento documentos declaracion declaraciones jurada juradas anexo anexos sobre "
+    "en si misma mismo mismas mismos explicita explicitas explicito explicitos explicitamente que de del la el los "
+    "las un una por y e o ni este esten estan esta sea sean sido haya hayan ser fue fueron su sus al a con".split())
+_WORDS = re.compile(r"[^\W_]+")
+
+
+def _signature_words(folded):
+    """Las palabras de lo que `SIGNATURE_FORMS` reconoce en el texto (ya sin acentos): son parte del nombre de la
+    firma y no cuentan como otra palabra de contenido."""
+    found = set()
+    for form in SIGNATURE_FORMS:
+        for match in form.finditer(folded):
+            found.update(_WORDS.findall(match.group(0)))
+    return found
+
+
+def closed_missing(missing):
+    """Si lo que el verificador dijo que falta es de la forma cerrada de arriba (punto 4): nombra la firma y no dice
+    nada más que palabras de `VERIFIER_VOCABULARY`. Un texto vacío no rige."""
+    folded = fold(missing or "")
+    if not folded.strip() or not names_signature(folded):
+        return False
+    if says_unsigned(folded) or SAYS_OTHER_PROBLEM.search(folded):
+        return False
+    allowed = VERIFIER_VOCABULARY | _signature_words(folded)
+    return all(word in allowed for word in _WORDS.findall(folded))
+
+
+def after_verifier(cell, answer, missing, reasoning=""):
+    """El resultado de la celda `cell` (`verifier.Cell`, con sus condiciones) si el verificador solo objetó la
+    firma (ver arriba), o `None`. No pide nada a ningún modelo."""
+    combined = cell.combined
+    facts = combined.facts or {}
+    conditions = list(getattr(cell, "conditions", None) or [])
+    if (answer != "parcial" or combined.outcome != combine.OUT_CUMPLE or facts.get("regla")
+            or facts.get("criterios") or combined.proposed or not combined.citations or not conditions
+            or not closed_missing(missing)):
+        return None
+    requirement = getattr(getattr(cell, "text", None), "text", "") or ""
+    if not (names_signature(requirement)
+            or any(names_signature(r.get("condicion") or "") for r in conditions)):
+        return None
+    if says_unsigned(combined.explanation or "") or says_unsigned(reasoning or ""):
+        return None
+    cites = []
+    for record in conditions:
+        result = record.get("resultado")
+        cite = record.get("cita")
+        if (result != "cumple" or "no_cumple" in (result, record.get("resultado_modelo"))
+                or record.get("cita_no_ubicada") or not isinstance(cite, dict)
+                or cite.get("tipo") != "oferta" or not (cite.get("texto") or "").strip()
+                or says_unsigned(record.get("dato") or "") or says_unsigned(_cite_text(cite))):
+            return None
+        cites.append(cite)
+    documents = _documents(combined.citations, cites)
+    if not documents:
+        return None
+    names = [r["condicion"] for r in conditions if names_signature(r.get("condicion") or "")]
+    shown = "; ".join(f"«{c.strip(' .')}»" for c in names) or f"«{' '.join((missing or '').split()).strip(' .')}»"
+    explanation = (
+        f"El documento está en la oferta ({_where(documents)}), pero la firma no se puede comprobar "
+        f"leyendo el texto: hay que mirarla en el original. Lo que falta ver: {shown}. "
+        "Todo lo demás que pide el requisito está en la oferta.")
+    return replace(
+        combined, outcome=combine.OUT_CUMPLE, doubt="", question="", ask=False, proposed="",
+        explanation=explanation,
+        facts={**facts, "regla": RULE, "version_reglas": settings.ASSESSMENT_RULES_VERSION,
+               "firma": {"condiciones": names or [" ".join((missing or "").split())], "documentos": documents,
+                         "lectura": combined.explanation, "origen": "verificador",
+                         "falta": " ".join((missing or "").split())}})
