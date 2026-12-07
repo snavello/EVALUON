@@ -307,9 +307,9 @@ def test_p6_the_model_datum_stays_verbatim_and_is_marked_as_not_used_as_a_filter
 
 
 def test_p6_the_rules_version_is_v21():
-    """P6: la versión de las reglas es `reglas-v21`."""
+    """P6: la versión de las reglas es `reglas-v22`."""
     from django.conf import settings
-    assert settings.ASSESSMENT_RULES_VERSION == "reglas-v21"
+    assert settings.ASSESSMENT_RULES_VERSION == "reglas-v22"
 
 
 def test_veto_e_a_negation_in_another_clause_does_not_exempt_the_verb():

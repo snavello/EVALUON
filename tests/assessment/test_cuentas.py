@@ -78,7 +78,7 @@ def test_a_guarantee_that_is_the_percent_of_the_total_cumple_and_says_the_accoun
     assert "96387689.50" in by_name["total ofertado"]["cita"]["text"]
     assert by_name["porcentaje de la garantía"]["fuente"] == "pliego"
     assert cuenta["operacion"] == "5 % de 96387689.50 = 4819384.475"
-    assert done.facts["version_reglas"] == "reglas-v21" and done.facts["regla"] == cuenta_rule()
+    assert done.facts["version_reglas"] == "reglas-v22" and done.facts["regla"] == cuenta_rule()
     assert done.citations and done.portal and done.question == ""
     assert combine.combined_problem(done) == ""
 

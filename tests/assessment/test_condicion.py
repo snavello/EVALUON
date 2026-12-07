@@ -199,7 +199,7 @@ def test_a_condition_that_is_not_given_leaves_the_requirement_not_applicable(com
     assert checked["citas"][0]["texto"] == OWN_STAFF and checked["condicion"] == SUBCONTRACT
     assert not_applicable.result_label(result) == "No aplica (condición que no se da)"
     assert not_applicable.outcome_key(result) == "no_aplica"
-    assert result.facts["version_reglas"] == "reglas-v21"
+    assert result.facts["version_reglas"] == "reglas-v22"
 
 
 def test_a_condition_that_is_not_given_by_the_whole_offer_names_the_documents_read():

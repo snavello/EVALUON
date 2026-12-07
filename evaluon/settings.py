@@ -565,7 +565,9 @@ ASSESSMENT_ABSENCE_REVIEW_MAX_OUTPUT_TOKENS = 1200
 # T-416 (spec 028, REQ-214, REQ-062): `reglas-v21`, el comentario libre del modelo deja de ser filtro de las partes
 # impuestas (decide la revisión dirigida; solo lo frena un veto cerrado), la marca del IVA del Portal con un texto
 # citado suelto y la garantía individualizada que el Portal ya trae.
-ASSESSMENT_RULES_VERSION = "reglas-v21"
+# T-417 (spec 028, REQ-214): `reglas-v22`, la parte del IVA llega a la revisión dirigida cuando un grupo concluyó
+# «cumple» y otro quedó «no determinado», y el dato con la cola «salvo … no consta.» (con punto final) no se veta.
+ASSESSMENT_RULES_VERSION = "reglas-v22"
 # Versión de cada instrucción: archivo `evaluon/assessment/prompts/<versión>.md` (T-150). T-281
 # (spec 016, REQ-119; ADR-0070): instrucciones cortas, solo con las definiciones y las decisiones
 # vigentes y el esqueleto de la salida, sin ejemplos (tabla en specs/016-calidad-medible/
