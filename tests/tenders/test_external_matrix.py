@@ -208,7 +208,8 @@ def test_the_external_proposal_makes_rows_with_literal_located_quotes(
     run = requested.run
     assert script.calls == [] and script.completeness_default_calls == []
     assert not m.RunStep.objects.filter(run=run, pass_name__in=["filtro", "filtro_2"]).exists()
-    assert run.models["externo"]["etapas"] == {"matriz": "externo", "verificador": "local"}
+    assert run.models["externo"]["etapas"] == {
+        "matriz": "externo", "verificador": "local", "relectura": "local"}
     assert_literal(small_case, run)
     firm = rows_of(run, state="propuesto", category__in=["formal", "economico"])
     assert firm and any(OBJECT in row.quotes.get(order=1).text for row in firm)

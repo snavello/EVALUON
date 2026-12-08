@@ -118,7 +118,7 @@ def test_with_the_external_file_egress_reaches_only_the_clon_worker_and_app():
 @needs_external_files
 def test_the_external_file_adds_only_networks_the_key_and_the_external_variables():
     """REQ-122, P4: de cada servicio solo toca las redes, la variable de la clave (que se pide
-    del `--env-file` sin ningún valor escrito) y las 17 variables `EXTERNAL_*`."""
+    del `--env-file` sin ningún valor escrito) y las 23 variables `EXTERNAL_*`."""
     external = yaml.safe_load(EXTERNAL_FILE.read_text(encoding="utf-8"))
     for name, service in external["services"].items():
         assert set(service) == {"environment", "networks"}, name
@@ -131,12 +131,12 @@ def test_the_external_file_adds_only_networks_the_key_and_the_external_variables
 
 @needs_external_files
 def test_the_external_variables_are_the_same_in_both_services_and_in_the_base_compose(compose):
-    """REQ-122: `clon_worker` y `clon_app` reciben las mismas 17 variables, escritas igual que
+    """REQ-122: `clon_worker` y `clon_app` reciben las mismas 23 variables, escritas igual que
     en el compose base (mismo nombre, misma sintaxis `${NOMBRE:-valor}` y el mismo valor por
     omisión): el clon no recibe estas variables de ningún otro archivo."""
     external = yaml.safe_load(EXTERNAL_FILE.read_text(encoding="utf-8"))
     base = compose["services"]["app"]["environment"]
-    assert len(EXTERNAL_VARIABLES) == 17
+    assert len(EXTERNAL_VARIABLES) == 23
     for name, service in external["services"].items():
         for variable in EXTERNAL_VARIABLES:
             assert service["environment"][variable] == base[variable], (name, variable)
@@ -146,6 +146,7 @@ def test_the_external_variables_are_the_same_in_both_services_and_in_the_base_co
     defaults = {variable: resolve(base[variable], {}) for variable in EXTERNAL_VARIABLES}
     assert defaults["EXTERNAL_ENABLED"] == "false"
     assert defaults["EXTERNAL_STAGE_MATRIZ"] == defaults["EXTERNAL_STAGE_VERIFICADOR"] == "local"
+    assert defaults["EXTERNAL_STAGE_RELECTURA"] == "local"
 
 
 @needs_external_files

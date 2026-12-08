@@ -284,6 +284,13 @@ EXTERNAL_VARIABLES = (
     "EXTERNAL_STAGE_ESTIMATE_MATRIZ_USD",
     "EXTERNAL_STAGE_ESTIMATE_VERIFICADOR_USD",
     "EXTERNAL_STAGE_STOP_FACTOR",
+    # Feature 030 (plan 030, «Configuración»): la etapa `relectura`.
+    "EXTERNAL_STAGE_RELECTURA",
+    "EXTERNAL_MODEL_RELECTURA",
+    "EXTERNAL_EFFORT_RELECTURA",
+    "EXTERNAL_THINKING_RELECTURA",
+    "EXTERNAL_STAGE_ESTIMATE_RELECTURA_USD",
+    "EXTERNAL_OUTPUT_TOKENS_ESTIMATE_RELECTURA",
 )
 ENV_EXAMPLE = Path(settings.BASE_DIR) / ".env.example"
 
@@ -300,6 +307,7 @@ def test_external_variables_reach_every_service_of_the_app_image(compose):
     assert resolve(app["EXTERNAL_ENABLED"], {}) == "false"
     assert resolve(app["EXTERNAL_STAGE_MATRIZ"], {}) == "local"
     assert resolve(app["EXTERNAL_STAGE_VERIFICADOR"], {}) == "local"
+    assert resolve(app["EXTERNAL_STAGE_RELECTURA"], {}) == "local"
 
 
 def test_the_api_key_is_not_in_the_base_compose(compose):
@@ -324,8 +332,9 @@ def test_external_settings_defaults_are_the_compose_defaults(compose, monkeypatc
         return resolve(environment[name], {})
 
     assert fresh["EXTERNAL_ENABLED"] is False
-    assert fresh["EXTERNAL_STAGES"] == {"matriz": "local", "verificador": "local"}
-    for stage in ("matriz", "verificador"):
+    assert fresh["EXTERNAL_STAGES"] == {
+        "matriz": "local", "verificador": "local", "relectura": "local"}
+    for stage in ("matriz", "verificador", "relectura"):
         upper = stage.upper()
         assert fresh["EXTERNAL_STAGES"][stage] == default(f"EXTERNAL_STAGE_{upper}")
         assert fresh["EXTERNAL_MODELS"][stage] == default(f"EXTERNAL_MODEL_{upper}")
@@ -333,6 +342,8 @@ def test_external_settings_defaults_are_the_compose_defaults(compose, monkeypatc
         assert fresh["EXTERNAL_THINKING"][stage] == default(f"EXTERNAL_THINKING_{upper}")
         assert fresh["EXTERNAL_STAGE_ESTIMATE_USD"][stage] == Decimal(
             default(f"EXTERNAL_STAGE_ESTIMATE_{upper}_USD"))
+    assert fresh["EXTERNAL_OUTPUT_TOKENS_ESTIMATE"] == {
+        "relectura": int(default("EXTERNAL_OUTPUT_TOKENS_ESTIMATE_RELECTURA"))}
     assert fresh["EXTERNAL_MODE"] == default("EXTERNAL_MODE") == "lotes"
     assert fresh["EXTERNAL_BATCH_POLL_SECONDS"] == int(default("EXTERNAL_BATCH_POLL_SECONDS"))
     assert fresh["EXTERNAL_BATCH_MAX_WAIT_SECONDS"] == int(
@@ -354,13 +365,18 @@ def test_external_defaults_are_the_ones_the_responsible_decided(monkeypatch):
     assert fresh["EXTERNAL_CASE_CAP_USD"] == Decimal("2.00")
     assert fresh["EXTERNAL_MONTH_CAP_USD"] == Decimal("10.00")
     assert fresh["EXTERNAL_STAGE_ESTIMATE_USD"] == {
-        "matriz": Decimal("0.30"), "verificador": Decimal("0.30")}
+        "matriz": Decimal("0.30"), "verificador": Decimal("0.30"), "relectura": Decimal("1.00")}
     assert fresh["EXTERNAL_STAGE_STOP_FACTOR"] == 2
     assert fresh["EXTERNAL_BATCH_POLL_SECONDS"] == 30
     assert fresh["EXTERNAL_BATCH_MAX_WAIT_SECONDS"] == 7200
-    assert set(fresh["EXTERNAL_MODELS"].values()) == {"claude-sonnet-5-5"}
-    assert fresh["EXTERNAL_EFFORT"] == {"matriz": "medium", "verificador": "low"}
+    assert fresh["EXTERNAL_MODELS"] == {
+        "matriz": "claude-sonnet-5-5", "verificador": "claude-sonnet-5-5",
+        "relectura": "claude-opus-5-5"}
+    assert fresh["EXTERNAL_EFFORT"] == {
+        "matriz": "medium", "verificador": "low", "relectura": "medium"}
     assert fresh["EXTERNAL_THINKING"]["verificador"] == "between_tools"
+    assert fresh["EXTERNAL_THINKING"]["relectura"] == "adaptive"
+    assert fresh["EXTERNAL_OUTPUT_TOKENS_ESTIMATE"] == {"relectura": 3000}
 
 
 def test_the_price_table_is_versioned_with_date_and_source(monkeypatch):
@@ -381,6 +397,8 @@ def test_the_price_table_is_versioned_with_date_and_source(monkeypatch):
 
 @pytest.mark.parametrize("name,value", [
     ("EXTERNAL_STAGE_MATRIZ", "nube"),
+    ("EXTERNAL_STAGE_RELECTURA", "nube"),
+    ("EXTERNAL_THINKING_RELECTURA", "siempre"),
     ("EXTERNAL_MODE", "inmediato"),
     ("EXTERNAL_THINKING_VERIFICADOR", "siempre"),
     ("EXTERNAL_EFFORT_MATRIZ", "enorme"),

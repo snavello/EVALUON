@@ -64,6 +64,11 @@ class EventType(models.TextChoices):
     EVAL_EXPORT = "eval_export", "Exportación de la evaluación"
     # Feature 016 (plan 016, "Modelo de datos"; ADR-0068): un hecho por pedido a la API externa.
     EXTERNAL_REQUEST = "external_request", "Pedido a la API externa"
+    # Feature 030 (plan 030, «Registro de auditoría»; ADR-0100 y ADR-0101).
+    SECOND_PASS_AUTH = "second_pass_auth", "Autorización de una segunda lectura"
+    SECOND_PASS_CLASS = "second_pass_class", "Clasificación de documentos de una oferta"
+    SECOND_PASS_PROP = "second_pass_prop", "Propuestas de una segunda lectura"
+    SECOND_PASS_DECIDE = "second_pass_decide", "Decisión sobre una propuesta de segunda lectura"
 
 
 class Outcome(models.TextChoices):

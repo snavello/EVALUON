@@ -1,0 +1,65 @@
+"""La cola de la segunda pasada: tipos nuevos, manejadores registrados y quién los toma (REQ-216,
+REQ-221; plan 030, «Modelo de datos»; ADR-0099; T-423)."""
+
+from io import StringIO
+
+import pytest
+from django.core.management import call_command
+
+from evaluon.tenders import jobs
+from evaluon.tenders import models as m
+
+pytestmark = pytest.mark.django_db
+
+
+def test_the_new_job_kinds_exist_and_second_pass_is_not_for_the_worker():
+    """REQ-216: `classify_documents` y `second_pass` son tipos de pedido; `SECOND_PASS_JOB_KINDS`
+    nombra solo el que atiende el servicio con clave."""
+    assert m.JobKind.CLASSIFY_DOCUMENTS == "classify_documents"
+    assert m.JobKind.SECOND_PASS == "second_pass"
+    assert m.SECOND_PASS_JOB_KINDS == (m.JobKind.SECOND_PASS,)
+    assert max(len(k) for k in m.JobKind.values) <= 20
+
+
+def test_both_handlers_are_registered_by_path_and_fail_only_when_run():
+    """REQ-216: los dos manejadores están en `HANDLERS` por su ruta; resolverlos no falla y
+    ejecutarlos levanta `NotImplementedError` hasta T-426 y T-428."""
+    for kind in (m.JobKind.CLASSIFY_DOCUMENTS, m.JobKind.SECOND_PASS):
+        assert isinstance(jobs.HANDLERS[kind], str)
+        handler = jobs._handler(kind)
+        assert callable(handler)
+        with pytest.raises(NotImplementedError):
+            handler(object())
+
+
+def test_the_new_kinds_are_enqueued(procedure, evaluator_user):
+    """REQ-216: un pedido de cada tipo nuevo se encola en espera."""
+    for kind in (m.JobKind.CLASSIFY_DOCUMENTS, m.JobKind.SECOND_PASS):
+        job = jobs.enqueue(kind, procedure=procedure, requested_by=evaluator_user)
+        assert job.status == m.JobStatus.QUEUED and job.kind == kind
+
+
+def test_the_worker_does_not_take_second_pass_jobs(procedure, evaluator_user):
+    """REQ-221, ADR-0099: `procesar_pedidos` no toma `second_pass`: lo deja en espera; el de
+    clasificación local sí lo toma (y falla sin manejador real, con su motivo)."""
+    second = jobs.enqueue(m.JobKind.SECOND_PASS, procedure=procedure, requested_by=evaluator_user)
+    classify = jobs.enqueue(m.JobKind.CLASSIFY_DOCUMENTS, procedure=procedure,
+                            requested_by=evaluator_user)
+    call_command("procesar_pedidos", "--hasta-vaciar", stdout=StringIO())
+    second.refresh_from_db()
+    classify.refresh_from_db()
+    assert second.status == m.JobStatus.QUEUED
+    assert classify.status == m.JobStatus.FAILED
+    assert "NotImplementedError" in classify.error
+
+
+def test_the_worker_does_not_mark_a_running_second_pass_job_as_interrupted(
+        procedure, evaluator_user):
+    """REQ-221: al arrancar, el `worker` no pasa a «interrumpido» un `second_pass` en curso (es del
+    otro servicio)."""
+    job = jobs.enqueue(m.JobKind.SECOND_PASS, procedure=procedure, requested_by=evaluator_user)
+    job.status = m.JobStatus.RUNNING
+    job.save(update_fields=["status"])
+    call_command("procesar_pedidos", "--hasta-vaciar", stdout=StringIO())
+    job.refresh_from_db()
+    assert job.status == m.JobStatus.RUNNING

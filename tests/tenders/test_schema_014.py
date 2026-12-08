@@ -170,7 +170,8 @@ def test_the_other_jobs_still_need_a_procedure(read_write_user, kind):
 
 def test_the_job_kinds_are_the_existing_plus_two():
     assert {"propose_procedure", "propose_offer"} <= set(m.JobKind.values)
-    assert len(m.JobKind.values) == 9
+    # Feature 030 (T-423): `classify_documents` y `second_pass` suman dos más.
+    assert len(m.JobKind.values) == 11
 
 
 # --- Borrador de procedimiento (REQ-077, ADR-0049) ---------------------------------------

@@ -118,6 +118,9 @@ def test_the_migration_keeps_the_saved_results_and_is_reversible(rows):
             assert "rev_ausencia" in _definition(cursor, "assessment_step_purpose_valid")
             assert "no_se_pudo_evaluar" in _definition(cursor, "assessment_result_doubt_valid")
     finally:
-        migrate(latest)
+        # Volver a `assessment` hacia atras tambien desaplica lo que depende de ella (T-423:
+        # `second_pass`): se vuelve al ultimo estado de todas las apps.
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
     executor = MigrationExecutor(connection)
     assert not executor.migration_plan(executor.loader.graph.leaf_nodes())

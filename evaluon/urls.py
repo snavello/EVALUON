@@ -19,5 +19,6 @@ urlpatterns = [
     path("ofertas/", include("evaluon.offers.urls")),
     path("evaluacion/", include("evaluon.assessment.urls")),
     path("importar/", include("evaluon.portal.urls")),
+    path("segunda-lectura/", include("evaluon.second_pass.urls")),
     path("", include("evaluon.queries.urls")),
 ]

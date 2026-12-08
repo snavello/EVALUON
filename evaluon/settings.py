@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     "evaluon.offers",
     "evaluon.portal",
     "evaluon.queries",
+    "evaluon.second_pass",
     "evaluon.tenders",
 ]
 
@@ -656,7 +657,9 @@ EVI_TIMEOUT_SECONDS = int(env_str("EVI_TIMEOUT_SECONDS", "50"))
 # (tests/test_compose_env.py comprueba que coincidan). La clave del proveedor (ANTHROPIC_API_KEY)
 # NO se lee aquí: la lee el cliente de evaluon/ai/external del entorno, y solo la pone
 # docker-compose.externo.yml para el clon (P4).
-EXTERNAL_STAGE_NAMES = ("matriz", "verificador")
+# `relectura` (feature 030, ADR-0100): la segunda lectura de los puntos pendientes, autorizada por el
+# evaluador. Una sola palabra: `stage_group` corta el nombre de la etapa en el primer guion bajo.
+EXTERNAL_STAGE_NAMES = ("matriz", "verificador", "relectura")
 
 
 def env_choice(name, default, allowed):
@@ -686,17 +689,19 @@ EXTERNAL_STAGES = {
 # Modelo, esfuerzo y pensamiento fijados por etapa y registrados en cada pedido (ADR-0066,
 # punto 4): el esfuerzo por omisión del proveedor en Sonnet 5.5 es `high`, que dispara la salida.
 EXTERNAL_MODELS = {
-    stage: env_str(f"EXTERNAL_MODEL_{stage.upper()}", "claude-sonnet-5-5")
-    for stage in EXTERNAL_STAGE_NAMES}
+    stage: env_str(f"EXTERNAL_MODEL_{stage.upper()}", default)
+    for stage, default in (("matriz", "claude-sonnet-5-5"), ("verificador", "claude-sonnet-5-5"),
+                           ("relectura", "claude-opus-5-5"))}
 EXTERNAL_EFFORT = {
     stage: env_choice(f"EXTERNAL_EFFORT_{stage.upper()}", default, ("low", "medium", "high"))
-    for stage, default in (("matriz", "medium"), ("verificador", "low"))}
+    for stage, default in (("matriz", "medium"), ("verificador", "low"), ("relectura", "medium"))}
 # `between_tools` solo lo acepta el proveedor con esfuerzo `high` o menor (ADR-0066).
 # [A confirmar con la medición] el de la matriz no lo fija el plan: `adaptive` es el del proveedor.
 EXTERNAL_THINKING = {
     stage: env_choice(f"EXTERNAL_THINKING_{stage.upper()}", default,
                       ("off", "adaptive", "between_tools"))
-    for stage, default in (("matriz", "adaptive"), ("verificador", "between_tools"))}
+    for stage, default in (("matriz", "adaptive"), ("verificador", "between_tools"),
+                           ("relectura", "adaptive"))}
 # Versión de la instrucción propia de cada etapa externa: archivo
 # `evaluon/tenders/prompts/<versión>.md` (T-291; plan 016, «Paso 3»). La de la matriz incluye el
 # mismo bloque de definiciones que la local (`MATRIX_PROMPT_VERSIONS["definiciones"]`).
@@ -718,8 +723,13 @@ EXTERNAL_CASE_CAP_USD = env_decimal("EXTERNAL_CASE_CAP_USD", "2.00")
 EXTERNAL_MONTH_CAP_USD = env_decimal("EXTERNAL_MONTH_CAP_USD", "10.00")
 # Estimado por etapa en lotes (USD) y factor a partir del cual se frena la etapa (el doble).
 EXTERNAL_STAGE_ESTIMATE_USD = {
-    stage: env_decimal(f"EXTERNAL_STAGE_ESTIMATE_{stage.upper()}_USD", "0.30")
-    for stage in EXTERNAL_STAGE_NAMES}
+    stage: env_decimal(f"EXTERNAL_STAGE_ESTIMATE_{stage.upper()}_USD", default)
+    for stage, default in (("matriz", "0.30"), ("verificador", "0.30"), ("relectura", "1.00"))}
+# Tokens de salida que supone el estimador del libro por pedido, por etapa (ADR-0102). Una etapa
+# sin valor acá conserva el de `ledger.OUTPUT_TOKENS_ESTIMATE`. `relectura` parte de 3.000 (supuesto
+# sin medición: el corte vertical lo calibra).
+EXTERNAL_OUTPUT_TOKENS_ESTIMATE = {
+    "relectura": int(env_str("EXTERNAL_OUTPUT_TOKENS_ESTIMATE_RELECTURA", "3000"))}
 EXTERNAL_STAGE_STOP_FACTOR = env_decimal("EXTERNAL_STAGE_STOP_FACTOR", "2")
 # Tabla de precios versionada (ADR-0068, punto 3). USD por millón de tokens; `lotes` es el
 # factor del precio en la API de lotes; `cache_lectura` y `cache_escritura_1h` son factores del
