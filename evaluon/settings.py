@@ -715,6 +715,8 @@ EXTERNAL_PROMPT_VERSIONS = {
     # T-302: la v2 (ajuste único del paso 4) reemplaza a la v1, que sigue publicada; la v3 aplica
     # D-68 tal como la confirmó el responsable (2026-10-17). La v1 y la v2 siguen publicadas.
     "verificador": "verificador-v3",
+    # T-428 (plan 030, ADR-0100): la segunda lectura de los puntos pendientes, en `evaluon/assessment/prompts/`.
+    "relectura": "relectura-v1",
 }
 # `lotes` (la mitad del precio) o `directo` (la prueba de humo).
 EXTERNAL_MODE = env_choice("EXTERNAL_MODE", "lotes", ("lotes", "directo"))

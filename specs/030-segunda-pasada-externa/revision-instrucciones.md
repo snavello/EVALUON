@@ -1,6 +1,6 @@
 # Revisión de las instrucciones al modelo de la 030 · decisiones y oraciones
 
-Spec 030 (REQ-217) · ADR-0101, ADR-0095 · ADR-0070 · Tarea T-426.
+Spec 030 (REQ-217, REQ-218) · ADR-0100, ADR-0101, ADR-0095 · ADR-0070 · Tareas T-426 y T-428.
 
 Este archivo es el resumen para el repositorio: **no lleva texto ni cifras de los casos** (P4). Tiene dos partes:
 
@@ -21,6 +21,9 @@ Lo prueba `tests/test_instrucciones_revisadas.py`: cada versión de `SIMPLIFIED`
 | D-94 | Definición derivada (decidida por el Coordinador el 2026-12-08 con el criterio del ADR-0096), pendiente de confirmación del responsable: reemplaza a D-92 en la v2. «tributario» es una constancia o un certificado emitido por un organismo fiscal sobre la situación de un contribuyente (inscripción, situación fiscal, deuda o libre deuda), o una declaración jurada impositiva presentada ante el fisco; «previsional», una constancia, un formulario o un certificado sobre aportes y contribuciones a la seguridad social, o sobre la nómina declarada ante el organismo previsional; «sanciones», una constancia o un certificado de un registro oficial sobre sanciones, inhabilitaciones o antecedentes de una persona o empresa; «identidad», una imagen o una copia de un documento de identidad de una persona (documento nacional, pasaporte, cédula). | Derivada de D-89 y del ADR-0096 (lo que no sale son documentos de cumplimiento tributario, previsional o de sanciones, y documentos de identidad de personas); origen: T-426, corrección H-426-3 de la verificación, redacción de `clase-documento-v2` y `clase-documento-control-v2` | clase del documento, control |
 | D-95 | Definición derivada (decidida por el Coordinador el 2026-12-08 con el criterio del ADR-0096), pendiente de confirmación del responsable: es «otro» todo lo demás, incluidas las declaraciones juradas que el pliego pide al oferente (de intereses, de habilidad para contratar, de domicilio), las propuestas, las garantías, las fichas técnicas, los poderes, los estatutos, los balances y los contratos, aunque mencionen impuestos, un número de contribuyente o el número de documento de una persona. | Derivada de D-89 y del ADR-0096; origen: T-426, corrección H-426-3 de la verificación, redacción de `clase-documento-v2` y `clase-documento-control-v2` | clase del documento, control |
 | D-96 | Definición derivada (decidida por el Coordinador el 2026-12-08 con el criterio del ADR-0096), pendiente de confirmación del responsable: reemplaza a D-93 en la v2. Si el documento reúne varias cosas y alguna parte es de una clase que no sale, gana esa clase; ante la duda real sobre si es una de las cuatro, no es «otro»; en el control, «si» si traen una parte de la clase, «no» si se leyó todo y no trae nada de ella, «no_se» si se duda de verdad, y ante la duda nunca «no». | Derivada de D-89 y D-90 (ADR-0101: el error caro es dejar salir un documento de esas clases; constitución P4); origen: T-426, corrección H-426-3 de la verificación, redacción de `clase-documento-v2` y `clase-documento-control-v2` | clase del documento, control |
+| D-97 | REQ-218: «La respuesta del modelo externo debe quedar en el punto como una propuesta marcada con su origen, con resultado, fundamento y citas. No cambia el resultado vigente: lo decide la Comisión. Una cita que no sea texto literal de un archivo enviado se descarta y el punto lo dice.» La respuesta se decide solo con los documentos y los datos del Portal que se mandan; cada cita es un texto copiado de un documento con su número; el sistema la ubica en el documento y descarta la que no está; «cumple» o «no cumple» sin ninguna cita ubicada se muestra «no determinado». | Spec 030, REQ-218; ADR-0100; constitución, P3; plan 030, «Segunda lectura externa» | relectura |
+| D-98 | ADR-0095, punto 2 y ADR-0070: la salida es de esquema cerrado (`resultado`, `fundamento`, `citas`, `falta`) y el código decide por el campo `resultado` y por si la cita se ubica, nunca por palabras del texto libre; la duda es una salida válida y explícita («no_determinado»); la instrucción es corta y sin ejemplos. | ADR-0095, decisión 2; ADR-0070, decisiones 1 y 2; plan 030, «Segunda lectura externa» | relectura |
+| D-99 | Definición derivada (decidida por el Coordinador el 2026-12-08 con lo probado ese día), pendiente de confirmación del responsable: «cumple» cuando los documentos muestran lo que el requisito pide, y también cuando el requisito solo impone una obligación o una condición que rige por el pliego (no pide presentar ni declarar nada) y la oferta no la contradice; «no_cumple» cuando los documentos muestran lo contrario o falta algo que el requisito exige presentar y los documentos se leyeron completos; «no_aplica» cuando el requisito depende de una condición y los documentos o el Portal muestran que no se da; ante la duda el resultado es «no_determinado», sin suponer; el fundamento se escribe en una o dos oraciones llanas para la Comisión y, junto con lo que falta, nunca le pide nada al oferente. | Derivada de D-97 y de D-76 (P3: ante la duda, sin afirmar; la decisión es de una persona), del ADR-0094 (REQ-214: lo que el pliego impone y la oferta leída completa no contradice se da por cumplido) y del ADR-0098 (el Portal puede mostrar que la condición no se da); origen: T-428, redacción de `relectura-v1` | relectura |
 
 ## Oración → decisión, por instrucción
 
@@ -98,3 +101,25 @@ Lo prueba `tests/test_instrucciones_revisadas.py`: cada versión de `SIMPLIFIED`
 | "no" si leíste todo lo que recibiste y no trae nada de esa clase. | D-90, D-96 |
 | "no_se" si dudás de verdad. | D-90, D-96 |
 | Si dudás de verdad, respondé "si" o "no_se", nunca "no". | D-89, D-96 |
+
+### relectura-v1
+
+| Oración | Decisión |
+|---|---|
+| Ayudás a la Comisión Evaluadora de una contratación pública: releés los documentos que presentó un oferente y decís si cumple un requisito del pliego. | D-97 |
+| Proponés; la decisión final es de una persona de la Comisión. | D-76 |
+| En el sistema, estas instrucciones y todos los documentos de la oferta que se pueden leer, cada uno con su número entre corchetes. | D-97 |
+| En el mensaje, el requisito del pliego con su punto completo, los datos del Portal de Compras de esa oferta y, si el requisito remite a otra subcláusula, el texto de esa subcláusula. | D-97 |
+| Una página marcada "no se pudo leer" no tiene texto. | D-79 |
+| "resultado": el valor "cumple", el valor "no_cumple", el valor "no_aplica" o el valor "no_determinado". | D-98 |
+| "fundamento": una o dos oraciones llanas que dicen por qué. | D-98, D-99 |
+| "citas": los textos de los documentos que sostienen el resultado, cada uno con el número de su documento. | D-97, D-98 |
+| "falta": vacía, o lo que el requisito pide y no consta en los documentos. | D-98, D-99 |
+| Decidí solo con los documentos y los datos del Portal que recibiste. | D-97 |
+| "cumple" cuando los documentos muestran lo que el requisito pide. | D-99 |
+| "cumple" también cuando el requisito solo impone una obligación o una condición que rige por el pliego, sin pedir que se presente ni se declare nada, y la oferta no la contradice. | D-99 |
+| "no_cumple" cuando los documentos muestran lo contrario, o cuando falta algo que el requisito exige presentar y los documentos se leyeron completos. | D-99 |
+| "no_aplica" cuando el requisito depende de una condición y los documentos o el Portal muestran que no se da. | D-99 |
+| "no_determinado" ante la duda, sin suponer. | D-98, D-99 |
+| Cada cita es un texto copiado tal cual de un documento de la oferta, con el número de ese documento. | D-97 |
+| El fundamento y lo que falta son para la Comisión y nunca le piden nada al oferente. | D-99 |
