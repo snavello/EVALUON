@@ -58,6 +58,7 @@ from decimal import ROUND_CEILING, Decimal, InvalidOperation
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+from django.db import transaction
 from django.db.models import DecimalField, Q, Sum
 from django.db.models.fields.json import KT
 from django.db.models.functions import Cast
@@ -83,6 +84,14 @@ RESULTS = (OK, ERROR, EXPIRED, BLOCKED, REUSED, IN_FLIGHT)
 CAP = "tope"
 STAGE_STOP = "etapa"
 NO_PRICE = "sin_precio"
+
+# La etapa de la segunda pasada (ADR-0100, ADR-0102): siempre en modo directo y con una autorización
+# del evaluador que sirve una sola vez por punto (T-425). Es el único lugar, con `settings.py`,
+# donde figura el nombre de la etapa: una prueba lo comprueba.
+RELECTURA = "relectura"
+DIRECT_ONLY_STAGES = frozenset({RELECTURA})
+MODE_NOT_ALLOWED = "modo_no_permitido"
+AUTHORIZATION_USED = "autorizacion_usada"
 
 # Anomalías que la etapa recibe para seguir por el camino local.
 ANOMALY_BLOCKED = "externo_bloqueado"
@@ -295,13 +304,14 @@ def _requests():
     return AuditEvent.objects.filter(event_type=EventType.EXTERNAL_REQUEST)
 
 
-def authorization_used(authorization_id, custom_id):
-    """Ya hay un pedido registrado con esa autorización y ese `custom_id` (regla 5 de la puerta,
-    ADR-0100: una autorización sirve una vez por pedido). Cuenta todo hecho de pedido que pudo
-    haber salido (`ok`, `error`, `vencido`, `reutilizado`); un `bloqueado` no salió, no cuenta."""
+def authorization_used(authorization_id, offer_id, requirement_id):
+    """La autorización ya sirvió para ese punto: hay un hecho de pedido con esa autorización, esa
+    oferta y ese requisito que pudo haber salido (regla 5 de la puerta, ADR-0100: una vez por
+    punto, sea cual sea el `custom_id`). Cuenta todo resultado salvo `bloqueado`, también el
+    `en_vuelo` (el hecho que deja `send` antes de la llamada)."""
     return _requests().filter(
-        detail__autorizacion=authorization_id, detail__custom_id=custom_id).exclude(
-        detail__resultado__in=(BLOCKED, IN_FLIGHT)).exists()
+        detail__autorizacion=authorization_id, detail__oferta=offer_id,
+        detail__requisito=requirement_id).exclude(detail__resultado=BLOCKED).exists()
 
 
 def counted(queryset):
@@ -473,6 +483,37 @@ def _record_failure(admitted, error, *, mode, measurement, channel, user, batch_
     return _write(detail, channel=channel, user=user)
 
 
+def _record_before_call(admitted, *, measurement, channel, user):
+    """El hecho que deja `send` ANTES de una llamada directa de la etapa con autorización: el
+    resultado `en_vuelo` del libro, con la autorización, la oferta y el requisito, sin texto y de
+    costo 0 (el costo real lo registra el hecho del pedido). Si el proceso muere a mitad de la
+    llamada, el punto cuenta como usado."""
+    payload = admitted.payload
+    detail = _payload_base(payload, measurement=measurement, filter=admitted.filter)
+    detail.update(modo="directo", resultado=IN_FLIGHT, previo_a_llamada=True)
+    return _write(detail, channel=channel, user=user)
+
+
+def _claim(admitted, record):
+    """Antes de la llamada directa de un pedido con autorización: dentro de una transacción con la
+    fila de la autorización bloqueada, vuelve a comprobar que no sirvió ya para ese punto y deja
+    el hecho previo. `True` si puede salir; `False` si ya se usó (queda `bloqueado`, sin texto).
+    Un `Admitted` mandado dos veces, o dos armados antes del primer envío, salen una sola vez."""
+    from evaluon.second_pass.models import Authorization
+
+    payload = admitted.payload
+    if payload.authorization_id is None:
+        return True
+    with transaction.atomic():
+        found = list(Authorization.objects.select_for_update().filter(
+            pk=payload.authorization_id).values_list("pk", flat=True))
+        if found and not authorization_used(
+                payload.authorization_id, payload.offer_id, payload.requirement_id):
+            _record_before_call(admitted, **record)
+            return True
+    return False
+
+
 def _record_reused(admitted, original, *, measurement, channel, user):
     payload = admitted.payload
     detail = _payload_base(payload, measurement=measurement, filter=admitted.filter)
@@ -618,6 +659,13 @@ def begin(admitted, *, measurement=None, mode=None, channel=None, user=None):
 
     pending = []
     for item in items:
+        if item.payload.stage_group in DIRECT_ONLY_STAGES and mode != "directo":
+            event = _record_payload_blocked(item, MODE_NOT_ALLOWED, **record)
+            sent.answers[item.payload.custom_id] = Answer(
+                item.payload.custom_id, BLOCKED, event_id=event.pk, reason=MODE_NOT_ALLOWED)
+            sent.anomalies.append({"anomalia": ANOMALY_BLOCKED, "motivo": MODE_NOT_ALLOWED,
+                                   "etapa": first.stage, "pedidos": 1})
+            continue
         original = _reusable(item.payload, measurement)
         if original is None:
             pending.append(item)
@@ -769,6 +817,13 @@ def _finish_batch(started, sent, record):
 
 def _send_direct(items, sent, record):
     for item in items:
+        if not _claim(item, record):
+            event = _record_payload_blocked(item, AUTHORIZATION_USED, **record)
+            sent.answers[item.payload.custom_id] = Answer(
+                item.payload.custom_id, BLOCKED, event_id=event.pk, reason=AUTHORIZATION_USED)
+            sent.anomalies.append({"anomalia": ANOMALY_BLOCKED, "motivo": AUTHORIZATION_USED,
+                                   "etapa": item.payload.stage, "pedidos": 1})
+            continue
         try:
             result = client.send_message(item.payload)
         except client.ExternalError as error:

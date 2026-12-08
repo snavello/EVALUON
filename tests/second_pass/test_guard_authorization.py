@@ -318,3 +318,99 @@ def test_the_other_stages_do_not_change(case, classified, fake_external):
             assert isinstance(decision, guard.Admitted), getattr(decision, "reasons", None)
             assert "autorizacion" not in decision.filter
             assert decision.payload.authorization_id is None
+
+
+# --- T-425, correcciones de la verificación (H-425-1, 2, 3, 6, 7) -----------------------------
+
+
+def test_a_second_send_of_the_same_admitted_is_blocked_without_text(case, classified,
+                                                                    fake_external):
+    """REQ-216 (H-425-2): el uso se vuelve a comprobar al mandar: un mismo `Admitted` sale una
+    sola vez; el segundo envío queda `bloqueado` con motivo `autorizacion_usada`, sin texto."""
+    fake_external.enable()
+    first = ask(case, authorize(case))
+    assert ledger.send([first], mode="directo").answers[first.custom_id].ok
+    second = ledger.send([first], mode="directo").answers[first.custom_id]
+    assert second.outcome == "bloqueado" and second.reason == "autorizacion_usada"
+    event = AuditEvent.objects.get(pk=second.event_id)
+    assert event.detail["texto_enviado"] is None and SECRET not in str(event.detail)
+    assert len(fake_external.messages) == 1
+
+
+def test_two_builds_before_the_first_send_go_out_once(case, classified, fake_external):
+    """REQ-216 (H-425-2): dos `build` del mismo punto antes del primer envío: el segundo envío
+    se bloquea."""
+    fake_external.enable()
+    authorization = authorize(case)
+    one, two = ask(case, authorization), ask(case, authorization, custom_id="otro-nombre")
+    assert ledger.send([one], mode="directo").answers[one.custom_id].ok
+    assert ledger.send([two], mode="directo").answers[two.custom_id].reason == "autorizacion_usada"
+    assert len(fake_external.messages) == 1
+
+
+def test_a_fact_is_recorded_before_the_call_and_counts_as_used(case, classified, fake_external,
+                                                               monkeypatch):
+    """REQ-216 (H-425-2, ventana de la caída): antes de la llamada queda un hecho `en_vuelo` con
+    la autorización, la oferta y el requisito, sin texto y de costo 0; si el proceso muere a mitad
+    de la llamada el punto cuenta como usado y no se puede armar de nuevo."""
+    fake_external.enable()
+    authorization = authorize(case)
+    first = ask(case, authorization)
+
+    def dies(payload):
+        raise SystemExit("el proceso murió a mitad de la llamada")
+
+    monkeypatch.setattr(ledger.client, "send_message", dies)
+    with pytest.raises(SystemExit):
+        ledger.send([first], mode="directo")
+    fact = AuditEvent.objects.get(event_type=EventType.EXTERNAL_REQUEST,
+                                  detail__autorizacion=authorization.pk)
+    assert fact.detail["resultado"] == "en_vuelo" and fact.detail["costo_usd"] == 0.0
+    assert fact.detail["oferta"] == case.offer.pk
+    assert fact.detail["requisito"] == case.requirement.pk
+    assert fact.detail["texto_enviado"] is None and SECRET not in str(fact.detail)
+    assert_blocked(ask(case, authorization, custom_id="despues-de-la-caida"),
+                   "autorizacion_usada")
+
+
+def test_the_stage_is_refused_in_lots_and_names_of_other_groups_are_blocked(
+        case, classified, fake_external):
+    """REQ-216 (H-425-1, H-425-3): `relectura` en `lotes` no sale; `matriz_relectura` y
+    `verificador_relectura` (otro grupo) quedan bloqueadas por la puerta."""
+    fake_external.enable()
+    admitted = ask(case, authorize(case))
+    sent = ledger.send([admitted], mode="lotes")
+    assert sent.answers[admitted.custom_id].reason == "modo_no_permitido"
+    assert fake_external.batches == []
+    for stage in ("matriz_relectura", "verificador_relectura"):
+        assert_blocked(ask(case, authorize(case), stage=stage, custom_id=stage),
+                       "etapa_no_permitida")
+
+
+def test_only_the_second_pass_module_uses_the_stage_relectura():
+    """REQ-216 (H-425-3): en `evaluon/` ningún módulo, fuera de `second_pass/`, del libro (que
+    la define) y de la configuración, nombra la etapa `relectura` entre comillas: así no hay
+    nombres de etapa que contengan `relectura` y caigan en otro grupo."""
+    import re
+    from pathlib import Path
+
+    root = Path(guard.__file__).resolve().parents[2]
+    allowed = {"settings.py", "ai/external/ledger.py"}
+    users = []
+    for path in sorted(root.rglob("*.py")):
+        relative = path.relative_to(root).as_posix()
+        if relative.startswith("second_pass/") or relative in allowed:
+            continue
+        if re.search(r"""["']relectura""", path.read_text(encoding="utf-8")):
+            users.append(relative)
+    assert users == []
+
+
+def test_a_huge_number_in_the_plan_or_an_odd_authorization_blocks_with_a_record(case, classified):
+    """REQ-216 (H-425-5, H-425-6): ni una cadena de más de 4.300 dígitos en un id de la lista ni
+    un tipo raro de autorización lanzan: bloquean con su hecho."""
+    plan = plan_for(case.offer, [case.documents["economica.pdf"]], case.requirements)
+    plan["ofertas"][0]["salen"][0]["documento"] = "9" * 5000
+    assert_blocked(ask(case, authorize(case, plan=plan)), "documento_no_autorizado")
+    for odd in (1.5, [1], object(), True):
+        assert_blocked(ask(case, odd), "sin_autorizacion")

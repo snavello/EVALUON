@@ -65,33 +65,28 @@ def test_a_stage_name_that_looks_like_relectura_but_is_not_the_group_cannot_go_o
     assert fake_external.messages == [] and fake_external.batches == []
 
 
-def test_a_stage_named_with_a_group_prefix_other_than_relectura_skips_rule_5_by_design(
+def test_a_stage_named_with_a_group_prefix_other_than_relectura_is_blocked(
         case, classified, fake_external):
-    """REQ-216 (l), LÍMITE DEL DISEÑO (H-425-3, informativo): `stage_group` corta en el primer
-    guion bajo, así que `verificador_relectura` o `matriz_relectura` son del grupo `verificador` o
-    `matriz`: la regla 5 no los mira y salen con un documento de clase `tributario` (la regla 1 solo
-    mira el tipo del documento). La separación depende de que quien llama (T-428) use el grupo
-    `relectura`; ningún control de la puerta lo impone."""
+    """REQ-216 (l), H-425-3: `stage_group` corta en el primer guion bajo, así que
+    `verificador_relectura` o `matriz_relectura` son de otro grupo y esquivarían la regla 5: la
+    puerta los bloquea (`etapa_no_permitida`), sin texto."""
     fake_external.enable()
     for stage in ("verificador_relectura", "matriz_relectura"):
         decision = ask(case, None, stage=stage, documents=("tributaria.pdf",),
                        custom_id=f"{stage}-1")
-        assert isinstance(decision, guard.Admitted), getattr(decision, "reasons", None)
-        sent = ledger.send([decision], mode="directo")
-        assert sent.answers[decision.custom_id].ok
-    assert len(fake_external.messages) == 2
+        assert_blocked(decision, "etapa_no_permitida")
+    assert fake_external.messages == []
 
 
 # --- (m) Autorización armada en memoria -------------------------------------------------------
 
 
 def test_an_authorization_object_built_in_memory_and_not_saved_is_blocked(case, classified):
-    """REQ-216 (m): un objeto `Authorization` sin guardar no tiene número: la puerta no arma el
-    pedido (`TypeError` de quien llama; no queda hecho de bloqueo: H-425-5, informativo)."""
+    """REQ-216 (m), H-425-5: un objeto `Authorization` sin guardar no tiene número: la puerta
+    bloquea (`sin_autorizacion`) y deja su hecho, sin texto."""
     unsaved = sp.Authorization(procedure=case.procedure, user=case.user, plan=plan_for(
         case.offer, [case.documents["economica.pdf"]], case.requirements))
-    with pytest.raises(TypeError):
-        ask(case, unsaved)
+    assert_blocked(ask(case, unsaved), "sin_autorizacion")
 
 
 def test_a_saved_authorization_with_a_plan_edited_only_in_memory_is_judged_by_the_database(
@@ -163,7 +158,6 @@ def test_an_empty_or_wrong_plan_blocks_with_a_record_and_no_text(case, classifie
     assert_blocked(decision, "autorizacion_de_otra_oferta")
 
 
-@pytest.mark.xfail(strict=True, reason="H-425-6: ValueError de Python por más de 4300 dígitos, sin hecho de bloqueo")
 def test_a_huge_numeric_string_in_the_plan_does_not_crash_the_door(case, classified):
     """REQ-216 (k): una cadena de más de 4.300 dígitos en un id de la lista no tiene que hacer
     explotar la puerta con `ValueError` sin registro: tiene que bloquear."""
@@ -182,8 +176,7 @@ def test_a_huge_or_odd_authorization_id_is_not_a_pass(case, classified):
             continue
         assert decision.blocked, value
     for value in (True, 1.5, [1], {"pk": 1}):
-        with pytest.raises(TypeError):
-            ask(case, value, custom_id="num-raro-2")
+        assert_blocked(ask(case, value, custom_id="num-raro-2"), "sin_autorizacion")
 
 
 # --- (a)-(i) combinaciones ---------------------------------------------------------------------
@@ -276,16 +269,17 @@ def test_offer_text_through_a_piece_that_is_not_an_offer_document_is_not_seen_by
 
 def _fact(authorization, case_, result, custom_id=None):
     audit.record(EventType.EXTERNAL_REQUEST, outcome=Outcome.OK, channel=Channel.COMMAND, detail={
-        "resultado": result, "autorizacion": authorization.pk,
+        "resultado": result, "autorizacion": authorization.pk, "oferta": case_.offer.pk,
+        "requisito": case_.requirement.pk,
         "custom_id": custom_id or f"relectura-a1-o{case_.offer.pk}-r{case_.requirement.pk}"})
 
 
 @pytest.mark.parametrize("result,spends", [("ok", True), ("error", True), ("vencido", True),
                                            ("reutilizado", True), ("bloqueado", False),
-                                           ("en_vuelo", False)])
+                                           ("en_vuelo", True)])
 def test_what_each_result_does_to_the_authorization(case, classified, result, spends):
     """REQ-216 (j): `ok`, `error` y `vencido` (el texto ya salió) y `reutilizado` gastan la
-    autorización para ese punto; `bloqueado` no salió; `en_vuelo` se discute en H-425-1."""
+    autorización para ese punto; `bloqueado` no salió; `en_vuelo` (H-425-1) también cuenta."""
     authorization = authorize(case)
     _fact(authorization, case, result)
     decision = ask(case, authorization)
@@ -296,15 +290,14 @@ def test_what_each_result_does_to_the_authorization(case, classified, result, sp
 
 def test_an_authorization_used_for_a_point_does_not_serve_another_authorization_or_offer(
         case, classified):
-    """REQ-216 (j): el uso es por autorización y `custom_id`: otra autorización con el mismo
-    `custom_id` no lo hereda (cada una vale una vez)."""
+    """REQ-216 (j): el uso es por autorización y punto: otra autorización para el mismo
+    punto no lo hereda (cada una vale una vez)."""
     first, second = authorize(case), authorize(case)
     _fact(first, case, "ok")
     assert ask(case, first).blocked
     assert isinstance(ask(case, second), guard.Admitted)
 
 
-@pytest.mark.xfail(strict=True, reason="H-425-7: el uso se busca por custom_id que elige quien llama")
 def test_the_same_point_under_another_custom_id_does_not_reuse_the_authorization(
         case, classified, fake_external):
     """REQ-216 (j), H-425-7: «una autorización sirve una vez por punto». La puerta mira el uso por
@@ -318,7 +311,6 @@ def test_the_same_point_under_another_custom_id_does_not_reuse_the_authorization
     assert again.blocked
 
 
-@pytest.mark.xfail(strict=True, reason="H-425-2: el uso se cuenta al armar, no al mandar")
 def test_the_same_admitted_object_sent_twice_goes_out_twice(case, classified, fake_external):
     """REQ-216 (j), H-425-2: la puerta cuenta el uso al armar, no al mandar. Un mismo `Admitted`
     pasado dos veces a `ledger.send` sale dos veces con una sola autorización, y dos `build`
@@ -334,19 +326,19 @@ def test_the_same_admitted_object_sent_twice_goes_out_twice(case, classified, fa
     assert len(fake_external.messages) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="H-425-1: el hecho en_vuelo no lleva custom_id y no cuenta")
-def test_a_lot_in_flight_does_not_spend_the_authorization(case, classified, fake_external):
-    """REQ-216 (j), H-425-1: con `mode="lotes"` la etapa `relectura` crea el lote en el proveedor
-    (el texto ya salió) y deja un hecho `en_vuelo` que lleva la autorización pero no el
-    `custom_id`; `authorization_used` no lo cuenta y el mismo punto se vuelve a armar y a mandar.
-    El plan fija el modo `directo` (ADR-0102), pero nada en la puerta ni en el libro lo impone."""
+def test_the_stage_relectura_is_refused_in_lots_by_the_ledger(case, classified, fake_external):
+    """REQ-216 (j), H-425-1: la etapa `relectura` solo sale en modo directo (ADR-0102): con
+    `mode="lotes"` el libro no crea ningún lote y deja el pedido `bloqueado` sin texto."""
     fake_external.enable()
     fake_external.never_ends()
     authorization = authorize(case)
     first = ask(case, authorization)
-    ledger.begin([first], mode="lotes")
-    assert fake_external.batches, "el lote salió"
-    assert ask(case, authorization).blocked
+    started = ledger.begin([first], mode="lotes")
+    assert fake_external.batches == [] and fake_external.messages == []
+    answer = started.sent.answers[first.custom_id]
+    assert answer.outcome == "bloqueado" and answer.reason == "modo_no_permitido"
+    event = AuditEvent.objects.get(pk=answer.event_id)
+    assert event.detail["texto_enviado"] is None and SECRET not in str(event.detail)
 
 
 # --- Libro ------------------------------------------------------------------------------------
