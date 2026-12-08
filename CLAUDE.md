@@ -68,12 +68,15 @@ Las compuertas del responsable (spec, plan y despliegue) valen en los dos carril
 - El cierre se hace con `tools/cerrar.sh FEATURE NNN "mensaje" [MAIN_VERIFICADO]`, con `COORD_DIR` apuntando a la carpeta local del Coordinador.
 - Si el script termina con error, no se integra.
 
-**Ritmo de trabajo (ADR-0024 y ADR-0025):**
+**Ritmo de trabajo (ADR-0024, ADR-0025 y ADR-0095):**
 - Toda medición escribe antes su umbral y tiene como máximo dos rondas de ajuste; lo que no llega pasa, con su impacto, a la lista de revisión con el primer producto. Una ronda más solo si se pierde un requisito o se viola un principio.
 - Verificación plena para lógica, datos, esquema, instrucciones al modelo o principios de la constitución; liviana (diff y tests del área, registro corto, suite al cierre del lote) para cambios acotados con test que falla antes y pasa después. El encargo dice el nivel; ante la duda, plena.
 - Los hallazgos de una medición se corrigen en una sola tarea y se mide una vez por lote. Nunca dos mediciones a la vez.
 - Las ramas de tarea no tocan `tasks.md` ni el tablero: el Coordinador los actualiza una vez por lote en su rama de gestión.
 - Una feature nueva arranca con su criterio de aceptación numérico y un corte vertical con un caso chico y público, antes de los casos reales.
+- Todo ajuste que sale de una medición empieza con un guion de solo lectura sobre las salidas guardadas del caso medido, con el conteo por causa; el encargo cita ese conteo y no le das al responsable un pronóstico sin él. El texto de los casos reales no va a tests, commits ni informes.
+- Una regla que decide un resultado no se apoya en una lista de palabras sobre el texto libre que escribe el modelo: se apoya en el texto del pliego, en datos del Portal o en campos cerrados de la respuesta, con una segunda lectura como barrera cuando da «Cumple». La excepción la decide el responsable por escrito.
+- Si medís antes del veredicto de la verificación, el informe registra el commit medido, el commit final y que la diferencia solo estrecha reglas; si agrega un camino a un resultado, la medición se repite.
 
 La spec la escribís vos junto con el responsable, partiendo de `specs/_plantillas/spec.md`. Describe qué y por qué, sin tecnología. Marcá cada duda con `[A ACLARAR: ...]` en lugar de suponer; una spec con marcas pendientes no pasa la compuerta.
 

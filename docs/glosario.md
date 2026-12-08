@@ -718,7 +718,7 @@ Qué significa cada prefijo:
 | **REQ-213** | 028 | Cumple con aviso cuando lo único que falta es ver la firma |  |
 | **REQ-214** | 028 | Lo que el pliego impone y la oferta no contradice se da por cumplido |  |
 
-## Decisiones (ADR) (94)
+## Decisiones (ADR) (96)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -807,7 +807,7 @@ Qué significa cada prefijo:
 | **ADR-0083** |  | «No determinado» se nombra por su causa: tres nombres | aceptado |
 | **ADR-0084** |  | Plan de mejoras de la lógica de evaluación: el sistema propone con fundamento y se abstiene solo cuando no se… | aceptado |
 | **ADR-0085** |  | Una sola base limpia en el piloto: primero los cambios, después una carga de cero | aceptado |
-| **ADR-0086** |  | Enmienda de P3: la ausencia se verifica en los documentos que pueden responder el requisito | propuesto |
+| **ADR-0086** |  | Enmienda de P3: la ausencia se verifica en los documentos que pueden responder el requisito | aceptado |
 | **ADR-0087** |  | «No aplica» fundado para toda cláusula condicional: un paso propio por condición y doble llave | aceptado |
 | **ADR-0088** |  | La clase de aplicación del requisito: columna propia en la matriz y una pasada propia que la propone | aceptado |
 | **ADR-0089** |  | Cumplimiento por ausencia: lo propone el modelo una vez por requisito y una revisión por oferta comprueba que… | aceptado |
@@ -816,6 +816,8 @@ Qué significa cada prefijo:
 | **ADR-0092** |  | Un pedido al modelo que no responde se reintenta una vez y, si vuelve a fallar, deja solo ese punto sin… | aceptado |
 | **ADR-0093** |  | Cumple con aviso cuando lo único que falta es ver la firma | aceptado |
 | **ADR-0094** |  | Lo que el pliego impone y la oferta no contradice se da por cumplido | aceptado |
+| **ADR-0095** |  | Diagnóstico con los datos reales antes de ajustar, y registro del código medido | aceptado |
+| **ADR-0096** |  | Prueba de una segunda pasada con un modelo externo, autorizada por el evaluador | aceptado |
 
 ## Decisiones y definiciones de las instrucciones (D-NN) (88)
 
