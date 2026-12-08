@@ -8,12 +8,16 @@ T-150).
   hecho en resultado `rejected` y su motivo, si no hay matriz validada (`no_matrix`), si el
   procedimiento no tiene ofertas (`no_offers`), si una oferta pedida no tiene documentos
   (`no_documents`) o algún documento está en lectura (`reading_in_progress`) o falló
-  (`reading_failed`), si un requisito o una oferta no son del procedimiento (`invalid_request`)
-  o si ya hay un pedido de evaluación en espera o en curso (`request_in_progress`).
+  (`reading_failed`), si un requisito o una oferta no son del procedimiento (`invalid_request`),
+  si la matriz no tiene ningún requisito que se evalúe contra la oferta (`no_requirements`: todos son
+  posteriores a la adjudicación o de la Administración, T-394) o si ya hay un pedido de evaluación en
+  espera o en curso (`request_in_progress`).
 - `run_evaluate_offers`: el manejador del pedido (lo registra `tenders.jobs`). Evalúa las ofertas
   de a una; cada una se guarda entera, en una transacción, al terminar: un pedido cortado
   conserva las ofertas ya evaluadas y no deja ninguna a medias.
-- `evaluate_offer`: la evaluación de una oferta. Lee completos sus documentos por grupos
+- `evaluate_offer`: la evaluación de una oferta. Antes de leer los requisitos comprueba, una vez por
+  condición distinta del pliego, si la condición de los requisitos condicionales se da en la oferta
+  (`condition.py`, `condicion-v1`, REQ-205). Lee completos sus documentos por grupos
   (`documents.py`, ADR-0037); por cada requisito y grupo, un pedido al modelo; el sistema ubica
   cada cita en el texto canónico (`citations.py`), une los grupos con reglas fijas y contrasta
   antes de concluir "cumple" o "no cumple" (`combine.py`, ADR-0038). Sin cita ubicada no hay
@@ -48,10 +52,12 @@ from django.utils import timezone
 
 from evaluon.accounts.models import CommissionRole
 from evaluon.accounts.permissions import require_commission_role
-from evaluon.ai import InputTooLongError, generation
+from evaluon.ai import InputTooLongError, ServiceTimeoutError, ServiceUnavailableError, generation
+from evaluon.assessment import absence, imposed
 from evaluon.assessment import citations as citing
-from evaluon.assessment import combine, documents, externals, grounds, portal_block
-from evaluon.assessment import not_applicable, prompting, rules, sizing
+from evaluon.assessment import combine, criteria, documents, externals, grounds, portal_block
+from evaluon.assessment import condition as tender_condition
+from evaluon.assessment import not_applicable, prompting, reach, rules, signature, sizing
 from evaluon.assessment import unreadable, verifier
 from evaluon.assessment.models import (
     Answer,
@@ -104,6 +110,8 @@ ANOMALY_UNREADABLE_NOT_BACKED = unreadable.ANOMALY_NOT_BACKED
 ANOMALY_SPLIT = "pedido_partido"
 ANOMALY_TOO_LONG = "pedido_fuera_de_contexto"
 ANOMALY_RETRY_TOO_LONG = "reintento_fuera_de_contexto"
+# REQ-211 (ADR-0092): un pedido al modelo que no respondió (tiempo vencido o servicio caído).
+ANOMALY_NO_RESPONSE = "pedido_sin_respuesta"
 # El motivo del «no determinado» de un requisito con una parte que no se pudo pedir.
 TOO_LONG_NOTE = ("El pedido no entra en el contexto del modelo: una parte de los documentos de la "
                  "oferta no se pudo leer para este requisito.")
@@ -137,6 +145,9 @@ CONVERSIONS = {
                        "pregunta por defecto",
     "conclusion_sin_cita": "«no determinado» `sin_cita` con la explicación del modelo y la pregunta "
                            "por el texto que muestra lo exigido",
+    "pedido_sin_respuesta": "«no determinado» `no_se_pudo_evaluar` con la explicación de que el "
+                            "pedido al modelo no respondió en dos intentos y la pregunta a la "
+                            "Comisión (REQ-211)",
     "clausulas": "«no determinado» `sin_dato` con las cláusulas no confirmadas nombradas en la "
                  "explicación y en la pregunta (`combine.apply_clauses`)",
 }
@@ -227,6 +238,12 @@ def _requested_requirements(version, requirements):
     if not ids or any(i not in firm for i in ids):
         raise EvaluationRefused("Hay requisitos pedidos que no son de la matriz validada.",
                                 "invalid_request")
+    evaluable = {r.pk for r in sheets.evaluable_requirements(version)}
+    if any(i not in evaluable for i in ids):
+        # REQ-206: un requisito posterior a la adjudicación o de la Administración no se evalúa.
+        raise EvaluationRefused(
+            "Hay requisitos pedidos que no se evalúan contra la oferta: son posteriores a la "
+            "adjudicación o de la Administración.", "invalid_request")
     return list(dict.fromkeys(ids))
 
 
@@ -238,6 +255,11 @@ def _check_request(procedure, offers, requirements):
         raise EvaluationRefused(
             "El procedimiento no tiene una matriz validada: la evaluación se arma solo contra "
             "una matriz validada.", "no_matrix")
+    if not sheets.evaluable_requirements(version):
+        # REQ-206 (H2 de la verificación de T-393): una corrida sin puntos no muestra nada.
+        raise EvaluationRefused(
+            "La matriz validada no tiene ningún requisito que se evalúe contra la oferta: todos son "
+            "posteriores a la adjudicación o de la Administración.", "no_requirements")
     chosen = _requested_offers(procedure, offers)
     if not chosen:
         raise EvaluationRefused("El procedimiento no tiene ofertas cargadas.", "no_offers")
@@ -355,6 +377,12 @@ def _parameters():
         "template_tokens": sizing.TEMPLATE_TOKENS,
         "max_splits": sizing.MAX_SPLITS,
         "max_output_tokens": settings.ASSESSMENT_MAX_OUTPUT_TOKENS,
+        # El paso de la condición (REQ-205): sus topes de salida (P6).
+        "condition_reasoning_max_chars": prompting.CONDITION_REASONING_MAX_CHARS,
+        "condition_explanation_max_chars": prompting.CONDITION_EXPLANATION_MAX_CHARS,
+        # La propuesta de ausencia y su revisión (REQ-207): sus topes de salida (P6).
+        "absence_reason_max_chars": prompting.ABSENCE_REASON_MAX_CHARS,
+        "absence_explanation_max_chars": prompting.ABSENCE_EXPLANATION_MAX_CHARS,
         # Lo que suman el razonamiento y las condiciones al máximo de un pedido de lectura (T-237).
         "evaluation_max_output_tokens": prompting.evaluation_max_tokens(),
         "reasoning_max_chars": prompting.REASONING_MAX_CHARS,
@@ -426,6 +454,14 @@ class PairData:
     conditions: dict = field(default_factory=dict)
     # Lo que dijo el modelo de la opción en cada grupo (`usa_opcion`, T-257): `{índice: str}`.
     option_use: dict = field(default_factory=dict)
+    # La respuesta del paso de la condición (`condition.Verdict`, T-394, REQ-205), o `None` si el
+    # requisito no es condicional o no tiene una condición que se pueda comprobar.
+    condition: object = None
+    # Lo que se dejó en el par sobre la ausencia (`absence.Verdict`, T-395, REQ-207): la propuesta del
+    # modelo y la revisión de esta oferta, o `None` si el punto no era candidato a la ausencia.
+    absence: object = None
+    # Lo que se dejó en el par sobre las partes impuestas por el pliego (`imposed.Verdict`, T-414, REQ-214).
+    imposed: object = None
 
 
 class Context:
@@ -455,6 +491,11 @@ class Context:
         self._fixed_tokens = None
         self.budgets = {}
         self.within = {}
+        # REQ-211: cuántos puntos seguidos quedaron sin respuesta del modelo (el motor puede estar
+        # caído); un pedido que responde lo vuelve a cero.
+        self.unanswered_streak = 0
+        # T-394: las anomalías del paso de la condición (no son de un requisito sino de la condición).
+        self.condition_anomalies = []
 
     def portal_block(self):
         """`(texto, {alias: dato})` del Portal de esta oferta, armado una sola vez (T-235)."""
@@ -482,10 +523,66 @@ class Context:
             jobs.report(self.job, step, done, total, self.scope)
 
 
+class RequestUnanswered(Exception):
+    """El pedido al modelo no respondió en ninguno de los intentos (REQ-211). `cause` es la falla
+    del último intento; `positions`, los pasos de la evaluación que dejó cada intento. `engine_cut`
+    es la cantidad de pedidos seguidos sin respuesta que cortaron la oferta (0 si no la cortó)."""
+
+    engine_cut = 0
+
+    def __init__(self, cause, positions, attempts):
+        super().__init__(str(cause))
+        self.cause = cause
+        self.positions = positions
+        self.attempts = attempts
+
+
+def _wait(seconds):
+    """La espera entre dos intentos de un pedido sin respuesta. Las pruebas la sustituyen."""
+    if seconds and seconds > 0:
+        time.sleep(seconds)
+
+
 def _generate(messages, schema, step, ctx, max_tokens=None, reasoning_step=None):
-    """El pedido al motor de lotes; anota en `step` lo que se envió y lo que volvió.
-    `reasoning_step` es el paso (`evaluation` o `contrast`) cuyo razonamiento propio del modelo se
-    enciende en `settings.GENERATION_BATCH_REASONING` (T-253)."""
+    """El pedido al motor de lotes; anota en `step` lo que se envió y lo que volvió. Si no
+    responde (`ServiceTimeoutError`, `ServiceUnavailableError`), espera y lo repite hasta
+    `ASSESSMENT_RETRY_ATTEMPTS` veces en total; cada intento fallido queda como un paso con la
+    anomalía `pedido_sin_respuesta` y, si fallan todos, se lanza `RequestUnanswered` (REQ-211)."""
+    attempts = max(1, settings.ASSESSMENT_RETRY_ATTEMPTS)
+    positions = []
+    for attempt in range(1, attempts + 1):
+        started = ctx.clock()
+        try:
+            result = _generate_once(messages, schema, step, ctx, max_tokens, reasoning_step)
+        except (ServiceTimeoutError, ServiceUnavailableError) as error:
+            last = attempt == attempts
+            error.__cause__ = None      # una instancia compartida no arrastra un corte anterior
+            # El último intento fallido queda en el paso del pedido; los anteriores, en uno propio.
+            failed = step if last else StepData(
+                step.purpose, step.requirement, group_index=step.group_index,
+                documents=step.documents)
+            failed.request = generation.build_batch_request(
+                messages, schema, max_tokens or settings.ASSESSMENT_MAX_OUTPUT_TOKENS,
+                reasoning_step)
+            failed.timings["generation_seconds"] = round(ctx.clock() - started, 3)
+            failed.anomalies.append({"type": ANOMALY_NO_RESPONSE, "attempt": attempt,
+                                     "attempts": attempts, "reason": error.reason,
+                                     "message": str(error)})
+            positions.append(ctx.add(failed) if failed is not step else _position(ctx, step))
+            if last:
+                raise RequestUnanswered(error, positions, attempts) from error
+            _wait(settings.ASSESSMENT_RETRY_WAIT_SECONDS)
+        else:
+            ctx.unanswered_streak = 0
+            return result
+
+
+def _position(ctx, step):
+    """La posición de `step` en la lista de pasos de la evaluación (por identidad)."""
+    return next(i for i, other in enumerate(ctx.steps) if other is step)
+
+
+def _generate_once(messages, schema, step, ctx, max_tokens, reasoning_step):
     started = ctx.clock()
     result = generation.generate_batch(
         messages, schema, max_tokens=max_tokens or settings.ASSESSMENT_MAX_OUTPUT_TOKENS,
@@ -497,6 +594,38 @@ def _generate(messages, schema, step, ctx, max_tokens=None, reasoning_step=None)
     step.completion_tokens = result.completion_tokens
     step.reasoning = result.reasoning_record()
     return result
+
+
+def _count_unanswered(ctx, error):
+    """Suma un pedido más sin respuesta. Tres seguidos cortan la oferta (el motor está caído): se
+    vuelve a lanzar la falla del servicio (REQ-211). Lo usan el par que no se pudo evaluar y el paso
+    de la condición (T-394)."""
+    ctx.unanswered_streak += 1
+    if ctx.unanswered_streak >= max(1, settings.ASSESSMENT_CONSECUTIVE_FAILURES_CUT):
+        # La marca le dice a `execute` que el motor no responde: las ofertas que faltan no se
+        # intentan (cantidad de pedidos que quedaron sin respuesta). La lleva `RequestUnanswered`
+        # y la falla original se lanza encadenada a ella, sin tocar la instancia de la falla.
+        error.engine_cut = ctx.unanswered_streak * error.attempts
+        raise error.cause from error
+
+
+def _not_evaluated(ctx, pair, error, phase):
+    """El par queda «no determinado» con el motivo `no_se_pudo_evaluar` (REQ-211): su explicación y
+    su pregunta, la anomalía del punto y qué se había propuesto. Tres puntos seguidos así cortan la
+    oferta como hoy: se vuelve a lanzar la falla del servicio."""
+    _count_unanswered(ctx, error)
+    before = pair.combined
+    pair.anomalies.append({"type": ANOMALY_NO_RESPONSE, "requirement": pair.requirement.number,
+                           "phase": phase, "attempts": error.attempts,
+                           "reason": error.cause.reason, "steps": error.positions,
+                           "message": str(error.cause)})
+    pair.combined = combine.Combined(
+        outcome=combine.OUT_NO_DETERMINADO, doubt=combine.NOT_EVALUATED,
+        explanation=combine.NOT_EVALUATED_NOTE, ask=True,
+        unread_warning=ctx.offer_text.has_unread,
+        facts={"no_se_pudo_evaluar": {
+            "paso": phase, "intentos": error.attempts, "motivo": error.cause.reason,
+            "pasos": error.positions, "propuesta": before.outcome if before else ""}})
 
 
 def _with_reasoning(parsed, reasoning):
@@ -893,7 +1022,8 @@ def _group_result(ctx, pair, group_index, pieces, relevance_note):
         # «No determinado» dice qué condición no se pudo determinar (REQ-104) y se lo pregunta a
         # la Comisión (REQ-105): falta el dato de una condición, que no es una duda sin razón.
         # Con partes de la oferta sin leer vale lo de `combine`: la duda pasa a lectura incompleta.
-        doubt = combine.DOUBT if ctx.offer_text.has_unread else combine.NO_DATA
+        doubt = (combine.DOUBT if ctx.offer_text.without_reading
+                 or _relevant_unread(ctx, pair) else combine.NO_DATA)
         if note not in explanation:
             explanation = f"{explanation} {note}".strip()
         if not question or combine.addresses_offeror(question):
@@ -936,8 +1066,22 @@ def _group_result(ctx, pair, group_index, pieces, relevance_note):
         option_use=evaluation.option_use)
 
 
+def _relevant_unread(ctx, pair):
+    """Las páginas sin leer de la oferta que podían responder el requisito del par (REQ-208 a)."""
+    return reach.relevant(pair.requirement.category, pair.text.text, ctx.offer_text.unread,
+                          reach.kinds_of(ctx.offer_text.documents))
+
+
 def _read_pair(ctx, pair):
-    """Lee los grupos que le tocan al requisito y deja `pair.combined` sin el contraste."""
+    """Lee los grupos que le tocan al requisito y deja `pair.combined` sin el contraste. Un pedido
+    que no responde en ningún intento deja solo este par sin evaluar (REQ-211)."""
+    try:
+        _read_pair_groups(ctx, pair)
+    except RequestUnanswered as error:
+        _not_evaluated(ctx, pair, error, "lectura")
+
+
+def _read_pair_groups(ctx, pair):
     started = ctx.clock()
     offer_text = ctx.offer_text
     if not pair.text.quotes:
@@ -976,7 +1120,9 @@ def _read_pair(ctx, pair):
             group.external = False
     pair.combined = combine.combine(
         pair.groups, unread=offer_text.unread, without_reading=offer_text.without_reading,
-        unread_groups=plan.unread_groups + too_long)
+        unread_groups=plan.unread_groups + too_long,
+        condition=pair.condition.condition.text if pair.condition is not None else "",
+        relevant_unread=_relevant_unread(ctx, pair))
     if too_long and TOO_LONG_NOTE not in pair.combined.explanation:
         pair.combined = replace(pair.combined, explanation=(
             f"{pair.combined.explanation} {TOO_LONG_NOTE}".strip()))
@@ -1006,6 +1152,456 @@ def _read_group(ctx, pair, pieces, note, budget, splits=0):
     pair.groups.append(combine.GroupResult(
         index, prompting.NO_DETERMINADO, doubt=combine.INCOMPLETE, explanation=TOO_LONG_NOTE))
     return 1
+
+
+# --- La condición del pliego (REQ-205; ADR-0087; T-394) ---------------------------------------------
+
+
+def _condition_budget(ctx, text):
+    """El tope de tokens de los documentos de un grupo para el pedido de la condición: lo que entra en
+    el contexto del motor de lotes después de la instrucción, el Portal, la condición y la salida."""
+    portal_text, _ = ctx.portal_block()
+    own = f"Condición del pliego:\n<<<{text}>>>\n\n{prompting.CONDITION_CLOSING}"
+    fixed = (generation.count_tokens_batch(prompting.load_prompt("condicion"))
+             + (generation.count_tokens_batch(portal_text) if portal_text else 0)
+             + generation.count_tokens_batch(own))
+    return sizing.documents_budget(
+        fixed, sizing.reserved_output(settings.ASSESSMENT_MAX_OUTPUT_TOKENS))
+
+
+def _condition_plan(ctx, text, budget):
+    """Los grupos de documentos con que se comprueba la condición: los mismos de la lectura (`documents.
+    plan_groups`). Si la oferta entera entra en el tope, el grupo único de siempre; si no, los
+    documentos se ordenan por su relevancia para el texto de la condición."""
+    offer_text = ctx.offer_text
+    if offer_text.tokens <= budget:
+        if ctx.single_plan is None:
+            ctx.single_plan = documents.plan_groups(offer_text)
+        return ctx.single_plan
+    offer_text = _within(ctx, budget)
+    scores, _ = documents.relevance(offer_text, text)
+    return documents.plan_groups(offer_text, scores, budget=budget)
+
+
+def _located_quote(found):
+    return {"tipo": "oferta", "documento": found.document.title, "documento_id": found.document.pk,
+            "pagina": found.page, "inicio": found.char_start, "fin": found.char_end,
+            "texto": found.text}
+
+
+def _condition_quotes(ctx, parsed, doc_map, portal_map, pieces, anomalies):
+    """Las citas de la condición que el sistema ubicó: `(citas ubicadas, citas del Portal, cuántas
+    no se ubicaron)`. El texto de una cita de la oferta es el recorte literal del archivo, no lo que
+    escribió el modelo; el de una del Portal lo escribe el sistema (P3)."""
+    located, quotes, unlocated = [], [], 0
+    used = set()
+    for alias, quote in parsed.citations:
+        piece = doc_map.get(alias)
+        if piece is None:
+            datum = portal_map.get(alias)
+            if datum is None:
+                anomalies.append({"type": ANOMALY_UNKNOWN_ALIAS, "alias": alias})
+                unlocated += 1
+            else:
+                quotes.append({"tipo": "portal", "texto": datum.text, "item": datum.item,
+                               "clase": datum.kind})
+            continue
+        found = citing.locate_quote(piece.doc, quote, ctx.finder, used, anomalies,
+                                    others=[p.doc for p in pieces if p is not piece], expand=True)
+        if found is None:
+            unlocated += 1
+            continue
+        used.add(found.span)
+        located.append(found)
+        quotes.append(_located_quote(found))
+    return located, quotes, unlocated
+
+
+def _condition_request(ctx, entry, pieces, index):
+    """Pide un grupo para la condición (con un reintento si la salida no tiene la forma pedida) y
+    devuelve su `GroupAnswer`. Si el pedido no entra en el contexto, lanza `RequestTooLong` y el grupo
+    se parte (`_condition_group`). Un pedido que no responde lanza `RequestUnanswered`."""
+    cond = entry.condition
+    docs_text, doc_map = prompting.render_documents(pieces)
+    portal_text, portal_map = ctx.portal_block()
+    schema = prompting.condition_check_schema(list(doc_map), list(portal_map))
+    system = prompting.load_prompt("condicion")
+    instruction = prompting.prompt_record("condicion")
+    numbers = [p.requirement.number for p in entry.pairs]
+    output = sizing.reserved_output(settings.ASSESSMENT_MAX_OUTPUT_TOKENS)
+    pieces_record = [p.record() for p in pieces]
+    answer = tender_condition.GroupAnswer(index)
+    correction, previous_output, previous = "", "", None
+    for attempt in range(2):
+        messages = prompting.build_condition_messages(
+            system, docs_text, portal_text, cond.text, correction, previous_output)
+        fits, tokens = sizing.request_fits(messages, output)
+        if not fits and attempt == 0:
+            raise RequestTooLong(tokens, output)
+        if not fits:
+            break   # el reintento no entra: queda la salida inválida del primero
+        step = StepData(Purpose.CONDICION, None, group_index=index, documents=pieces_record,
+                        retry_of=previous)
+        position = ctx.add(step)
+        answer.steps.append(position)
+        try:
+            result = _generate(messages, schema, step, ctx,
+                               max_tokens=settings.ASSESSMENT_MAX_OUTPUT_TOKENS)
+        except InputTooLongError as error:
+            step.request = generation.build_batch_request(
+                messages, schema, settings.ASSESSMENT_MAX_OUTPUT_TOKENS, None)
+            step.anomalies.append({"type": ANOMALY_TOO_LONG, "message": str(error),
+                                   "tokens": tokens, "output": output})
+            ctx.condition_anomalies.append({**step.anomalies[-1], "condicion": cond.text,
+                                            "requisitos": numbers, "step": position})
+            if attempt == 0:
+                raise RequestTooLong(None, output, str(error)) from error
+            break
+        try:
+            parsed = prompting.parse_condition(result.content)
+        except prompting.InvalidOutput as error:
+            step.anomalies.append({"type": error.kind, "message": str(error)})
+            step.parsed = {"instruccion": instruction, "condicion": cond.text,
+                           "requisitos": numbers}
+            ctx.condition_anomalies.append({**step.anomalies[-1], "condicion": cond.text,
+                                            "requisitos": numbers, "step": position})
+            correction = prompting.correction_for(prompting.ANOMALY_INVALID_OUTPUT)
+            previous_output, previous = result.content, position
+            continue
+        _, quotes, unlocated = _condition_quotes(
+            ctx, parsed, doc_map, portal_map, pieces, step.anomalies)
+        answer.raw, answer.wrote, answer.quotes = parsed.answer, len(parsed.citations), quotes
+        answer.explanation = parsed.explanation
+        answer.effective = tender_condition.effective_answer(parsed.answer, quotes)
+        if parsed.answer == "si" and not quotes:
+            step.anomalies.append({"type": tender_condition.ANOMALY_YES_WITHOUT_QUOTE})
+        elif parsed.answer == "no" and not quotes:
+            step.anomalies.append({"type": tender_condition.ANOMALY_NO_WITHOUT_QUOTE})
+        step.parsed = {**parsed.as_json(), "se_da_efectivo": answer.effective,
+                       "instruccion": instruction, "condicion": cond.text,
+                       "origen": cond.origin, "requisitos": numbers, "citas_ubicadas": quotes,
+                       "citas_sin_ubicar": unlocated}
+        ctx.condition_anomalies.extend(
+            {**a, "condicion": cond.text, "requisitos": numbers, "step": position}
+            for a in step.anomalies)
+        return answer
+    answer.problem = prompting.ANOMALY_INVALID_OUTPUT
+    return answer
+
+
+def _condition_group(ctx, entry, pieces, answers, splits=0):
+    """Lee un grupo para la condición y suma su `GroupAnswer` a `answers`. Si su pedido no entra en el
+    contexto, lo parte en dos (hasta `sizing.MAX_SPLITS` veces), como la lectura de un requisito; lo
+    que ni así entra queda sin leer. Devuelve cuántas partes quedaron sin leer."""
+    try:
+        answers.append(_condition_request(ctx, entry, pieces, len(answers)))
+        return 0
+    except RequestTooLong as error:
+        tokens, output = error.tokens, error.output
+    record = {"condicion": entry.condition.text, "tokens": tokens, "output": output,
+              "context": settings.GENERATION_BATCH_CONTEXT_TOKENS, "splits": splits,
+              "documents": [p.record() for p in pieces]}
+    halves = _halves(pieces) if splits < sizing.MAX_SPLITS else None
+    if halves:
+        ctx.condition_anomalies.append({"type": ANOMALY_SPLIT, **record})
+        return sum(_condition_group(ctx, entry, half, answers, splits + 1) for half in halves)
+    ctx.condition_anomalies.append({"type": ANOMALY_TOO_LONG, **record})
+    return 1
+
+
+def _condition_verdict(ctx, entry):
+    """La respuesta del paso para una condición: el Portal si responde sin el modelo (la cotización
+    parcial); si no, un pedido por grupo de documentos de la oferta. Un pedido que no responde deja la
+    condición como «no se sabe» y el resto de la oferta sigue (REQ-211); tres seguidos cortan la
+    oferta como siempre."""
+    cond = entry.condition
+    titles = criteria.documents_read(ctx)
+    if cond.option == tender_condition.PORTAL_OPTION:
+        return tender_condition.portal_verdict(cond, ctx.offer, documents=titles)
+    budget = _condition_budget(ctx, cond.text)
+    if budget <= 0:
+        return tender_condition.Verdict(cond, tender_condition.ANSWER_UNKNOWN, "", "no_entra",
+                                        documents=titles)
+    started = len(ctx.steps)
+    plan = _condition_plan(ctx, cond.text, budget)
+    answers, unread = [], plan.unread_groups
+    for pieces in plan.groups:
+        try:
+            unread += _condition_group(ctx, entry, pieces, answers)
+        except RequestUnanswered as error:
+            _count_unanswered(ctx, error)
+            answers.append(tender_condition.GroupAnswer(
+                len(answers), problem="sin_respuesta", steps=list(error.positions)))
+            ctx.condition_anomalies.append({
+                "type": tender_condition.ANOMALY_UNANSWERED, "condicion": cond.text,
+                "requisitos": [p.requirement.number for p in entry.pairs],
+                "attempts": error.attempts, "reason": error.cause.reason, "steps": error.positions})
+            break
+    if plan.unread_groups:
+        ctx.condition_anomalies.append({"type": ANOMALY_UNREAD_GROUPS, "condicion": cond.text,
+                                        "groups": plan.unread_groups})
+    offer_text = ctx.offer_text
+    complete = not (offer_text.unread or offer_text.without_reading or unread)
+    return tender_condition.verdict_of(
+        cond, answers, complete=complete, documents=titles, requests=len(ctx.steps) - started,
+        instruction=prompting.prompt_record("condicion"))
+
+
+def _verify_conditions(ctx, pairs):
+    """El paso de la condición (REQ-205): antes de leer los requisitos, comprueba una vez cada condición
+    distinta de los requisitos condicionales y deja la respuesta en cada par que depende de ella."""
+    found = tender_condition.collect(pairs)
+    for number, entry in enumerate(found.values(), start=1):
+        ctx.report(f"Comprobando las condiciones del pliego en la oferta ({number} de "
+                   f"{len(found)})", number - 1, len(found))
+        verdict = _condition_verdict(ctx, entry)
+        for pair in entry.pairs:
+            pair.condition = verdict
+
+
+# --- La ausencia propuesta y revisada (REQ-207; ADR-0089; T-395) -----------------------------------
+
+
+def _absence_proposal(ctx, pair, proposals):
+    """La propuesta de ausencia del requisito (`ausencia-v1`): se pide una vez por requisito y por
+    pedido de evaluación (`proposals`, que `execute` comparte entre las ofertas) y se reutiliza para las
+    demás ofertas con el paso de origen registrado. El modelo ve solo el requisito, sin documentos; el
+    sistema comprueba que su cita sea literal (`absence.proposal_of`). Un pedido que no responde lanza
+    `RequestUnanswered` y no se guarda (la próxima oferta lo vuelve a pedir)."""
+    key = pair.requirement.pk
+    if key in proposals:
+        return proposals[key]
+    system = prompting.load_prompt("ausencia")
+    instruction = prompting.prompt_record("ausencia")
+    schema = prompting.absence_schema()
+    block = pair.text.render()
+    output = sizing.reserved_output(settings.ASSESSMENT_MAX_OUTPUT_TOKENS)
+    number = pair.requirement.number
+    correction, previous_output, previous, position = "", "", None, None
+    proposal, made = None, []
+    for attempt in range(2):
+        messages = prompting.build_absence_messages(system, block, correction, previous_output)
+        if not sizing.request_fits(messages, output)[0]:
+            break
+        step = StepData(Purpose.AUSENCIA, pair.requirement, retry_of=previous)
+        position = ctx.add(step)
+        made.append(position)
+        origin = {"oferta": ctx.offer.pk, "numero": ctx.offer.number, "paso": position}
+        try:
+            result = _generate(messages, schema, step, ctx,
+                               max_tokens=settings.ASSESSMENT_MAX_OUTPUT_TOKENS)
+        except InputTooLongError as error:
+            step.anomalies.append({"type": ANOMALY_TOO_LONG, "message": str(error)})
+            break
+        try:
+            parsed = prompting.parse_absence(result.content)
+        except prompting.InvalidOutput as error:
+            step.anomalies.append({"type": error.kind, "message": str(error)})
+            step.parsed = {"instruccion": instruction, "requisito": number}
+            correction = prompting.correction_for(prompting.ANOMALY_INVALID_OUTPUT)
+            previous_output, previous = result.content, position
+            continue
+        proposal = absence.proposal_of(number, pair.text.text, parsed, origin=origin,
+                                       instruction=instruction)
+        step.parsed = {**parsed.as_json(), "instruccion": instruction, "requisito": number,
+                       "hay_propuesta": proposal.valid, "problema": proposal.problem}
+        if proposal.problem == absence.NO_PROPOSAL_QUOTE:
+            step.anomalies.append({"type": absence.ANOMALY_QUOTE_NOT_LITERAL})
+        break
+    if proposal is None:
+        proposal = absence.failed_proposal(
+            number, absence.NO_PROPOSAL_INVALID, instruction=instruction,
+            origin={"oferta": ctx.offer.pk, "numero": ctx.offer.number, "paso": position}
+            if position is not None else {})
+    for at in made:
+        pair.anomalies.extend({**a, "requirement": number, "step": at}
+                              for a in ctx.steps[at].anomalies)
+    proposals[key] = proposal
+    return proposal
+
+
+def _absence_review_budget(ctx, pair, reason, block=None):
+    """El tope de tokens de los documentos del grupo de la revisión: lo que entra en el contexto del
+    motor de lotes después de la instrucción, el Portal, el requisito con su punto, el motivo y la
+    salida."""
+    portal_text, _ = ctx.portal_block()
+    own = "\n\n".join((block or pair.text.render(), reason, prompting.ABSENCE_REVIEW_CLOSING))
+    fixed = (generation.count_tokens_batch(prompting.load_prompt("ausencia_revision"))
+             + (generation.count_tokens_batch(portal_text) if portal_text else 0)
+             + generation.count_tokens_batch(own))
+    return sizing.documents_budget(
+        fixed, sizing.reserved_output(settings.ASSESSMENT_MAX_OUTPUT_TOKENS))
+
+
+def _absence_review(ctx, pair, proposal, block=None):
+    """La revisión de un candidato (`ausencia-revision-v1`): lee el primer grupo de documentos por
+    relevancia para el requisito (`_plan_for`) y dice si algo lo contradice; el sistema ubica sus
+    citas en los archivos. Con un grupo que no entra o con un pedido sin salida válida, la revisión
+    queda con su problema y la ausencia no se confirma. Un pedido que no responde lanza
+    `RequestUnanswered`."""
+    budget = _absence_review_budget(ctx, pair, proposal.reason, block)
+    instruction = prompting.prompt_record("ausencia_revision")
+    if budget <= 0:
+        return absence.Review(problem=absence.REVIEW_TOO_LONG, instruction=instruction)
+    plan, _ = _plan_for(ctx, pair, budget)
+    if not plan.groups:
+        return absence.Review(problem=absence.REVIEW_NO_READING, instruction=instruction)
+    pieces = plan.groups[0]
+    docs_text, doc_map = prompting.render_documents(pieces)
+    portal_text, portal_map = ctx.portal_block()
+    schema = prompting.absence_review_schema(list(doc_map), list(portal_map))
+    system = prompting.load_prompt("ausencia_revision")
+    block = block or pair.text.render()
+    output = sizing.reserved_output(settings.ASSESSMENT_MAX_OUTPUT_TOKENS)
+    pieces_record = [p.record() for p in pieces]
+    titles = list(dict.fromkeys(p.doc.document.title for p in pieces))
+    review = absence.Review(documents=titles, instruction=instruction)
+    number = pair.requirement.number
+    correction, previous_output, previous = "", "", None
+    for attempt in range(2):
+        messages = prompting.build_absence_review_messages(
+            system, docs_text, portal_text, block, proposal.reason, correction, previous_output)
+        fits, tokens = sizing.request_fits(messages, output)
+        if not fits:
+            if attempt == 0:
+                review.problem = absence.REVIEW_TOO_LONG
+            break   # el reintento no entra: queda la salida inválida del primero
+        step = StepData(Purpose.REV_AUSENCIA, pair.requirement, group_index=0,
+                        documents=pieces_record, retry_of=previous)
+        position = ctx.add(step)
+        review.steps.append(position)
+        try:
+            result = _generate(messages, schema, step, ctx,
+                               max_tokens=settings.ASSESSMENT_MAX_OUTPUT_TOKENS)
+        except InputTooLongError as error:
+            step.request = generation.build_batch_request(
+                messages, schema, settings.ASSESSMENT_MAX_OUTPUT_TOKENS, None)
+            step.anomalies.append({"type": ANOMALY_TOO_LONG, "message": str(error),
+                                   "tokens": tokens, "output": output})
+            pair.anomalies.append({**step.anomalies[-1], "requirement": number, "step": position})
+            review.problem = absence.REVIEW_TOO_LONG
+            return review
+        try:
+            parsed = prompting.parse_absence_review(result.content)
+        except prompting.InvalidOutput as error:
+            step.anomalies.append({"type": error.kind, "message": str(error)})
+            step.parsed = {"instruccion": instruction, "requisito": number}
+            pair.anomalies.append({**step.anomalies[-1], "requirement": number, "step": position})
+            correction = prompting.correction_for(prompting.ANOMALY_INVALID_OUTPUT)
+            previous_output, previous = result.content, position
+            continue
+        located, quotes, unlocated = _condition_quotes(
+            ctx, parsed, doc_map, portal_map, pieces, step.anomalies)
+        review.contradicts, review.wrote = parsed.contradicts, len(parsed.citations)
+        review.explanation, review.quotes, review.located = parsed.explanation, quotes, located
+        review.problem = ""
+        if parsed.contradicts == "si" and not quotes:
+            step.anomalies.append({"type": absence.ANOMALY_UNLOCATED_CONTRADICTION})
+        elif parsed.contradicts == "no" and parsed.citations:
+            step.anomalies.append({"type": absence.ANOMALY_NO_WITH_QUOTES})
+        step.parsed = {**parsed.as_json(), "instruccion": instruction, "requisito": number,
+                       "motivo_de_la_propuesta": proposal.reason, "citas_ubicadas": quotes,
+                       "citas_sin_ubicar": unlocated}
+        pair.anomalies.extend({**a, "requirement": number, "step": position}
+                              for a in step.anomalies)
+        return review
+    review.problem = review.problem or absence.REVIEW_INVALID
+    return review
+
+
+def _unanswered_absence(ctx, pair, error, phase):
+    """El pedido de la propuesta o de la revisión no respondió en ningún intento (REQ-211): la
+    ausencia no se confirma y el punto sigue como estaba; tres pedidos seguidos sin respuesta cortan la
+    oferta (`_count_unanswered`)."""
+    _count_unanswered(ctx, error)
+    pair.anomalies.append({"type": absence.ANOMALY_UNANSWERED, "requirement": pair.requirement.number,
+                           "phase": phase, "attempts": error.attempts, "reason": error.cause.reason,
+                           "steps": error.positions, "message": str(error.cause)})
+
+
+def _review_absences(ctx, pairs, proposals):
+    """El paso de la ausencia (REQ-207), después de las reglas del par: para cada punto que ninguna
+    regla decidió y que es candidato a cumplirse por ausencia, la propuesta del modelo (una vez por
+    requisito y por pedido) y, si hay propuesta, la revisión de esta oferta. Lo decide `absence.rule`
+    con código; sin «Cumple» queda el resultado anterior con `facts.ausencia`."""
+    candidates = [pair for pair in pairs if not pair.rule and absence.candidate(pair, ctx)]
+    for number, pair in enumerate(candidates, start=1):
+        ctx.report(f"Comprobando la ausencia en el requisito {pair.requirement.number} "
+                   f"({number} de {len(candidates)})", number - 1, len(candidates))
+        try:
+            proposal = _absence_proposal(ctx, pair, proposals)
+        except RequestUnanswered as error:
+            _unanswered_absence(ctx, pair, error, "propuesta_ausencia")
+            proposal = absence.failed_proposal(
+                pair.requirement.number, absence.NO_PROPOSAL_UNANSWERED,
+                instruction=prompting.prompt_record("ausencia"))
+        pair.absence = absence.Verdict(proposal)
+        if proposal.valid:
+            try:
+                pair.absence.review = _absence_review(ctx, pair, proposal)
+            except RequestUnanswered as error:
+                _unanswered_absence(ctx, pair, error, "revision_ausencia")
+                pair.absence.review = absence.Review(
+                    problem=absence.REVIEW_UNANSWERED, steps=list(error.positions),
+                    instruction=prompting.prompt_record("ausencia_revision"))
+        decided = absence.rule(pair, ctx)
+        if decided is None:
+            pair.combined = absence.keep(pair, ctx)
+            continue
+        decided.facts = {**decided.facts, "version_reglas": settings.ASSESSMENT_RULES_VERSION}
+        pair.combined, pair.rule = decided, absence.RULE
+        ctx.report(f"Una regla fija decidió el requisito {pair.requirement.number}",
+                   ctx.total, ctx.total)
+
+
+def _by_parts(pair, found):
+    """Si el punto se revisa por partes. Un requisito cuya ausencia entera ya se propuso y se revisó no se vuelve
+    a revisar; uno cuya propuesta falló (salida inválida, cita no literal, sin respuesta) tampoco; y la
+    prohibición de condicionar la oferta, si el modelo dijo que no rige por defecto, queda como la dejó T-395
+    (el modelo y la revisión pueden frenarla). Lo demás (el mantenimiento que el modelo no propuso por pedir
+    «garantizar») se revisa por partes."""
+    verdict = getattr(pair, "absence", None)
+    if verdict is None:
+        return True
+    proposal = verdict.proposal
+    if proposal.valid or proposal.problem != absence.NO_PROPOSAL_NOT_DEFAULT:
+        return False
+    return all(form != "no_se_admite" for _, form in found)
+
+
+def _review_imposed(ctx, pairs):
+    """El paso de las partes impuestas por el pliego (REQ-214; ADR-0094; T-414), después de la ausencia: para cada
+    punto con partes impuestas (`imposed.candidate`), la revisión dirigida de la ausencia (`ausencia-revision-v1`,
+    la misma instrucción, sin cambios) de cada parte. Lo decide `imposed.rule` con código; sin «Cumple» queda el
+    resultado anterior con `facts.impuestas`."""
+    candidates = [(pair, found) for pair in pairs
+                  if (found := imposed.candidate(pair, ctx)) is not None and _by_parts(pair, found)]
+    for number, (pair, found) in enumerate(candidates, start=1):
+        ctx.report(f"Comprobando las partes impuestas del requisito {pair.requirement.number} "
+                   f"({number} de {len(candidates)})", number - 1, len(candidates))
+        verdict = imposed.Verdict()
+        for text, form in found:
+            part = imposed.Part(text, form)
+            proposal = absence.Proposal(pair.requirement.number, reason=imposed.REASON, quote=text,
+                                        said="si")
+            try:
+                part.review = _absence_review(ctx, pair, proposal, f"Requisito del pliego (parte impuesta del requisito "
+                                                  f"{pair.requirement.number}):\n<<<{text}>>>")
+            except RequestUnanswered as error:
+                _unanswered_absence(ctx, pair, error, "revision_parte_impuesta")
+                part.review = absence.Review(
+                    problem=absence.REVIEW_UNANSWERED, steps=list(error.positions),
+                    instruction=prompting.prompt_record("ausencia_revision"))
+            verdict.parts.append(part)
+        pair.imposed = verdict
+        decided = imposed.rule(pair, ctx)
+        if decided is None:
+            pair.combined = imposed.keep(pair, ctx)
+            continue
+        decided.facts = {**decided.facts, "version_reglas": settings.ASSESSMENT_RULES_VERSION}
+        pair.combined, pair.rule = decided, imposed.RULE
+        ctx.report(f"Una regla fija decidió el requisito {pair.requirement.number}",
+                   ctx.total, ctx.total)
 
 
 def _supports_text(combined):
@@ -1163,7 +1759,15 @@ def _clauses_pair(ctx, pair):
 
 
 def _contrast_pair(ctx, pair):
-    """El pedido corto del contraste de un "cumple" o un "no cumple"."""
+    """El pedido corto del contraste de un "cumple" o un "no cumple". Un pedido que no responde en
+    ningún intento deja solo este par sin evaluar (REQ-211)."""
+    try:
+        _contrast_pair_requests(ctx, pair)
+    except RequestUnanswered as error:
+        _not_evaluated(ctx, pair, error, "contraste")
+
+
+def _contrast_pair_requests(ctx, pair):
     combined = pair.combined
     if combined is None or not combined.needs_contrast:
         return
@@ -1197,6 +1801,7 @@ def _contrast_pair(ctx, pair):
     conclusion = "cumple" if combined.outcome == combine.OUT_CUMPLE else "no cumple"
     instruction = prompting.prompt_record("contraste")
     answer, reason, previous, correction, previous_output = None, "", None, "", ""
+    detail = None
     for attempt in range(2):
         step = StepData(Purpose.CONTRASTE, pair.requirement, retry_of=previous)
         position = ctx.add(step)
@@ -1231,7 +1836,10 @@ def _contrast_pair(ctx, pair):
             previous_output = result.content
             correction = prompting.correction_for(prompting.ANOMALY_INVALID_OUTPUT)
             continue
+        detail = prompting.contrast_detail(result.content)
         step.parsed = {"respuesta": answer, "razonamiento": reason, "motivo": reason,
+                       "documento_presente": (detail or {}).get("documento_presente"),
+                       "objecion": (detail or {}).get("objecion"),
                        "contexto": contexts,
                        "contexto_max_caracteres": citing.CONTEXT_MAX_CHARS,
                        "citas_portal": portal_cites, "portal_oferta": portal_offer,
@@ -1240,7 +1848,10 @@ def _contrast_pair(ctx, pair):
     if answer is None:
         answer, reason = "parcial", reason or "el contraste no devolvió una salida válida"
     pair.contrast = (answer, reason)
-    pair.combined = combine.apply_contrast(combined, answer, reason)
+    # REQ-213 (T-418): si lo único que el contraste no pudo comprobar es la firma, el punto queda
+    # «Cumple» con su aviso; lo decide el campo cerrado del contraste, no su texto libre.
+    pair.combined = (signature.contrast_rule(pair, combined, answer, reason, detail, instruction)
+                     or combine.apply_contrast(combined, answer, reason))
     pair.seconds += ctx.clock() - started
 
 
@@ -1277,11 +1888,11 @@ def _verify(request, offer, pairs, ctx, user, audit_channel):
 
 
 def _requirements(request, version):
-    firm = sheets.firm_requirements(version)
+    evaluable = sheets.evaluable_requirements(version)
     if request.requirements is None:
-        return firm
+        return evaluable
     wanted = set(request.requirements)
-    return [r for r in firm if r.pk in wanted]
+    return [r for r in evaluable if r.pk in wanted]
 
 
 def _counts(pairs, steps):
@@ -1299,11 +1910,46 @@ def _counts(pairs, steps):
             "retries": sum(1 for s in steps if s.retry_of is not None),
             "contrasts": sum(1 for s in steps if s.purpose == Purpose.CONTRASTE),
             "questions": sum(1 for p in pairs if p.combined.question),
+            # REQ-205: el paso de la condición, una vez por condición distinta (P6).
+            "conditions": _condition_counts(pairs, steps),
+            # REQ-207: el paso de la ausencia, la propuesta de cada requisito y la revisión (P6).
+            "absence": {"proposals": sum(1 for s in steps if s.purpose == Purpose.AUSENCIA),
+                        "reviews": sum(1 for s in steps if s.purpose == Purpose.REV_AUSENCIA),
+                        "candidates": sum(1 for p in pairs if getattr(p, "absence", None)),
+                        "by_answer": _absence_answers(pairs)},
+            # REQ-211: los puntos cuyo pedido al modelo no respondió (P6).
+            "no_se_pudo_evaluar": {
+                "pairs": sum(1 for p in pairs if p.combined.doubt == combine.NOT_EVALUATED),
+                "requirements": [p.requirement.number for p in pairs
+                                 if p.combined.doubt == combine.NOT_EVALUATED]},
             # Cuántos pares decidió cada regla (P6); `sin_regla` sigue el flujo de la 004.
             "by_rule": by_rule,
             # El origen de las citas del Portal (`portal_item`) de cada par (REQ-062; P6).
             "portal": {"citations": sum(len(p.combined.portal) for p in pairs),
                        "items": sorted({d["item"] for p in pairs for d in p.combined.portal})}}
+
+
+def _absence_answers(pairs):
+    """Cuántos candidatos a la ausencia dieron cada resultado (`absence.decide`)."""
+    out = {}
+    for pair in pairs:
+        verdict = getattr(pair, "absence", None)
+        if verdict is not None:
+            out[verdict.answer] = out.get(verdict.answer, 0) + 1
+    return out
+
+
+def _condition_counts(pairs, steps):
+    """Las cuentas del paso de la condición (P6): condiciones comprobadas, pedidos al modelo y cuántas
+    dieron cada respuesta."""
+    held = [(p, getattr(p, "condition", None)) for p in pairs]
+    verdicts = {id(v): v for _, v in held if v is not None}
+    by_answer = {}
+    for verdict in verdicts.values():
+        by_answer[verdict.answer] = by_answer.get(verdict.answer, 0) + 1
+    return {"checked": len(verdicts), "by_answer": by_answer,
+            "model_requests": sum(1 for s in steps if s.purpose == Purpose.CONDICION),
+            "requirements": sum(1 for _, v in held if v is not None)}
 
 
 def _open_question(offer, requirement):
@@ -1374,10 +2020,12 @@ def _save_pair(run, offer, pair, procedure):
 
 def evaluate_offer(request, offer, user, *, channel=RunChannel.SCREEN,
                    audit_channel=Channel.COMMAND, job=None, rewrites=None,
-                   clock=time.monotonic, position=None):
+                   clock=time.monotonic, position=None, proposals=None):
     """Evalúa la oferta `offer` (la `position` = (k, n) del pedido, para el avance) contra la matriz del pedido y guarda la evaluación entera en una
     transacción. Cualquier falla deja el hecho `eval_build` fallido y se vuelve a lanzar."""
     rewrites = rewrites if rewrites is not None else {}
+    # REQ-207: la propuesta de ausencia de cada requisito, una vez por pedido (como las reescrituras).
+    proposals = proposals if proposals is not None else {}
     detail = {"procedure": offer.procedure_id, "offer": offer.pk, "request": request.pk,
               "job": job.pk if job else None,
               "matrix_version": request.matrix_version_id}
@@ -1405,6 +2053,8 @@ def evaluate_offer(request, offer, user, *, channel=RunChannel.SCREEN,
                             norms=grounds.norm_grounds(requirement))
             pair.previous = current_result(offer, requirement)
             pairs.append(pair)
+        # REQ-205: antes de leer los requisitos, si se da la condición de los condicionales.
+        _verify_conditions(ctx, pairs)
         # Por cada requisito se piden seguidos todos los grupos; los contrastes, al final y
         # juntos, para no desalojar el prefijo de los documentos (plan, "Orden de los pedidos").
         for index, pair in enumerate(pairs):
@@ -1423,17 +2073,32 @@ def evaluate_offer(request, offer, user, *, channel=RunChannel.SCREEN,
             if pair.rule:
                 ctx.report(f"Una regla fija decidió el requisito {pair.requirement.number}",
                            ctx.total, ctx.total)
+            if pair.condition is not None and "condicion_verificada" not in pair.combined.facts:
+                # P6: lo que se comprobó de la condición queda en el punto aunque lo haya decidido
+                # otra regla o la lectura del requisito (la regla de la condición ya lo guarda).
+                pair.combined = replace(pair.combined, facts={
+                    **pair.combined.facts, "condicion_verificada": pair.condition.record()})
+        # REQ-207: la propuesta y la revisión de la ausencia, después de las reglas del par.
+        _review_absences(ctx, pairs, proposals)
+        # REQ-214: las partes que el pliego impone y la oferta, leída completa, no contradice.
+        _review_imposed(ctx, pairs)
         # T-299 (REQ-124): el verificador externo de citas, si corre, antes de armar la pregunta.
         verified = _verify(request, offer, pairs, ctx, user, audit_channel)
         # T-235 (REQ-105): la pregunta a la Comisión la arma el código con el requisito, la
         # conclusión y el texto de la oferta, y la dirige a la Comisión.
         titles = [d.document.title for d in offer_text.documents]
         for pair in pairs:
+            # REQ-208 (a): el aviso por punto de las páginas sin leer, con datos del sistema (P6).
+            note = reach.record(pair.requirement.category, pair.text.text, offer_text.unread,
+                                offer_text.documents)
+            if note is not None:
+                pair.combined = replace(pair.combined, facts={
+                    **pair.combined.facts, "lectura": note})
             pair.combined = replace(pair.combined, question=combine.compose_question(
                 pair.requirement.number, pair.text.text, pair.combined, documents=titles,
                 unread=offer_text.unread, conditions=_pair_conditions(pair)))
         ctx.report("Guardando la evaluación de la oferta", ctx.total, ctx.total)
-        anomalies = [a for pair in pairs for a in pair.anomalies]
+        anomalies = [a for pair in pairs for a in pair.anomalies] + ctx.condition_anomalies
         if seen.errors:
             anomalies.append({"type": ANOMALY_VISION_ERRORS, "errors": seen.errors})
         if seen.over_limit:
@@ -1512,6 +2177,7 @@ def execute(request, user, *, channel=RunChannel.SCREEN, audit_channel=Channel.C
     """Evalúa las ofertas del pedido, de a una. Cada una queda guardada al terminar; si alguna
     falla, las demás siguen y al final se lanza `EvaluationFailed` con lo que falló."""
     rewrites, runs, failures = {}, [], []
+    proposals = {}   # REQ-207: la propuesta de ausencia de cada requisito, una vez por pedido
     total = len(request.offers)
     for index, offer_id in enumerate(request.offers, start=1):
         offer = Offer.objects.select_related("procedure").get(pk=offer_id)
@@ -1522,9 +2188,21 @@ def execute(request, user, *, channel=RunChannel.SCREEN, audit_channel=Channel.C
             runs.append(evaluate_offer(request, offer, user, channel=channel,
                                        audit_channel=audit_channel, job=job,
                                        rewrites=rewrites, clock=clock,
-                                       position=(index, total)))
+                                       position=(index, total), proposals=proposals))
         except Exception as error:  # noqa: BLE001 - ya quedó el hecho fallido de la oferta
             failures.append(f"oferta {offer.number}: {type(error).__name__}: {error}")
+            unanswered = error.__cause__
+            cut = (unanswered.engine_cut if isinstance(unanswered, RequestUnanswered)
+                   and unanswered.cause is error else 0)
+            if cut:
+                # REQ-211: el motor no responde; insistir con las demás tardaría otro tanto.
+                rest = [Offer.objects.get(pk=pk).number for pk in request.offers[index:]]
+                if rest:
+                    failures.append(
+                        f"El motor de IA no responde: se cortó la evaluación después de {cut} "
+                        f"pedidos seguidos sin respuesta en la oferta {offer.number}; las ofertas "
+                        f"que faltaban no se intentaron ({', '.join(str(n) for n in rest)})")
+                break
     if failures:
         raise EvaluationFailed("; ".join(failures))
     return runs

@@ -726,9 +726,11 @@ def test_everything_the_model_was_asked_is_recorded(offer, operator_user, proced
     assert step.request["response_format"]["type"] == "json_schema"
     assert run.models_used["generation_batch"]["context_tokens"] == 32768
     versions = dict(run.prompt_versions)
-    assert set(versions.pop("huellas")) == {"evaluacion", "contraste", "clausulas"}  # T-237
-    assert versions == {**settings.ASSESSMENT_PROMPT_VERSIONS, "reglas": "reglas-v17"}
-    assert run.parameters["rules_version"] == "reglas-v17"
+    # T-237; T-387 suma las tres instrucciones de la 028 (la huella de cada versión vigente, P6).
+    assert set(versions.pop("huellas")) == {"evaluacion", "contraste", "clausulas", "condicion",
+                                            "ausencia", "ausencia_revision"}
+    assert versions == {**settings.ASSESSMENT_PROMPT_VERSIONS, "reglas": "reglas-v23"}
+    assert run.parameters["rules_version"] == "reglas-v23"
     assert run.parameters["group_tokens"] == 20000
     assert run.norms["matrix_version"] == 1 and run.norms["authorization_date"]
     assert run.matrix_version == request.matrix_version and run.channel == "eval"

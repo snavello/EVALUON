@@ -23,7 +23,8 @@ from types import SimpleNamespace
 import pytest
 from django.conf import settings
 
-from evaluon.assessment import combine, grounds, not_applicable, prompting, rules
+from evaluon.assessment import absence, combine, grounds, not_applicable, prompting, rules
+from evaluon.assessment import condition as tender_condition
 from evaluon.assessment.services import evaluate
 from evaluon.journey.temas import s4_propuesta
 from evaluon.portal import models as pm
@@ -41,10 +42,27 @@ def condition(text, result, datum="", model=None):
             "resultado_modelo": model or result, "cita": None}
 
 
+MET = "met"
+
+
+def absence_met(text, *, quote=None, reason="El requisito prohíbe algo a la oferta."):
+    """Lo que el paso de la ausencia deja en un par cuando el modelo propuso que el requisito `text` se
+    cumple por defecto (con una cita literal del requisito) y la revisión no encontró nada que lo
+    contradiga (T-395, REQ-207). Es lo que antes decidía la lista cerrada de formas."""
+    proposal = absence.Proposal(7, reason, quote or text, "si",
+                                origin={"oferta": 1, "numero": 1, "paso": 0})
+    return absence.Verdict(proposal, absence.Review(
+        contradicts="no", explanation="Ningún texto lo contradice.", documents=list(TITLES)))
+
+
 def pair_with(text, combined, records=(), *, opcion="", items=(), group_result=None,
-              option_use=None):
+              option_use=None, verdict=None, absence_verdict=MET):
     """Un par como el de `evaluate.py`: el resultado unido, un grupo con sus condiciones ya
-    controladas y el requisito con la opción que nombró la matriz."""
+    controladas y el requisito con la opción que nombró la matriz. `verdict` es la respuesta del paso
+    de la condición (`condition.Verdict`, T-394); sin ella la regla de la condición no decide.
+    `absence_verdict` es lo que dejó el paso de la ausencia (`absence.Verdict`, T-395): por omisión el modelo
+    propuso el requisito y la revisión no encontró nada, así los tests que dicen que la ausencia NO rige
+    prueban la guarda que la frena (y no la falta de propuesta); `None` es un punto sin ese paso."""
     group = SimpleNamespace(index=0, result=group_result or "no_consta",
                             citations=list(combined.citations), portal=list(combined.portal),
                             unreadable=None, external=False)
@@ -53,10 +71,22 @@ def pair_with(text, combined, records=(), *, opcion="", items=(), group_result=N
         combined=combined, text=SimpleNamespace(text=text, quotes=[SimpleNamespace(text=text)]),
         datos=[],
         requirement=SimpleNamespace(items=list(items), category="formal", number=7,
+                                    applicability="todos", depends_on="",
                                     proposed={"opcion": opcion} if opcion else {}),
-        groups=[group], conditions={0: [dict(r) for r in records]},
+        groups=[group], conditions={0: [dict(r) for r in records]}, condition=verdict,
+        absence=absence_met(text) if absence_verdict == MET else absence_verdict,
         # lo que el modelo marcó en `usa_opcion` (evaluacion-v12)
         option_use={0: option_use} if option_use else {})
+
+
+def option_verdict(answer="no_se_da", basis="lectura_completa", why="", opcion="mipyme",
+                   quotes=()):
+    """La respuesta del paso de la condición para la fila de una matriz anterior que nombra la opción
+    `opcion` (T-394, REQ-205): la condición es «La oferta usa la opción «…»»."""
+    found, _ = tender_condition.of_requirement(SimpleNamespace(
+        applicability="todos", depends_on="", proposed={"opcion": opcion}))
+    return tender_condition.Verdict(found, answer, basis if answer == "no_se_da" else "", why,
+                             list(quotes), list(TITLES))
 
 
 def ctx_of(offer):
@@ -83,63 +113,77 @@ OPTION = ("Si el oferente se presenta como cooperativa de trabajo, acompañará 
     combine.Combined(outcome="no_determinado", doubt="sin_dato", question="¿Aplica?"),
 ])
 def test_the_condition_of_an_option_the_offer_does_not_use_does_not_apply(offer, combined):
-    """REQ-103, REQ-105 (H-C2-1, A-1): la fila que la matriz ata a una opción (`opcion`) y que ni
-    los documentos ni el Portal muestran que la oferta use no aplica: «No aplica (opción no usada)»,
-    sin pregunta, con la opción y los documentos leídos en la explicación; nunca «no se encontró el
-    documento» ni un pedido de hoja de compliance."""
+    """REQ-103, REQ-105, REQ-205 (H-C2-1, A-1; reescrito en T-394): la fila que la matriz ata a una
+    opción (`opcion`) y cuya condición el paso comprobó que no se da, sin nada propio en la oferta, no
+    aplica: «No aplica (condición que no se da)», sin pregunta, con la opción y los documentos leídos en la
+    explicación; nunca «no se encontró el documento» ni un pedido de hoja de compliance. Antes decidía
+    `options.rule` con `usa_opcion`, con el nombre «opcion_no_usada» y el texto «opción no usada»."""
     pair = pair_with(OPTION, combined, [condition("Acompañar la constancia", "no_consta")],
-                     opcion="mipyme", option_use="no")
+                     opcion="mipyme", verdict=option_verdict())
     name, result = apply(offer, pair)
-    assert name == "opcion_no_usada"
-    assert result.facts["aplica"] is False and result.facts["opcion"] == "mipyme"
-    assert result.facts["version_reglas"] == settings.ASSESSMENT_RULES_VERSION == "reglas-v17"
+    assert name == "condicion_no_se_da"
+    assert result.facts["aplica"] is False
+    assert result.facts["condicion_verificada"]["opcion"] == "mipyme"
+    assert result.facts["version_reglas"] == settings.ASSESSMENT_RULES_VERSION == "reglas-v23"
     assert result.question == "" and not result.ask and result.citations == []
     assert "MiPyME" in result.explanation and "Nota de presentación" in result.explanation
-    assert not_applicable.result_label(result) == "No aplica (opción no usada)"
+    assert not_applicable.result_label(result) == "No aplica (condición que no se da)"
     assert not_applicable.outcome_key(result) == "no_aplica"
 
 
 def test_the_option_the_offer_shows_it_uses_is_evaluated_as_always(offer):
-    """REQ-103: si la oferta muestra que usa la opción (el modelo ubicó un texto), la fila se evalúa
-    como cualquier otra: la regla no decide."""
+    """REQ-103, REQ-205 (reescrito en T-394): si la oferta muestra que usa la opción (el modelo ubicó
+    un texto), la fila se evalúa como cualquier otra: la regla no decide, ni con la condición que el
+    paso dio por no cumplida (doble llave: la propia lectura del requisito manda)."""
     combined = combine.Combined(outcome="cumple", citations=[located("Matrícula N° 12.")])
-    pair = pair_with(OPTION, combined, [condition("Acompañar la constancia", "cumple")],
-                     opcion="mipyme", group_result="cumple")
-    name, result = apply(offer, pair)
-    assert name != "opcion_no_usada" and result.outcome == "cumple"
-    assert "aplica" not in result.facts
+    for verdict in (option_verdict("se_da"), option_verdict("no_se_da")):
+        pair = pair_with(OPTION, combined, [condition("Acompañar la constancia", "cumple")],
+                         opcion="mipyme", group_result="cumple", verdict=verdict)
+        name, result = apply(offer, pair)
+        assert name != "condicion_no_se_da" and result.outcome == "cumple"
+        assert "aplica" not in result.facts
 
 
 def test_a_partial_quote_in_the_portal_shows_the_partial_quote_option(offer, procedure, portal):
-    """REQ-103: para la cotización parcial, el Portal muestra si la oferta la usa: si cotizó menos
-    que lo pedido en un renglón, la usa y la fila se evalúa; si cotizó todo, no aplica."""
+    """REQ-103, REQ-205 (reescrito en T-394): para la cotización parcial, el Portal muestra si la
+    oferta la usa y responde sin el modelo (`condition.portal_verdict`): si cotizó menos que lo pedido
+    en un renglón, la usa y la fila se evalúa; si cotizó todo, no aplica."""
     portal_data(portal, offer)
     line = pm.PortalLine.objects.create(procedure=procedure, number=1, description="x",
                                         quantity=Decimal("10"), item=portal)
     quote = pm.PortalQuote.objects.create(offer=offer, line=line, price=Decimal("5"),
                                           quantity=Decimal("4"))
     text = "Quienes coticen una parte del renglón indicarán el plazo de entrega de esa parte."
+    found, _ = tender_condition.of_requirement(SimpleNamespace(
+        applicability="todos", depends_on="", proposed={"opcion": "cotizacion_parcial"}))
+    verdict = tender_condition.portal_verdict(found, offer)
+    assert verdict.answer == "se_da"
     combined = combine.Combined(outcome="no_determinado", doubt="sin_dato")
-    name, _ = apply(offer, pair_with(text, combined, opcion="cotizacion_parcial"))
-    assert name != "opcion_no_usada"
+    name, _ = apply(offer, pair_with(text, combined, opcion="cotizacion_parcial", verdict=verdict))
+    assert name != "condicion_no_se_da"
     quote.quantity = Decimal("10")
     quote.save()
+    verdict = tender_condition.portal_verdict(found, offer)
+    assert verdict.answer == "no_se_da" and verdict.quotes[0]["tipo"] == "portal"
     combined = combine.Combined(outcome="no_determinado", doubt="sin_dato")
     name, result = apply(offer, pair_with(text, combined, opcion="cotizacion_parcial",
-                                          option_use="no"))
-    assert name == "opcion_no_usada" and not_applicable.is_not_applicable(result)
+                                          verdict=verdict))
+    assert name == "condicion_no_se_da" and not_applicable.is_not_applicable(result)
 
 
 def test_without_the_option_name_or_with_unread_pages_the_rule_says_nothing(offer):
-    """REQ-103: sin `opcion` (una matriz validada antes de T-258) la regla no rige y queda la
-    instrucción; con partes de la oferta sin leer no se afirma que no la usa."""
+    """REQ-103, REQ-205 (reescrito en T-394): sin `opcion` ni clase (una matriz validada antes de
+    T-258) no hay condición ni respuesta del paso y la regla no rige; con partes de la oferta sin leer no
+    se afirma que la condición no se da: queda «no determinado» y la pregunta nombra la condición."""
     combined = combine.Combined(outcome="sin_documento", exigence="documento")
     name, _ = apply(offer, pair_with(OPTION, combined))
-    assert name != "opcion_no_usada"
+    assert name != "condicion_no_se_da"
     combined = combine.Combined(outcome="no_determinado", doubt="lectura_incompleta",
                                 unread_warning=True)
-    name, _ = apply(offer, pair_with(OPTION, combined, opcion="mipyme"))
-    assert name != "opcion_no_usada"
+    name, result = apply(offer, pair_with(OPTION, combined, opcion="mipyme",
+                                          verdict=option_verdict()))
+    assert name == "condicion_sin_determinar" and not not_applicable.is_not_applicable(result)
+    assert "La oferta usa la opción «MiPyME»" in result.question
 
 
 def test_the_guarantee_form_keeps_its_own_label():
@@ -366,7 +410,7 @@ def test_the_portal_price_is_taken_as_final_with_vat(offer, portal):
     assert "precio final con IVA incluido" in result.explanation
     criterion = result.facts["criterios"][0]
     assert criterion["nombre"] == "iva_precio_final_portal"
-    assert criterion["version_reglas"] == "reglas-v17" and "2026-10-12" in criterion["decision"]
+    assert criterion["version_reglas"] == "reglas-v23" and "2026-10-12" in criterion["decision"]
     assert result.facts["condiciones"][1]["cubierta_por"] == "iva_precio_final_portal"
 
 
@@ -415,7 +459,7 @@ def test_a_negative_or_suppletory_requirement_nothing_contradicts_is_met_by_abse
     assert result.citations == [] and result.question == ""
     criterion = result.facts["criterios"][0]
     assert criterion["nombre"] == "ausencia_verificada" and criterion["documentos_leidos"] == TITLES
-    assert criterion["version_reglas"] == "reglas-v17" and "2026-10-12" in criterion["decision"]
+    assert criterion["version_reglas"] == "reglas-v23" and "2026-10-12" in criterion["decision"]
     assert result.facts["condiciones"][0]["por_ausencia"] is True
 
 
@@ -468,22 +512,27 @@ def test_a_fixed_price_condition_is_not_covered_by_absence_with_the_portal(offer
     assert "ninguno lo contradice" not in result.explanation
 
 
-@pytest.mark.parametrize("text, expected", [
-    ("No se aceptarán ofertas condicionadas a la variación del tipo de cambio.", True),
-    ("La oferta se considerará prorrogada automáticamente por un lapso igual al inicial.", True),
-    # reverificación de T-257: el precio fijo ya no es una forma de la ausencia
-    ("Los precios serán fijos e inamovibles.", False),
+@pytest.mark.parametrize("text, vetoed", [
+    # T-395 (REQ-207): la lista cerrada de formas (`criteria.by_absence`) se retiró y ya no dice qué
+    # requisito se cumple por ausencia: lo propone el modelo. Queda el veto, que dice qué nunca lo es.
+    ("No se aceptarán ofertas condicionadas a la variación del tipo de cambio.", False),
+    ("La oferta se considerará prorrogada automáticamente por un lapso igual al inicial.", False),
+    # lo que no es una forma de la lista cerrada no pasa la compuerta (tercera reverificación de T-395): el
+    # precio fijo, dicho en afirmativo, no se cumple por ausencia aunque lo proponga el modelo
+    ("Los precios serán fijos e inamovibles.", True),
     # no son ausencia: un tope, la garantía y la doble negación que pide presentar algo
-    ("El pagaré no podrá superar los cien módulos.", False),
-    ("Constituir la garantía de mantenimiento de la oferta del cinco por ciento.", False),
-    ("No se considerarán las ofertas que no incluyan la declaración jurada firmada.", False),
+    ("El pagaré no podrá superar los cien módulos.", True),
+    ("Constituir la garantía de mantenimiento de la oferta del cinco por ciento.", True),
+    ("No se considerarán las ofertas que no incluyan la declaración jurada firmada.", True),
 ])
-def test_what_is_negative_or_suppletory(text, expected):
-    """REQ-104 (decisión del 2026-10-12): qué requisito se cumple por ausencia y cuál no (un
-    catálogo corto sobre el texto, versionado con las reglas)."""
+def test_what_the_veto_excludes_from_the_absence(text, vetoed):
+    """REQ-104, REQ-207 (decisión del 2026-10-12; reescribe `test_what_is_negative_or_suppletory`, que
+    fijaba la lista cerrada con `criteria.by_absence`): qué requisito nunca se cumple por ausencia, lo
+    proponga o no el modelo: el que nombra un documento o un dato, un tope o la garantía (`_NOT_ABSENCE`).
+    Una oración negativa o supletoria que no los nombra no está vetada: la decide la propuesta."""
     from evaluon.assessment import criteria
 
-    assert criteria.by_absence(text) is expected
+    assert criteria.vetoed(text) is vetoed
 
 
 # --- 6d. La presentación física ---------------------------------------------------------------

@@ -73,9 +73,11 @@ def bloque(request, procedure_id, offer_id):
         return _confirmar(request, procedure, offer)
     page = memo.matrix_page(request.user, procedure.pk)
     items = datos.for_offer(page, offer.pk)
+    firma = datos.signature_note(datos.signature_counts(page).get(offer.pk, 0))
     context = portada.shell(request, overview, active=SECTION)
     context.update({
         "section": overview.get(SECTION), "offer": offer, "items": items, "n": len(items),
+        "firma": firma,
         "aviso": acciones.unpack(request.GET.get("aviso")),
         "cuadro_url": reverse("expedientes:cuadro", args=[procedure.pk]),
         "action_url": reverse("expedientes:cuadro_bloque", args=[procedure.pk, offer.pk]),

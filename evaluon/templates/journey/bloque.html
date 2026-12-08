@@ -12,12 +12,14 @@
   {% if aviso %}<p class="aviso {% if aviso.ok %}aviso-ok{% else %}aviso-error{% endif %}" id="bl-aviso" role="{% if aviso.ok %}status{% else %}alert{% endif %}">{{ aviso.text }}</p>{% endif %}
   {% if not items %}
   <p class="cu-vacio">No quedan puntos para confirmar en bloque en esta oferta. <a href="{{ cuadro_url }}">Volver al Cuadro de cumplimiento</a>.</p>
+  {% if firma %}<p class="ayuda" id="bl-firma">{{ firma }}</p>{% endif %}
   {% else %}
   <form method="post" action="{{ action_url }}" class="bl-form" id="bl-form">
     {% csrf_token %}
     <header class="bl-cab">
       <p class="bl-aplica" id="bl-aplica">Se aplica a <b>{{ n }} punto{{ n|pluralize }}</b>.</p>
       <p>Son los que el sistema propone «Cumple» o «No aplica» con fundamento y todavía no tienen su decisión. Cada punto queda registrado a su nombre, con fecha y hora, igual que si lo confirmara de a uno. Destilde lo que prefiera mirar aparte.</p>
+      {% if firma %}<p class="ayuda" id="bl-firma">{{ firma }}</p>{% endif %}
     </header>
     <ul class="bl-lista">
       {% for it in items %}

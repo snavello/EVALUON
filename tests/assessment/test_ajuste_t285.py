@@ -17,11 +17,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from evaluon.assessment import absence, citations, combine, portal_facts, prompting
+from evaluon.assessment import absence, citations, combine, not_applicable, portal_facts, prompting
 from evaluon.assessment import models as am
 from evaluon.assessment.citations import Located
-from tests.assessment.fakes import model, says  # noqa: F401 - `model` es una fixture
-from tests.assessment.test_comite_t257 import NEGATIVE, apply, condition, pair_with
+from tests.assessment.fakes import model, proposes, says  # noqa: F401 - `model` es una fixture
+from tests.assessment.test_comite_t257 import (
+    NEGATIVE,
+    apply,
+    condition,
+    option_verdict,
+    pair_with,
+)
 from tests.assessment.test_evaluate import (
     DECLARATION,
     number_of,
@@ -138,11 +144,12 @@ def test_d283_5_the_condition_of_an_option_marked_unused_is_not_a_missing_docume
 
 
 def test_h285_1_the_mark_of_the_model_never_decides_not_applicable(offer):
-    """REQ-103, REQ-120, P3 (H-285-1, decisión del Coordinador): en una fila sin `opcion` en la
-    matriz, la marca «no» del modelo no da «no aplica»: la celda queda «no determinado» con
-    `opcion_sin_determinar`, el origen de la marca registrado (P6) y la pregunta que le pide a la
-    Comisión que confirme que es la condición de una opción que la oferta no usa. Nada queda
-    guardado como `cumple` con `aplica = false`."""
+    """REQ-103, REQ-120, P3 (H-285-1, decisión del Coordinador; reescrito en T-394): en una fila sin
+    `opcion` ni clase en la matriz, la marca «no» del modelo no da «no aplica» ni cambia el resultado: sin
+    condición no hay respuesta del paso y la regla de la condición no decide (`options.marked_rule` se
+    retiró: la marca sigue diciéndole a `combine` que la condición de una opción no es un documento
+    faltante). Nada queda guardado como `cumple` con `aplica = false`. Antes la fila quedaba con
+    `opcion_sin_determinar` y el origen «modelo»."""
     text = ("Quien se presente como taller asociado acompañará la constancia de su asociación "
             "vigente.")
     combined = combine.combine([combine.GroupResult(0, "no_consta", exigence="documento",
@@ -152,41 +159,53 @@ def test_h285_1_the_mark_of_the_model_never_decides_not_applicable(offer):
 
     name, result = apply(offer, pair)
 
-    assert name == "opcion_sin_determinar"
+    assert name is None and result is combined
     assert (result.outcome, result.doubt) == ("no_determinado", "sin_dato")
-    assert result.facts.get("aplica") is not False and result.facts["opcion_origen"] == "modelo"
+    assert result.facts.get("aplica") is not False
     assert result.question == combine.OPTION_QUESTION and result.ask
-    assert "parece la condición de una opción que la oferta no usa" in result.question
-    assert "¿la Comisión lo confirma?" in result.question
 
 
 def test_h285_1_a_general_row_the_model_marks_as_an_option_is_not_hidden(offer):
-    """REQ-120, P3 (H-285-1): una fila que vale para toda oferta, con el documento faltante y la marca
-    «no» del modelo, no sale «No aplica»: queda «no determinado» con la pregunta. Si el modelo concluyó
-    sobre una condición, la marca no decide nada."""
+    """REQ-120, P3 (H-285-1; reescrito en T-394): una fila que vale para toda oferta, con el documento
+    faltante y la marca «no» del modelo, no sale «No aplica»: sin condición, la regla no decide y queda lo
+    que dijo `combine`. Con una condición cuyo paso no se pudo comprobar, queda «no determinado» y la
+    pregunta nombra la condición (antes `marked_rule` la dejaba `opcion_sin_determinar`)."""
     text = "El oferente acompañará la constancia de inscripción vigente."
     combined = combine.Combined(outcome="sin_documento", exigence="documento")
     name, result = apply(offer, pair_with(text, combined, [condition("Acompañar", "no_consta")],
                                           option_use="no"))
-    assert name == "opcion_sin_determinar" and result.outcome == "no_determinado"
+    assert name is None and result.outcome == "sin_documento"
+
+    unknown = option_verdict("no_se_sabe", why="contradiccion")
+    name, result = apply(offer, pair_with(text, combined, [condition("Acompañar", "no_consta")],
+                                          opcion="mipyme", option_use="no", verdict=unknown))
+    assert name == "condicion_sin_determinar" and result.outcome == "no_determinado"
+    assert result.question == combine.condition_question("La oferta usa la opción «MiPyME»")
 
     concluded = combine.Combined(outcome="no_determinado", doubt="sin_dato", exigence="documento")
     name, _ = apply(offer, pair_with(text, concluded, [condition("Acompañar", "cumple", "x")],
-                                     option_use="no"))
-    assert name != "opcion_sin_determinar"
+                                     opcion="mipyme", option_use="no", verdict=unknown))
+    # T-411 (ajuste B): con la condición sin saber, el punto lo dice aunque una condición de la lectura
+    # propia traiga un dato; solo queda el «cumple» del punto con su cita ubicada (test_condicion.py).
+    assert name == "condicion_sin_determinar"
 
 
-def test_h285_1_not_applicable_comes_only_from_the_option_of_the_matrix_row(offer):
-    """REQ-103 (D-13, H-285-1): con la `opcion` de la fila de la matriz y la marca «no» del modelo,
-    sin nada encontrado, la celda es «No aplica (opción no usada)», con origen «matriz»."""
+def test_h285_1_not_applicable_comes_only_from_the_answer_of_the_condition_step(offer):
+    """REQ-103, REQ-205 (D-13, H-285-1; reescrito en T-394): con la `opcion` de la fila de la matriz, la
+    marca «no» del modelo sola no decide nada; «No aplica (condición que no se da)» sale de la respuesta
+    del paso de la condición, con origen «matriz_opcion» (antes, de la marca con el origen «matriz»)."""
     text = "Quien se presente como taller asociado acompañará la constancia de su asociación."
     combined = combine.combine([combine.GroupResult(0, "no_consta", exigence="documento",
                                                     option_use="no")], unread=[])
     name, result = apply(offer, pair_with(text, combined, [condition("Acompañar", "no_consta")],
                                           opcion="mipyme", option_use="no"))
+    assert name is None and not not_applicable.is_not_applicable(result)
 
-    assert name == "opcion_no_usada" and result.facts["aplica"] is False
-    assert result.facts["opcion_origen"] == "matriz"
+    name, result = apply(offer, pair_with(text, combined, [condition("Acompañar", "no_consta")],
+                                          opcion="mipyme", option_use="no",
+                                          verdict=option_verdict()))
+    assert name == "condicion_no_se_da" and result.facts["aplica"] is False
+    assert result.facts["condicion_verificada"]["origen"] == "matriz_opcion"
 
 
 def test_h285_1_build_case_carries_the_option_of_the_list_to_the_matrix_row(
@@ -210,15 +229,15 @@ def test_h285_1_build_case_carries_the_option_of_the_list_to_the_matrix_row(
     assert version.requirements.get(number=2).proposed == {}
 
 
-def test_d283_5_without_the_option_and_without_the_mark_the_rule_still_says_nothing(offer):
-    """REQ-103 (D-257-6): sin `opcion` en la matriz y sin la marca «no» del modelo, la regla de la
-    opción no decide; con la marca «si» tampoco."""
+def test_d283_5_without_the_option_and_without_the_answer_the_rule_still_says_nothing(offer):
+    """REQ-103, REQ-205 (D-257-6; reescrito en T-394): sin `opcion` en la matriz ni respuesta del paso
+    de la condición, la regla no decide, sea cual sea la marca del modelo."""
     text = "Quien se presente como taller asociado acompañará la constancia de su asociación."
     combined = combine.Combined(outcome="no_determinado", doubt="sin_dato", exigence="documento")
-    for marked in (None, "no_consta", "si"):
+    for marked in (None, "no_consta", "si", "no"):
         name, _ = apply(offer, pair_with(text, combined, [condition("Acompañar", "no_consta")],
                                          option_use=marked))
-        assert name != "opcion_no_usada", marked
+        assert name is None, marked
 
 
 # --- D-283-6 (b): una condición con su dato citado no se pierde -------------------------------------
@@ -258,7 +277,7 @@ def test_d283_6_b_a_datum_that_is_not_in_a_located_citation_is_still_without_its
         if "declaración jurada" in call.requirement:
             return says("cumple", call.quote(DECLARATION), exigence="documento", conditions=[
                 ("Presentar la declaración.", DECLARATION, 1, "cumple"),
-                ("Que esté firmada.", datum, 0, "cumple")])
+                ("Que indique la fecha.", datum, 0, "cumple")])
         return None
 
     model.evaluates(function)
@@ -368,10 +387,16 @@ def test_d283_6_d_a_cumple_of_the_model_without_anything_found_goes_to_the_absen
         return None
 
     model.evaluates(function)
+    # T-395 (REQ-207): el requisito del caso chico («Mantener la validez… sesenta días») es una forma de la
+    # lista cerrada (la compuerta); la ausencia la propone el modelo con una cita literal de tres palabras o
+    # más y la revisión (por omisión del doble: nada contradice) la confirma.
+    model.absences(lambda call: proposes(call.sentence[:30]) if "sesenta días" in call.sentence
+                   else None)
     _, runs = run_all(operator_user, procedure)
     result = results_of(runs[0])[number_of(procedure, "sesenta días")]
 
     assert result.outcome == "cumple" and result.facts["regla"] == "cumple_por_ausencia"
+    assert result.facts["ausencia"]["propuesta"]["hay_propuesta"] is True
     assert "ninguno lo contradice" in result.explanation
     readings = [s for s in runs[0].steps.filter(requirement=result.requirement, purpose="grupo")]
     assert len(readings) == 1   # sin reintento por la cita

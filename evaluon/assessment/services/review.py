@@ -36,6 +36,7 @@ from evaluon.assessment.models import (
     Result,
 )
 from evaluon.assessment.services.evaluate import current_result, current_results
+from evaluon.assessment.signature import RULE as SIGNATURE_RULE
 from evaluon.audit import services as audit
 from evaluon.audit.models import Channel, EventType
 from evaluon.audit.models import Outcome as EventOutcome
@@ -218,6 +219,7 @@ BLOCK_REASONS = {
     "technical_row": ("es una fila técnica: la resuelve el informe técnico del área, no una "
                       "confirmación"),
     "not_proposed": "el sistema no propone «Cumple» ni «No aplica»",
+    "signature": "hay que mirar la firma en el original: se confirma de a uno",
     "no_ground": ("no tiene una cita de la oferta, un dato del Portal ni una regla que lo "
                   "apoye"),
 }
@@ -260,6 +262,10 @@ def block_checks(results, *, offer_id=None):
       lo decidió y guarda en qué se apoya: cumplimiento por ausencia, forma de garantía u opción no
       usada).
 
+    Un «Cumple» con aviso de firma (`facts.regla = cumple_firma_sin_comprobar`, T-412, REQ-213) nunca
+    es confirmable en bloque: la firma no se pudo comprobar leyendo y la Comisión la confirma de a
+    uno, después de mirar el original.
+
     Con una consulta por cada cosa que hay que mirar (vigentes, decisiones y citas), no una por
     punto. Solo lee."""
     results = list(results)
@@ -288,6 +294,9 @@ def block_checks(results, *, offer_id=None):
             reason = "technical_row"
         elif result.outcome != Outcome.CUMPLE:
             reason = "not_proposed"
+        elif regla == SIGNATURE_RULE:
+            # T-412 (REQ-213, ADR-0093): el sistema no pudo ver la firma; alguien mira el original.
+            reason = "signature"
         elif CitationKind.OFERTA in kinds:
             ground = GROUND_OFFER
         elif CitationKind.PORTAL in kinds:

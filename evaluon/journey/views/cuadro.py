@@ -31,7 +31,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
-from evaluon.journey import bloque, memo, opinion, points, por_hacer
+from evaluon.journey import bloque, memo, opinion, points, por_hacer, reevaluar
 from evaluon.journey.proceso import pasos
 from evaluon.journey.temas import s4_propuesta
 from evaluon.journey.temas import s4_propuesta_acciones as acciones
@@ -44,7 +44,7 @@ SECTION = "evaluacion"
 CELDA = re.compile(r"(\d{1,9})-(\d{1,9})")
 RESUMEN_MAX = 110
 
-# El texto de cada celda (los ocho resultados de `por_hacer`; REQ-198) y su clase de color. El color
+# El texto de cada celda (los nueve resultados de `por_hacer`; REQ-198, REQ-211) y su clase de color. El color
 # solo acompaña: el texto va siempre escrito (REQ-156). Los tres sin determinar, con el tono de su
 # causa (`por_hacer.TONOS`: el mismo del mosaico, la dona y la opinión), salvo el lila de lo externo:
 # el Cuadro no lo usa (REQ-157, `test_lila_exclusivo.py`: no confundirlo con «Vence hoy»), así que
@@ -72,15 +72,16 @@ def estado_de(cell, waiting=False, quoted=frozenset()):
     return por_hacer.visible_state(cell, waiting, quoted)
 
 
-# Un filtro por cada causa de un punto sin determinar (REQ-198), con el nombre en plural.
+# Un filtro por cada causa de un punto sin determinar (REQ-198, REQ-211), con el nombre en plural.
 POR_CAUSA = {"no-encontrado": por_hacer.NE, "evidencia-insuficiente": por_hacer.EI,
-             "falta-documento": por_hacer.DF}
+             "falta-documento": por_hacer.DF, "no-se-pudo-evaluar": por_hacer.NSE}
 # La clave de antes de REQ-198: los tres juntos. No tiene botón, pero sus enlaces siguen andando.
 SIN_DETERMINAR = "a-decidir"
 FILTROS = (("todos", "Todos"), ("pendiente", "Con puntos por decidir"),
            ("no-encontrado", "No encontrados en la oferta"),
            ("evidencia-insuficiente", "Evidencia insuficiente en la oferta"),
            ("falta-documento", "Se resuelven con una consulta externa"),
+           ("no-se-pudo-evaluar", "No se pudieron evaluar"),
            ("no-cumple", "No cumple"), ("espera-informe", "Esperan el informe técnico"))
 
 
@@ -147,6 +148,7 @@ def _columnas(page, figures):
                       + seen["pe"]),
             "ok": seen["ok"], "no": seen["no"], "sin_determinar": sin_determinar,
             "ne": seen[por_hacer.NE], "ei": seen[por_hacer.EI], "df": seen[por_hacer.DF],
+            "nse": seen[por_hacer.NSE],
             "waiting": seen["esp"], "without": seen["pe"]})
     return columns
 
@@ -312,5 +314,6 @@ def cuadro(request, procedure_id):
                      or (filtro == SIN_DETERMINAR and c in POR_CAUSA)}
                     for c, t in FILTROS], "pasos": pasos.PASOS, "pasos_aqui": (4, 6),
         "tab_url": acciones.tab_url(procedure), "leyenda": LEYENDA,
+        "reevaluar": reevaluar.of(page, request.user, procedure),
     })
     return render(request, "journey/cuadro.html", context)

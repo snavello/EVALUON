@@ -39,6 +39,16 @@ RESPUESTA = "Es cuando se agrega a la oferta un documento que faltaba."
 HUELLA_EVI_V1 = "6819588fe7cec49a0d0c2392d213daeb19398abd4bac62eb27bce32abe49825d"
 # Cantidad de versiones publicadas de las otras instrucciones al empezar T-368 (tests/fixtures/instrucciones.sha256).
 PUBLICADAS_AL_EMPEZAR = 123
+# Las instrucciones publicadas después (cada una se suma acá con su feature): no cuentan entre las que ya
+# existían, así que el alta de una nueva no rompe la comprobación de que las anteriores no cambiaron.
+PUBLICADAS_DESPUES = {
+    # T-387 (spec 028): la condición, la ausencia, su revisión y la clase del requisito.
+    "evaluon/assessment/prompts/condicion-v1.md", "evaluon/assessment/prompts/ausencia-v1.md",
+    "evaluon/assessment/prompts/ausencia-revision-v1.md",
+    "evaluon/tenders/prompts/matriz-clasificacion-v1.md",
+    # T-418 (spec 028, REQ-213): el contraste que dice por campos cerrados qué objeta.
+    "evaluon/assessment/prompts/contraste-v6.md",
+}
 
 
 def responde(doble, texto=RESPUESTA):
@@ -358,7 +368,8 @@ def test_req173_las_instrucciones_y_versiones_de_la_evaluacion_no_cambiaron():
     from tests import test_instrucciones_revisadas as revisadas
     publicadas, congeladas = revisadas.published(), revisadas.frozen()
     assert publicadas == congeladas
-    assert len(congeladas) == PUBLICADAS_AL_EMPEZAR
+    assert PUBLICADAS_DESPUES <= set(congeladas)
+    assert len(set(congeladas) - PUBLICADAS_DESPUES) == PUBLICADAS_AL_EMPEZAR
     assert not [k for k in publicadas if "evi" in Path(k).stem.split("-")]
     assert "evi-v1" not in revisadas.current_versions()
     carpeta_evi = RAIZ / "evaluon" / "journey" / "evi" / "prompts"

@@ -27,8 +27,13 @@ adivina, se informa con su motivo y no se mide):
 
 **Regla de coincidencia del ancla.** El ancla es el comienzo de la cita del pliego de la fila de
 origen: puede ser más larga o más corta que la cita del requisito que se mide. Las dos se
-normalizan (sin acentos ni mayúsculas, espacios colapsados) y coinciden si una empieza con la otra,
-o si el ancla contiene la cita del requisito. Un ancla de menos de 10 caracteres normalizados no ubica (`ancla_corta`).
+normalizan (sin acentos ni mayúsculas, espacios colapsados) y coinciden si una CONTIENE a la otra,
+en cualquiera de los dos sentidos (la cita puede traer adelante su número o su título), siempre que
+la más corta tenga al menos 20 caracteres; por debajo, no ubica (`ancla_corta`).
+
+**Sin evaluar** (`--sin-evaluar`): no pide ninguna evaluación ni usa el modelo; toma la última
+evaluación guardada de cada oferta (la de mayor número, que debe ser de la matriz validada vigente)
+y mide igual. Lo deja dicho en el informe y en `parametros.json`.
 
 **Cómo se mide.** Con las respuestas ubicadas evalúa con `evaluation.run_evaluation`, arma las
 celdas con `evaluation.observed_cells`, compara con `evaluation.cell_accuracy` y escribe la corrida
@@ -52,6 +57,7 @@ repositorio.
 import hashlib
 import json
 import time
+import types
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
@@ -64,9 +70,10 @@ from django.utils import timezone
 
 from evaluon.accounts.models import CommissionRole
 from evaluon.accounts.permissions import require_commission_role
-from evaluon.assessment import absence, not_applicable
+from evaluon.assessment import absence, imposed, not_applicable
 from evaluon.assessment import evaluation as ev
 from evaluon.assessment import models as am
+from evaluon.assessment.services import evaluate as evaluate_service
 from evaluon.audit.models import Channel
 from evaluon.portal.models import PortalOfferData
 from evaluon.tenders import models as m
@@ -191,16 +198,17 @@ def normalize(text):
     return " ".join(plain.casefold().split())
 
 
-MIN_ANCHOR = 10     # largo mínimo del ancla, normalizada: una más corta no ubica
+MIN_ANCHOR = 20     # largo mínimo, normalizado, de la más corta de las dos (ancla o cita)
 
 
 def anchors_match(anchor, quote):
-    """La regla de coincidencia del ancla con la cita de un requisito (ver el módulo): una empieza
-    con la otra, o el ancla contiene la cita. Un ancla o una cita vacías no coinciden."""
+    """La regla de coincidencia del ancla con la cita de un requisito (ver el módulo): una contiene a
+    la otra, en cualquiera de los dos sentidos (la cita puede traer adelante su número o su título),
+    y la más corta de las dos tiene al menos `MIN_ANCHOR` caracteres normalizados."""
     a, q = normalize(anchor), normalize(quote)
-    if len(a) < MIN_ANCHOR or not q:
+    if min(len(a), len(q)) < MIN_ANCHOR:
         return False
-    return a.startswith(q) or q.startswith(a) or q in a
+    return a in q or q in a
 
 
 @dataclass
@@ -244,7 +252,8 @@ def candidates_of(version):
 
 
 def locate_requirement(candidates, clause, anchor):
-    """`(requisito, None)` o `(None, motivo)` para una cláusula y un ancla."""
+    """`(requisito, None)` o `(None, motivo)` para una cláusula y un ancla. `ancla_corta`: el ancla,
+    o todas las citas de la cláusula, tienen menos de `MIN_ANCHOR` caracteres normalizados."""
     if len(normalize(anchor)) < MIN_ANCHOR:
         return None, SHORT_ANCHOR
     in_clause = [(r, keys) for r, keys in candidates
@@ -255,7 +264,9 @@ def locate_requirement(candidates, clause, anchor):
              if any(review.in_group(key, clause) and anchors_match(anchor, text)
                     for key, text in keys)]
     if not found:
-        return None, NO_ANCHOR
+        shorts = [len(normalize(text)) < MIN_ANCHOR for r, keys in in_clause
+                  for key, text in keys if review.in_group(key, clause)]
+        return None, SHORT_ANCHOR if shorts and all(shorts) else NO_ANCHOR
     if len(found) > 1:
         return None, AMBIGUOUS
     return found[0], None
@@ -350,22 +361,24 @@ def figures(observed, known):
             and known[key] in (am.Outcome.CUMPLE, am.Outcome.NO_CUMPLE)],
         "absence_where_not_cumple": [
             (*key, known[key], cell["obtenido"]) for key, cell in measured
-            if cell["regla"] == absence.RULE and cell["obtenido"] == am.Outcome.CUMPLE
+            if cell["regla"] in (absence.RULE, imposed.RULE) and cell["obtenido"] == am.Outcome.CUMPLE
             and known[key] != am.Outcome.CUMPLE],
     }
 
 
-def non_literal(runs):
+def non_literal(runs, results=None):
     """Las citas de la oferta de las evaluaciones `runs` cuyo texto no es el recorte de su lectura
     (`canonical_text[char_start:char_end]`): `(total de citas, [(oferta, requisito)])`."""
     total, bad = 0, []
-    cites = (am.Citation.objects.filter(result__run__in=list(runs), kind=am.CitationKind.OFERTA)
-             .select_related("reading", "result__requirement", "result__run__offer"))
+    cites = am.Citation.objects.filter(result__run__in=list(runs), kind=am.CitationKind.OFERTA)
+    if results is not None:      # `--sin-evaluar`: solo las de los resultados vigentes
+        cites = cites.filter(result__in=results)
+    cites = cites.select_related("reading", "result__requirement", "result__offer")
     for cite in cites:
         total += 1
         if (cite.char_start is None or not cite.text
                 or cite.reading.canonical_text[cite.char_start:cite.char_end] != cite.text):
-            bad.append((cite.result.run.offer.number, cite.result.requirement.number))
+            bad.append((cite.result.offer.number, cite.result.requirement.number))
     return total, sorted(set(bad))
 
 
@@ -421,6 +434,7 @@ class KnownReport:
     labels: dict = field(default_factory=dict)
     without_total: int = 0    # ofertas cuya clave de `--contra` usa el número (sin total del Portal)
     shared_total: int = 0     # ofertas con un total del Portal repetido: la clave suma su número
+    saved: dict | None = None  # `--sin-evaluar`: de qué evaluaciones guardadas salen las celdas
 
     def without_cell(self):
         """Las respuestas ubicadas cuyo requisito no tiene celda en la evaluación."""
@@ -488,7 +502,14 @@ class KnownReport:
         if self.shared_total:
             lines.append(f"Aviso · {self.shared_total} oferta(s) con un total del Portal repetido: "
                          "su clave de comparación suma el número de la oferta")
-        lines.append(f"Tiempo total de la evaluación: {self.seconds} s")
+        if self.saved is not None:
+            lines.append(f"Medido sobre la evaluación guardada (no se evaluó ni se usó el modelo): "
+                         f"evaluaciones {self.saved['evaluaciones']} (por oferta: "
+                         f"{self.saved['por_oferta']}), armadas el "
+                         f"{self.saved['fecha']}; instrucciones {self.saved['instrucciones']}; "
+                         f"modelos {self.saved['modelos']}")
+        else:
+            lines.append(f"Tiempo total de la evaluación: {self.seconds} s")
         return lines
 
 
@@ -517,6 +538,9 @@ def _write(report, procedure, commit, started_at, runs):
         "instrucciones": [run.prompt_versions for run in runs[:1]],
         "modelos": [run.models_used for run in runs[:1]],
         "segundos": report.seconds,
+        "modo": ("sobre la evaluación guardada" if report.saved is not None
+                 else "evaluación nueva"),
+        "evaluacion_guardada": report.saved,
         "cifras": {k: v for k, v in report.figures.items() if k != "without_cell"},
         "ubicadas_sin_celda": [{"oferente": i.answer.bidder, "clausula": i.answer.clause,
                                 "motivo": "sin_celda"} for i in report.without_cell()],
@@ -544,8 +568,59 @@ def _write(report, procedure, commit, started_at, runs):
         (folder / CONTRA_FILE).write_text("\n".join(blocks) + "\n", encoding="utf-8")
 
 
+def saved_sources(procedure, version):
+    """Lo que se mide con `--sin-evaluar`: por oferta, los resultados VIGENTES de los requisitos de
+    la matriz validada (`evaluate.current_results`: la evaluación más reciente de cada par, la misma
+    definición que usa la pantalla, ADR-0039), que pueden salir de más de una evaluación. Devuelve
+    `(unidades, evaluaciones, resultados)`: las unidades tienen `offer`, `offer_id` y `results`
+    como una evaluación. Una oferta sin resultados vigentes, o cuya última evaluación es de otra
+    versión de la matriz, detiene la medición."""
+    requirements = list(version.requirements.all())
+    units, runs, result_ids = [], {}, []
+    for offer in procedure.offers.order_by("number"):
+        current = evaluate_service.current_results([offer], requirements)
+        if not current:
+            last = am.Run.objects.filter(offer=offer).select_related("matrix_version") \
+                .order_by("-number").first()
+            if last is None:
+                raise ev.MeasurementRefused(
+                    f"La oferta {offer.number} no tiene una evaluación guardada: no se puede "
+                    "medir sin evaluar.")
+            raise ev.MeasurementRefused(
+                f"La última evaluación de la oferta {offer.number} es de la versión "
+                f"{last.matrix_version.number} de la matriz y la vigente es la {version.number}.")
+        other = [r for r in current.values() if r.run.matrix_version_id != version.pk]
+        if other:
+            raise ev.MeasurementRefused(
+                f"Un resultado vigente de la oferta {offer.number} es de la versión "
+                f"{other[0].run.matrix_version.number} de la matriz y la vigente es la "
+                f"{version.number}.")
+        ids = [r.pk for r in current.values()]
+        result_ids += ids
+        for r in current.values():
+            runs[r.run_id] = r.run
+        units.append(types.SimpleNamespace(
+            offer=offer, offer_id=offer.pk, results=am.Result.objects.filter(pk__in=ids)))
+    if not units:
+        raise ev.MeasurementRefused("El procedimiento no tiene ofertas.")
+    return units, sorted(runs.values(), key=lambda r: r.pk), result_ids
+
+
+def _saved_summary(runs):
+    unique = lambda values: [json.loads(v) for v in sorted({_dumps(x, sort_keys=True)  # noqa: E731
+                                                            for x in values})]
+    per_offer = {}
+    for run in runs:
+        per_offer.setdefault(run.offer.number, []).append(run.number)
+    return {"evaluaciones": [run.pk for run in runs],
+            "por_oferta": {str(k): sorted(v) for k, v in sorted(per_offer.items())},
+            "fecha": max(run.built_at for run in runs).isoformat(),
+            "instrucciones": unique(run.prompt_versions for run in runs),
+            "modelos": unique(run.models_used for run in runs)}
+
+
 def measure(user, procedure, known, runs_dir, *, commit=None, contra=None,
-            clock=time.monotonic):
+            clock=time.monotonic, evaluate=True):
     """Ubica las respuestas, evalúa el procedimiento con `evaluation.run_evaluation`, mide y guarda
     la carpeta de la corrida en `runs_dir`. Sin ninguna respuesta ubicada no usa el modelo."""
     require_commission_role(user, CommissionRole.OPERATOR, operation=OPERATION,
@@ -561,21 +636,26 @@ def measure(user, procedure, known, runs_dir, *, commit=None, contra=None,
     previous = read_cells(contra) if contra else None
     started_at = timezone.now()
     started = clock()
-    _, runs = ev.run_evaluation(user, procedure, clock=clock)
+    result_ids = None
+    if evaluate:
+        _, runs = ev.run_evaluation(user, procedure, clock=clock)
+        units = runs
+    else:
+        units, runs, result_ids = saved_sources(procedure, version)
     elapsed = clock() - started
     by_requirement = {r.pk: (r, keys) for r, keys in candidates_of(version)}
     bidder_of = {item.offer.pk: item.answer.bidder for item in location.located}
     labels = {(item.offer.number, item.requirement.number): item for item in location.located}
     observed, cells = [], []
-    for run in runs:
+    for run in units:
         observed += ev.observed_cells(run, run.offer.number)
     known_cells = {key: item.answer.result for key, item in labels.items()}
     numbers = {r.number: keys for r, keys in by_requirement.values()}
     portal_totals = {d.offer_id: d.total for d in PortalOfferData.objects.filter(
-        offer__in=[run.offer for run in runs]) if d.total is not None}
+        offer__in=[run.offer for run in units]) if d.total is not None}
     without_total = shared_total = 0
     repeated = {t for t, n in Counter(portal_totals.values()).items() if n > 1}
-    for run in runs:
+    for run in units:
         offer_id = portal_totals.get(run.offer_id)
         if offer_id is None:
             without_total += 1
@@ -598,9 +678,10 @@ def measure(user, procedure, known, runs_dir, *, commit=None, contra=None,
                 "esperado": item.answer.result_name if item else ""})
     report = KnownReport(
         folder=ev._folder(runs_dir, started_at, commit), known=known, location=location,
-        figures=figures(observed, known_cells), cites=non_literal(runs),
+        figures=figures(observed, known_cells), cites=non_literal(runs, result_ids),
         seconds=round(elapsed, 3), cells=cells, version_number=version.number, labels=labels,
         without_total=without_total, shared_total=shared_total,
+        saved=None if evaluate else _saved_summary(runs),
         new=new_conclusions(cells, previous) if previous is not None else None)
     _write(report, procedure, commit, started_at, runs)
     return report

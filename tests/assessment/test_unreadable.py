@@ -45,7 +45,7 @@ def test_an_unreadable_page_is_reported_with_document_and_page_for_the_commissio
     result = results_of(runs[0])[number]
     assert (result.outcome, result.doubt) == ("no_determinado", "no_se_pudo_leer")
     assert result.facts["regla"] == "ilegible_informe"
-    assert result.facts["version_reglas"] == "reglas-v17"
+    assert result.facts["version_reglas"] == "reglas-v23"
     assert (result.facts["ilegible"]["documento"], result.facts["ilegible"]["pagina"]) == (
         "pagare.pdf", 2)
     question = am.Question.objects.get(requirement__number=number)
@@ -95,7 +95,8 @@ def test_without_the_alias_the_pair_is_an_incomplete_reading(
     _, runs = run_all(operator_user, procedure, offers=[pagare])
     result = results_of(runs[0])[number_of(procedure, GUARANTEE)]
     assert (result.outcome, result.doubt) == ("no_determinado", "lectura_incompleta")
-    assert set(result.facts) <= {"condiciones"}   # ningún hecho de regla (T-237 suma las condiciones)
+    # Ningún hecho de regla (T-237 suma las condiciones; T-396, el aviso `lectura`; T-391, `cuenta`).
+    assert set(result.facts) <= {"condiciones", "lectura", "cuenta"}
 
 
 def test_a_conclusion_with_a_located_citation_is_not_overridden(

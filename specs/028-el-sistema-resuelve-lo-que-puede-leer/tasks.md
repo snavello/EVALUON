@@ -59,26 +59,30 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 | T-392 | Un pedido que no responde se reintenta y deja solo ese punto sin determinar | REQ-211 | T-386 | terminada |
 | T-393 | La evaluación no pide los requisitos posteriores a la adjudicación ni los de la Administración | REQ-206 | T-386, T-392 | terminada |
 | T-394 | «No aplica» fundado para toda cláusula condicional | REQ-205 | T-387, T-391, T-393 | terminada |
-| T-395 | El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión | REQ-207 | T-387, T-394 | en verificación |
-| T-396 | Página ilegible: aviso por punto y alcance por tipo de documento (parte a, sin enmienda) | REQ-208 | T-395 | en verificación |
-| T-397 | Las pantallas muestran la cuenta, el «No aplica» fundado, la ausencia y el aviso por punto (segunda parte de las pantallas) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-210, REQ-211 | T-408, T-391, T-394, T-395, T-396, T-382, T-383 | en curso |
+| T-395 | El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión | REQ-207 | T-387, T-394 | terminada |
+| T-396 | Página ilegible: aviso por punto y alcance por tipo de documento (parte a, sin enmienda) | REQ-208 | T-395 | terminada |
+| T-397 | Las pantallas muestran la cuenta, el «No aplica» fundado, la ausencia y el aviso por punto (segunda parte de las pantallas) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-210, REQ-211 | T-408, T-391, T-394, T-395, T-396, T-382, T-383 | terminada |
 | T-398 | El caso chico inventado del corte vertical, con el resultado esperado de cada situación escrito antes | REQ-205, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211, REQ-212 | T-384 | terminada |
-| T-399 | Corte vertical: correr el caso inventado de punta a punta con el modelo local | REQ-205, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-385, T-388, T-390, T-397, T-398, T-409, T-410, T-411, T-412 | pendiente |
-| T-400 | Medir el lote A contra las 48 respuestas conocidas del caso-00 (medición base del lote) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211, REQ-212 | T-399 | pendiente |
-| T-401 | Corregir los hallazgos de T-400 en una sola tarea (ronda 1) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-400 | pendiente |
-| T-402 | Medir de nuevo el lote A (ronda 1) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-401 | pendiente |
-| T-403 | Solo si T-402 no llegó a un umbral: corregir (ronda 2, la última) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-402 | pendiente |
-| T-404 | Solo si hubo T-403: medir de nuevo (ronda 2, la última) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-403 | pendiente |
+| T-399 | Corte vertical: correr el caso inventado de punta a punta con el modelo local | REQ-205, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-385, T-388, T-390, T-397, T-398, T-409, T-410, T-411, T-412 | bloqueada |
+| T-400 | Medir el lote A contra las 48 respuestas conocidas del caso-00 (medición base del lote) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211, REQ-212 | T-399 | terminada |
+| T-401 | Corregir los hallazgos de T-400 en una sola tarea (ronda 1) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-400 | terminada |
+| T-402 | Medir de nuevo el lote A (ronda 1) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-401 | terminada |
+| T-403 | Solo si T-402 no llegó a un umbral: corregir (ronda 2, la última) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-402 | terminada |
+| T-404 | Solo si hubo T-403: medir de nuevo (ronda 2, la última) | REQ-205, REQ-206, REQ-207, REQ-208, REQ-209, REQ-210, REQ-211 | T-403 | terminada |
 | T-405 | Página ilegible: la lectura completa pasa a ser la de los documentos que pueden responder el requisito (parte b) | REQ-208 | T-402, aprobación del ADR-0086 | bloqueada |
 | T-406 | Medir el lote B (parte b de REQ-208) | REQ-208 | T-405 | bloqueada |
 | T-407 | La herramienta de medición ubica el ancla contenida en la cita y mide la evaluación guardada, punto por punto, sin volver a evaluar (hallazgos de la línea de base) | REQ-212 | T-384 | terminada |
 | T-408 | Las pantallas muestran «No se pudo evaluar» con su nombre y su acción, la clase del requisito y su cambio en el historial, y cuentan los mismos puntos en todas (primera parte de las pantallas) | REQ-206, REQ-211 | T-389, T-392, T-393 | terminada |
 | T-409 | Las consultas externas pendientes y las preguntas abiertas cuentan solo los requisitos que se evalúan en la versión vigente de la matriz | REQ-206 | T-393 | terminada |
-| T-410 | El caso inventado se alinea con lo decidido en el desarrollo, antes de correr el modelo, y la medición informa situación por situación | REQ-212 | T-398, T-391, T-394 | en verificación |
-| T-411 | La regla de la condición: la cita que prueba que la condición no se da no cuenta como tema mostrado, y la condición que no se pudo saber lo dice aunque la lectura tenga citas (ajustes del ensayo) | REQ-205 | T-394, T-410 | en curso |
-| T-412 | Cumple con aviso cuando lo único que falta es ver la firma, y esos puntos no entran en la confirmación en bloque | REQ-213 | T-391, T-394 | en curso |
-| T-413 | Las pantallas dicen que la firma hay que mirarla en el original, con el enlace | REQ-213 | T-412, T-397 | pendiente |
-| T-414 | La parte del requisito que el pliego impone y la oferta, leída completa, no contradice se da por cumplida | REQ-214 | T-401 | en curso |
+| T-410 | El caso inventado se alinea con lo decidido en el desarrollo, antes de correr el modelo, y la medición informa situación por situación | REQ-212 | T-398, T-391, T-394 | terminada |
+| T-411 | La regla de la condición: la cita que prueba que la condición no se da no cuenta como tema mostrado, y la condición que no se pudo saber lo dice aunque la lectura tenga citas (ajustes del ensayo) | REQ-205 | T-394, T-410 | terminada |
+| T-412 | Cumple con aviso cuando lo único que falta es ver la firma, y esos puntos no entran en la confirmación en bloque | REQ-213 | T-391, T-394 | terminada |
+| T-413 | Las pantallas dicen que la firma hay que mirarla en el original, con el enlace | REQ-213 | T-412, T-397 | terminada |
+| T-414 | La parte del requisito que el pliego impone y la oferta, leída completa, no contradice se da por cumplida | REQ-214 | T-401 | terminada |
+| T-415 | Segunda vuelta de ajustes tras la medición: partes impuestas con el comentario del modelo, porcentaje en el nombre del apartado, criterio del IVA con formas fuertes cerradas, rescate de la coincidencia del total y del renglón | REQ-214, REQ-062 | T-414 | terminada |
+| T-416 | El comentario libre del modelo deja de ser filtro de las partes impuestas: decide la revisión dirigida, con un veto cerrado (vuelta extra, excepción de ADR-0024 aprobada por el responsable) | REQ-214, REQ-062 | T-415 | terminada |
+| T-417 | La parte «deberán incluir IVA» llega a la revisión dirigida cuando la oferta se leyó en grupos o el comentario termina en punto (dos defectos hallados con los datos reales) | REQ-214, REQ-062 | T-416 | terminada |
+| T-418 | Cumple con aviso cuando el contraste solo objeta que la firma no se puede comprobar: instrucción `contraste-v6` con campos cerrados | REQ-213 | T-412 | terminada |
 
 **Qué tareas se pueden hacer a la vez** (no dependen entre sí y no comparten archivos):
 
@@ -367,6 +371,13 @@ El primer ensayo del caso inventado con el modelo (2026-12-06, sobre el código 
 - **Verificación:** el informe con los umbrales.
 - **No tocar:** el código.
 
+### Cómo se cerró la medición del lote A (2026-12-07)
+
+- T-399 (corte vertical con el caso inventado y el modelo) no se repitió: el responsable pidió el 2026-12-06 ir directo al caso real. Queda bloqueada por esa decisión.
+- T-400, T-402 y T-404 son las cuatro mediciones con el caso real; el informe único está en `verificacion/T-400.md`. T-403 se hizo como T-415 a T-418.
+- ADR-0024 fija dos rondas. Hubo dos más por decisión del responsable del 2026-12-07: «Sí, una más» (T-416; REQ-214 no se cumplía en el caso real) y «arregla los 2 mas 6» (T-417 y T-418).
+- T-413 (las pantallas del aviso de firma) se hizo dentro de T-397 (`tests/journey/test_firma_pantallas.py`).
+
 ## Lista de revisión con el primer producto (ADR-0024)
 
 Lo que no llegó o quedó menor en esta feature, con su impacto. No impide el corte vertical ni la medición.
@@ -384,3 +395,10 @@ Lo que no llegó o quedó menor en esta feature, con su impacto. No impide el co
 | El mosaico «No se pudo evaluar» se muestra con 0 puntos; un espaciado con valor literal en un estilo | Estético | T-408, H4 y H6 |
 | En la carga de cero, la circular del caso-06 quedó con una página sin leer y la matriz no trae sus tres filas | Bloquea aceptar una matriz con circulares en la carga limpia del piloto (ADR-0085) | T-385, línea de base |
 | T-407 (la herramienta de medición) está en la rama de integración y no en `main` | Ninguno para la medición; entra a `main` con la feature | T-407 |
+| Diez puntos del caso real con respuesta conocida «cumple» siguen sin resolver (22,7 %): cinco donde el contraste no corrobora o duda (anexos por confirmar, cita incompleta, dos de firma), dos por una condición que no se pudo saber, dos sin dato en la lectura y uno de garantía individualizada | La Comisión los resuelve a mano. Son los candidatos para probar una segunda pasada con un modelo externo y texto seudonimizado, que el responsable dejó para después (2026-12-07) | Medición del 2026-12-07, `verificacion/T-400.md` |
+| Los dos puntos de firma que T-418 buscaba no se resolvieron: el contraste no objetó solo la firma. Falta mirar qué respondió en sus campos cerrados | La regla puso el aviso en tres puntos que ya eran «Cumple»; los dos buscados siguen sin corroborar | T-418, medición del 2026-12-07 |
+| La garantía individualizada con los datos del Portal (tipo, forma y monto) no se da por cumplida si el modelo comenta que no está detallada | Un punto del caso real. Se retiró el intento de T-416 porque esa compuerta no tiene una segunda lectura detrás y un filtro de palabras sobre el comentario no cierra | T-416, H3 a H6 |
+| Comentarios del modelo que pasan el veto del dato y dependen solo de la revisión dirigida («los precios son flexibles», «acompañan la inflación», «salvo un recargo por entrega y no hay otra reserva») | Si la revisión dirigida no los frena, sale un «Cumple» de más. Conviene medirla con ofertas inventadas con esas redacciones | T-416 (H1, H2) y T-417 (H1) |
+| Coincidencia del total o del renglón rescatada por casualidad (cantidad × precio = total en una línea ajena; rótulo de total precedido de una palabra parcial fuera de la lista) | Un dato del Portal podría darse por coincidente sin serlo; casos borde no vistos en el caso real | T-415, H9 y H14 |
+| La explicación de la parte del IVA dice «la oferta nombra el impuesto» y cita la frase del pliego | Redacción confusa para el evaluador; el resultado es correcto | Lectura del Coordinador de los «Cumple» nuevos, 2026-12-07 |
+| Un punto sin respuesta conocida pasó de «Cumple» a sin corroborar con `contraste-v6` | Puede ser variación del modelo o efecto de la instrucción nueva; hay que mirarlo en la carga del piloto | Medición del 2026-12-07 |

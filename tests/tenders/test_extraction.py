@@ -69,10 +69,10 @@ def dispositions(run):
 
 
 def steps(run):
-    """Los pedidos de extracción de la propuesta; los de consecuencias (T-080) y de
-    unificación (T-101) tienen sus propias pruebas."""
+    """Los pedidos de extracción de la propuesta; los de consecuencias (T-080), de
+    unificación (T-101) y de clasificación (T-388) tienen sus propias pruebas."""
     return list(m.RunStep.objects.filter(run=run)
-                .exclude(pass_name__in=("consecuencias", "unificacion"))
+                .exclude(pass_name__in=("consecuencias", "unificacion", "clasificacion"))
                 .order_by("id"))
 
 

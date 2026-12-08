@@ -27,6 +27,7 @@ from evaluon.tenders.models import DiscardReason
 from evaluon.tenders.proposal import (
     circular_changes,
     circulars,
+    classification,
     completeness,
     consequences,
     extraction,
@@ -47,10 +48,11 @@ SCHEMAS = {
     "circulares": lambda aliases: circulars.build_schema(["Q1"]),
     "circulares_cambios": lambda aliases: circular_changes.build_schema(),
     "respaldo": norm_support.build_schema,
+    "clasificacion": classification.build_schema,  # T-388
 }
 # Las que devuelven un objeto por alias: el esqueleto trae un alias de muestra.
 BY_ALIAS = {"extraccion", "completitud", "union", "filtro_a", "filtro_b", "consecuencias",
-            "respaldo"}
+            "respaldo", "clasificacion"}
 
 
 def instruction_text(name):

@@ -7,7 +7,7 @@ medición enseña justo lo que mide. Para cada versión de `SIMPLIFIED` (la tabl
 1. **Ninguna secuencia de 6 palabras seguidas** (sin tildes ni mayúsculas) aparece en el cuerpo
    de los pliegos, las circulares, las ofertas y los dictámenes de los casos 00 a 06
    (`corpus/casos/caso-0N/{pliego,circulares,ofertas,evaluacion,otros}/`; fuera de git, P4) ni
-   del caso chico (`tests/*/data/caso-chico/`, inventado y público). Contra `corpus/casos/` la
+   de los casos chicos (`tests/*/data/caso-*/`, inventados y públicos). Contra `corpus/casos/` la
    prueba se salta y lo avisa si no está montado; el caso chico se comprueba siempre. Para
    correr la prueba completa:
    `docker compose run --rm -v ./corpus/casos:/app/corpus/casos:ro app pytest
@@ -35,7 +35,8 @@ from tests.test_instrucciones_largo import SIMPLIFIED, effective_text
 
 ROOT = Path(__file__).resolve().parent.parent
 CASES = Path(settings.BASE_DIR) / "corpus" / "casos"
-SMALL_CASES = sorted((ROOT / "tests").glob("*/data/caso-chico"))
+# T-398: también los casos chicos de las features nuevas (`caso-028`, inventado y público).
+SMALL_CASES = sorted((ROOT / "tests").glob("*/data/caso-*"))
 SIZE = 6
 CASE_NAME = re.compile(r"^caso-0[0-6]$")
 CASE_FOLDERS = ("pliego", "circulares", "ofertas", "evaluacion", "otros")
@@ -329,4 +330,12 @@ def test_the_text_reader_reads_pdf_docx_zip_and_plain_text(tmp_path):
     assert "uno dos tres" in text_of("x.zip", packed.getvalue())
     assert text_of("x.jpg", b"\xff\xd8") == ""
     assert text_of("x.docx", b"no es un zip") == ""
+    assert len(small_case_shingles()) > 100
+
+
+def test_the_small_cases_include_the_028_case():
+    """REQ-119 (P4), T-398: la comparación de las instrucciones con los casos chicos también incluye el
+    caso inventado de la 028: una instrucción nueva que copie una frase suya se detecta."""
+    names = {path.name for path in SMALL_CASES}
+    assert {"caso-chico", "caso-028"} <= names
     assert len(small_case_shingles()) > 100

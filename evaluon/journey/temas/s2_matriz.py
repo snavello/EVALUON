@@ -40,6 +40,7 @@ from evaluon.tenders.models import (
 from evaluon.journey.temas import s2_matriz_acciones as acciones
 from evaluon.tenders.services import consequences as consequence_service
 from evaluon.tenders.services import matrix_page
+from evaluon.tenders.services.review import APPLICABILITY_NAMES
 
 KEY = "s2_matriz"
 SECTION = "pliego"
@@ -56,6 +57,12 @@ TYPE_OPTIONS = (("formal", "Formales"), ("economico", "Económicos"),
                 ("tecnico", "Técnicos por renglón"))
 FILTERS = (("", "Todos"), ("falta", "Solo lo que falta decidir"), ("conf", "Confirmados"),
            ("circ", "Cambiados por circular"))
+# La clase del requisito (REQ-206): cuatro nombres, iguales en la columna, el filtro, el formulario y
+# los mensajes (`review.APPLICABILITY_NAMES`). Las dos últimas no se evalúan contra las ofertas.
+CLASS_OPTIONS = tuple(APPLICABILITY_NAMES.items())
+NOT_EVALUATED_CLASSES = ("posterior", "administracion")
+CLASS_NOTICE = ("Los requisitos posteriores a la adjudicación y los de la Administración no se "
+                "evalúan contra las ofertas: no aparecen en el Cuadro de cumplimiento.")
 VERSION_LABELS = {VersionStatus.VALIDATED: "Validada", VersionStatus.DRAFT: "En revisión",
                   VersionStatus.DISCARDED: "Descartada"}
 EXCERPT = 220
@@ -373,15 +380,20 @@ def technical_views(rows, procedure_id):
 def _select(rows, query):
     """Aplica los filtros de la dirección. Un valor desconocido se ignora."""
     kind = query.get("tipo", "")
+    klass = query.get("clase", "")
     state = query.get("filtro", "")
     text = " ".join(query.get("q", "").lower().split())
     if kind not in dict(TYPE_OPTIONS):
         kind = ""
+    if klass not in APPLICABILITY_NAMES:
+        klass = ""
     if state not in dict(FILTERS):
         state = ""
     chosen = []
     for row in rows:
         if kind and row.category != kind:
+            continue
+        if klass and row.page_row.applicability != klass:
             continue
         if state == "falta" and not row.unconfirmed:
             continue
@@ -392,7 +404,7 @@ def _select(rows, query):
         if text and text not in f"{row.number} {row.text} {row.document}".lower():
             continue
         chosen.append(row)
-    return chosen, kind, state, text
+    return chosen, kind, state, text, klass
 
 
 def _groups(rows, common=None):
@@ -499,16 +511,23 @@ def context(user, procedure, request):
             row.sentences = points.limit(found.get(row.page_row.requirement.pk, []))
     removed_motives = {r.requirement.pk: motives.get(r.requirement.pk, [])
                        for r in page.removed}
-    chosen, kind, state, text = _select(rows, request.GET)
+    chosen, kind, state, text, klass = _select(rows, request.GET)
     unconfirmed = sum(r.unconfirmed for r in rows)
     changed = sum(r.changed for r in rows)
     counters = {"": len(rows), "falta": unconfirmed, "conf": len(rows) - unconfirmed,
                 "circ": changed}
     counts = acciones.blockers(version) if version.status == VersionStatus.DRAFT else None
     segments = _tramos(page)
+    by_class = {value: sum(1 for r in rows if r.page_row.applicability == value)
+                for value, _ in CLASS_OPTIONS}
     return {
         **base, "version": version, "draft": page.draft, "groups": _groups(chosen, common),
         "shown": len(chosen), "total": len(rows), "kind": kind, "state": state, "q": text,
+        # Filtro por clase (REQ-206): cada opción con su cuenta; el aviso de las dos clases que no
+        # se evalúan sale una sola vez, si la matriz tiene alguna.
+        "klass": klass, "class_options": [(value, name, by_class[value])
+                                          for value, name in CLASS_OPTIONS],
+        "class_notice": CLASS_NOTICE if any(by_class[v] for v in NOT_EVALUATED_CLASSES) else "",
         "filter_buttons": [(value, label, counters[value], value == state)
                            for value, label in FILTERS],
         "summary": {"formal": page.counts["formal"], "economico": page.counts["economico"],
@@ -543,7 +562,7 @@ def context(user, procedure, request):
 
 DETAIL = detail_id(KEY)
 # Parámetros de la dirección que dejan la matriz filtrada o con el aviso de una acción.
-OPENING_PARAMS = ("filtro", "tipo", "q", "aviso")
+OPENING_PARAMS = ("filtro", "tipo", "clase", "q", "aviso")
 HEAT_TYPES = ((RequirementClass.FORMAL, "Formales"), (RequirementClass.ECONOMICO, "Económicos"),
               (RequirementClass.TECNICO, "Técnicos"))
 

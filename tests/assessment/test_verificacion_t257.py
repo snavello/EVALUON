@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from evaluon.assessment import combine, criteria, not_applicable
+from evaluon.assessment import condition as tender_condition
 from evaluon.portal import models as pm
 from tests.assessment.test_ajuste_t240 import chosen_form
 from tests.assessment.test_comite_t257 import (
@@ -19,6 +20,7 @@ from tests.assessment.test_comite_t257 import (
     VAT,
     apply,
     condition,
+    option_verdict,
     pair_with,
     quoted,
 )
@@ -48,29 +50,54 @@ DOCUMENT_IN_NEGATIVE = [
 @pytest.mark.decision_literal
 @pytest.mark.parametrize("text", DOCUMENT_IN_NEGATIVE)
 def test_a_document_asked_in_negative_is_not_met_by_absence(offer, text):
-    """REQ-104 (D-257-1): «No se aceptarán ofertas sin…», «que carezcan / omitan / desprovistas de…»
-    piden el documento: queda «no se encontró el documento», nunca «cumple por ausencia»."""
-    assert not criteria.by_absence(text)
+    """REQ-104, REQ-207 (D-257-1; reescribe la que usaba `criteria.by_absence`): «No se aceptarán ofertas
+    sin…», «que carezcan / omitan / desprovistas de…» piden el documento: el veto lo excluye y queda «no
+    se encontró el documento», nunca «cumple por ausencia»."""
+    assert criteria.vetoed(text)
     combined = combine.Combined(outcome="sin_documento", exigence="documento")
     name, result = apply(offer, pair_with(text, combined, [
         condition("Presentar el documento que pide el pliego", "no_consta")]))
     assert name != "cumple_por_ausencia" and result.outcome == "sin_documento"
 
 
-@pytest.mark.parametrize("text, form", [
-    ("No se aceptarán ofertas condicionadas a la variación del tipo de cambio.", "condicionar"),
-    # reverificación de T-257: solo la prohibición de condicionar y el plazo con su prórroga
-    ("La oferta se formulará sin reservas sobre las condiciones del llamado.", ""),
-    ("Los precios serán fijos e inamovibles.", ""),
-    ("Los oferentes mantendrán su oferta por noventa días corridos.", "mantenimiento"),
-    ("La oferta se considerará prorrogada automáticamente por un lapso igual.", "mantenimiento"),
-    ("No se aceptarán ofertas variantes.", ""),
-    ("Se cotizará en pesos.", ""),
+@pytest.mark.decision_literal
+@pytest.mark.parametrize("text", DOCUMENT_IN_NEGATIVE)
+def test_a_document_asked_in_negative_is_not_met_by_absence_even_if_the_model_proposes_it(offer, text):
+    """REQ-207 (D-257-1, P3; plan 028, riesgo «el modelo propone ausencia donde el pliego pide un
+    documento»): aunque el modelo lo proponga con una cita literal y la revisión no encuentre nada, un
+    requisito que nombra un documento no se cumple por ausencia: el veto es del código. Con la exigencia
+    «condición» y la lectura completa (así que lo único que lo frena es el veto)."""
+    combined = combine.Combined(outcome="no_determinado", doubt="sin_dato", exigence="condicion")
+    pair = pair_with(text, combined, [condition("Lo que pide el pliego", "no_consta")])
+    assert pair.absence.answer == "cumple"   # el modelo lo propuso y la revisión no vio nada
+    name, result = apply(offer, pair)
+    assert name != "cumple_por_ausencia" and result.outcome == "no_determinado"
+
+
+@pytest.mark.parametrize("text, in_list", [
+    ("No se aceptarán ofertas condicionadas a la variación del tipo de cambio.", True),
+    ("Los oferentes mantendrán su oferta por noventa días corridos.", True),
+    ("La oferta se considerará prorrogada automáticamente por un lapso igual.", True),
+    # lo que la lista cerrada no tiene no pasa la compuerta, aunque lo proponga el modelo y la revisión no
+    # encuentre nada (tercera reverificación de T-395, decisión del Coordinador)
+    ("La oferta se formulará sin reservas sobre las condiciones del llamado.", False),
+    ("Los precios serán fijos e inamovibles.", False),
+    ("No se aceptarán ofertas variantes.", False),
+    ("Se cotizará en pesos.", False),
 ])
-def test_the_absence_is_a_closed_list_of_forms(text, form):
-    """REQ-104 (D-257-1): la ausencia vale solo para la lista cerrada: no condicionar, sin reservas,
-    precio fijo, el plazo de mantenimiento y su prórroga. Lo demás no es ausencia."""
-    assert criteria.absence_form(text) == form
+def test_the_closed_list_of_forms_is_the_gate_of_the_absence(offer, text, in_list):
+    """REQ-104, REQ-207 (D-257-1; reescribe `test_the_absence_is_a_closed_list_of_forms`, que decía con
+    `criteria.absence_form` qué oración era una forma de la lista): la lista cerrada es la compuerta. Una
+    forma de la lista se cumple por ausencia si el modelo la propone con una cita literal y la revisión no
+    encuentra nada; lo que no es de la lista (también «Se cotizará en pesos.») no pasa aunque lo proponga."""
+    assert criteria.by_absence(text) is in_list and criteria.vetoed(text) is (not in_list)
+    combined = combine.Combined(outcome="no_determinado", doubt="sin_dato", exigence="condicion")
+    records = [condition("Lo que dice la oración", "no_consta")]
+    name, result = apply(offer, pair_with(text, combined, records))
+    assert (name == "cumple_por_ausencia") is in_list
+    assert (result.outcome == "cumple") is in_list
+    name, result = apply(offer, pair_with(text, combined, records, absence_verdict=None))
+    assert name != "cumple_por_ausencia" and result.outcome == "no_determinado"
 
 
 # --- D-257-2: lo que el contraste rechazó no se cumple por ausencia -------------------------------
@@ -224,7 +251,7 @@ def test_the_quantity_said_with_other_words_is_compared(offer, procedure, portal
     assert result.outcome == "no_determinado" and "4 de 10" in result.explanation
 
 
-# --- D-257-6: «No aplica (opción no usada)» solo sin ninguna evidencia de uso ------------------------
+# --- D-257-6: «No aplica» solo sin ninguna evidencia de uso (reescrito en T-394, REQ-205) ------------
 
 
 @pytest.mark.decision_literal
@@ -236,34 +263,43 @@ def test_the_quantity_said_with_other_words_is_compared(offer, procedure, portal
     (combine.Combined(outcome="no_determinado", doubt="duda"),
      [condition("Revestir la condición", "no_determinado", "la empresa es MiPyME")]),
 ])
-def test_an_option_the_model_says_it_uses_without_a_citation_is_undetermined(
+def test_an_option_the_model_says_it_uses_without_a_citation_is_not_not_applicable(
         offer, combined, records):
-    """REQ-103, REQ-105 (D-257-6): si el modelo dice que la oferta usa la opción sin una cita
-    ubicada, no es «no aplica»: «no determinado» con la pregunta de si la opción aplica."""
-    name, result = apply(offer, pair_with(OPTION, combined, records, opcion="mipyme"))
-    assert name == "opcion_sin_determinar"
+    """REQ-103, REQ-105, REQ-205 (D-257-6; reescrito en T-394): si el modelo dice que la oferta usa la
+    opción sin una cita ubicada, la segunda llave (la propia lectura del requisito) no deja «no
+    aplica» aunque el paso diga que la condición no se da: la regla no decide y el punto sigue
+    «no determinado» por lo que dijo la lectura. Antes la regla decidía `opcion_sin_determinar` con la
+    pregunta «¿La oferta usa la opción «MiPyME»?»."""
+    name, result = apply(offer, pair_with(OPTION, combined, records, opcion="mipyme",
+                                          verdict=option_verdict()))
+    assert name is None
     assert result.outcome == "no_determinado" and not not_applicable.is_not_applicable(result)
-    assert "¿La oferta usa la opción «MiPyME»?" in result.question and result.ask
 
 
 def test_the_partial_quote_option_without_portal_lines_is_undetermined(offer):
-    """REQ-103 (D-257-6): en la cotización parcial, sin los renglones del Portal no se puede afirmar
-    que la oferta no la usa: «no determinado»."""
+    """REQ-103, REQ-205 (D-257-6; reescrito en T-394): en la cotización parcial, sin los renglones del
+    Portal el paso no puede responder («no se sabe»): «no determinado» con la causa en la explicación
+    y la pregunta que nombra la condición, nunca «no aplica»."""
     text = "Quienes coticen una parte del renglón indicarán el plazo de entrega de esa parte."
     combined = combine.Combined(outcome="sin_documento", exigence="documento")
+    verdict = tender_condition.portal_verdict(option_verdict(opcion="cotizacion_parcial").condition,
+                                              offer)
+    assert verdict.answer == "no_se_sabe" and verdict.why == "portal_sin_renglones"
     name, result = apply(offer, pair_with(text, combined, opcion="cotizacion_parcial",
-                                          option_use="no"))
-    assert name == "opcion_sin_determinar" and result.outcome == "no_determinado"
+                                          verdict=verdict))
+    assert name == "condicion_sin_determinar" and result.outcome == "no_determinado"
     assert "el Portal no tiene los renglones" in result.explanation
+    assert "cotización parcial" in result.question
 
 
-def test_without_the_requirement_citation_the_option_rule_says_nothing(offer):
-    """REQ-103 (D-257-6): sin la cita del requisito ubicada en el pliego, la regla no decide."""
+def test_without_the_requirement_citation_the_condition_rule_says_nothing(offer):
+    """REQ-103, REQ-205 (D-257-6; reescrito en T-394): sin la cita del requisito ubicada en el pliego,
+    la regla no decide."""
     combined = combine.Combined(outcome="sin_documento", exigence="documento")
-    pair = pair_with(OPTION, combined, opcion="mipyme")
+    pair = pair_with(OPTION, combined, opcion="mipyme", verdict=option_verdict())
     pair.text = SimpleNamespace(text=OPTION, quotes=[])
     name, result = apply(offer, pair)
-    assert name not in ("opcion_no_usada", "opcion_sin_determinar")
+    assert name is None
 
 
 # --- D-257-7: la presentación física, solo cuando obliga y sin una circular que la cambie -----------
@@ -310,13 +346,21 @@ def test_the_physical_presentation_that_obliges_is_still_no_cumple(offer, portal
 
 
 def test_a_partial_quote_shows_the_option_and_full_quotes_do_not(offer, procedure, portal):
-    """REQ-103: con los renglones del Portal, la cotización parcial se ve (4 de 10) y se evalúa; con
-    todo cotizado, «no aplica»."""
+    """REQ-103, REQ-205 (reescrito en T-394): con los renglones del Portal, la cotización parcial se ve
+    (4 de 10) y se evalúa; con todo cotizado, «no aplica» (la respuesta del Portal, sin el modelo)."""
     portal_data(portal, offer)
     line = pm.PortalLine.objects.create(procedure=procedure, number=1, description="x",
                                         quantity=Decimal("10"), item=portal)
     pm.PortalQuote.objects.create(offer=offer, line=line, price=Decimal("5"), quantity=Decimal("10"))
     text = "Quienes coticen una parte del renglón indicarán el plazo de entrega de esa parte."
+    verdict = tender_condition.portal_verdict(option_verdict(opcion="cotizacion_parcial").condition,
+                                              offer)
     name, result = apply(offer, pair_with(text, combine.Combined(outcome="sin_documento"),
-                                          opcion="cotizacion_parcial", option_use="no"))
-    assert name == "opcion_no_usada"
+                                          opcion="cotizacion_parcial", verdict=verdict))
+    assert name == "condicion_no_se_da"
+    pm.PortalQuote.objects.filter(offer=offer).update(quantity=Decimal("4"))
+    verdict = tender_condition.portal_verdict(verdict.condition, offer)
+    assert verdict.answer == "se_da"
+    name, result = apply(offer, pair_with(text, combine.Combined(outcome="sin_documento"),
+                                          opcion="cotizacion_parcial", verdict=verdict))
+    assert name != "condicion_no_se_da" and result.outcome == "sin_documento"

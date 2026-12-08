@@ -133,7 +133,9 @@ def validate(user, version_id, *, channel=Channel.SCREEN):
             confirmed.append(requirement.pk)
 
         by_state, by_class = {}, {}
+        by_applicability = {value: 0 for value in review.APPLICABILITY_NAMES}
         for requirement in requirements:
+            by_applicability[requirement.applicability] += 1
             by_state[requirement.state] = by_state.get(requirement.state, 0) + 1
             by_class[requirement.category] = by_class.get(requirement.category, 0) + 1
         discarded_total, restored = discarded.counts(version)
@@ -149,7 +151,8 @@ def validate(user, version_id, *, channel=Channel.SCREEN):
             EventType.MATRIX_VALIDATION, outcome=Outcome.OK, channel=channel, user=user,
             detail={"procedure": version.procedure_id, "version": version.pk,
                     "version_number": version.number, "by_state": by_state,
-                    "by_class": by_class, "confirmed_by_validation": confirmed,
+                    "by_class": by_class, "by_applicability": by_applicability,
+                    "confirmed_by_validation": confirmed,
                     "discarded": discarded_total, "restored": restored,
                     "suggestions_accepted": accepted,
                     "suggestions_removed": removed})
@@ -200,7 +203,8 @@ def _copy(source, new):
             version=new, number=old.number, category=old.category, items=old.items,
             origin=old.origin, state=old.state, proposed=old.proposed, previous=old,
             step=old.step, passes=old.passes, restored_from=old.restored_from,
-            doubt_reason=old.doubt_reason, doubt=old.doubt)
+            doubt_reason=old.doubt_reason, doubt=old.doubt,
+            applicability=old.applicability, depends_on=old.depends_on)
         count["requirements"] += 1
         for quote in old.quotes.order_by("order"):
             quote_map[quote.pk] = RequirementQuote.objects.create(

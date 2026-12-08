@@ -37,8 +37,9 @@ def test_the_rules_have_the_technical_one_between_external_and_unreadable():
     de la ilegible y la del Portal (T-257 suma la opción, la presentación física y la ausencia, y
     pone la forma de garantía antes que el externo)."""
     names = [rule.__module__.rsplit(".", 1)[-1] for rule in rules.RULES]
-    assert names == ["guarantee_form", "options", "presentation", "externals", "technical",
-                     "unreadable", "portal_facts", "absence", "options"]  # T-285: marked_rule
+    assert names == ["guarantee_form", "condition", "presentation", "externals", "technical",
+                     "unreadable", "calculations", "portal_facts", "signature",
+                     "absence"]  # T-394: `condition` por `options`
 
 
 @pytest.mark.decision_literal
@@ -57,7 +58,7 @@ def test_a_technical_row_with_document_and_portal_quote_is_pending_the_technical
     result = row_result(procedure, runs)
     assert (result.outcome, result.doubt) == ("no_determinado", "pendiente_informe_tecnico")
     assert result.facts["regla"] == "tecnico_hechos"
-    assert result.facts["version_reglas"] == "reglas-v17"
+    assert result.facts["version_reglas"] == "reglas-v23"
     assert result.facts["documento_tecnico"] == "hay"
     assert result.facts["renglon_ofertado"] == "si"
     assert result.facts["renglon"] == 1

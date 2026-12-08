@@ -1,13 +1,16 @@
 """«No aplica»: cómo se ve y se cuenta un requisito que no aplica a la oferta (REQ-103; decisión del
 Coordinador sobre T-240, H-2; spec 015, «Requisito de la forma elegida»; T-257).
 
-Dos reglas dejan un requisito que no aplica a la oferta, cada una con su texto:
+Tres reglas dejan un requisito que no aplica a la oferta, cada una con su texto:
 
 - `guarantee_form.py`: el requisito de una forma de garantía que la oferta no eligió, «No aplica
   (forma de garantía no elegida)»;
 - `options.py` (T-257): la condición de una opción que la oferta no usa (MiPyME, oferta
   alternativa, descuento, subcontratación, cotización parcial; la matriz la nombra en
-  `Requirement.proposed["opcion"]`), «No aplica (opción no usada)».
+  `Requirement.proposed["opcion"]`), «No aplica (opción no usada)». Desde T-394 la decide
+  `condition.py` (la regla de la opción se retiró y sus resultados anteriores se siguen mostrando);
+- `condition.py` (T-394, REQ-205): la condición que pone el pliego y que la oferta no cumple,
+  «No aplica (condición que no se da)».
 
 El esquema no tiene un resultado «no aplica»: la regla guarda el par como «cumple» con
 `facts.aplica = false`. Eso nunca se muestra ni se cuenta como «cumple»: **esta es la única
@@ -19,12 +22,15 @@ se muestra como «no aplica». Las dos reglas se cuentan juntas, con la clave `K
 
 LABEL = "No aplica (forma de garantía no elegida)"
 OPTION_LABEL = "No aplica (opción no usada)"
-# La fila de las cuentas suma las dos reglas (decisión del Coordinador sobre T-257).
-COUNT_LABEL = "No aplica (forma u opción no elegida)"
+CONDITION_LABEL = "No aplica (condición que no se da)"
+# La fila de las cuentas suma las tres reglas (decisión del Coordinador sobre T-257; T-397 suma la
+# condición que no se da).
+COUNT_LABEL = "No aplica (forma de garantía, opción o condición que no se da)"
 # La regla que dejó el requisito sin aplicar (`facts.regla`) y su texto.
 GUARANTEE_RULE = "forma_garantia_no_elegida"
 OPTION_RULE = "opcion_no_usada"
-LABELS = {GUARANTEE_RULE: LABEL, OPTION_RULE: OPTION_LABEL}
+CONDITION_RULE = "condicion_no_se_da"
+LABELS = {GUARANTEE_RULE: LABEL, OPTION_RULE: OPTION_LABEL, CONDITION_RULE: CONDITION_LABEL}
 # Clave con que se cuentan, aparte de los cuatro resultados.
 KEY = "no_aplica"
 
@@ -53,7 +59,7 @@ def shows_not_applicable(result, outcome=None):
 
 def result_label(result, outcome=None, labels=None):
     """El texto del resultado de `result` (o del `outcome` vigente si se pasa): «No aplica (forma de
-    garantía no elegida)», «No aplica (opción no usada)» o la etiqueta de siempre (`labels`, por
+    garantía no elegida)», «No aplica (opción no usada)», «No aplica (condición que no se da)» o la etiqueta de siempre (`labels`, por
     omisión `Outcome`)."""
     if shows_not_applicable(result, outcome):
         return label_of(result)

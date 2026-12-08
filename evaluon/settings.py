@@ -309,6 +309,9 @@ SEGMENT_MAX_CHARS = 4000
 MATRIX_CONSEQUENCES_PER_REQUEST = 10
 # Citas candidatas que el reranker suma para cada tramo de una circular o respuesta.
 MATRIX_CIRCULAR_CANDIDATES = 8
+# Spec 028 (T-386; REQ-206): filas por pedido de la pasada de clasificación y tope de salida.
+MATRIX_CLASSIFICATION_BATCH_ROWS = 10
+MATRIX_CLASSIFICATION_MAX_OUTPUT_TOKENS = 2048
 # Versión de cada instrucción de la matriz: archivo `evaluon/tenders/prompts/<versión>.md`.
 # `definiciones` es el bloque común de las definiciones del responsable (T-236, ADR-0054): el
 # código lo incluye en las instrucciones que llevan su marca y registra su versión y su huella.
@@ -329,6 +332,9 @@ MATRIX_PROMPT_VERSIONS = {
     "unificacion": "matriz-unificacion-v1",
     "filtro": "matriz-filtro-v11",
     "respaldo": "matriz-respaldo-v3",
+    # T-387 (spec 028, REQ-206; ADR-0088): la clase de cada requisito (todos, condicional,
+    # posterior, administración). Instrucción corta, sin el bloque de definiciones.
+    "clasificacion": "matriz-clasificacion-v1",
 }
 
 # Proceso único de la propuesta (REQ-030 enmendado): el más completo, sin niveles. Se
@@ -520,6 +526,22 @@ ASSESSMENT_ANSWERS_MAX = 20
 # Filas técnicas (REQ-061, T-167): el contraste por cláusula alimenta la opinión informativa
 # del sistema; apagarlo la deja solo con la lectura por grupos (el resultado no cambia).
 ASSESSMENT_TECHNICAL_OPINION = True
+# Spec 028 (T-386). Pedido que no responde (REQ-211; ADR-0092): segundos de espera entre un
+# intento y el siguiente, intentos por pedido (el primero y una repetición) y cantidad de puntos
+# seguidos sin respuesta que cortan la oferta (el motor está caído).
+ASSESSMENT_RETRY_WAIT_SECONDS = 5
+ASSESSMENT_RETRY_ATTEMPTS = 2
+ASSESSMENT_CONSECUTIVE_FAILURES_CUT = 3
+# Citas tolerantes (REQ-209; ADR-0090), valores iniciales que se escriben como umbral antes de
+# medir: largo mínimo de una cita en los niveles 3 y 4 (caracteres normalizados, sin espacios).
+# Largo mínimo en 0 apaga los dos niveles. El nivel 4 no tiene razón: es un pliegue de confusiones
+# de escaneo de una lista cerrada y una coincidencia exacta (T-390).
+ASSESSMENT_CITATION_MIN_FUZZY_CHARS = 30
+# Topes de salida de los pasos nuevos, en tokens: la condición (REQ-205), la ausencia propuesta y
+# su revisión (REQ-207).
+ASSESSMENT_CONDITION_MAX_OUTPUT_TOKENS = 1200
+ASSESSMENT_ABSENCE_MAX_OUTPUT_TOKENS = 800
+ASSESSMENT_ABSENCE_REVIEW_MAX_OUTPUT_TOKENS = 1200
 # Versión de las reglas que deciden sin el modelo (externos, técnico, ilegible, Portal); se
 # copia al registro de cada evaluación (ADR-0043; T-165). Cambia cuando cambia una regla.
 # T-285 (D-283-5 y D-283-6): `reglas-v14`, la opción sin `opcion` en la matriz con la marca del
@@ -532,7 +554,20 @@ ASSESSMENT_TECHNICAL_OPINION = True
 # delitos dolosos y separa las sanciones de ARCA de REPSAL.
 # T-374 (spec 022, enmienda): `reglas-v17`, la entrada de condenas deja de reconocer el nombre del
 # sistema de consulta (Atenea es interno de ARCA y no figura en pliegos).
-ASSESSMENT_RULES_VERSION = "reglas-v17"
+# T-386 (spec 028): `reglas-v18`, la condición que no se da, la ausencia fundada, las cuentas
+# hechas por el código y el punto que no se pudo evaluar cambian lo que deciden las reglas.
+# T-414 (spec 028, REQ-214): `reglas-v19`, la parte que el pliego impone y la oferta, leída completa, no
+# contradice se da por cumplida (`imposed.py`).
+# T-415 (spec 028, REQ-214, REQ-062): `reglas-v20`, segunda vuelta de la medición: el comentario del modelo que
+# niega la parte misma, el nombre entrecomillado con su porcentaje, el IVA del Portal cuando la oferta nombra el
+# impuesto sin una frase que lo deje aparte, la coincidencia con el Portal rescatada de dos formas cerradas y la
+# garantía individualizada que el Portal ya trae.
+# T-416 (spec 028, REQ-214, REQ-062): `reglas-v21`, el comentario libre del modelo deja de ser filtro de las partes
+# impuestas (decide la revisión dirigida; solo lo frena un veto cerrado), la marca del IVA del Portal con un texto
+# citado suelto y la garantía individualizada que el Portal ya trae.
+# T-418 (spec 028, REQ-213, ADR-0093): `reglas-v23`, el contraste (`contraste-v6`) dice por campos cerrados si el
+# documento está y qué le impide corroborar; si solo falta ver la firma, el punto queda «Cumple» con aviso.
+ASSESSMENT_RULES_VERSION = "reglas-v23"
 # Versión de cada instrucción: archivo `evaluon/assessment/prompts/<versión>.md` (T-150). T-281
 # (spec 016, REQ-119; ADR-0070): instrucciones cortas, solo con las definiciones y las decisiones
 # vigentes y el esqueleto de la salida, sin ejemplos (tabla en specs/016-calidad-medible/
@@ -541,8 +576,15 @@ ASSESSMENT_PROMPT_VERSIONS = {
     # T-285 (ajuste único del paso 2): la evaluación v14 corrige, como definiciones generales, lo que
     # mostró la medición T-283 (D-283-5 a D-283-7).
     "evaluacion": "evaluacion-v14",
-    "contraste": "contraste-v5",
+    "contraste": "contraste-v6",
     "clausulas": "clausulas-v6",
+    # T-387 (spec 028; ADR-0087, ADR-0089): la condición de un requisito condicional (REQ-205), la
+    # propuesta de cumplimiento por ausencia de un requisito (REQ-207) y su revisión por oferta
+    # (REQ-207). Tabla de decisiones en specs/028-el-sistema-resuelve-lo-que-puede-leer/
+    # revision-instrucciones.md.
+    "condicion": "condicion-v1",
+    "ausencia": "ausencia-v1",
+    "ausencia_revision": "ausencia-revision-v1",
 }
 
 # Lectura con visión de las páginas dudosas (T-160; ADR-0041). Páginas por oferta que se mandan

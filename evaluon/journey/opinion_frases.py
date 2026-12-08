@@ -1,0 +1,526 @@
+"""Lo que la ficha de un punto le dice al evaluador a la vista (feature 028, T-413; REQ-205, REQ-207,
+REQ-208, REQ-210, REQ-213).
+
+La opinión de un punto se lee en tres líneas como máximo, con las 18 frases que aprobó el responsable
+(`entregables/2026-12-06/frases-de-la-opinion-para-revisar.html`):
+
+1. **El resultado y su razón**, en una frase: «**Cumple.** La oferta trae …».
+2. **La prueba**: la frase de la oferta con su archivo, su página y el enlace para verla; si no hay cita
+   y la conclusión se apoya en haber leído todo, «Se leyeron completos los N archivos de la oferta.»
+   (solo si de verdad se leyeron completos); para la forma de garantía, el dato del Portal.
+3. **Qué hacer**, solo si el evaluador tiene que hacer algo.
+
+Todo lo demás (qué archivos se leyeron, la explicación larga de la lectura, el registro, las condiciones
+una por una) sigue en la ficha, plegado en «Ver el detalle»: no se borra nada (P6).
+
+Cada situación sale de lo que el código ya guardó y distingue (`Result.outcome`, `Result.doubt`,
+`facts.regla` y los hechos `cuenta`, `firma`, `condicion_verificada`, `ausencia`, `lectura`,
+`ilegible`): la oración es una plantilla fija por situación más los datos del punto. Cuando la razón
+concreta solo la tiene la explicación del modelo (situaciones 1, 5 y 11), la línea 1 usa la primera
+oración de esa explicación. Solo presentación: nada se decide acá (P3).
+
+| N.º | Situación | Cómo se reconoce |
+|---|---|---|
+| 1 | El documento está y dice lo que pide el pliego | «Cumple» sin regla de las de abajo |
+| 2 | Hay que hacer una cuenta y da bien | «Cumple» con `facts.cuenta` hecha |
+| 3 | El documento está, pero falta mirar la firma | `facts.regla = cumple_firma_sin_comprobar` |
+| 4 | El pliego prohíbe algo y la oferta no trae nada | `facts.regla = cumple_por_ausencia` |
+| 5 | La oferta dice algo contrario | «No cumple» |
+| 6 | Hay que hacer una cuenta y no da | «No cumple» con `facts.cuenta` hecha |
+| 7 | Rige solo si pasa algo y la oferta dice que no pasa | `condicion_no_se_da` con cita |
+| 8 | Rige solo si pasa algo y la oferta no lo menciona | `condicion_no_se_da` leyendo todo |
+| 9 | El pliego da a elegir entre formas y la oferta eligió otra | `forma_garantia_no_elegida` |
+| 10 | El documento no está | «No encontrado en la oferta» |
+| 11 | Hay algo, pero no alcanza para decidir | «Evidencia insuficiente» |
+| 12 | El pliego prohíbe algo y la oferta parece hacerlo | `facts.ausencia` contradicha |
+| 13 | La oferta dice las dos cosas | contradicción o `condicion_sin_determinar` |
+| 14 | No se pudo leer una página que podía responder | `facts.lectura`, `facts.ilegible` |
+| 15 | Falta un dato para hacer la cuenta | `facts.cuenta` no calculada |
+| 16 | La respuesta está en un registro | motivo «externo» |
+| 17 | El sistema falló al evaluar | motivo «no se pudo evaluar» |
+| 18 | Requisito técnico | espera el informe técnico |
+"""
+
+import re
+from dataclasses import dataclass, field
+
+from evaluon.assessment import calculations, condition as condition_rule, guarantee_form, not_applicable
+from evaluon.assessment.absence import RULE as ABSENCE_RULE
+from evaluon.assessment.models import Doubt, Outcome
+from evaluon.assessment.signature import RULE as SIGNATURE_RULE
+from evaluon.journey import opinion as op
+from evaluon.journey import por_hacer
+
+# --- Los textos fijos de la página aprobada ----------------------------------------------------------
+
+TODO_SIGNATURE = ("abra el original y mire si está firmada. Este punto no entra en la confirmación en "
+                  "bloque.")
+TODO_NOT_FOUND = "si la tiene por otra vía, cárguela; si no, decida si se intima a presentarla."
+TODO_ENOUGH = "decida si alcanza o si se pide una aclaración."
+TODO_EXTERNAL = "haga la consulta y cargue el resultado."
+TODO_RERUN = "volver a evaluar este punto."
+TODO_ACCOUNT = "busque el dato en la oferta y haga la cuenta."
+TODO_OPPOSED = "decida cuál de los dos textos rige."
+SENTENCE_RERUN = "El sistema no llegó a evaluar este punto."
+SENTENCE_WAITING = ("Lo decide el área técnica; cuando cargue su informe, el punto se completa.")
+NOT_APPLICABLE_NAME = "No aplica"
+ALIAS = re.compile(r"\bD\d{1,3}\b")
+SENTENCE_MAX = 220  # una sola oración: más larga se corta
+
+
+@dataclass
+class Cite:
+    """La prueba de la línea 2: la frase de la oferta, su archivo, su página y el archivo para verla."""
+
+    head: str
+    file: str = ""
+    page: object = None
+    document_id: object = None
+
+
+@dataclass
+class Summary:
+    """Las tres líneas de la ficha (`situation` es el número de la página aprobada, 1 a 18)."""
+
+    situation: int
+    name: str
+    sentence: str
+    cites: list = field(default_factory=list)
+    note: str = ""  # la línea 2 cuando no hay cita: «Se leyeron completos…», «Dato del Portal…»
+    todo: str = ""  # la línea 3, sin «Qué hacer:»
+    todo_link: object = None  # `(id del archivo, página)` de «ver» en la línea 3
+
+
+# --- Pequeñas ayudas ---------------------------------------------------------------------------------
+
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑ¿¡«\"(])")
+
+
+def first_sentence(text, limit=SENTENCE_MAX):
+    """La primera oración de `text`, con su punto final; si es muy larga, cortada en una palabra."""
+    text = " ".join((text or "").split())
+    if not text:
+        return ""
+    first = _SENTENCE_END.split(text, 1)[0]
+    if len(first) > limit:
+        cut = first.rfind(" ", 0, limit)
+        first = first[:cut if cut > limit // 2 else limit].rstrip(" ,;:") + "…"
+    return first if first.endswith((".", "!", "?", "…")) else first + "."
+
+
+def _sentence(text):
+    """`text` como una oración: con mayúscula inicial y su punto final."""
+    text = " ".join((text or "").split()).strip()
+    if not text:
+        return ""
+    text = op._capital(text)
+    return text if text.endswith((".", "!", "?", "…")) else text + "."
+
+
+THIS_POINT = "lo que pide este punto"  # la cláusula ya se ve en la ficha: no se copia en la oración
+
+
+def _ref(view):
+    return THIS_POINT
+
+
+def _condition_of(view):
+    """La condición del requisito (`depends_on`, tal cual la pone el pliego); si no está, la que se
+    comprobó (`facts.condicion_verificada`)."""
+    given = " ".join(op._text(getattr(view.result.requirement, "depends_on", "")).split()).strip(" .")
+    return given or _condition_text(view) or (view.ground.condition if view.ground is not None else "")
+
+
+def _files_of(count):
+    return "el archivo de la oferta" if count == 1 else f"los {count} archivos de la oferta"
+
+
+def _read_all(count):
+    return ("Se leyó completo el archivo de la oferta." if count == 1
+            else f"Se leyeron completos los {count} archivos de la oferta.")
+
+
+def _facts(view):
+    return op._dict(view.result.facts)
+
+
+def _doc_ids(view):
+    """`{título del archivo: id}` de lo que conoce el punto: los archivos de la corrida, las citas y los
+    archivos sin leer."""
+    found = {}
+    run = getattr(view.result, "run", None)
+    for entry in op._list(getattr(run, "documents", None) or []):
+        if entry.get("title") and entry.get("document"):
+            found.setdefault(entry["title"], entry["document"])
+    for quote in view.quotes:
+        document = quote.citation.document
+        found.setdefault(document.title, quote.citation.document_id)
+        found.setdefault(document.file_name, quote.citation.document_id)
+    if view.read is not None:
+        for (title, _), document_id in zip(view.read.gaps, view.read.gap_documents):
+            if document_id:
+                found.setdefault(title, document_id)
+    return found
+
+
+def _head(text):
+    return op.fold_quote(" ".join((text or "").split()))[0]
+
+
+def _quote_cite(quote):
+    citation = quote.citation
+    return Cite(" ".join(quote.head.split()), citation.document.title, citation.page,
+                citation.document_id)
+
+
+def _fact_cite(cite, ids):
+    title = op._text(cite.get("documento"))
+    return Cite(_head(cite.get("texto")), title, op._int(cite.get("pagina")), ids.get(title))
+
+
+def _usable_explanation(view):
+    """La primera oración de la explicación del modelo, si es una lectura del modelo y se dice sin
+    jerga; vacío si es una frase fija del sistema, una revisión que no sostuvo la conclusión o no hay."""
+    explanation = view.result.explanation
+    if (not view.why or op.is_fixed_explanation(explanation) or op.contrast_of(explanation)):
+        return ""
+    sentence = first_sentence(view.why[0])
+    return "" if op.JARGON.search(sentence) or ALIAS.search(sentence) else sentence
+
+
+def _complete_count(view):
+    """Cuántos archivos se leyeron completos, si de verdad se leyeron todos completos; si no, 0."""
+    read = view.read
+    if (read is None or not read.exact or not read.files or read.gaps or read.partial
+            or view.reach is not None):
+        return 0
+    return len(read.files)
+
+
+def _portal_note(view):
+    for group in view.portal:
+        if group.head:
+            return f"Dato del Portal de Compras: «{' '.join(group.head[0].split())}»."
+    return ""
+
+
+# --- Qué situación es --------------------------------------------------------------------------------
+
+
+def _unread_gaps(view):
+    """`[(archivo, [páginas], id del archivo)]` de lo que no se pudo leer y podía responder el punto."""
+    if view.reach is not None:
+        return list(view.reach.relevant_docs)
+    facts = _facts(view)
+    found = op._dict(facts.get("ilegible"))
+    pages = [p for p in [found.get("pagina"), *(found.get("paginas") or [])] if op._int(p) is not None]
+    title = op._text(found.get("documento")) or op._text(found.get("archivo"))
+    if pages and title:
+        return [(title, sorted(set(pages)), op._int(found.get("documento_id")))]
+    read = view.read
+    if read is not None and read.gaps and (
+            view.result.doubt == Doubt.NO_SE_PUDO_LEER
+            or (view.result.doubt == Doubt.LECTURA_INCOMPLETA and not view.quotes)):
+        ids = list(read.gap_documents) + [None] * len(read.gaps)
+        return [(title, sorted(set(numbers)), ids[i]) for i, (title, numbers) in enumerate(read.gaps)]
+    return []
+
+
+def situation_of(view):
+    """El número (1 a 18) de la situación de la página aprobada a la que corresponde `view`."""
+    result = view.result
+    facts, rule = _facts(view), _facts(view).get("regla")
+    if op.is_waiting_report(result):
+        return 18
+    if not_applicable.shows_not_applicable(result):
+        if rule == not_applicable.CONDITION_RULE:
+            return 7 if view.ground is not None and view.ground.proofs else 8
+        return 9  # la forma de garantía; la opción no usada (retirada) se dice igual
+    if result.outcome == Outcome.CUMPLE:
+        if rule == SIGNATURE_RULE:
+            return 3
+        if view.account is not None and view.account.done:
+            return 2
+        return 4 if rule == ABSENCE_RULE else 1
+    if result.outcome == Outcome.NO_CUMPLE:
+        return 6 if view.account is not None and view.account.done else 5
+    if result.doubt == Doubt.NO_SE_PUDO_EVALUAR:
+        return 17
+    if result.doubt == Doubt.EXTERNO:
+        return 16
+    if view.clash:
+        return 12
+    if rule == condition_rule.RULE_UNSURE or result.doubt == Doubt.CONTRADICCION:
+        return 13
+    if view.account is not None and not view.account.done:
+        return 15
+    if view.cause == por_hacer.EI:
+        return 11
+    return 14 if _unread_gaps(view) else 10
+
+
+# --- Las frases de cada situación --------------------------------------------------------------------
+
+
+def _amount_prefix(literal):
+    return "$ " if (literal or "").lstrip().startswith("$") else ""
+
+
+def _percent_account(view, figures, found):
+    amount = op._literal(figures, "monto de la garantía")
+    percent = op._literal(figures, "porcentaje de la garantía")
+    total = op._literal(figures, "total ofertado")
+    match = op._PERCENT_OPERATION.match(op._text(found.get("operacion")))
+    if not (match and amount and percent and total):
+        return ""
+    if found.get("resultado") == calculations.COINCIDE:
+        return f"La garantía es de {amount}, que es el {percent} del total ofertado ({total})."
+    prefix = _amount_prefix(amount)
+    expected = f"{prefix}{calculations.ar(match['result'])}"
+    try:
+        offered = next(op.Decimal(str(i.get("valor"))) for i in figures
+                       if i.get("nombre") == "monto de la garantía")
+        gap = abs(offered - op.Decimal(match["result"]))
+        verb = "Faltan" if offered < op.Decimal(match["result"]) else "Sobran"
+        return (f"La garantía es de {amount}; el {percent} del total ofertado ({total}) son "
+                f"{expected}. {verb} {prefix}{calculations.ar(gap)}.")
+    except (StopIteration, ArithmeticError, ValueError):
+        return f"La garantía es de {amount}; el {percent} del total ofertado ({total}) son {expected}."
+
+
+def _account_sentence(view):
+    found = op._dict(_facts(view).get("cuenta"))
+    figures = op._clean_figures(found.get("cifras"))
+    if found.get("tipo") == calculations.TYPE_PERCENT:
+        said = _percent_account(view, figures, found)
+        if said:
+            return said
+    if view.account is not None:
+        return view.account.sentence.removeprefix(op.DONE + ": ")
+    return ""
+
+
+def _account_cite(view, ids):
+    """La cifra de la oferta de la cuenta, con su archivo y su página."""
+    for item in op._clean_figures(op._dict(_facts(view).get("cuenta")).get("cifras")):
+        if item.get("fuente") == calculations.SOURCE_OFFER:
+            cite = op._dict(item.get("cita"))
+            if op._text(cite.get("texto")):
+                return [_fact_cite(cite, ids)]
+    return []
+
+
+_MISSING_NOUN = re.compile(r"^\s*falta (?P<art>el|la|los|las) (?P<noun>[^,.;:]+?)"
+                           r"(?: de la oferta| con su cita|[,.;:]|$)", re.I)
+
+
+def _unfinished_account(view, ids):
+    """Situación 15: lo que falta para hacer la cuenta, y lo que sí hay de la oferta."""
+    found = op._dict(_facts(view).get("cuenta"))
+    figures = op._clean_figures(found.get("cifras"))
+    missing = op._text(found.get("faltante"))
+    kind = found.get("tipo")
+    subject, amount_name = (("La garantía", "monto de la garantía") if kind == calculations.TYPE_PERCENT
+                            else ("El pagaré", "monto del pagaré"))
+    amount = op._literal(figures, amount_name)
+    wanted = _MISSING_NOUN.match(missing)
+    if amount and wanted and wanted["noun"].lower() != amount_name:
+        what = f"{wanted['art'].lower()} {wanted['noun']}"
+        percent = op._literal(figures, "porcentaje de la garantía")
+        goal = f"saber si es el {percent}" if kind == calculations.TYPE_PERCENT and percent else (
+            "saber si está dentro del tope" if kind == calculations.TYPE_MODULES
+            else "hacer la cuenta")
+        return (f"{subject} es de {amount}, pero falta {what} para {goal}.", f"compare con {what}.",
+                _account_cite(view, ids))
+    return (_sentence(f"No se pudo hacer la cuenta. {_sentence(missing)}" if missing
+                      else "No se pudo hacer la cuenta."), TODO_ACCOUNT, _account_cite(view, ids))
+
+
+def _firma(view):
+    return "Lo que pide este punto está en la oferta. La firma no se puede comprobar leyendo el texto."
+
+
+def _capital_ref(view):
+    return op._capital(_ref(view))
+
+
+def _condition_text(view):
+    verified = op._dict(_facts(view).get("condicion_verificada"))
+    return " ".join(op._text(verified.get("condicion")).split()).strip(" .")
+
+
+def _not_applicable_condition(view, with_cite):
+    """Situaciones 7 y 8: el pliego pone una condición y la oferta no la cumple."""
+    cond = _condition_of(view)
+    if with_cite:
+        return f"Este punto rige solo si {cond}, y esta oferta dice que no."
+    return f"Este punto rige solo si {cond}, y nada en la oferta dice que sea así."
+
+
+def _guarantee_form(view):
+    facts = _facts(view)
+    required = " o ".join(guarantee_form.LABELS.get(f, f) for f in facts.get("forma_requisito") or [])
+    chosen = " o ".join(guarantee_form.LABELS.get(f, f) for f in facts.get("forma_oferta") or [])
+    if not (required and chosen):
+        return op.NOT_APPLICABLE_PHRASES.get(facts.get("regla"), ""), ""
+    shown = re.search(r"el Portal informa «([^»]+)»", view.result.explanation or "")
+    return (f"Este requisito es para quien garantiza con {required}; la oferta garantizó con {chosen}.",
+            f"Dato del Portal de Compras: forma de garantía «{shown[1] if shown else chosen}».")
+
+
+def _condition_cites(view, ids, limit=1):
+    verified = op._dict(_facts(view).get("condicion_verificada"))
+    cites = []
+    for cite in op._list(verified.get("citas")):
+        if not op._text(cite.get("texto")):
+            continue
+        if cite.get("tipo") == "portal":
+            cites.append(Cite(_head(cite.get("texto")), "Portal de Compras"))
+        else:
+            cites.append(_fact_cite(cite, ids))
+    return cites[:limit]
+
+
+def _consultas_in(names):
+    parts = []
+    for name in names:
+        low = name.lower()
+        if low.startswith(("el ", "la ", "los ", "las ")):
+            parts.append(f"en {name}")
+        elif low.startswith("registro "):
+            parts.append(f"en el {name}")
+        else:
+            parts.append(f"en «{name}»")
+    return " y ".join(parts)
+
+
+def _pages_text(pages):
+    shown = [str(p) for p in pages]
+    return shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + " y " + shown[-1]
+
+
+def _unread(view):
+    """Situación 14: las páginas que no se pudieron leer y podían tener la respuesta."""
+    gaps = _unread_gaps(view)
+    name, pages, document_id = gaps[0]
+    if not pages:
+        where = f"Hay páginas de «{name}» que no se pudieron leer y pueden tener la respuesta."
+    elif len(pages) == 1:
+        where = f"La página {pages[0]} de «{name}» no se pudo leer y puede tenerlo."
+    else:
+        where = f"Las páginas {_pages_text(pages)} de «{name}» no se pudieron leer y pueden tenerlo."
+    if len(gaps) > 1:
+        where += " Lo mismo en otro archivo." if len(gaps) == 2 else (
+            f" Lo mismo en otros {len(gaps) - 1} archivos.")
+    sentence = f"{_capital_ref(view)} no está en lo que se pudo leer. {where}"
+    link = (document_id, pages[0] if pages else None) if document_id else None
+    return sentence, ("abra esa página" if len(pages) <= 1 else "abra esas páginas"), link
+
+
+def _contradiction(view, ids):
+    """Situación 13: la oferta dice las dos cosas, o no se pudo saber si se da la condición."""
+    facts = _facts(view)
+    verified = op._dict(facts.get("condicion_verificada"))
+    if facts.get("regla") == condition_rule.RULE_UNSURE:
+        cond = _condition_of(view)
+        why = op._text(verified.get("por_que_no_se_sabe"))
+        if why == "contradiccion":
+            sentence = f"No se puede saber si {cond}: un archivo dice que sí y otro que no."
+        else:
+            short = op.UNKNOWN_SHORT.get(why, op.UNKNOWN_SHORT["no_se_comprobo"])
+            sentence = f"No se pudo saber si {cond}: {short}."
+        known = _condition_cites(view, ids, limit=2)
+        cites = known or [_quote_cite(q) for q in view.quotes[:2]]
+        return (sentence, f"si {cond}, falta lo que pide este punto; "
+                "si no, el punto no aplica.", cites)
+    cites = [_quote_cite(q) for q in view.quotes[:2]]
+    return ("Dos archivos de la oferta dicen cosas opuestas sobre este punto del pliego.",
+            TODO_OPPOSED, cites)
+
+
+def _clash(view, ids):
+    """Situación 12: la revisión de la ausencia encontró un texto que podría contradecir el punto."""
+    quotes = op.clash_quotes(view.result.facts)
+    cites = [_fact_cite(q, ids) for q in quotes[:1]]
+    if quotes:
+        text = " ".join(str(quotes[0]["texto"]).split())
+        matching = [q for q in view.quotes if " ".join(str(q.citation.text).split()) == text]
+        if matching:
+            cites = [_quote_cite(matching[0])]
+    return ("La oferta trae una frase que podría contradecir este punto del pliego.",
+            "decida si esa frase lo contradice.", cites)
+
+
+def summary_of(view):
+    """El `Summary` de `view` (una `opinion.Opinion`)."""
+    result, ids = view.result, _doc_ids(view)
+    number = situation_of(view)
+    name = view.name
+    cites, note, todo, link = [], "", "", None
+    ref = _ref(view)
+    if number == 1:
+        sentence = _usable_explanation(view) or f"La oferta trae {ref}."
+        cites = [_quote_cite(view.quotes[0])] if view.quotes else []
+        note = "" if cites else _portal_note(view)
+    elif number == 2:
+        sentence = _account_sentence(view)
+        cites = _account_cite(view, ids) or ([_quote_cite(view.quotes[0])] if view.quotes else [])
+    elif number == 3:
+        sentence = _firma(view)
+        cites = [_quote_cite(view.quotes[0])] if view.quotes else []
+        todo = TODO_SIGNATURE
+    elif number == 4:
+        sentence = "La oferta no trae nada que contradiga este punto del pliego."
+        count = _complete_count(view)
+        note = _read_all(count) if count else ""
+    elif number == 5:
+        sentence = _usable_explanation(view) or f"La oferta no cumple {ref}."
+        cites = [_quote_cite(view.quotes[0])] if view.quotes else []
+        note = "" if cites else _portal_note(view)
+    elif number == 6:
+        sentence = _account_sentence(view)
+        cites = _account_cite(view, ids) or ([_quote_cite(view.quotes[0])] if view.quotes else [])
+    elif number in (7, 8):
+        name = NOT_APPLICABLE_NAME
+        sentence = _not_applicable_condition(view, number == 7)
+        if number == 7:
+            cites = _condition_cites(view, ids)
+        else:
+            verified = op._dict(_facts(view).get("condicion_verificada"))
+            titles = op._texts(verified.get("documentos_leidos")) or op._texts(
+                _facts(view).get("documentos_leidos"))
+            count = len(titles) if titles and view.reach is None and not (
+                view.read is not None and view.read.gaps) else 0
+            note = _read_all(count) if count else ""
+    elif number == 9:
+        name = NOT_APPLICABLE_NAME
+        sentence, note = _guarantee_form(view)
+    elif number == 10:
+        count = _complete_count(view)
+        where = (f"ninguno de los {count} archivos de la oferta" if count > 1 else
+                 _files_of(count) if count == 1 else "lo que se leyó de la oferta")
+        sentence = f"{_capital_ref(view)} no está en {where}."
+        todo = TODO_NOT_FOUND
+    elif number == 11:
+        sentence = _usable_explanation(view) or _sentence(view.phrase)
+        cites = [_quote_cite(view.quotes[0])] if view.quotes else []
+        todo = TODO_ENOUGH
+    elif number == 12:
+        sentence, todo, cites = _clash(view, ids)
+    elif number == 13:
+        sentence, todo, cites = _contradiction(view, ids)
+    elif number == 14:
+        sentence, todo, link = _unread(view)
+    elif number == 15:
+        sentence, todo, cites = _unfinished_account(view, ids)
+    elif number == 16:
+        names = op.consultas_of(result)
+        where = _consultas_in(names) if names else "fuera de la oferta"
+        sentence = (f"{_capital_ref(view)} se comprueba {where}, no en la oferta." if names
+                    else f"{_capital_ref(view)} se comprueba fuera de la oferta, no leyéndola.")
+        todo = TODO_EXTERNAL
+    elif number == 17:
+        sentence, todo = SENTENCE_RERUN, TODO_RERUN
+    else:
+        sentence = SENTENCE_WAITING
+    return Summary(number, name, sentence, cites, note, todo, link)

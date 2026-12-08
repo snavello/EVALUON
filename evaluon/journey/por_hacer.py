@@ -11,13 +11,15 @@ subsanaciones esperan una decisión y, solo cuando una pantalla pide el reparto 
 para saber qué propuestas tienen una cita de la oferta (no una por punto; el contador del menú no la
 paga). Solo lee: no decide nada (P3).
 
-**Resultado de un punto** (REQ-188, REQ-198), el que ven todas las pantallas (`RESULTADOS`): `ok`
-Cumple, `no` No cumple (solo el «no cumple» guardado), los tres del punto sin determinar
-(`SIN_DETERMINAR`: `ne` No encontrado en la oferta, `ei` Evidencia insuficiente en la oferta y `df`
-Se resuelve con una consulta externa), `na` No aplica, `esp` Espera el informe técnico y `pe` Sin
-resultado. Los tres sin determinar son el «no determinado» guardado (P3), nombrado por su causa con
-la regla del ADR-0083 (`cause`), y con ellos «no se encontró el documento», que es «No encontrado en
-la oferta» (ADR-0083, punto 4): el resultado guardado no cambia. Los puntos de una fila técnica cuya oferta no tiene
+**Resultado de un punto** (REQ-188, REQ-198, REQ-211), el que ven todas las pantallas
+(`RESULTADOS`): `ok` Cumple, `no` No cumple (solo el «no cumple» guardado), los cuatro del punto sin
+determinar (`SIN_DETERMINAR`: `ne` No encontrado en la oferta, `ei` Evidencia insuficiente en la
+oferta, `df` Se resuelve con una consulta externa y `nse` No se pudo evaluar), `na` No aplica, `esp`
+Espera el informe técnico y `pe` Sin resultado. Los cuatro sin determinar son el «no determinado»
+guardado (P3), nombrado por su causa con la regla del ADR-0083 (`cause`); `nse` (feature 028, T-408)
+es el del punto cuyo pedido al modelo no respondió (`Doubt.NO_SE_PUDO_EVALUAR`). Con ellos, «no se
+encontró el documento» es «No encontrado en la oferta» (ADR-0083, punto 4): el resultado guardado
+no cambia. Los puntos de una fila técnica cuya oferta no tiene
 todavía el ok del informe esperan ese informe, aunque el sistema ya tenga una propuesta para ellos:
 su decisión es el ok del informe, no la de la Comisión punto por punto.
 
@@ -27,8 +29,8 @@ fila técnica cuyo informe ya tiene el ok (lo decidió ese ok). Un punto que la 
 «Sin resultado» hasta una evaluación nueva: no está ni decidido ni por decidir.
 
 **Invariantes** (para cualquier procedimiento; los prueba `tests/journey/test_por_hacer.py`):
-1. total de puntos = la suma de los ocho resultados: cumple + no cumple + no encontrado en la
-   oferta + evidencia insuficiente + se resuelve con una consulta externa + no aplica + espera el
+1. total de puntos = la suma de los nueve resultados: cumple + no cumple + no encontrado en la
+   oferta + evidencia insuficiente + se resuelve con una consulta externa + no se pudo evaluar + no aplica + espera el
    informe técnico + sin resultado;
 2. T (`de_los_que_no_esperan`, los puntos que se deciden) = total − espera el informe técnico − sin
    resultado;
@@ -45,8 +47,10 @@ from collections import Counter
 from dataclasses import dataclass, field
 from functools import cached_property
 
-from evaluon.assessment import not_applicable
+from evaluon.assessment import absence as absence_rule
+from evaluon.assessment import calculations, condition as condition_rule, not_applicable
 from evaluon.assessment.models import Action, Doubt, Outcome
+from evaluon.assessment.signature import RULE as SIGNATURE_RULE
 from evaluon.assessment.services import discards as discards_service
 from evaluon.assessment.services import matrix as matrix_service
 from evaluon.assessment.services import remedy as remedy_service
@@ -57,23 +61,30 @@ from evaluon.journey import basis, memo
 POR_HACER = "Por hacer"
 PUNTO, PUNTOS = "punto", "puntos"
 
-OK, NO, NE, EI, DF, NA, ESP, PE = "ok", "no", "ne", "ei", "df", "na", "esp", "pe"
-# El punto sin determinar (el «no determinado» guardado), nombrado por su causa (ADR-0083).
-SIN_DETERMINAR = (NE, EI, DF)
-# El orden en que se listan los ocho resultados y el nombre de cada uno.
+OK, NO, NE, EI, DF, NSE, NA, ESP, PE = ("ok", "no", "ne", "ei", "df", "nse", "na", "esp", "pe")
+# El punto sin determinar (el «no determinado» guardado), nombrado por su causa (ADR-0083). `nse`
+# (T-408, REQ-206): el punto cuya lectura no obtuvo respuesta; su causa no es la oferta sino la
+# evaluación, y por eso lleva su propio nombre.
+SIN_DETERMINAR = (NE, EI, DF, NSE)
+# El orden en que se listan los nueve resultados y el nombre de cada uno.
 RESULTADOS = {OK: "Cumple", NO: "No cumple", NE: "No encontrado en la oferta",
               EI: "Evidencia insuficiente en la oferta", DF: "Se resuelve con una consulta externa",
+              NSE: "No se pudo evaluar",
               NA: "No aplica", ESP: "Espera el informe técnico", PE: "Sin resultado"}
+# El «Cumple» al que solo le falta mirar la firma en el original (T-413, REQ-213, ADR-0093): no es un
+# resultado aparte, es el nombre de ese «Cumple» en la ficha del punto y en la exportación.
+NOMBRE_FIRMA = "Cumple, falta mirar la firma"
 # El tono de cada sin determinar (REQ-198), definido una sola vez: el mismo en la celda del Cuadro,
 # el mosaico de su causa, la dona, la caja «Opinión del sistema» y el ícono. Son tonos que ya existen
 # en `diseno/tokens.css`: `nd` (--nd), `mute` (--s2, la serie neutra) y `ext` (--ext, lo externo).
-TONOS = {NE: "nd", EI: "mute", DF: "ext"}
+TONOS = {NE: "nd", EI: "mute", DF: "ext", NSE: "nd"}
 # En las cuentas, en singular y en plural: «1 no encontrado en la oferta», «3 con evidencia
 # insuficiente», «2 se resuelven con una consulta externa».
 EN_CUENTAS = {NE: ("no encontrado en la oferta", "no encontrados en la oferta"),
               EI: ("con evidencia insuficiente", "con evidencia insuficiente"),
               DF: ("se resuelve con una consulta externa",
-                   "se resuelven con una consulta externa")}
+                   "se resuelven con una consulta externa"),
+              NSE: ("no se pudo evaluar", "no se pudieron evaluar")}
 
 # Las tres clases de lo que hay por hacer.
 CLASE_PUNTOS = "Puntos por decidir"
@@ -105,6 +116,7 @@ NOT_FOUND_DOUBTS = frozenset({Doubt.SIN_DATO, Doubt.NO_SE_PUDO_LEER})
 INSUFFICIENT_DOUBTS = frozenset({Doubt.SIN_CORROBORAR, Doubt.SIN_CITA, Doubt.CONTRADICCION,
                                  Doubt.EN_PORTAL, Doubt.FALTA_COINCIDENCIA})
 MISSING_DOCUMENT_DOUBTS = frozenset({Doubt.EXTERNO})
+NOT_EVALUATED_DOUBTS = frozenset({Doubt.NO_SE_PUDO_EVALUAR})
 
 
 def doubt_of(result):
@@ -118,13 +130,16 @@ def doubt_of(result):
 def needs_quote(result):
     """Si el nombre del «no determinado» de `result` depende de que tenga una cita de la oferta."""
     doubt = doubt_of(result)
-    return doubt not in NOT_FOUND_DOUBTS | INSUFFICIENT_DOUBTS | MISSING_DOCUMENT_DOUBTS
+    return doubt not in (NOT_FOUND_DOUBTS | INSUFFICIENT_DOUBTS | MISSING_DOCUMENT_DOUBTS
+                         | NOT_EVALUATED_DOUBTS)
 
 
 def cause(doubt, quoted):
-    """`NE`, `EI` o `DF` de un punto sin determinar, con la regla del ADR-0083: por el motivo
+    """`NE`, `EI`, `DF` o `NSE` de un punto sin determinar, con la regla del ADR-0083: por el motivo
     guardado y, para la duda, la lectura incompleta o sin motivo, según tenga (`quoted`) o no una
     cita de la oferta."""
+    if doubt in NOT_EVALUATED_DOUBTS:
+        return NSE
     if doubt in MISSING_DOCUMENT_DOUBTS:
         return DF
     if doubt in NOT_FOUND_DOUBTS:
@@ -134,9 +149,47 @@ def cause(doubt, quoted):
     return EI if quoted else NE
 
 
+def _dict(value):
+    return value if isinstance(value, dict) else {}
+
+
+def _dicts(value):
+    return [item for item in value if isinstance(item, dict)] if isinstance(value, (list, tuple)) else []
+
+
+def _has_text(cite):
+    return isinstance(cite.get("texto"), str) and bool(cite["texto"].strip())
+
+
+def finds_text(result):
+    """Si el punto sin determinar, que dice «falta un dato», trae algo que el sistema SÍ encontró en la
+    oferta y la pantalla puede mostrar (ADR-0083; feature 028, T-397): la cita que la revisión de la
+    ausencia ubicó como posible contradicción, el texto ubicado de la oferta sobre una condición que no
+    se pudo saber, o una cifra de la oferta de una cuenta que no se pudo hacer. Solo lee `facts`, con
+    tolerancia a un valor de otra forma: sin esas claves, `False`."""
+    facts = _dict(getattr(result, "facts", None))
+    found = _dict(facts.get("ausencia"))
+    if found.get("resultado") == absence_rule.CONTRADICTED and any(
+            q.get("tipo") != "portal" and _has_text(q)
+            for q in _dicts(_dict(found.get("revision")).get("citas_ubicadas"))):
+        return True
+    verified = _dict(facts.get("condicion_verificada"))
+    if facts.get("regla") == condition_rule.RULE_UNSURE and any(
+            _has_text(c) for c in _dicts(verified.get("citas"))):
+        return True
+    cuenta = _dict(facts.get("cuenta"))
+    return (cuenta.get("tipo") in (calculations.TYPE_PERCENT, calculations.TYPE_MODULES)
+            and cuenta.get("resultado") == calculations.NOT_CALCULATED
+            and any(f.get("fuente") == calculations.SOURCE_OFFER for f in _dicts(cuenta.get("cifras"))))
+
+
 def cause_of(result, quoted):
-    """`cause` de un resultado: `quoted` dice si tiene una cita de la oferta."""
-    return cause(doubt_of(result), quoted)
+    """`cause` de un resultado: `quoted` dice si tiene una cita de la oferta. Un «falta un dato» con un
+    texto o una cifra de la oferta a la vista es «Evidencia insuficiente» (T-397, ADR-0083)."""
+    named = cause(doubt_of(result), quoted)
+    if named == NE and doubt_of(result) == Doubt.SIN_DATO and finds_text(result):
+        return EI
+    return named
 
 
 # --- El resultado de cada punto -------------------------------------------------------------------
@@ -202,6 +255,52 @@ def quoted_of(page, cells=None):
            if cell.result is not None and cell.effective_outcome == Outcome.NO_DETERMINADO
            and needs_quote(cell.result)]
     return basis.offer_quoted(ids)
+
+
+def is_signature_pending(result):
+    """Si `result` es el «Cumple» con aviso de firma (`facts.regla = cumple_firma_sin_comprobar`)."""
+    return (result is not None and result.outcome == Outcome.CUMPLE
+            and _dict(result.facts).get("regla") == SIGNATURE_RULE)
+
+
+def export_names(page):
+    """El nombre de cada punto sin determinar para la exportación (T-397): la misma definición que las
+    pantallas, sin que `assessment` conozca `journey`. Devuelve `name(cell, proposed=False)`: el nombre
+    de `RESULTADOS` del resultado vigente de la celda (o, con `proposed`, del que propuso el sistema) si
+    es un punto sin determinar o «no se encontró el documento»; `None` si no lo es (la exportación
+    sigue diciendo lo de siempre). Una consulta para todos los puntos, ninguna si no hace falta."""
+    cells = list(page.cells.values())
+    quoted = basis.offer_quoted(
+        cell.result.pk for cell in cells
+        if cell.result is not None and needs_quote(cell.result)
+        and Outcome.NO_DETERMINADO in (cell.result.outcome, cell.effective_outcome))
+    waiting = waiting_cells(page)
+    sin_resultado = (Outcome.NO_DETERMINADO, Outcome.SIN_DOCUMENTO)
+
+    def name(cell, proposed=False):
+        result = cell.result
+        if result is None:
+            return None
+        key = (cell.offer.pk, cell.requirement.pk)
+        if is_signature_pending(result):
+            # T-413 (REQ-213): el «Cumple» que falta mirar en el original; ya decidido por la Comisión,
+            # el resultado vigente es un «Cumple» como cualquiera.
+            if proposed or (cell.state == matrix_service.PENDING
+                            and cell.effective_outcome == Outcome.CUMPLE):
+                return NOMBRE_FIRMA
+        if not proposed:
+            if cell.effective_outcome not in sin_resultado:
+                return None
+            return RESULTADOS[visible_state(cell, key in waiting, quoted)]
+        if result.outcome not in sin_resultado:
+            return None
+        if key in waiting or doubt_of(result) == Doubt.PENDIENTE_INFORME_TECNICO:
+            return RESULTADOS[ESP]
+        if result.outcome == Outcome.SIN_DOCUMENTO:
+            return RESULTADOS[NE]
+        return RESULTADOS[cause_of(result, result.pk in quoted)]
+
+    return name
 
 
 # --- La subsanación de un punto -------------------------------------------------------------------

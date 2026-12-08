@@ -135,3 +135,10 @@ cf9b7f7c9810af82a11b7d20b0fd2da776ce65fee69a3a6ddb1dfdf87ed35658  evaluon/tender
 f0d43d4b37e7941aa51a9bec928206cd8fbcf05e7d8c029f4b79c773069c8a45  evaluon/assessment/prompts/verificador-v2.md
 # T-302 (spec 016, REQ-124): la v3 del verificador (D-68 confirmada por el responsable el 2026-10-17); la v1 y la v2 siguen publicadas
 6e6f4bb9277044de39e3b3358f0b4f81e15e161a61af589379262a780f5ec05f  evaluon/assessment/prompts/verificador-v3.md
+# T-387 (spec 028; ADR-0087, ADR-0088, ADR-0089): las cuatro instrucciones nuevas
+5a4b48653d7df61bf879172e862c4ed1107da7c461629804762c71f15ee1195f  evaluon/assessment/prompts/condicion-v1.md
+9a840ff345b362415a1eb97362885443653a6dbca7759cb26631d29c43ca8559  evaluon/assessment/prompts/ausencia-v1.md
+081d1190b79ccb1b16c54a5e0b32d7fb5c39f7f378168b317f8aa77f7468c539  evaluon/assessment/prompts/ausencia-revision-v1.md
+# T-418 (spec 028, REQ-213; ADR-0093): el contraste dice por campos cerrados si el documento está y qué le impide corroborar
+b47ad49c1c85a83eebdf0832bd174f613ed2a8d19d1983154dc7f754999a774e  evaluon/assessment/prompts/contraste-v6.md
+fbc4b32c452779de990471cb2c266124b01a7120ba840066398a0e5bff408d6d  evaluon/tenders/prompts/matriz-clasificacion-v1.md

@@ -29,7 +29,17 @@
       {% if bloque %}
       <div class="cu-bloque">
         <p><b>Confirmar en bloque.</b> Los puntos que el sistema propone «Cumple» o «No aplica» con fundamento y todavía no tienen su decisión:</p>
-        {% for b in bloque %}<a class="btn secundario" href="{{ b.url }}">{{ b.text }}</a>{% endfor %}
+        <div class="cu-botones">{% for b in bloque %}<a class="btn secundario" href="{{ b.url }}">{{ b.text }}</a>{% endfor %}</div>
+      </div>
+      {% endif %}
+      {% if reevaluar %}
+      <div class="cu-bloque cu-reevaluar" id="cu-reevaluar">
+        {% if reevaluar.en_curso %}
+        <p><b>{{ reevaluar.title }}</b> Ya hay una evaluación de este procedimiento en espera o en curso: {{ reevaluar.waiting }}</p>
+        {% else %}
+        <p><b>{{ reevaluar.title }}</b> {{ reevaluar.intro }}</p>
+        <div class="cu-botones">{% for b in reevaluar.buttons %}<form method="post" action="{{ b.url }}">{% csrf_token %}<button type="submit" class="btn secundario">{{ b.text }}</button></form>{% endfor %}</div>
+        {% endif %}
       </div>
       {% endif %}
       {% if columns|length > 3 %}<p class="cu-pista">Con tantas ofertas la tabla se desplaza hacia los costados; la columna del requisito queda fija.</p>{% endif %}

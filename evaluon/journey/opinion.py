@@ -10,8 +10,8 @@ del punto, la ficha de «Por hacer», el detalle de «Propuesta del sistema» y 
   «No se encontró el documento» no es un resultado aparte: es «No encontrado en la oferta», con la
   frase de qué pasó (ADR-0083, punto 4).
   Un punto sin determinar se llama por su causa (REQ-198, ADR-0083): «No encontrado en la oferta»,
-  «Evidencia insuficiente en la oferta» o «Se resuelve con una consulta externa»
-  (`por_hacer.cause`), y la frase no repite la causa.
+  «Evidencia insuficiente en la oferta» o «Se resuelve con una consulta externa»; y el punto cuyo
+  pedido no respondió, «No se pudo evaluar» (feature 028, REQ-206) (`por_hacer.cause`), y la frase no repite la causa.
 - **La frase llana** dice qué pasó, sin el nombre interno del motivo (`Doubt`). «Lectura incompleta»
   no se muestra como motivo: la frase dice si no encontró o no pudo decidir, y la parte sin leer se
   nombra aparte, con su archivo y su página.
@@ -37,10 +37,13 @@ oración), con un número fijo de consultas para todos los puntos de una pantall
 import re
 from collections import namedtuple
 from dataclasses import dataclass, field
+from decimal import Decimal
+from functools import cached_property
 
 from django.utils import timezone
 
-from evaluon.assessment import combine, not_applicable
+from evaluon.assessment import calculations, combine, condition as condition_rule, not_applicable
+from evaluon.assessment.absence import CONTRADICTED as ABSENCE_CONTRADICTED
 from evaluon.assessment.absence import RULE as ABSENCE_RULE
 from evaluon.assessment.models import Doubt, Outcome, Result, Run
 from evaluon.assessment.services import external_stages
@@ -111,6 +114,8 @@ DOUBT_PHRASES = {
     Doubt.EN_PORTAL: ("el documento está en el Portal de Compras y falta confirmar si responde a lo "
                       "que pide el pliego",) * 2,
     Doubt.FALTA_COINCIDENCIA: ("el dato del Portal de Compras y la oferta no coinciden",) * 2,
+    Doubt.NO_SE_PUDO_EVALUAR: ("el sistema no llegó a evaluar este punto; se puede volver a "
+                               "intentar",) * 2,
 }
 # Sin motivo guardado: como la duda (tabla de la enmienda, «duda o sin motivo»).
 UNDETERMINED = DOUBT_PHRASES[Doubt.DUDA]
@@ -120,6 +125,8 @@ NO_QUOTE = "sin un texto de la oferta que lo muestre"
 NOT_APPLICABLE_PHRASES = {
     not_applicable.GUARANTEE_RULE: "la oferta eligió otra forma de garantía",
     not_applicable.OPTION_RULE: "es la condición de una opción que la oferta no usa",
+    # T-397 (REQ-205): la condición que pone el pliego y la oferta no cumple.
+    not_applicable.CONDITION_RULE: "la condición que pone el pliego no se da en esta oferta",
 }
 
 # --- El porqué: las frases fijas de `assessment/combine.py`, dichas con archivos (REQ-193) -----------
@@ -168,7 +175,16 @@ OPTION_REASONS = (  # options._unsure
      "la lectura concluyó algo sobre una condición de la opción"),
     ("el modelo concluyó sobre la opción", "la lectura concluyó algo sobre la opción"),
 )
+# Textos de una regla que ya no existe (`options._unsure`, retirada en T-394): siguen en los resultados
+# evaluados antes y se siguen diciendo en llano, pero ya no están escritos en `assessment/`.
+RETIRED_ORIGINALS = frozenset(original for original, _ in OPTION_REASONS)
 FIXED = (
+    (combine.NOT_EVALUATED_NOTE, ("No se pudo evaluar este requisito: el sistema no obtuvo "
+                                  "respuesta a tiempo (dos intentos). Se puede volver a intentar.")),
+    # La pregunta por defecto de ese punto (`combine._default_ask`), en lenguaje llano.
+    ("El sistema no pudo evaluarlo porque el pedido al modelo no respondió; también puede volver a "
+     "evaluarse solo este punto.",
+     "El sistema no llegó a evaluarlo: se puede volver a intentar solo con este punto."),
     (INVALID_OUTPUT, ("El sistema no obtuvo una respuesta utilizable al leer la oferta para este "
                       "requisito.")),
     (CLAUSE_INVALID, "la revisión no dio un resultado utilizable"),
@@ -437,9 +453,14 @@ def name_of(result, quoted=False):
     """El nombre del resultado que propuso el sistema, el de `por_hacer.RESULTADOS`; el de un «no
     determinado», el de su causa. `quoted`: el resultado tiene una cita de la oferta."""
     if not_applicable.shows_not_applicable(result):
+        # T-397 (REQ-205): el «No aplica» por una condición que no se da lleva su nombre completo.
+        if (result.facts or {}).get("regla") == not_applicable.CONDITION_RULE:
+            return not_applicable.CONDITION_LABEL
         return NOT_APPLICABLE
     if is_waiting_report(result):
         return WAITING
+    if por_hacer.is_signature_pending(result):
+        return por_hacer.NOMBRE_FIRMA  # T-413 (REQ-213): «Cumple, falta mirar la firma»
     if result.outcome == Outcome.NO_DETERMINADO:
         return undetermined_name(result, quoted)
     return NAMES[result.outcome]
@@ -554,6 +575,8 @@ def phrase_of(result, quoted=False, portal=False, where=None, gaps=None):
         if quoted:
             return ""
         return NO_QUOTE_PORTAL if portal else NO_QUOTE
+    if result.doubt != Doubt.EXTERNO and causal_phrase(result):
+        return causal_phrase(result)  # T-397: la causa la dijo la condición o la ausencia
     if result.outcome == Outcome.SIN_DOCUMENTO:
         return missing_phrase(where)
     doubt = result.doubt or ""
@@ -584,8 +607,9 @@ def outcome_name(value, result=None, quoted=False):
     if value == Outcome.SIN_DOCUMENTO:
         return f"{NAMES[value]} — {MISSING_SHORT}"
     if value == Outcome.NO_DETERMINADO:
-        return por_hacer.RESULTADOS[por_hacer.cause(
-            por_hacer.doubt_of(result) if result is not None else "", quoted)]
+        return por_hacer.RESULTADOS[
+            por_hacer.cause_of(result, quoted) if result is not None
+            else por_hacer.cause("", quoted)]
     return NAMES.get(value, "")
 
 
@@ -748,6 +772,33 @@ class Opinion:
     full: list = field(default_factory=list)  # la explicación completa de la lectura, plegada
     consultas: list = field(default_factory=list)  # las consultas externas guardadas
     offer_number: object = None  # el número de la oferta (para la hoja de compliance)
+    clash: bool = False  # la revisión de la ausencia encontró un texto que podría contradecir el punto
+    found_first: list = field(default_factory=list)  # `Proof` de `facts` que van primero en «Qué encontró»
+    # Feature 028 (T-397): lo que el código verificó y la pantalla muestra.
+    account: object = None  # `Account`: la cuenta que hizo el código (REQ-210), o que no pudo hacer
+    ground: object = None  # `Ground`: el «No aplica» fundado por una condición que no se da (REQ-205)
+    reach: object = None  # `Reach`: las páginas sin leer de este punto y si podían responderlo (REQ-208)
+
+    @cached_property
+    def pliego_pide(self):
+        """Lo que pide el punto del pliego, para la línea «El pliego pide:» arriba de la opinión (T-413): la
+        oración entera del requisito (o la cita guardada); cortada en palabra entera si pasa de
+        `PLIEGO_PIDE_MAX` caracteres. Vacío si no hay."""
+        # La oración entera, nunca el fragmento solo (REQ-192).
+        text = next((" ".join(s.text.split()) for s in self.sentences if s.text.strip()),
+                    "") or " ".join((self.pliego_fallback or "").split())
+        if len(text) > PLIEGO_PIDE_MAX:
+            cut = text.rfind(" ", 0, PLIEGO_PIDE_MAX)
+            text = text[:cut if cut > PLIEGO_PIDE_MAX // 2 else PLIEGO_PIDE_MAX].rstrip(" ,;:") + "…"
+        return text
+
+    @cached_property
+    def summary(self):
+        """Lo que se ve de la ficha del punto: el resultado y su razón, la prueba y qué hacer, en tres
+        líneas como máximo (T-413; REQ-205, REQ-207, REQ-208, REQ-210, REQ-213). Todo lo demás de esta
+        opinión va plegado en «Ver el detalle»."""
+        from evaluon.journey import opinion_frases  # importa este módulo: se carga al usarlo
+        return opinion_frases.summary_of(self)
 
     @property
     def layout(self):
@@ -760,7 +811,10 @@ class Opinion:
     def say(self, text):
         """Un texto guardado del resultado (la explicación, una condición, una pregunta) dicho sin
         jerga ni alias de documento. Todo texto del resultado que muestra la opinión pasa por acá."""
-        return name_files(plain_fixed(text or "", self.read_count or None), self.titles)
+        said = name_files(plain_fixed(text or "", self.read_count or None), self.titles)
+        if self.clash:
+            said = CLASH_NO_DATA.sub(CLASH_NOTE, CLASH_ASK.sub(CLASH_QUESTION, said))
+        return said
 
     @property
     def read_count(self):
@@ -815,6 +869,7 @@ class Opinion:
 
 # --- La opinión que no afirma (feature 027, T-382; REQ-199, REQ-201, REQ-202, REQ-203) --------------
 
+PLIEGO_PIDE_MAX = 300  # largo máximo de lo que pide el pliego, arriba de la opinión
 LAYOUT_MISSING = "falta"
 LAYOUT_EXTERNAL = "externa"
 FILES_SHOWN = 5  # archivos que se listan a la vista en «Dónde se buscó»; con más, la cantidad y plegados
@@ -948,7 +1003,14 @@ def missing_lines(view):
         lines.append(MissingLine(
             [(f"«{subject}» ", False),
              (f"· la primera lectura {concluded} y la revisión {held}.", True)], details))
-    return lines or [_generic_line(view)]
+    # T-397: lo que el código verificó va primero: la ausencia que la revisión contradijo (REQ-207) y la
+    # condición que no se pudo saber (REQ-205).
+    clash = absence_clash_line(view)
+    first = [line for line in (account_missing_line(view), clash,
+                               unknown_condition_line(view.result)) if line]
+    if clash is not None:
+        return first  # lo que falta lo dice la contradicción: sin la línea genérica (T-397)
+    return (first + lines) or [_generic_line(view)]
 
 
 def external_line(view):
@@ -1013,6 +1075,422 @@ def searched_of(view):
     summary = f"Ver {'el archivo leído' if total == 1 else f'los {total} archivos leídos'}"
     return Searched(unread=unread, line=line, files=files, folded=total > FILES_SHOWN,
                     summary=summary)
+
+
+# --- Lo que el código verificó (feature 028, T-397; REQ-205, REQ-207, REQ-208, REQ-210) ---------------
+#
+# Todo sale de lo ya guardado en `Result.facts` (calculations, condition, absence, reach), con
+# tolerancia: una clave que falta o una evaluación anterior dejan la pantalla como estaba.
+
+
+def _dict(value):
+    return value if isinstance(value, dict) else {}
+
+
+def _list(value):
+    return [item for item in value if isinstance(item, dict)] if isinstance(value, (list, tuple)) else []
+
+
+def _capital(text):
+    return text[:1].upper() + text[1:]
+
+
+def _text(value):
+    """`value` si es un texto no vacío; si no, vacío (un dato guardado con otra forma no se muestra)."""
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _texts(value):
+    """Los textos no vacíos de una lista; vacío si `value` no es una lista."""
+    return [t for t in (_text(v) for v in value) if t] if isinstance(value, (list, tuple)) else []
+
+
+def _int(value):
+    """`value` si es un entero (no un booleano); si no, `None`."""
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _where_of(cite):
+    """«Archivo «x», página 3»: el lugar de una cita de la oferta guardada en `facts`."""
+    document, page = _text(cite.get("documento")), _int(cite.get("pagina"))
+    return ("Archivo" + (f" «{document}»" if document else "") + (f", página {page}" if page else "")
+            if document or page else "Oferta")
+
+
+@dataclass
+class Proof:
+    """Un texto citado en `facts` (una cifra, una condición): de dónde sale, su comienzo y, si es
+    largo, el texto entero plegado."""
+
+    where: str
+    head: str
+    folded: bool = False
+    chars: int = 0
+    full: str = ""
+
+
+def _proof(where, text):
+    text = _text(text)
+    head, folded, chars = fold_quote(text)
+    return Proof(where, head, folded, chars, text)
+
+
+@dataclass
+class Figure:
+    """Una cifra de la cuenta: su rótulo, el valor tal como está en el archivo y su fuente."""
+
+    name: str
+    value: str
+    proof: Proof
+
+
+@dataclass
+class Account:
+    """La cuenta (`facts.cuenta`): si la hizo el sistema, la frase llana con las dos cifras; si no,
+    por qué no, y las cifras que sí encontró."""
+
+    done: bool
+    sentence: str
+    figures: list = field(default_factory=list)
+    missing: str = ""  # lo que falta para hacerla (`facts.cuenta.faltante`)
+    offer_figures: list = field(default_factory=list)  # las cifras de la oferta, si van en otra fila
+
+
+SOURCE_WORDS = {calculations.SOURCE_PLIEGO: "Del pliego",
+                calculations.SOURCE_PORTAL: "Del Portal de Compras"}
+_PERCENT_OPERATION = re.compile(r"^\s*(?P<pct>[\d.]+) % de (?P<base>[\d.]+) = (?P<result>[\d.]+)\s*$")
+_MODULES_OPERATION = re.compile(r"^\s*(?P<count>[\d.]+) módulos x (?P<value>[\d.]+) = (?P<cap>[\d.]+); "
+                                r"pagaré (?P<offered>[\d.]+)\s*$")
+
+
+def _clean_figures(value):
+    """Las cifras de `facts.cuenta` con la forma esperada (rótulo y valor en texto)."""
+    return [item for item in _list(value)
+            if _text(item.get("nombre")) and (_text(item.get("literal")) or _text(item.get("valor")))]
+
+
+def _figure_view(item):
+    cite = _dict(item.get("cita"))
+    source = item.get("fuente")
+    if source == calculations.SOURCE_OFFER:
+        where = _where_of(cite)
+    elif source in SOURCE_WORDS:
+        label = _text(cite.get("label"))
+        where = SOURCE_WORDS[source] + (f" ({label})" if label else "")
+    else:
+        where = "Fuente sin identificar"
+    literal = _text(item.get("literal")) or _text(item.get("valor"))
+    unit = _text(item.get("unidad"))
+    value = f"{literal} {unit}" if unit and unit not in literal else literal
+    return Figure(_capital(_text(item.get("nombre"))), value,
+                  _proof(where, cite.get("texto") or cite.get("text")))
+
+
+def _literal(figures, name):
+    for item in figures:
+        if item.get("nombre") == name:
+            return _text(item.get("literal")) or _text(item.get("valor"))
+    return ""
+
+
+def _percent_sentence(figures, operation, result):
+    found = _PERCENT_OPERATION.match(operation or "")
+    amount = _literal(figures, "monto de la garantía")
+    percent = _literal(figures, "porcentaje de la garantía")
+    total = _literal(figures, "total ofertado")
+    if not (found and amount and percent and total):
+        return ""
+    if result == calculations.COINCIDE:
+        return f"{amount} es el {percent} de {total}"
+    gap = ""
+    try:
+        offered = Decimal(str(next(i for i in figures if i.get("nombre") == "monto de la garantía")
+                              .get("valor")))
+        gap = f" (diferencia de {calculations.ar(abs(offered - Decimal(found['result'])))})"
+    except (StopIteration, ArithmeticError, ValueError):
+        pass
+    return (f"{amount} no es el {percent} de {total}: ese porcentaje es "
+            f"{calculations.ar(found['result'])}{gap}")
+
+
+def _modules_sentence(figures, operation, result):
+    found = _MODULES_OPERATION.match(operation or "")
+    amount = _literal(figures, "monto del pagaré")
+    count = _literal(figures, "cantidad de módulos del tope")
+    value = _literal(figures, "valor del módulo")
+    if not (found and amount and count and value):
+        return ""
+    cap = calculations.ar(found["cap"])
+    if result == calculations.COINCIDE:
+        return f"El pagaré es de {amount}, dentro del tope de {count} módulos de {value} ({cap})"
+    over = calculations.ar(Decimal(found["offered"]) - Decimal(found["cap"]))
+    return f"El pagaré es de {amount} y supera el tope de {count} módulos de {value} ({cap}) en {over}"
+
+
+ACCOUNT_SENTENCES = {calculations.TYPE_PERCENT: _percent_sentence,
+                     calculations.TYPE_MODULES: _modules_sentence}
+NOT_DONE = "No la hizo el sistema"
+DONE = "La hizo el sistema"
+
+
+def account_of(found):
+    """La `Account` de `facts.cuenta`. `None` si no hay (una evaluación anterior), si no se entiende o si
+    es de un tipo que esta pantalla no dice (solo existen el porcentaje de la garantía y el tope en
+    módulos del pagaré: la explicación guardada alcanza)."""
+    found = _dict(found)
+    if found.get("tipo") not in ACCOUNT_SENTENCES:
+        return None
+    figures = _clean_figures(found.get("cifras"))
+    views = [_figure_view(item) for item in figures]
+    result, operation = found.get("resultado"), _text(found.get("operacion"))
+    if result == calculations.NOT_CALCULATED:
+        missing = _text(found.get("faltante"))
+        return Account(False, f"{NOT_DONE}: {missing}" if missing else f"{NOT_DONE}.", views,
+                       missing=missing)
+    if result not in (calculations.COINCIDE, calculations.DIFIERE) or not operation:
+        return None
+    try:
+        sentence = ACCOUNT_SENTENCES[found["tipo"]](figures, operation, result)
+    except (ArithmeticError, ValueError):
+        sentence = ""
+    if not sentence:
+        return None
+    return Account(True, f"{DONE}: {sentence}.", views)
+
+
+@dataclass
+class Ground:
+    """El «No aplica» fundado (`facts.condicion_verificada`): la condición que pone el pliego y por
+    qué no se da en la oferta: las citas (de la oferta o del Portal) o, si sale de leer todo, los
+    archivos leídos."""
+
+    condition: str
+    clause: str = ""
+    proofs: list = field(default_factory=list)
+    reading: str = ""
+
+
+def _read_phrase(titles):
+    if not titles:
+        return "todos los archivos de la oferta"
+    if len(titles) > LIST_MAX:
+        return f"los {len(titles)} archivos de la oferta"
+    return "todos los archivos de la oferta (" + ", ".join(f"«{t}»" for t in titles) + ")"
+
+
+def ground_of(result, where=NO_WHERE):
+    """El `Ground` de un punto «No aplica» por una condición que no se da; `None` si no es uno."""
+    facts = _dict(getattr(result, "facts", None))
+    if not (not_applicable.shows_not_applicable(result)
+            and facts.get("regla") == not_applicable.CONDITION_RULE):
+        return None
+    verified = _dict(facts.get("condicion_verificada"))
+    text = " ".join(_text(verified.get("condicion")).split())
+    if not text:
+        return None
+    clause = f"punto {where.label} del pliego" if where.label else ""
+    proofs = []
+    for cite in _list(verified.get("citas")):
+        if not _text(cite.get("texto")):
+            continue
+        place = ("Del Portal de Compras" if cite.get("tipo") == "portal" else _where_of(cite))
+        proofs.append(_proof(place, cite.get("texto")))
+    if proofs:
+        return Ground(text, clause, proofs)
+    titles = _texts(verified.get("documentos_leidos")) or _texts(facts.get("documentos_leidos"))
+    return Ground(text, clause, [], (
+        f"Se leyeron completos {_read_phrase(titles)} y ni ellos ni los datos del Portal de Compras "
+        "muestran que la condición se dé."))
+
+
+# Por qué no se pudo saber si se da una condición, en llano (`condition.WHY` dice lo mismo para la
+# explicación guardada): un test falla si falta una de sus causas.
+UNKNOWN_CONDITION = {
+    "lectura_incompleta": "hay páginas de la oferta que no se pudieron leer",
+    "contradiccion": "los archivos de la oferta se contradicen sobre la condición",
+    "si_sin_cita": ("la lectura dijo que la condición se da, pero la frase en que se apoyaba no se "
+                    "encontró tal cual en los archivos"),
+    "citas_sin_ubicar": ("la lectura citó un texto sobre la condición que no se encontró tal cual en "
+                         "los archivos"),
+    "cita_sin_respuesta": ("la lectura encontró un texto sobre la condición, pero no llegó a decir si "
+                           "se da"),
+    "salida_invalida": "la lectura de la condición no dio un resultado utilizable",
+    "sin_respuesta": "el sistema no obtuvo respuesta a tiempo al comprobar la condición",
+    "portal_sin_renglones": "el Portal de Compras no tiene los renglones del procedimiento",
+    "sin_lectura": "no hay archivos de la oferta para leer",
+    "no_entra": "la condición es demasiado larga para comprobarla junto con los archivos",
+    "no_se_comprobo": "la condición no se comprobó",
+}
+
+
+def unknown_condition_line(result):
+    """«Qué falta» de un punto cuya condición no se pudo saber: la condición y, en llano, por qué."""
+    facts = _dict(getattr(result, "facts", None))
+    if facts.get("regla") != condition_rule.RULE_UNSURE:
+        return None
+    verified = _dict(facts.get("condicion_verificada"))
+    text = " ".join(_text(verified.get("condicion")).split()).strip(" .")
+    if not text:
+        return None
+    why = UNKNOWN_CONDITION.get(_text(verified.get("por_que_no_se_sabe")),
+                                UNKNOWN_CONDITION["no_se_comprobo"])
+    return MissingLine([(f"No se pudo saber si se da la condición «{text}» ", False),
+                        (f"· {why}.", True)])
+
+
+def clash_quotes(facts):
+    """Las citas de la oferta que la revisión de la ausencia ubicó y que podrían contradecir el punto
+    (`facts.ausencia`); vacío si el resultado de la ausencia no es una contradicción."""
+    found = _dict(_dict(facts).get("ausencia"))
+    if found.get("resultado") != ABSENCE_CONTRADICTED:
+        return []
+    return [q for q in _list(_dict(found.get("revision")).get("citas_ubicadas"))
+            if q.get("tipo") != "portal" and _text(q.get("texto"))]
+
+
+def absence_clash_line(view):
+    """«Qué falta» de un punto que se propuso cumplido por ausencia y la revisión encontró en la oferta
+    un texto que podría contradecirlo: dónde está. La cita va primero en «Qué encontró en la oferta»."""
+    quotes = clash_quotes(view.result.facts)
+    if not quotes:
+        return None
+    places = _join(
+        (f"el archivo «{_text(q.get('documento'))}»"
+         + (f", página {_int(q.get('pagina'))}" if _int(q.get("pagina")) else ""))
+        if _text(q.get("documento")) else "un texto de la oferta" for q in quotes)
+    return MissingLine([("Se propuso cumplido por ausencia ", False),
+                        (f"· pero la revisión encontró en la oferta un texto que podría "
+                         f"contradecirlo: {places}.", True)])
+
+
+def account_missing_line(view):
+    """«Qué falta» de un punto cuya cuenta el sistema no pudo hacer: lo que falta para la cuenta."""
+    if view.account is None or view.account.done or not view.account.missing:
+        return None
+    return MissingLine([("Para hacer la cuenta ", False), (f"· {view.account.missing}", True)])
+
+
+# Por qué no se pudo saber la condición, en una palabra, para la frase bajo el nombre (ADR-0083).
+UNKNOWN_SHORT = {
+    "lectura_incompleta": "la lectura de la oferta quedó incompleta",
+    "contradiccion": "los archivos se contradicen",
+    "si_sin_cita": "la frase en que se apoyaba no se encontró tal cual",
+    "citas_sin_ubicar": "la frase en que se apoyaba no se encontró tal cual",
+    "salida_invalida": "la lectura no dio un resultado utilizable",
+    "sin_respuesta": "no hubo respuesta a tiempo",
+    "portal_sin_renglones": "el Portal de Compras no trae los renglones",
+    "sin_lectura": "no hay archivos de la oferta para leer",
+    "no_entra": "no entra junto con los archivos",
+    "no_se_comprobo": "no se comprobó",
+}
+
+
+def causal_phrase(result):
+    """La frase bajo el nombre de un punto sin determinar cuando la causa la dijo una regla de 028: la
+    condición que no se pudo saber o el texto que la revisión de la ausencia encontró. Vacía si no es."""
+    if result.outcome not in (Outcome.NO_DETERMINADO, Outcome.SIN_DOCUMENTO):
+        return ""
+    facts = _dict(result.facts)
+    if facts.get("regla") == condition_rule.RULE_UNSURE:
+        why = _text(_dict(facts.get("condicion_verificada")).get("por_que_no_se_sabe"))
+        short = UNKNOWN_SHORT.get(why, UNKNOWN_SHORT["no_se_comprobo"])
+        return f"no se pudo saber si se da la condición que pone el pliego: {short}"
+    if clash_quotes(facts):
+        return "se encontró en la oferta un texto que podría contradecir este punto"
+    cuenta = _dict(facts.get("cuenta"))
+    if (cuenta.get("tipo") in ACCOUNT_SENTENCES
+            and cuenta.get("resultado") == calculations.NOT_CALCULATED):
+        missing = re.split(r",\s|\s\(|\.\s|\.$", _text(cuenta.get("faltante")), 1)[0]
+        return f"no se pudo hacer la cuenta: {missing}" if missing else "no se pudo hacer la cuenta"
+    return ""
+
+
+@dataclass
+class UnreadPages:
+    """Las páginas que no se pudieron leer de un archivo, dichas para este punto, con el enlace."""
+
+    text: str
+    document_id: object = None
+    page: object = None
+
+
+@dataclass
+class Reach:
+    """El aviso por punto de las páginas sin leer (`facts.lectura`): una línea por archivo, que dice si
+    alguna página podía responder ESTE requisito."""
+
+    files: list = field(default_factory=list)
+    relevant: list = field(default_factory=list)  # `(archivo, [páginas])` de lo que podía responderlo
+    relevant_docs: list = field(default_factory=list)  # `(archivo, [páginas], id del archivo)` (T-413)
+
+
+def _unread_text(name, pages, can):
+    count = len(pages)
+    subject = "Una página" if count == 1 else (f"{count} páginas" if count else "Hay páginas")
+    verb = "no se pudo leer" if count == 1 else "no se pudieron leer"
+    if count == 1:
+        answer = "podía responder este requisito" if can else "no podía responderlo"
+    else:
+        answer = "podían responder este requisito" if can else "no podían responderlo"
+    lead = f"{subject} de «{name}» {verb}" if count else f"{subject} de «{name}» que no se pudieron leer"
+    where = f" ({_pages(pages)})" if pages else ""
+    return f"{lead} y {answer}{where}."
+
+
+def reach_of(found):
+    """El `Reach` de `facts.lectura`; `None` si no hay (queda como hasta ahora)."""
+    files = _list(_dict(found).get("archivos"))
+    lines, relevant, relevant_docs = [], [], []
+    for item in files:
+        name = _text(item.get("archivo"))
+        if not name:
+            continue
+        pages = sorted({p for p in item.get("paginas") or [] if _int(p) is not None}) if isinstance(
+            item.get("paginas"), (list, tuple)) else []
+        can = item.get("podia_responder") is True
+        lines.append(UnreadPages(_unread_text(name, pages, can), _int(item.get("documento_id")),
+                                 pages[0] if pages else None))
+        if can and pages:
+            relevant.append((name, pages))
+            relevant_docs.append((name, pages, _int(item.get("documento_id"))))
+    return Reach(lines, relevant, relevant_docs) if lines else None
+
+
+# La pregunta que el código arma cuando no hay dato («La lectura de la oferta no trae ese dato») no es
+# la de un punto cuya ausencia la revisión contradijo; lo guardado no cambia, se dice en llano (T-397).
+CLASH_ASK = re.compile(r"¿Cómo resuelve la Comisión [^?]*\?")
+CLASH_NO_DATA = re.compile(r"La lectura de la oferta no trae [^.]*\.")
+CLASH_QUESTION = "¿Cumple la oferta lo que pide el pliego?"
+CLASH_NOTE = "La revisión encontró un texto que podría contradecirlo."
+
+
+def _place_found(view, facts):
+    """«Qué encontró en la oferta» de un punto que no afirma (T-397): la cita que la revisión de la
+    ausencia ubicó va primero (la del punto si la guardó; si no, la de `facts`); y las cifras de la
+    oferta de una cuenta que no se hizo van ahí, una sola vez, y no en «La cuenta»."""
+    if view.layout != LAYOUT_MISSING:
+        return
+    if _dict(facts).get("regla") == condition_rule.RULE_UNSURE:
+        saved = {" ".join(str(q.citation.text).split()) for q in view.quotes}
+        for cite in _list(_dict(facts.get("condicion_verificada")).get("citas")):
+            text = _text(cite.get("texto"))
+            if text and " ".join(text.split()) not in saved:
+                place = "Del Portal de Compras" if cite.get("tipo") == "portal" else _where_of(cite)
+                view.found_first.append(_proof(place, text))
+    clash = clash_quotes(facts)
+    if clash:
+        texts = [" ".join(str(q["texto"]).split()) for q in clash]
+        first = [q for q in view.quotes if " ".join(str(q.citation.text).split()) in texts]
+        known = {" ".join(str(q.citation.text).split()) for q in first}
+        view.quotes = first + [q for q in view.quotes if q not in first]
+        view.found_first += [_proof(_where_of(q), q["texto"]) for q, t in zip(clash, texts)
+                             if t not in known]
+    account = view.account
+    if account is not None and not account.done:
+        account.offer_figures = [f for f in account.figures if f.proof.where.startswith("Archivo")
+                                 or f.proof.where == "Oferta"]
+        account.figures = [f for f in account.figures if f not in account.offer_figures]
+        account.sentence = f"{NOT_DONE}."
 
 
 def _ensure_offers(results):
@@ -1127,10 +1605,13 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
         concluded = result.outcome == Outcome.CUMPLE
         titles = alias_titles(result.run, steps.get((result.run_id, result.requirement_id), []))
         absence = (result.facts or {}).get("regla") == ABSENCE_RULE
+        reach = reach_of((result.facts or {}).get("lectura"))
+        gaps = (reach.relevant if reach is not None
+                else read.gaps if read is not None else None)
         found[result.pk] = view = Opinion(
             result=result, icon=icon, css=css, name=name_of(result, quoted=bool(offer_quotes)),
             phrase=phrase_of(result, quoted=bool(offer_quotes), portal=bool(portal), where=where,
-                             gaps=read.gaps if read is not None else None),
+                             gaps=gaps),
             why=why_of(result.explanation, titles,
                        len(read.files) if read is not None and read.files else None),
             # La oración va una sola vez, acá, con el tope de T-379 (`points.limit`).
@@ -1147,6 +1628,10 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
                                missing=not concluded),
             external_line=external_stages.line([result.run]),
             version=getattr(result.run, "matrix_version", None))
+        facts = result.facts or {}
+        view.account = account_of(facts.get("cuenta"))
+        if view.account is not None and view.account.done:
+            view.why = []  # la frase de la cuenta, con sus cifras y sus citas, lo dice (REQ-210)
         if view.layout == LAYOUT_EXTERNAL:
             view.consultas = consultas_of(result)
             view.offer_number = result.offer.number
@@ -1156,6 +1641,12 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
             view.searched = searched_of(view)
             if (result.explanation or "").strip() and not is_fixed_explanation(result.explanation):
                 view.full = view.why
+        view.ground = ground_of(result, where)
+        if view.ground is not None:
+            view.why = []  # lo dicen la condición y por qué no se da (REQ-205)
+        view.reach = reach
+        view.clash = bool(clash_quotes(facts))
+        _place_found(view, facts)
         view.conditions = [{**item, "text": view.say(item.get("text")),
                             "datum": view.say(item.get("datum"))}
                            for item in (conditions(result.facts) if conditions else [])]

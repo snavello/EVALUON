@@ -108,7 +108,7 @@ def test_the_requirement_of_a_form_not_chosen_does_not_apply(offer, portal, text
     assert (combined.outcome, combined.doubt) == ("cumple", "")
     assert combined.explanation.startswith("No aplica:") and form in combined.explanation
     assert combined.facts["aplica"] is False and combined.facts["regla"] == name
-    assert combined.facts["version_reglas"] == "reglas-v17"
+    assert combined.facts["version_reglas"] == "reglas-v23"
     assert combined.question == "" and not combined.ask
     assert combined.citations == [] and len(combined.portal) == 1
     assert combined.portal[0]["kind"] == "garantia" and form in combined.portal[0]["text"]
@@ -445,8 +445,10 @@ def test_the_summary_by_offer_the_economic_page_and_the_exports_count_it_apart(
                          if c.result is not None and c.offer.pk == offer.pk
                          and c.effective_key == "cumple")
     assert status.by_outcome.get("cumple", 0) == counted_cumple
-    # T-257: la fila de las cuentas suma la forma de garantía y la opción.
-    assert ("No aplica (forma u opción no elegida)", 1) in status.by_outcome_rows
+    # T-257: la fila de las cuentas suma la forma de garantía y la opción; T-397 (REQ-205), también la
+    # condición que no se da, y el rótulo lo dice.
+    assert ("No aplica (forma de garantía, opción o condición que no se da)", 1) in (
+        status.by_outcome_rows)
     assert dict(status.by_outcome_rows)["Cumple"] == counted_cumple
     # resumen del recorrido
     from evaluon.journey.temas import s4_descartes

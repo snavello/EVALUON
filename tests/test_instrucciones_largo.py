@@ -66,7 +66,7 @@ SIMPLIFIED = {
     "matriz-respaldo-v3": {"path": "evaluon/tenders/prompts/matriz-respaldo-v3.md"},
     # T-281: la evaluación (decisora), el contraste, las cláusulas y la reescritura.
     "evaluacion-v14": {"path": "evaluon/assessment/prompts/evaluacion-v14.md"},  # T-285
-    "contraste-v5": {"path": "evaluon/assessment/prompts/contraste-v5.md"},
+    "contraste-v6": {"path": "evaluon/assessment/prompts/contraste-v6.md"},  # T-418 (028)
     "clausulas-v6": {"path": "evaluon/assessment/prompts/clausulas-v6.md"},
     "reescritura-v3": {"path": "evaluon/offers/prompts/reescritura-v3.md"},
     # T-282: las auxiliares (visión, ficha, ficha por renglón, informe técnico, nombre del oferente,
@@ -87,6 +87,12 @@ SIMPLIFIED = {
     # T-302: la v2 (ajuste único del paso 4) reemplaza a la v1, que sigue publicada; la v3 (D-68
     # confirmada por el responsable el 2026-10-17) reemplaza a la v2, congelada por su huella.
     "verificador-v3": {"path": "evaluon/assessment/prompts/verificador-v3.md"},
+    # T-387 (spec 028; ADR-0087, ADR-0088, ADR-0089): las cuatro instrucciones nuevas (no decisoras:
+    # 50 líneas y 5.000 caracteres). Ninguna lleva el bloque de definiciones.
+    "condicion-v1": {"path": "evaluon/assessment/prompts/condicion-v1.md"},
+    "ausencia-v1": {"path": "evaluon/assessment/prompts/ausencia-v1.md"},
+    "ausencia-revision-v1": {"path": "evaluon/assessment/prompts/ausencia-revision-v1.md"},
+    "matriz-clasificacion-v1": {"path": "evaluon/tenders/prompts/matriz-clasificacion-v1.md"},
 }
 
 # Los esquemas de salida de las instrucciones simplificadas: `{nombre: "módulo:atributo"}`; el
@@ -95,7 +101,7 @@ SIMPLIFIED_SCHEMAS = {
     # T-281: los que se mandan con los pedidos de la evaluación (el de lectura, con un alias de cada
     # clase), del contraste, del contraste por cláusula y de la reescritura.
     "evaluacion-v14": "tests.test_instrucciones_largo:evaluation_output_schema",  # T-285
-    "contraste-v5": "evaluon.assessment.prompting:CONTRAST_SCHEMA",
+    "contraste-v6": "evaluon.assessment.prompting:CONTRAST_SCHEMA",
     "clausulas-v6": "evaluon.assessment.prompting:CLAUSES_SCHEMA",
     "reescritura-v3": "evaluon.offers.services.sheets:REWRITE_SCHEMA",
     # T-282: los de la ficha (fila común y renglón), el informe técnico, el nombre del oferente, los
@@ -108,6 +114,13 @@ SIMPLIFIED_SCHEMAS = {
     "consulta-v6": "tests.test_instrucciones_largo:query_schema",  # T-285
     # T-299: el del verificador externo de citas (sin largos: los valida el código).
     "verificador-v3": "evaluon.assessment.verifier:OUTPUT_SCHEMA",
+    # T-387: los de las cuatro instrucciones de la 028, definidos acá con las claves del plan 028
+    # («Flujo de IA»). T-388 ya apunta el de la clasificación al real (`classification.py`) y T-394 el de
+    # la condición (`prompting.condition_check_schema`) y T-395 los de la ausencia y su revisión (`prompting`).
+    "condicion-v1": "tests.test_instrucciones_largo:condition_output_schema",  # T-394
+    "ausencia-v1": "evaluon.assessment.prompting:absence_schema",  # T-395
+    "ausencia-revision-v1": "tests.test_instrucciones_largo:absence_review_output_schema",  # T-395
+    "matriz-clasificacion-v1": "evaluon.tenders.proposal.classification:example_schema",  # T-388
 }
 
 
@@ -117,6 +130,36 @@ def evaluation_output_schema():
     from evaluon.assessment import prompting
 
     return prompting.evaluation_schema(["D1"], ["N1"], ["P1"])
+
+
+# T-387 (H-6 de la verificación): los topes de los campos de texto libre de las cuatro instrucciones nuevas,
+# `{versión: {campo: (lo que dice la instrucción, lo que corta el esquema)}}`. Los esquemas de prueba de
+# abajo salen de esta tabla; cuando T-388 (clasificación), T-394 (condición) y T-395 (ausencia y su
+# revisión) escriban los esquemas reales, apuntan `SIMPLIFIED_SCHEMAS` a ellos y
+# `test_the_free_text_limits_of_the_028_instructions_are_the_ones_of_the_table` los compara con esta tabla:
+# cambiar un tope pide cambiar la instrucción (versión nueva) y esta tabla en el mismo commit.
+FREE_TEXT_LIMITS_028 = {
+    "condicion-v1": {"razonamiento": (400, 500), "explicacion": (300, 300)},
+    "ausencia-v1": {"motivo": (300, 300)},
+    "ausencia-revision-v1": {"explicacion": (300, 300)},
+    "matriz-clasificacion-v1": {"motivo": (200, 200)},
+}
+
+
+def condition_output_schema():
+    """El esquema real de un pedido de la condición con un documento y un dato del Portal
+    (`prompting.condition_check_schema`, T-394): `razonamiento`, `citas`, `se_da` y `explicacion`."""
+    from evaluon.assessment import prompting
+
+    return prompting.condition_check_schema(["D1"], ["P1"])
+
+
+def absence_review_output_schema():
+    """El esquema real de un pedido de la revisión de la ausencia con un documento y un dato del Portal
+    (`prompting.absence_review_schema`, T-395): `citas`, `contradice` y `explicacion`."""
+    from evaluon.assessment import prompting
+
+    return prompting.absence_review_schema(["D1"], ["P1"])
 
 
 def sheet_schema():
@@ -257,10 +300,12 @@ def test_the_limits_are_the_ones_of_the_plan():
     assert limits_of("matriz-externa-v2") == (90, 9000)
     for other in ("matriz-completitud-v7", "matriz-union-v2", "matriz-consecuencias-v3",
                   "matriz-circulares-v8", "matriz-circulares-cambios-v7", "matriz-respaldo-v3",
-                  "contraste-v5", "clausulas-v6",
+                  "contraste-v6", "clausulas-v6",
                   "reescritura-v3", "vision-v6", "ficha-v4", "ficha-renglon-v6",
                   "informe-tecnico-v3", "oferente-nombre-v3", "procedimiento-datos-v3",
-                  "consulta-v6", "verificador-v3"):
+                  "consulta-v6", "verificador-v3",
+                  "condicion-v1", "ausencia-v1", "ausencia-revision-v1",
+                  "matriz-clasificacion-v1"):
         assert limits_of(other) == (50, 5000), other
     assert limits_of("matriz-definiciones-v10") == (None, 5000)
     assert DESCRIPTION_CHARS == 80
@@ -541,3 +586,129 @@ def test_the_control_table_catches_a_drift_inside_the_margin(monkeypatch):
                                 count=1), limit)
         assert reasoning_problem(name, said, limit) == ""
         assert [p for p in reasoning_limit_changes(altered) if p.startswith(f"{name}:")]
+
+
+# --- T-387 (spec 028): las cuatro instrucciones nuevas -------------------------------------------------
+
+NEW_028 = ("condicion-v1", "ausencia-v1", "ausencia-revision-v1", "matriz-clasificacion-v1")
+
+
+@pytest.mark.parametrize("version", NEW_028)
+def test_the_028_instructions_are_listed_and_within_their_limit(version):
+    """REQ-205, REQ-206, REQ-207 (ADR-0070): cada instrucción nueva de la 028 está en `SIMPLIFIED`,
+    con su archivo, y cumple el tope de 50 líneas y 5.000 caracteres (ninguna es decisora)."""
+    assert version in SIMPLIFIED and version in SIMPLIFIED_SCHEMAS
+    assert limits_of(version) == (50, 5000)
+    assert length_problems(version, SIMPLIFIED[version]) == []
+    assert description_problems(version, load_schema(SIMPLIFIED_SCHEMAS[version])) == []
+
+
+@pytest.mark.parametrize("version, name", [("condicion-v1", "condicion"), ("ausencia-v1", "ausencia"),
+                                           ("ausencia-revision-v1", "ausencia_revision")])
+def test_the_028_assessment_versions_are_the_current_ones(settings, version, name):
+    """REQ-205, REQ-207: `ASSESSMENT_PROMPT_VERSIONS` fija la versión de cada instrucción nueva de la
+    evaluación; la de la matriz está en `MATRIX_PROMPT_VERSIONS` (REQ-206)."""
+    assert settings.ASSESSMENT_PROMPT_VERSIONS[name] == version
+    assert settings.MATRIX_PROMPT_VERSIONS["clasificacion"] == "matriz-clasificacion-v1"
+
+
+def test_a_028_instruction_over_the_limit_fails(tmp_path):
+    """REQ-205 (ADR-0070): una instrucción de prueba con el nombre de una nueva de la 028 y 51 líneas
+    falla, y con 5.001 caracteres también."""
+    long = _instruction(tmp_path, "condicion-v99", 51)
+    assert length_problems("condicion-v99", long) == ["condicion-v99: 51 líneas, el tope es 50"]
+    path = tmp_path / "ausencia-v99.md"
+    path.write_text("a" * 5001, encoding="utf-8")
+    assert length_problems("ausencia-v99", {"path": path}) == [
+        "ausencia-v99: 5001 caracteres, el tope es 5000"]
+
+
+def _output_skeleton(text):
+    """El esqueleto de la salida: la última línea que abre un objeto JSON, como objeto."""
+    import json
+
+    line = [line for line in text.splitlines() if line.startswith("{")][-1]
+    return json.loads(line)
+
+
+@pytest.mark.parametrize("version", NEW_028)
+def test_the_skeleton_of_each_028_instruction_has_the_keys_of_its_schema(version):
+    """REQ-205, REQ-206, REQ-207: el esqueleto de la salida de cada instrucción nueva tiene las
+    mismas claves, en el mismo orden, que el esquema del plan (así T-388, T-394 y T-395 escriben un
+    esquema que la instrucción ya describe); en la clasificación, las del esquema de cada alias."""
+    skeleton = _output_skeleton(_read(ROOT / SIMPLIFIED[version]["path"]))
+    schema = load_schema(SIMPLIFIED_SCHEMAS[version])
+    if version == "matriz-clasificacion-v1":
+        assert list(skeleton) == ["F1"]
+        assert list(skeleton["F1"]) == list(schema["properties"]["F1"]["properties"])
+    else:
+        assert list(skeleton) == list(schema["properties"])
+
+
+@pytest.mark.parametrize("version", NEW_028)
+def test_every_028_output_value_has_a_stated_way_out(version):
+    """REQ-205, REQ-206, REQ-207 (P3): cada instrucción nueva tiene la abstención como salida válida y
+    explícita: «no_consta» en la condición, «no» ante la duda en la ausencia, citar el texto que podría
+    contradecir en la revisión y «todos» ante la duda en la clasificación; y dice que lo que el sistema
+    no ubica letra por letra no cuenta."""
+    text = _read(ROOT / SIMPLIFIED[version]["path"])
+    required = {
+        "condicion-v1": ('"no_consta"', "Sin una oración que la sostenga", "no ubica no cuenta"),
+        "ausencia-v1": ('Ante la duda, "no"', "letra por letra", "no se propone por defecto"),
+        "ausencia-revision-v1": ("podría contradecir", "respondé \"si\" y citalo", "letra por letra"),
+        "matriz-clasificacion-v1": ("ante la duda entre dos clases", "la clase es \"todos\"",
+                                    "letra por letra"),
+    }[version]
+    for phrase in required:
+        assert phrase in text, (version, phrase)
+
+
+def test_the_classification_defines_its_four_classes():
+    """REQ-206: la instrucción define cada una de las cuatro clases de la spec: obligatorio para
+    todos, condicional, posterior a la adjudicación y de la Administración."""
+    text = _read(ROOT / SIMPLIFIED["matriz-clasificacion-v1"]["path"])
+    for label in ('- "todos":', '- "condicional":', '- "posterior":', '- "administracion":'):
+        assert label in text
+    schema = load_schema(SIMPLIFIED_SCHEMAS["matriz-clasificacion-v1"])
+    assert schema["properties"]["F1"]["properties"]["clase"]["enum"] == [
+        "todos", "condicional", "posterior", "administracion"]
+
+
+def _said_limit_of(text, field):
+    match = re.search(rf'"{field}"[^\n]*?de hasta (\d+) caracteres', text)
+    return int(match.group(1)) if match else None
+
+
+@pytest.mark.parametrize("version", sorted(FREE_TEXT_LIMITS_028))
+def test_the_free_text_limits_of_the_028_instructions_are_the_ones_of_the_table(version):
+    """REQ-205, REQ-206, REQ-207 (ADR-0055, regla 2; H-6 de la verificación de T-387): el tope de cada
+    campo de texto libre que dice la instrucción es el de `FREE_TEXT_LIMITS_028`, y el del esquema al que
+    apunta `SIMPLIFIED_SCHEMAS` (para la condición, el real de `prompting.condition_check_schema`) es el de la tabla, con el margen de
+    0 a 100 caracteres que ya admite el razonamiento."""
+    text = _read(ROOT / SIMPLIFIED[version]["path"])
+    schema = load_schema(SIMPLIFIED_SCHEMAS[version])
+    if version == "matriz-clasificacion-v1":
+        schema = schema["properties"]["F1"]
+    for field, (said, schema_limit) in FREE_TEXT_LIMITS_028[version].items():
+        assert _said_limit_of(text, field) == said, (version, field)
+        assert schema["properties"][field]["maxLength"] == schema_limit, (version, field)
+        assert reasoning_problem(f"{version}.{field}", said, schema_limit) == "", (version, field)
+
+
+def test_condition_citations_have_one_rule():
+    """REQ-205 (H-2 de la verificación de T-387): `condicion-v1` dice una sola regla para las citas con
+    «no_consta»: vacías, salvo que lo sea por una contradicción, y entonces se citan los dos textos."""
+    text = _read(ROOT / SIMPLIFIED["condicion-v1"]["path"])
+    assert 'Con "no_consta", vacía, salvo que lo sea porque se contradicen' in text
+    assert 'respondé "no_consta" y citá los dos' in text
+    assert 'Con "no_consta", vacía.' not in text
+
+
+def test_a_classification_row_with_an_option_is_always_conditional():
+    """REQ-206 (H-3 y H-5 de la verificación de T-387): la regla de la duda vale para las filas sin
+    opción marcada, y la instrucción dice qué pasa con una clase equivocada."""
+    text = _read(ROOT / SIMPLIFIED["matriz-clasificacion-v1"]["path"])
+    assert 'Una fila con opción marcada es siempre "condicional"' in text
+    assert "En una fila sin opción marcada, ante la duda" in text
+    assert "deja el requisito sin evaluar contra ninguna oferta" in text
+    assert "sin que nadie lo vea" not in text

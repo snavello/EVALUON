@@ -48,6 +48,12 @@ FROZEN = {
     "clausulas-v6": "439b2797df3c69576676ce3c338717a3b8e5a1289818e2e6704a8302de369f26",
     # T-285 (ajuste único del paso 2): hallazgos de T-283 como definiciones generales.
     "evaluacion-v14": "4480962ca24e766ba358a499dac01349c44ed47fc61708a3c74385234a7b2c9b",
+    # T-387 (spec 028): la condición, la ausencia y su revisión.
+    "condicion-v1": "5a4b48653d7df61bf879172e862c4ed1107da7c461629804762c71f15ee1195f",
+    "ausencia-v1": "9a840ff345b362415a1eb97362885443653a6dbca7759cb26631d29c43ca8559",
+    "ausencia-revision-v1": "081d1190b79ccb1b16c54a5e0b32d7fb5c39f7f378168b317f8aa77f7468c539",
+    # T-418 (spec 028, REQ-213): el contraste con los campos cerrados de documento y objeción.
+    "contraste-v6": "b47ad49c1c85a83eebdf0832bd174f613ed2a8d19d1983154dc7f754999a774e",
 }
 
 # Reglas que empujaban al error (informe de revisión, 4.7 a 4.9).
@@ -79,7 +85,10 @@ def examples_of(name):
 def test_the_current_versions_are_the_new_ones_and_exist():
     """REQ-106: `ASSESSMENT_PROMPT_VERSIONS` apunta a las versiones nuevas y los archivos existen."""
     assert settings.ASSESSMENT_PROMPT_VERSIONS == {
-        "evaluacion": "evaluacion-v14", "contraste": "contraste-v5", "clausulas": "clausulas-v6"}
+        "evaluacion": "evaluacion-v14", "contraste": "contraste-v6", "clausulas": "clausulas-v6",
+        # T-387 (spec 028): las tres instrucciones nuevas de la evaluación.
+        "condicion": "condicion-v1", "ausencia": "ausencia-v1",
+        "ausencia_revision": "ausencia-revision-v1"}
     for name in settings.ASSESSMENT_PROMPT_VERSIONS:
         assert prompting.load_prompt(name)
 
@@ -338,9 +347,13 @@ def test_the_skeleton_check_finds_a_wrong_key_order_or_value():
     """REQ-119: la comparación del esqueleto con el esquema falla si cambia el orden de las claves o
     un valor que el esquema no admite (esqueletos de prueba, inventados)."""
     schema = CURRENT_SCHEMAS["contraste"]()
-    assert shape_problems({"razonamiento": "<x>", "respuesta": "si|no|parcial"}, schema) == []
+    ok = {"razonamiento": "<x>", "documento_presente": "si|no|no_consta",
+          "objecion": ["ninguna|firma_no_verificable|no_firmado|falta_documento|"
+                       "contenido_incompleto|otra"], "respuesta": "si|no|parcial"}
+    assert shape_problems(ok, schema) == []
     assert shape_problems({"respuesta": "si", "razonamiento": "<x>"}, schema)
-    assert shape_problems({"razonamiento": "<x>", "respuesta": "tal vez"}, schema)
+    assert shape_problems({**ok, "respuesta": "tal vez"}, schema)
+    assert shape_problems({**ok, "objecion": ["inventada"]}, schema)
 
 
 def test_the_evaluation_schema_keeps_the_order_of_the_reasoning():

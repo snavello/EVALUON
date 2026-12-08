@@ -32,7 +32,10 @@ VISION_DATA = Path(__file__).resolve().parent / "data" / "vision"
 _DOCUMENT = re.compile(r"\[(D\d+)\]\n(.*?)\n\[/\1\]", re.DOTALL)
 _ANSWER = re.compile(r"\[(R\d+)\] \(respondió (.*?) el (.*?)\)\n(.*?)\n\[/\1\]", re.DOTALL)
 _NORM = re.compile(r"\[(N\d+)\]\n(.*?)\n\[/\1\]", re.DOTALL)
+_PORTAL = re.compile(r"\[(P\d+)\]\n(.*?)\n\[/\1\]", re.DOTALL)
+_CONDITION = re.compile(r"<<<(.*?)>>>", re.DOTALL)
 _REQUIREMENT = re.compile(r"((?:Requisito|Renglón \d+) del pliego .*)", re.DOTALL)
+_REASON = re.compile(r"Motivo por el que se propuso cumplido por defecto:\n(.*?)\n\n", re.DOTALL)
 _REWRITE = re.compile(r"^Requisito del pliego:\n«(.*?)»\n", re.DOTALL)
 
 
@@ -59,6 +62,84 @@ class Call:
         """Una cita `(alias, texto)` con `needle` tal como figura en el documento del grupo."""
         alias = self.alias_with(needle)
         return None if alias is None else (alias, needle)
+
+
+@dataclass
+class ConditionCall:
+    """Un pedido de la condición del pliego (`condicion-v1`, T-394): la condición entre `<<<` y `>>>`,
+    los documentos del grupo (`{alias: texto}`) y los datos del Portal (`{alias: texto}`)."""
+
+    number: int
+    messages: list
+    schema: dict
+    kwargs: dict
+    condition: str = ""
+    documents: dict = field(default_factory=dict)
+    portal: dict = field(default_factory=dict)
+
+    def quote(self, needle):
+        """Una cita `(alias, texto)` con `needle` tal como figura en un documento del grupo."""
+        needle = " ".join(needle.split())
+        alias = next((a for a, t in self.documents.items() if needle in " ".join(t.split())), None)
+        return None if alias is None else (alias, needle)
+
+
+@dataclass
+class AbsenceCall:
+    """Un pedido de la propuesta de ausencia (`ausencia-v1`, T-395): el requisito del pedido (el bloque
+    del final), sin documentos."""
+
+    number: int
+    messages: list
+    schema: dict
+    kwargs: dict
+    requirement: str = ""
+
+    @property
+    def sentence(self):
+        return requirement_sentence(self.requirement)
+
+
+@dataclass
+class AbsenceReviewCall:
+    """Un pedido de la revisión de la ausencia (`ausencia-revision-v1`, T-395): el requisito, el motivo
+    de la propuesta, los documentos del grupo (`{alias: texto}`) y los datos del Portal."""
+
+    number: int
+    messages: list
+    schema: dict
+    kwargs: dict
+    requirement: str = ""
+    reason: str = ""
+    documents: dict = field(default_factory=dict)
+    portal: dict = field(default_factory=dict)
+
+    def quote(self, needle):
+        """Una cita `(alias, texto)` con `needle` tal como figura en un documento del grupo."""
+        needle = " ".join(needle.split())
+        alias = next((a for a, t in self.documents.items() if needle in " ".join(t.split())), None)
+        return None if alias is None else (alias, needle)
+
+
+def proposes(quote, reason="El requisito prohíbe algo a la oferta.", default="si"):
+    """La salida de `ausencia-v1` como la devolvería el modelo: en el orden del esquema."""
+    return {"motivo": reason, "cita": quote, "por_defecto": default}
+
+
+def reviews(contradicts, *citations, explanation="Ningún texto lo contradice."):
+    """La salida de `ausencia-revision-v1`: en el orden del esquema. `contradicts` es `si` o `no`;
+    `citations`, `(alias, texto)`; las que valen `None` se descartan."""
+    return {"citas": [{"documento": a, "texto": t} for a, t in citations if a],
+            "contradice": contradicts, "explicacion": explanation}
+
+
+def conditional(answer, *citations, reasoning="Razonamiento sintético del doble.",
+                explanation="Porque lo dice el texto."):
+    """La salida de `condicion-v1` como la devolvería el modelo: en el orden del esquema. `answer` es
+    `si`, `no` o `no_consta`; `citations`, `(alias, texto)`; las que valen `None` se descartan."""
+    return {"razonamiento": reasoning,
+            "citas": [{"documento": a, "texto": t} for a, t in citations if a],
+            "se_da": answer, "explicacion": explanation}
 
 
 @dataclass
@@ -159,12 +240,32 @@ class ScriptedModel:
         self.fake = fake
         self.calls, self.contrast_calls, self.rewrite_calls = [], [], []
         self.clause_calls = []
+        self.condition_calls = []
+        self._condition = None
+        self.absence_calls, self.review_calls = [], []
+        self._absence = None
+        self._review = None
         self.vision_calls = []
         self._vision = None
         self._evaluate = None
         self._contrast = None
         self._clauses = None
         self._rewrite = None
+
+    def conditions(self, function):
+        """Guion del paso de la condición (`condicion-v1`): recibe un `ConditionCall`; por omisión
+        contesta «no_consta» sin citas."""
+        self._condition = function
+
+    def absences(self, function):
+        """Guion de la propuesta de ausencia (`ausencia-v1`): recibe un `AbsenceCall`; por omisión
+        contesta «no» (no se cumple por defecto)."""
+        self._absence = function
+
+    def absence_reviews(self, function):
+        """Guion de la revisión de la ausencia (`ausencia-revision-v1`): recibe un `AbsenceReviewCall`;
+        por omisión contesta que nada contradice."""
+        self._review = function
 
     def clauses(self, function):
         """Guion del contraste por cláusula: recibe un `Contrast`; por omisión, todas
@@ -192,6 +293,12 @@ class ScriptedModel:
             return self._respond_rewrite(messages, schema, **kwargs)
         if "clausulas" in properties:
             return self._respond_clauses(messages, schema, **kwargs)
+        if "se_da" in properties:
+            return self._respond_condition(messages, schema, **kwargs)
+        if "por_defecto" in properties:
+            return self._respond_absence(messages, schema, **kwargs)
+        if "contradice" in properties:
+            return self._respond_absence_review(messages, schema, **kwargs)
         if "respuesta" in properties:
             return self._respond_contrast(messages, schema, **kwargs)
         return self._respond_evaluation(messages, schema, **kwargs)
@@ -244,6 +351,47 @@ class ScriptedModel:
         return generation_client.GenerationResult(
             content=content, finish_reason=finish, prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens, request=request, response=response)
+
+    def _respond_condition(self, messages, schema, **kwargs):
+        user = first_user(messages)
+        match = _CONDITION.search(user)
+        call = ConditionCall(
+            number=len(self.condition_calls) + 1, messages=messages, schema=schema, kwargs=kwargs,
+            condition=" ".join(match.group(1).split()) if match else "",
+            documents={a: t for a, t in _DOCUMENT.findall(user)},
+            portal={a: t for a, t in _PORTAL.findall(user)})
+        self.condition_calls.append(call)
+        answer = self._condition(call) if self._condition else None
+        if answer is None:
+            answer = conditional("no_consta")
+        return self._answer(answer, messages, schema, kwargs)
+
+    def _respond_absence(self, messages, schema, **kwargs):
+        user = first_user(messages)
+        match = _REQUIREMENT.search(user)
+        call = AbsenceCall(number=len(self.absence_calls) + 1, messages=messages, schema=schema,
+                           kwargs=kwargs, requirement=match.group(1) if match else "")
+        self.absence_calls.append(call)
+        answer = self._absence(call) if self._absence else None
+        if answer is None:
+            answer = proposes("", "No se cumple por defecto.", "no")
+        return self._answer(answer, messages, schema, kwargs)
+
+    def _respond_absence_review(self, messages, schema, **kwargs):
+        user = first_user(messages)
+        match = _REQUIREMENT.search(user)
+        reason = _REASON.search(user)
+        call = AbsenceReviewCall(
+            number=len(self.review_calls) + 1, messages=messages, schema=schema, kwargs=kwargs,
+            requirement=match.group(1) if match else "",
+            reason=" ".join(reason.group(1).split()) if reason else "",
+            documents={a: t for a, t in _DOCUMENT.findall(user)},
+            portal={a: t for a, t in _PORTAL.findall(user)})
+        self.review_calls.append(call)
+        answer = self._review(call) if self._review else None
+        if answer is None:
+            answer = reviews("no")
+        return self._answer(answer, messages, schema, kwargs)
 
     def _respond_contrast(self, messages, schema, **kwargs):
         call = Contrast(number=len(self.contrast_calls) + 1, messages=messages,

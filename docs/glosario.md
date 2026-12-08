@@ -69,7 +69,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (420)
+## Tareas (425)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -474,27 +474,32 @@ Qué significa cada prefijo:
 | **T-392** | 028 | Un pedido que no responde se reintenta y deja solo ese punto sin determinar | terminada |
 | **T-393** | 028 | La evaluación no pide los requisitos posteriores a la adjudicación ni los de la Administración | terminada |
 | **T-394** | 028 | «No aplica» fundado para toda cláusula condicional | terminada |
-| **T-395** | 028 | El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión | en verificación |
-| **T-396** | 028 | Página ilegible: aviso por punto y alcance por tipo de documento (parte a, sin enmienda) | en verificación |
-| **T-397** | 028 | Las pantallas muestran la cuenta, el «No aplica» fundado, la ausencia y el aviso por punto (segunda parte de las… | en curso |
+| **T-395** | 028 | El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión | terminada |
+| **T-396** | 028 | Página ilegible: aviso por punto y alcance por tipo de documento (parte a, sin enmienda) | terminada |
+| **T-397** | 028 | Las pantallas muestran la cuenta, el «No aplica» fundado, la ausencia y el aviso por punto (segunda parte de las… | terminada |
 | **T-398** | 028 | El caso chico inventado del corte vertical, con el resultado esperado de cada situación escrito antes | terminada |
-| **T-399** | 028 | Corte vertical: correr el caso inventado de punta a punta con el modelo local | pendiente |
-| **T-400** | 028 | Medir el lote A contra las 48 respuestas conocidas del caso-00 (medición base del lote) | pendiente |
-| **T-401** | 028 | Corregir los hallazgos de T-400 en una sola tarea (ronda 1) | pendiente |
-| **T-402** | 028 | Medir de nuevo el lote A (ronda 1) | pendiente |
-| **T-403** | 028 | Solo si T-402 no llegó a un umbral: corregir (ronda 2, la última) | pendiente |
-| **T-404** | 028 | Solo si hubo T-403: medir de nuevo (ronda 2, la última) | pendiente |
+| **T-399** | 028 | Corte vertical: correr el caso inventado de punta a punta con el modelo local | bloqueada |
+| **T-400** | 028 | Medir el lote A contra las 48 respuestas conocidas del caso-00 (medición base del lote) | terminada |
+| **T-401** | 028 | Corregir los hallazgos de T-400 en una sola tarea (ronda 1) | terminada |
+| **T-402** | 028 | Medir de nuevo el lote A (ronda 1) | terminada |
+| **T-403** | 028 | Solo si T-402 no llegó a un umbral: corregir (ronda 2, la última) | terminada |
+| **T-404** | 028 | Solo si hubo T-403: medir de nuevo (ronda 2, la última) | terminada |
 | **T-405** | 028 | Página ilegible: la lectura completa pasa a ser la de los documentos que pueden responder el requisito (parte b) | bloqueada |
 | **T-406** | 028 | Medir el lote B (parte b de REQ-208) | bloqueada |
 | **T-407** | 028 | La herramienta de medición ubica el ancla contenida en la cita y mide la evaluación guardada, punto por punto, sin… | terminada |
 | **T-408** | 028 | Las pantallas muestran «No se pudo evaluar» con su nombre y su acción, la clase del requisito y su cambio en el… | terminada |
 | **T-409** | 028 | Las consultas externas pendientes y las preguntas abiertas cuentan solo los requisitos que se evalúan en la versión… | terminada |
-| **T-410** | 028 | El caso inventado se alinea con lo decidido en el desarrollo, antes de correr el modelo, y la medición informa… | en verificación |
-| **T-411** | 028 | La regla de la condición: la cita que prueba que la condición no se da no cuenta como tema mostrado, y la condición que… | en curso |
-| **T-412** | 028 | Cumple con aviso cuando lo único que falta es ver la firma, y esos puntos no entran en la confirmación en bloque | en curso |
-| **T-413** | 028 | Las pantallas dicen que la firma hay que mirarla en el original, con el enlace | pendiente |
+| **T-410** | 028 | El caso inventado se alinea con lo decidido en el desarrollo, antes de correr el modelo, y la medición informa… | terminada |
+| **T-411** | 028 | La regla de la condición: la cita que prueba que la condición no se da no cuenta como tema mostrado, y la condición que… | terminada |
+| **T-412** | 028 | Cumple con aviso cuando lo único que falta es ver la firma, y esos puntos no entran en la confirmación en bloque | terminada |
+| **T-413** | 028 | Las pantallas dicen que la firma hay que mirarla en el original, con el enlace | terminada |
+| **T-414** | 028 | La parte del requisito que el pliego impone y la oferta, leída completa, no contradice se da por cumplida | terminada |
+| **T-415** | 028 | Segunda vuelta de ajustes tras la medición: partes impuestas con el comentario del modelo, porcentaje en el nombre del… | terminada |
+| **T-416** | 028 | El comentario libre del modelo deja de ser filtro de las partes impuestas: decide la revisión dirigida, con un veto… | terminada |
+| **T-417** | 028 | La parte «deberán incluir IVA» llega a la revisión dirigida cuando la oferta se leyó en grupos o el comentario termina… | terminada |
+| **T-418** | 028 | Cumple con aviso cuando el contraste solo objeta que la firma no se puede comprobar: instrucción contraste-v6 con… | terminada |
 
-## Requisitos (213)
+## Requisitos (214)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -711,8 +716,9 @@ Qué significa cada prefijo:
 | **REQ-211** | 028 | Un pedido que no responde no hace caer la oferta |  |
 | **REQ-212** | 028 | La medición lee las respuestas conocidas por cláusula y por oferente |  |
 | **REQ-213** | 028 | Cumple con aviso cuando lo único que falta es ver la firma |  |
+| **REQ-214** | 028 | Lo que el pliego impone y la oferta no contradice se da por cumplido |  |
 
-## Decisiones (ADR) (93)
+## Decisiones (ADR) (94)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -809,8 +815,9 @@ Qué significa cada prefijo:
 | **ADR-0091** |  | Las cuentas entre cifras las hace el código, con las dos cifras citadas | aceptado |
 | **ADR-0092** |  | Un pedido al modelo que no responde se reintenta una vez y, si vuelve a fallar, deja solo ese punto sin… | aceptado |
 | **ADR-0093** |  | Cumple con aviso cuando lo único que falta es ver la firma | aceptado |
+| **ADR-0094** |  | Lo que el pliego impone y la oferta no contradice se da por cumplido | aceptado |
 
-## Decisiones y definiciones de las instrucciones (D-NN) (68)
+## Decisiones y definiciones de las instrucciones (D-NN) (88)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -882,6 +889,26 @@ Qué significa cada prefijo:
 | **D-66** | 016 | Definición derivada (desarrollador, T-285, 2026-10-16), confirmada por el responsable el 2026-10-16: «Confirmo D-66: en un documento de identidad… | derivada, confirmada |
 | **D-67** | 016 | Definición derivada (desarrollador, T-285, 2026-10-16), confirmada por el responsable el 2026-10-16: «Confirmo D-67: una condición numérica compara… | derivada, confirmada |
 | **D-68** | 016 | Definición derivada (desarrollador, T-302, 2026-10-17), confirmada por el responsable el 2026-10-17: «Confirmo la regla reescrita»: «El verificador… | derivada, confirmada |
+| **D-69** | 028 | REQ-205: «Para cada requisito condicional, primero comprueba si la condición se da en esa oferta. Si no se da, propone "No aplica" citando la… | decisión literal |
+| **D-70** | 028 | REQ-205: «Si no se puede saber si la condición se da, el punto no sale "No aplica": queda sin determinar y dice qué falta para saberlo.» La respuesta… | decisión literal |
+| **D-71** | 028 | ADR-0087: el paso contesta si, no o no_consta y cita; el sistema ubica las citas; un si sin cita ubicada cuenta como no_consta; que la condición no… | decisión literal |
+| **D-72** | 028 | REQ-206: «Al armar la matriz, cada requisito lleva su clase: obligatorio para todos, condicional (y de qué depende), posterior a la adjudicación, o… | decisión literal |
+| **D-73** | 028 | ADR-0088: depende_de solo se acepta si es un tramo literal de la cita de la fila (el sistema lo comprueba y, si no, queda vacío); una fila que la… | decisión literal |
+| **D-74** | 028 | REQ-207: «El modelo dice "este requisito se cumple por defecto" y por qué; una revisión comprueba que nada en la oferta lo contradice.» La propuesta… | decisión literal |
+| **D-75** | 028 | REQ-207 y ADR-0089: la revisión, por oferta y por candidato, lee un primer grupo de documentos y dice si algo lo contradice, con cita ubicada por el… | decisión literal |
+| **D-76** | 028 | P3: «Toda conclusión del sistema muestra su fundamento […] Si no hay fundamento recuperable, el resultado es "no determinado", nunca una afirmación.»… | decisión literal |
+| **D-77** | 028 | ADR-0070: las instrucciones llevan solo definiciones y decisiones vigentes, en términos generales, sin ejemplos de casos; hasta 50 líneas y 5.000… | decisión literal |
+| **D-78** | 028 | «enmendar. considera al portal como oficial, porque es oficial»: el dato del Portal vale como fundamento igual que un texto de la oferta, y el Portal… | decisión literal |
+| **D-79** | 028 | «lo del pagare es ilegible se informa asi y ese si lo chequea la comision». REQ-064: una página ilegible que podía traer la respuesta no se da por… | decisión literal |
+| **D-80** | 028 | ADR-0038: el modelo devuelve las citas con el alias del documento y el texto; la página y las posiciones las pone el sistema al ubicar el texto (D-41… | decisión literal |
+| **D-81** | 028 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: las cuatro clases en términos generales… | derivada, pendiente de confirmación |
+| **D-82** | 028 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la condición, un «si» o un «no» vale solo con… | derivada, pendiente de confirmación |
+| **D-83** | 028 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la ausencia, ante la duda la propuesta es… | derivada, pendiente de confirmación |
+| **D-84** | 028 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la clasificación, una fila con opción marcada… | derivada, pendiente de confirmación |
+| **D-85** | 028 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la condición, «si» quiere decir que un texto… | derivada, pendiente de confirmación |
+| **D-86** | 028 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la ausencia, un requisito «se cumple por… | derivada, pendiente de confirmación |
+| **D-87** | 028 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la revisión de la ausencia, algo contradice… | derivada, pendiente de confirmación |
+| **D-88** | 028 | REQ-213 y ADR-0093 (el documento está y lo único que falta es ver la firma: «Cumple» con el aviso de que la firma se mira en el original, fuera de la… | decisión literal |
 
 ## Hallazgos de verificación (171)
 

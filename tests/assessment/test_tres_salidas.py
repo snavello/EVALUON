@@ -282,7 +282,8 @@ def test_the_missing_document_without_a_question_from_the_model_gets_one_from_th
 
 @pytest.mark.parametrize("doubt", [
     "duda", "sin_corroborar", "contradiccion", "lectura_incompleta", "sin_cita", "sin_dato",
-    "falta_coincidencia", "en_portal", "no_se_pudo_leer", "pendiente_informe_tecnico"])
+    "falta_coincidencia", "en_portal", "no_se_pudo_leer", "pendiente_informe_tecnico",
+    "no_se_pudo_evaluar"])
 def test_every_default_question_is_addressed_to_the_commission(doubt):
     """REQ-120, REQ-105: el texto por motivo de `_default_ask` nunca se dirige al oferente."""
     for citations in ([], [cite()]):
@@ -545,7 +546,7 @@ def two_conditions(call, *, second="cumple", datum="firmada", cite=1, model_resu
     alias = call.alias_with(DECLARATION)
     return says(model_result, (alias, DECLARATION), conditions=[
         ("El oferente declara que está habilitado para contratar.", DECLARATION, 1, "cumple"),
-        ("La declaración está firmada por el representante.", datum, cite, second)])
+        ("La declaración indica la fecha de emisión.", datum, cite, second)])
 
 
 def run_declaration(user, procedure, offer, model, script, **kwargs):
@@ -590,8 +591,8 @@ def test_conversion_condicion_sin_cita(offer, operator_user, procedure, model):
                                   condition_case(cite=5))
     assert anomalies(run, "condicion_sin_cita")
     assert result.outcome == "no_determinado"
-    assert "La declaración está firmada" in result.explanation
-    assert_asks_about(result, "La declaración está firmada")
+    assert "La declaración indica la fecha" in result.explanation
+    assert_asks_about(result, "La declaración indica la fecha")
     conforms(run, result)
 
 
@@ -601,8 +602,8 @@ def test_conversion_condicion_sin_dato(offer, operator_user, procedure, model):
                                   condition_case(datum=""))
     assert anomalies(run, "condicion_sin_dato")
     assert result.outcome == "no_determinado"
-    assert "La declaración está firmada" in result.explanation
-    assert_asks_about(result, "La declaración está firmada")
+    assert "La declaración indica la fecha" in result.explanation
+    assert_asks_about(result, "La declaración indica la fecha")
     conforms(run, result)
 
 
@@ -613,7 +614,7 @@ def test_conversion_condicion_no_aplica(offer, operator_user, procedure, model):
         datum="No aplica: la oferta eligió otra forma."))
     assert anomalies(run, "condicion_no_aplica")
     assert result.outcome == "no_determinado"
-    assert_asks_about(result, "La declaración está firmada")
+    assert_asks_about(result, "La declaración indica la fecha")
     conforms(run, result)
 
 
@@ -625,7 +626,7 @@ def test_conversion_resultado_derivado(offer, operator_user, procedure, model):
     assert anomalies(run, "resultado_derivado")
     assert result.outcome == "no_determinado"
     assert "Falta el dato de la condición" in result.explanation
-    assert_asks_about(result, "La declaración está firmada")
+    assert_asks_about(result, "La declaración indica la fecha")
     conforms(run, result)
 
 
@@ -675,6 +676,23 @@ def test_conversion_contraste_invalido(offer, operator_user, procedure, model):
     assert result.outcome == "no_determinado" and result.doubt == "sin_corroborar"
     assert "El contraste no corroboró" in result.explanation
     assert_asks_about(result, "confirma, corrige o rechaza")
+    conforms(run, result)
+
+
+def test_conversion_pedido_sin_respuesta(offer, operator_user, procedure, model):
+    """REQ-120, REQ-211: un pedido que no responde en dos intentos deja el punto «no determinado»
+    `no_se_pudo_evaluar` con el motivo en la explicación y la pregunta a la Comisión."""
+    from evaluon.ai import ServiceTimeoutError
+
+    def silent(call):
+        if "declaración jurada" in call.requirement:
+            raise ServiceTimeoutError("generation: sin respuesta", service="generation")
+
+    run, result = run_declaration(operator_user, procedure, offer, model, silent)
+    assert anomalies(run, "pedido_sin_respuesta")
+    assert result.outcome == "no_determinado" and result.doubt == "no_se_pudo_evaluar"
+    assert "No se pudo evaluar este requisito" in result.explanation
+    assert_asks_about(result, "no pudo evaluarlo")
     conforms(run, result)
 
 

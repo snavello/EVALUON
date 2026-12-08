@@ -26,6 +26,7 @@ from evaluon.assessment.models import Doubt, Outcome, Question, Result
 from evaluon.assessment.services import (
     compliance,
     evaluate,
+    grid,
     review,
     technical,
     technical_report,
@@ -198,14 +199,6 @@ def offers_without_documents(procedure, offers=None):
     return [o for o in offers if o.pk not in with_documents]
 
 
-def _grid_version(procedure, offers):
-    """La versión de la matriz que muestra la grilla: la de la evaluación más reciente; si
-    nunca se evaluó, la validada vigente."""
-    latest = (Result.objects.filter(offer__in=offers).select_related("run__matrix_version")
-              .order_by("-run__matrix_version__number", "-run__number", "-pk").first())
-    return latest.run.matrix_version if latest else latest_validated(procedure)
-
-
 def matrix_page(user, procedure_id, *, channel=Channel.SCREEN):
     """La matriz de evaluación del procedimiento. Lanza `RoleRejected` sin rol de la Comisión y
     `Procedure.DoesNotExist` si no existe."""
@@ -214,8 +207,8 @@ def matrix_page(user, procedure_id, *, channel=Channel.SCREEN):
     procedure = Procedure.objects.get(pk=procedure_id)
     offers = list(procedure.offers.order_by("number"))
     validated = latest_validated(procedure)
-    version = _grid_version(procedure, offers)
-    requirements = sheets.firm_requirements(version) if version else []
+    version = grid.grid_version(procedure, offers)
+    requirements = sheets.evaluable_requirements(version) if version else []
 
     # Una consulta para los resultados vigentes y otra para sus decisiones (T-223): antes era
     # una por par y dos por resultado.
@@ -235,7 +228,7 @@ def matrix_page(user, procedure_id, *, channel=Channel.SCREEN):
     loaded = _Loaded(
         sheets=compliance.sheets_by_offer(offers),
         reports=technical_report.reports_by_offer(offers),
-        externals=compliance.external_results_by_offer(offers),
+        externals=compliance.external_results_by_offer(offers, requirements),
         questions=_open_questions(offers, requirements),
         without={o.pk for o in without})
     statuses = [_status(o, requirements, cells, validated, version, loaded) for o in offers]

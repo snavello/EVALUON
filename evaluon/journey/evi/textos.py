@@ -104,7 +104,9 @@ PASOS = {
                     "no alcanza para afirmar que cumple ni que no cumple. «Se resuelve con una consulta "
                     "externa»: no se verifica leyendo la oferta, sino con una consulta que se hace fuera "
                     "del sistema y se carga en la hoja de compliance. En los tres, la Comisión decide: puede confirmar, corregir o rechazar lo "
-                    "que se propone."),
+                    "que se propone. Aparte, «No se pudo evaluar» quiere decir que el sistema no llegó a evaluar ese "
+                    "punto: no es una opinión sobre la oferta, y se puede volver a intentar desde el "
+                    "Cuadro de cumplimiento."),
             Termino("Qué es una hoja de compliance",
                     "Es un documento que se sube una vez por oferta. Reúne los chequeos que la Comisión hace "
                     "en sistemas externos: registro de proveedores, sanciones, deudas y validez de la póliza. "
@@ -129,7 +131,8 @@ PASOS = {
                 "cuándo."),
         sirve="Acá se resuelve lo que el sistema no puede decidir solo. La decisión es siempre de la Comisión.",
         hacer=("Abra el cuadro de cumplimiento y empiece por los puntos «No encontrado en la oferta», "
-               "«Evidencia insuficiente en la oferta» y «Se resuelve con una consulta externa».",
+               "«Evidencia insuficiente en la oferta», «Se resuelve con una consulta externa» y «No se "
+               "pudo evaluar».",
                "Revise los «no cumple» que propuso el sistema.",
                "Confirme los «cumple».",
                "Decida los puntos por decidir y resuelva las observaciones."),
