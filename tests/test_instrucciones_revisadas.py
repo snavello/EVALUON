@@ -741,6 +741,13 @@ DERIVED = {
         "Derivada de D-89 y D-90 (ADR-0101: el error caro es dejar salir un documento de esas clases, "
         "no excluir uno de más; constitución P4); origen: T-426, redacción de `clase-documento-v1` y "
         "`clase-documento-control-v1`")),
+    # T-428 (spec 030): las derivadas de la segunda lectura externa, decididas por el Coordinador el
+    # 2026-12-08 con lo probado ese día; siguen pendientes de confirmación del responsable.
+    "D-99": ("pendiente", (
+        "Derivada de D-97 y de D-76 (P3: ante la duda, sin afirmar; la decisión es de una persona), del "
+        "ADR-0094 (REQ-214: lo que el pliego impone y la oferta leída completa no contradice se da por "
+        "cumplido) y del ADR-0098 (el Portal puede mostrar que la condición no se da); origen: T-428, "
+        "redacción de `relectura-v1` y `relectura-v2`")),
 }
 PENDING_MARK = "pendiente de confirmación del responsable"
 CONFIRMED_MARK = re.compile(r"confirmada por el responsable el (\d{4}-\d{2}-\d{2})\b[^«“]*[«“][^»”]+[»”]")
@@ -888,7 +895,7 @@ def test_the_028_report_has_no_case_text():
 
 # --- T-426 (spec 030): el informe de las dos instrucciones de la clasificación de documentos ------------
 
-NEW_030 = ("clase-documento-v2", "clase-documento-control-v2")
+NEW_030 = ("clase-documento-v2", "clase-documento-control-v2", "relectura-v2")
 
 
 def test_the_030_report_has_its_decisions_and_a_table_for_each_new_instruction():
@@ -918,7 +925,7 @@ def test_the_030_derived_definitions_are_pending_and_in_the_control_table():
     assert derived_problems(report) == []
     found = [key for key, row in decisions_of(report).items()
              if row[1].startswith("Definición derivada")]
-    assert found == ["D-92", "D-93", "D-94", "D-95", "D-96"]
+    assert found == ["D-92", "D-93", "D-94", "D-95", "D-96", "D-99"]
     assert all(DERIVED[key][0] == "pendiente" for key in found)
     assert not [p for p in derived_problems(read_report_028()) if "D-9" in p]
     assert not [p for p in derived_problems(read_report_016()) if "D-9" in p]

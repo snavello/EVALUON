@@ -2,6 +2,7 @@
 REQ-221; plan 030, «Modelo de datos»; ADR-0099; T-423)."""
 
 from io import StringIO
+from types import SimpleNamespace
 
 import pytest
 from django.core.management import call_command
@@ -21,15 +22,18 @@ def test_the_new_job_kinds_exist_and_second_pass_is_not_for_the_worker():
     assert max(len(k) for k in m.JobKind.values) <= 20
 
 
-def test_both_handlers_are_registered_by_path_and_the_second_pass_fails_only_when_run():
-    """REQ-216: los dos manejadores están en `HANDLERS` por su ruta y resolverlos no falla;
-    ejecutar el de `second_pass` levanta `NotImplementedError` hasta T-428 (el de la clasificación
-    ya existe: T-426, `tests/second_pass/test_classify.py`)."""
+def test_both_handlers_are_registered_by_path_and_run_the_real_modules():
+    """REQ-216: los dos manejadores están en `HANDLERS` por su ruta y resolverlos no falla; los dos
+    existen (la clasificación, T-426, `tests/second_pass/test_classify.py`; la segunda lectura, T-428,
+    `tests/second_pass/test_run.py`) y llegan a su módulo."""
+    from evaluon.second_pass import classify, run
+
     for kind in (m.JobKind.CLASSIFY_DOCUMENTS, m.JobKind.SECOND_PASS):
         assert isinstance(jobs.HANDLERS[kind], str)
         assert callable(jobs._handler(kind))
-    with pytest.raises(NotImplementedError):
-        jobs._handler(m.JobKind.SECOND_PASS)(object())
+    with pytest.raises(ValueError):   # sin una autorización del pedido, el manejador real falla cerrado
+        jobs._handler(m.JobKind.SECOND_PASS)(SimpleNamespace(target_id=None, procedure_id=None))
+    assert classify.run_classify_documents and run.run_second_pass
 
 
 def test_the_new_kinds_are_enqueued(procedure, evaluator_user):

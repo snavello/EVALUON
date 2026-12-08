@@ -54,6 +54,9 @@ PUBLICADAS_DESPUES = {
     # T-426 (corrección H-426-3): las definiciones del ADR-0096; las v1 siguen publicadas.
     "evaluon/offers/prompts/clase-documento-v2.md",
     "evaluon/offers/prompts/clase-documento-control-v2.md",
+    # T-428 (spec 030, REQ-218): la segunda lectura externa de un punto.
+    "evaluon/assessment/prompts/relectura-v1.md",
+    "evaluon/assessment/prompts/relectura-v2.md",
 }
 
 
