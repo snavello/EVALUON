@@ -46,6 +46,8 @@ PUBLICADAS_DESPUES = {
     "evaluon/assessment/prompts/condicion-v1.md", "evaluon/assessment/prompts/ausencia-v1.md",
     "evaluon/assessment/prompts/ausencia-revision-v1.md",
     "evaluon/tenders/prompts/matriz-clasificacion-v1.md",
+    # T-418 (spec 028, REQ-213): el contraste que dice por campos cerrados qué objeta.
+    "evaluon/assessment/prompts/contraste-v6.md",
 }
 
 
