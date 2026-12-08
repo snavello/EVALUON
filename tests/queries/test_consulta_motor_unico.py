@@ -61,7 +61,11 @@ ENGINE_KINDS = {tenders.JobKind.EVALUATE_OFFERS, tenders.JobKind.PROPOSE_MATRIX,
                 tenders.JobKind.BUILD_SHEET, tenders.JobKind.PROPOSE_PROCEDURE,
                 tenders.JobKind.PROPOSE_OFFER}
 NO_ENGINE_KINDS = {tenders.JobKind.READ_DOCUMENT, tenders.JobKind.READ_OFFER_DOCUMENT,
-                   tenders.JobKind.PORTAL_EXPLORE, tenders.JobKind.PORTAL_REVIEW}
+                   tenders.JobKind.PORTAL_EXPLORE, tenders.JobKind.PORTAL_REVIEW,
+                   # Feature 030 (T-423): la segunda lectura va a un servicio externo; si la
+                   # clasificacion de documentos (T-426) ocupa el motor de lotes, T-426 la pasa a
+                   # `ENGINE_KINDS` y a `BATCH_ENGINE_JOB_KINDS`.
+                   tenders.JobKind.CLASSIFY_DOCUMENTS, tenders.JobKind.SECOND_PASS}
 
 
 # --- Armado -----------------------------------------------------------------------------------

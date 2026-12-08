@@ -323,7 +323,8 @@ def test_the_run_records_the_external_key_and_the_screen_line(
     run = evaluate_with_verifier(operator_user, procedure, model, fake_external, {
         verifier.custom_id_of(offer, numbers["moneda"]): answer("no")})
     externo = run.models_used["externo"]
-    assert externo["etapas"] == {"matriz": "local", "verificador": "externo"}
+    assert externo["etapas"] == {
+        "matriz": "local", "verificador": "externo", "relectura": "local"}
     assert externo["verificador"] == {"proveedor": "anthropic", "modelo": "claude-sonnet-5-5"}
     own = run.parameters["externo"]["verificador"]
     assert own["modo"] == "lotes" and own["effort"] == "low" and own["lote_id"]
