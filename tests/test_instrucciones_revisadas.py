@@ -747,7 +747,7 @@ DERIVED = {
         "Derivada de D-97 y de D-76 (P3: ante la duda, sin afirmar; la decisión es de una persona), del "
         "ADR-0094 (REQ-214: lo que el pliego impone y la oferta leída completa no contradice se da por "
         "cumplido) y del ADR-0098 (el Portal puede mostrar que la condición no se da); origen: T-428, "
-        "redacción de `relectura-v1`")),
+        "redacción de `relectura-v1` y `relectura-v2`")),
 }
 PENDING_MARK = "pendiente de confirmación del responsable"
 CONFIRMED_MARK = re.compile(r"confirmada por el responsable el (\d{4}-\d{2}-\d{2})\b[^«“]*[«“][^»”]+[»”]")
@@ -895,7 +895,7 @@ def test_the_028_report_has_no_case_text():
 
 # --- T-426 (spec 030): el informe de las dos instrucciones de la clasificación de documentos ------------
 
-NEW_030 = ("clase-documento-v2", "clase-documento-control-v2", "relectura-v1")
+NEW_030 = ("clase-documento-v2", "clase-documento-control-v2", "relectura-v2")
 
 
 def test_the_030_report_has_its_decisions_and_a_table_for_each_new_instruction():

@@ -182,8 +182,6 @@ PAGES = ["La garantía de oferta es de cinco por ciento del monto. El plazo de 6
          "Tercera página inventada INICIOTRES con un secreto que no salió."]
 
 
-@pytest.mark.xfail(strict=True, reason="H-428-2: la cita ubicada por su primera página guarda también el "
-                   "texto de la página siguiente aunque esa no salió")
 def test_a_quote_that_spans_a_sent_page_and_a_page_that_did_not_leave_is_not_saved(case):
     """REQ-216, REQ-218: una cita que arranca en la página 2 (enviada) y sigue en la 3 (no enviada) no
     puede guardar texto de la página que no salió."""
@@ -291,8 +289,6 @@ def test_a_cut_answer_never_becomes_a_result(case, on, stop):
     assert {p.status for p in sp.Proposal.objects.all()} == {"sin_respuesta"}
 
 
-@pytest.mark.xfail(strict=True, reason="H-428-1: un NUL en la respuesta rompe el guardado de la propuesta y "
-                   "tumba el pedido de cola")
 @pytest.mark.parametrize("where", ["fundamento", "falta", "cita", "cita_ok"])
 def test_a_nul_character_in_the_answer_does_not_take_the_request_down(case, on, where):
     """REQ-218: texto con un carácter NUL (lo rechaza Postgres) en cualquier campo: ese punto no se guarda
@@ -362,8 +358,6 @@ def test_when_it_is_off_the_handler_reads_and_calls_nothing(case, fake_external,
     assert fake_external.messages == [] and sp.Proposal.objects.count() == 0
 
 
-@pytest.mark.xfail(strict=True, reason="H-428-1: el punto con NUL queda envenenado: cada reintento vuelve a "
-                   "fallar al armar la propuesta desde el registro y los puntos siguientes nunca se guardan")
 def test_a_point_with_a_nul_answer_does_not_poison_every_retry(case, on):
     first, second = case.requirements
     authorization = authorize(case)

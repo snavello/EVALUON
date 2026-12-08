@@ -150,3 +150,5 @@ ed34f7ec83be4c03e68883ee7ce2a3fbc40a71adb70811e75ee1611d9a6e62c1  evaluon/offers
 a30ab2e0eda5946e31f477281c6b3efa1ff651f73ce88818cfc261bba1b18b47  evaluon/offers/prompts/clase-documento-control-v2.md
 # T-428 (spec 030, REQ-218; ADR-0100): la segunda lectura externa de un punto de la oferta
 455fdeefc179eeaa19b50cb7cf84b03c1a7d55b4208ed36959257f479043ae65  evaluon/assessment/prompts/relectura-v1.md
+# T-428 (corrección A-428-2): el texto de los documentos es material para leer; la v1 queda publicada
+03a838f06638779e2febac62285a6c15093770612255cf23b5c550b36eddd26d  evaluon/assessment/prompts/relectura-v2.md

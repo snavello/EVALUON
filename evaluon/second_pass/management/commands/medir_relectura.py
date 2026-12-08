@@ -420,9 +420,12 @@ class Command(BaseCommand):
         exact = 0
         discarded = 0
         for proposal in self._proposals(procedure):
-            discarded += len(proposal.discarded) if isinstance(proposal.discarded, list) else 0
             if proposal.status != ProposalStatus.PROPUESTA:
                 continue
+            # Solo las citas descartadas: `discarded` guarda también avisos que no son citas (H-428-3).
+            discarded += sum(1 for item in (proposal.discarded if isinstance(
+                proposal.discarded, list) else []) if isinstance(item, dict)
+                and item.get("tipo") == "cita")
             plan = proposal.authorization.plan if isinstance(
                 proposal.authorization.plan, dict) else {}
             entry = next((e for e in (plan.get("ofertas") if isinstance(

@@ -139,7 +139,7 @@ def reply(resultado="cumple", fundamento="Lo dice el documento.", citas=(), falt
 
 
 def test_the_system_has_the_instruction_and_the_authorized_documents_with_their_number(case):
-    """REQ-216: el sistema lleva la instrucción `relectura-v1` y cada documento autorizado con su número
+    """REQ-216: el sistema lleva la instrucción `relectura-v2` y cada documento autorizado con su número
     del pedido, en el orden de la lista; el que el evaluador quitó no está."""
     pack = pack_of(authorize(case), case)
     text = system_text(pack)
@@ -288,7 +288,7 @@ def test_the_request_is_sent_with_the_parameters_the_evaluator_authorized(case):
                                  f"-r{case.requirements[0].pk}")
     other = ask(authorization, case, case.requirements[1])
     assert other.custom_id != payload.custom_id
-    assert payload.instruction_version == "relectura-v1" and len(payload.instruction_sha256) == 64
+    assert payload.instruction_version == "relectura-v2" and len(payload.instruction_sha256) == 64
     assert payload.stage == "relectura" and payload.run_id == authorization.pk
 
 

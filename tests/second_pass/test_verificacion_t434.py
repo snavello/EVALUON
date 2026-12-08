@@ -472,7 +472,7 @@ def test_figures(matrix, operator_user, monkeypatch, tmp_path):
             discarded=list(discarded), cost_usd="0.1")
     lit = {"documento": docs["econ.pdf"].pk, "texto": "resma de papel A4 de quinientas hojas",
            "nivel": 1}
-    prop(0, "cumple", [lit, {**lit, "nivel": 3}], discarded=[{"motivo": "x"}, {"motivo": "y"}])
+    prop(0, "cumple", [lit, {**lit, "nivel": 3}], discarded=[{"tipo": "cita", "motivo": "x"}, {"tipo": "cita", "motivo": "y"}])
     prop(1, "no_cumple", [{**lit, "texto": "frase inexistente"}])
     prop(2, "no_determinado")
     prop(3, "cumple", [{"documento": docs["tax.pdf"].pk, "texto": "situación fiscal", "nivel": 1},

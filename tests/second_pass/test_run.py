@@ -144,7 +144,7 @@ def test_the_prop_event_of_the_offer_has_its_counts(case, on):
     detail = event.detail
     assert event.outcome == Outcome.OK and detail["authorization"] == authorization.pk
     assert detail["offer"] == case.offer.pk and detail["model"] == "claude-opus-5-5"
-    assert detail["instruccion"]["version"] == "relectura-v1" and len(detail["instruccion"]["sha256"]) == 64
+    assert detail["instruccion"]["version"] == "relectura-v2" and len(detail["instruccion"]["sha256"]) == 64
     counts = detail["counts"]
     assert counts["propuestas"] == 2 and counts["citas_ubicadas"] == 1
     assert counts["por_resultado"] == {"cumple": 1, "no_determinado": 1}

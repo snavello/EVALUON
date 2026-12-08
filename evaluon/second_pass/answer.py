@@ -27,9 +27,11 @@
 """
 
 import json
+import re
 from dataclasses import dataclass, field
 
 from evaluon.assessment import citations as citing
+from evaluon.offers.models import Passage
 from evaluon.second_pass.models import ProposalOutcome, ProposalStatus
 from evaluon.second_pass.request import RESULTS
 
@@ -63,6 +65,16 @@ QUOTE_KEEP_CHARS = 300
 _DISCARD_BY_ANOMALY = {
     citing.ANOMALY_REPEATED: D_REPEATED, citing.ANOMALY_TOO_LONG: D_TOO_LONG,
     citing.ANOMALY_AMBIGUOUS: D_AMBIGUOUS}
+
+
+# Lo que Postgres no acepta en un texto ni en un JSON: el carácter NUL y las mitades de un par
+# sustituto sueltas (H-428-1). Se quitan al interpretar la respuesta.
+_UNSAVABLE = re.compile("[\x00\ud800-\udfff]")
+
+
+def clean(text):
+    """El texto sin los caracteres que la base no guarda."""
+    return _UNSAVABLE.sub("", text)
 
 
 class InvalidAnswer(ValueError):
@@ -103,12 +115,13 @@ def parse(text):
             or not isinstance(data["citas"], list)):
         raise InvalidAnswer(P_SCHEMA)
     quotes = []
+    data["fundamento"], data["falta"] = clean(data["fundamento"]), clean(data["falta"])
     for item in data["citas"]:
         if (not isinstance(item, dict) or set(item) != {"documento", "texto"}
                 or isinstance(item["documento"], bool) or not isinstance(item["documento"], int)
                 or not isinstance(item["texto"], str)):
             raise InvalidAnswer(P_SCHEMA)
-        quotes.append((item["documento"], item["texto"]))
+        quotes.append((item["documento"], clean(item["texto"])))
     return data["resultado"], data["fundamento"], quotes, data["falta"]
 
 
@@ -130,6 +143,7 @@ def locate(quotes, documents, finder=None):
     páginas cuyo texto salió."""
     finder = finder or citing.PageFinder()
     kept, dropped, used = [], [], set()
+    passages = {}
     for number, quote in quotes:
         sent = documents.get(number)
         if sent is None or sent.text is None or sent.refused:
@@ -143,13 +157,26 @@ def locate(quotes, documents, finder=None):
                                     others=())
         if found is None:
             dropped.append(_discard(number, quote, _reason_of(anomalies)))
-        elif found.page not in sent.pages:
+        elif not _inside_sent_pages(found, sent, passages):
             dropped.append(_discard(number, quote, D_PAGE))
         else:
             used.add(found.span)
             kept.append({"documento": sent.document.pk, "texto": found.text, "nivel": found.level,
                          "pagina": found.page, "archivo": sent.document.file_name})
     return kept, dropped
+
+
+def _inside_sent_pages(found, sent, cache):
+    """Toda la cita cae en páginas cuyo texto salió: la de su comienzo y las que cubre hasta su fin
+    (H-428-2). Las páginas salen de los pasajes de la lectura, que no cruzan una página."""
+    if found.page not in sent.pages:
+        return False
+    if sent.document.pk not in cache:
+        cache[sent.document.pk] = list(Passage.objects.filter(reading=found.reading).values_list(
+            "page", "char_start", "char_end"))
+    covered = {page for page, start, end in cache[sent.document.pk]
+               if start < found.char_end and end > found.char_start}
+    return covered <= set(sent.pages)
 
 
 def interpret(text, stop_reason, documents, finder=None):

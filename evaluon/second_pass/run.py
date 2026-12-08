@@ -34,10 +34,11 @@ encontrada, sin número, tope, y el texto recortado) van a la propuesta como avi
 el punto las informe.
 """
 
+import logging
 from decimal import ROUND_CEILING, Decimal
 
 from django.conf import settings
-from django.db import IntegrityError, transaction
+from django.db import DatabaseError, IntegrityError, transaction
 
 from evaluon.ai.external import ledger
 from evaluon.assessment import citations as citing
@@ -46,10 +47,13 @@ from evaluon.audit import services as audit
 from evaluon.audit.models import AuditEvent, Channel, EventType, Outcome
 from evaluon.offers.models import Offer
 from evaluon.second_pass import answer as answering
+from evaluon.second_pass import plan as plan_module
 from evaluon.second_pass import request, subclauses
 from evaluon.second_pass.models import Authorization, Proposal, ProposalStatus
 from evaluon.tenders import jobs
 from evaluon.tenders.models import Requirement
+
+logger = logging.getLogger(__name__)
 
 COST_PLACES = Decimal("0.000001")
 
@@ -58,6 +62,7 @@ LIST_MALFORMED = "lista_mal_formada"
 NO_FILES = "sin_archivos"
 NOT_SENDABLE = "documento_no_enviable"
 MAY_HAVE_GONE_OUT = "pudo_haber_salido"
+NOT_SAVED = "no_se_pudo_guardar"
 TRUNCATED = "recortada"
 
 
@@ -147,6 +152,25 @@ class _Run:
         """Guarda la propuesta del punto (una sola por autorización, oferta y requisito) con el hecho de
         su pedido y su costo; devuelve la fila, o `None` si otro proceso ya la guardó."""
         requirement, base = point
+        try:
+            return self._insert(offer, point, interpreted, event, extra)
+        except IntegrityError:
+            if Proposal.objects.filter(authorization=self.authorization, offer=offer,
+                                       requirement=requirement).exists():
+                return None   # otro proceso ya la guardó
+            error = "integridad"
+        except (DatabaseError, ValueError) as caught:
+            error = type(caught).__name__
+        # Cualquier error de la base deja ese punto sin respuesta, con su motivo (H-428-1): no tumba el
+        # pedido ni los demás puntos, y un reintento no vuelve a fallar con lo mismo.
+        logger.warning("No se pudo guardar la propuesta del punto %s de la oferta %s: %s",
+                       requirement.pk, offer.pk, error)
+        failed = answering.Interpreted(status=ProposalStatus.SIN_RESPUESTA)
+        return self._insert(offer, point, failed, event,
+                            [_note(answering.KIND_NO_ANSWER, motivo=NOT_SAVED)])
+
+    def _insert(self, offer, point, interpreted, event, extra):
+        requirement, base = point
         detail = event.detail if event is not None else {}
         discarded = [*interpreted.discarded, *extra, *subclause_notes(self.subclauses_of(requirement))]
         proposal = Proposal(
@@ -156,11 +180,8 @@ class _Run:
             citations=interpreted.citations, discarded=discarded,
             request_event=event, cost_usd=_cost(detail),
             model=((detail or {}).get("modelo_respuesta") or "") if event is not None else "")
-        try:
-            with transaction.atomic():
-                proposal.save(force_insert=True)
-        except IntegrityError:
-            return None
+        with transaction.atomic():
+            proposal.save(force_insert=True)
         self._count(proposal, interpreted)
         self.done += 1
         self._report(offer)
@@ -285,7 +306,7 @@ class _Run:
                     admitted.append(decision)
                     to_send.append(point)
             if admitted:
-                sent = ledger.send(admitted, mode="directo", channel=Channel.COMMAND,
+                sent = ledger.send(admitted, mode=plan_module.MODE, channel=Channel.COMMAND,
                                    user=self.user)
                 for point, decision in zip(to_send, admitted):
                     self.from_answer(offer, point, pack, sent.answers[decision.custom_id], sent)

@@ -37,13 +37,14 @@ from evaluon.assessment.prompting import prompt_hash
 from evaluon.offers.models import Document as OfferDocument
 from evaluon.offers.services import document_history
 from evaluon.second_pass import classify
+from evaluon.second_pass import plan as plan_module
 from evaluon.second_pass.models import DocumentKind
 from evaluon.second_pass.subclauses import Subclauses
 
-STAGE = "relectura"
+STAGE = plan_module.STAGE
 INSTRUCTION_NAME = "relectura"
 RUN_KIND = "segunda_pasada"
-DEFAULT_MAX_TOKENS = 6000
+DEFAULT_MAX_TOKENS = plan_module.MAX_TOKENS
 CACHE_TTL = "1h"
 EFFORTS = ("low", "medium", "high")
 PROMPTS_DIR = Path(__file__).resolve().parent.parent / "assessment" / "prompts"
