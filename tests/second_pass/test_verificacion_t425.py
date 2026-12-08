@@ -451,3 +451,202 @@ def test_the_case_cap_and_the_stage_brake_work_for_relectura(case, classified, f
     sent = ledger.send([again], mode="directo")
     assert not sent.answers[again.custom_id].ok
     assert sent.stage_stopped and fake_external.messages == []
+
+
+# --- Segunda ronda (corrección 3723d758) --------------------------------------------------------
+
+
+def _send_once(case, authorization, fake_external, **kwargs):
+    admitted = ask(case, authorization, **kwargs)
+    assert isinstance(admitted, guard.Admitted), getattr(admitted, "reasons", None)
+    return admitted, ledger.send([admitted], mode="directo")
+
+
+def test_round2_distinct_points_of_one_authorization_each_go_out_once(
+        case, classified, fake_external):
+    """REQ-216 (g): la corrección no bloquea de más: cada punto de la lista sale una vez y no dos."""
+    fake_external.enable()
+    authorization = authorize(case)
+    assert len(case.requirements) >= 2
+    for requirement in case.requirements:
+        admitted, sent = _send_once(case, authorization, fake_external, requirement=requirement)
+        assert sent.answers[admitted.custom_id].ok, requirement.pk
+    assert len(fake_external.messages) == len(case.requirements)
+    for requirement in case.requirements:
+        assert ask(case, authorization, requirement=requirement,
+                   custom_id=f"otra-vez-{requirement.pk}").blocked
+
+
+def test_round2_the_same_point_cannot_go_out_twice_by_any_route(case, classified, fake_external):
+    """REQ-216 (a, b, c): otro `custom_id`, el mismo `Admitted` o dos armados antes del primer
+    envío: sale un solo pedido."""
+    fake_external.enable()
+    authorization = authorize(case)
+    one = ask(case, authorization)
+    two = ask(case, authorization, custom_id="otro-1")
+    three = ask(case, authorization, custom_id="otro-2")
+    assert ledger.send([one], mode="directo").answers[one.custom_id].ok
+    assert ledger.send([one], mode="directo").answers[one.custom_id].reason == "autorizacion_usada"
+    assert ledger.send([two], mode="directo").answers[two.custom_id].reason == "autorizacion_usada"
+    assert ledger.send([three], mode="directo").answers[three.custom_id].reason == (
+        "autorizacion_usada")
+    assert ask(case, authorization, custom_id="otro-3").blocked
+    assert len(fake_external.messages) == 1
+
+
+def test_round2_two_points_in_one_send_go_out_one_each(case, classified, fake_external):
+    """REQ-216 (g): un `send` con dos puntos distintos de una autorización manda los dos."""
+    fake_external.enable()
+    authorization = authorize(case)
+    first = ask(case, authorization, requirement=case.requirements[0])
+    second = ask(case, authorization, requirement=case.requirements[1])
+    sent = ledger.send([first, second], mode="directo")
+    assert sent.answers[first.custom_id].ok and sent.answers[second.custom_id].ok
+    # El mismo punto dos veces en un envío: el segundo se bloquea (distinto `custom_id`).
+    again_a = ask(case, authorize(case), requirement=case.requirements[0])
+    again_b = ask(case, authorize(case), requirement=case.requirements[0], custom_id="doble")
+    assert again_a.payload.authorization_id != again_b.payload.authorization_id
+
+
+def test_round2_a_failed_call_after_the_claim_still_spends_the_point(
+        case, classified, fake_external):
+    """REQ-216 (j): una llamada que da error deja el hecho previo y el de error; el punto sigue
+    usado."""
+    fake_external.enable()
+    fake_external.unavailable()
+    authorization = authorize(case)
+    admitted, sent = _send_once(case, authorization, fake_external)
+    assert not sent.answers[admitted.custom_id].ok
+    facts = list(requests_of(authorization).order_by("pk"))
+    assert [f.detail["resultado"] for f in facts] == ["en_vuelo", "error"]
+    assert ask(case, authorization, custom_id="reintento").blocked
+
+
+def test_round2_a_good_call_leaves_two_facts_and_the_spend_counts_once(
+        case, classified, fake_external, monkeypatch):
+    """REQ-220 (2): hecho previo (sin texto, costo 0, con autorización, oferta y requisito) y hecho
+    `ok`; el gasto del caso, del mes y de la etapa es el costo real una sola vez, sin estimado."""
+    from io import StringIO
+    from django.core.management import call_command
+    from evaluon.accounts import permissions
+    from tests.conftest import TEST_PASSWORD
+    monkeypatch.setattr(permissions, "read_password", lambda prompt: TEST_PASSWORD)
+    fake_external.enable()
+    fake_external.respond("Respuesta sintética.", usage={"input_tokens": 1000,
+                                                         "output_tokens": 500})
+    authorization = authorize(case)
+    admitted, sent = _send_once(case, authorization, fake_external)
+    assert sent.answers[admitted.custom_id].ok
+    before, after = list(requests_of(authorization).order_by("pk"))
+    assert before.detail["resultado"] == "en_vuelo" and after.detail["resultado"] == "ok"
+    assert before.detail["costo_usd"] == 0.0 and before.detail["texto_enviado"] is None
+    assert before.detail["oferta"] == case.offer.pk
+    assert before.detail["requisito"] == case.requirement.pk
+    assert SECRET not in str(before.detail)
+    real = Decimal(str(after.detail["costo_usd"]))
+    assert real > 0
+    assert ledger.spent_case(case.procedure.pk) == real
+    assert ledger.spent_month() == real
+    assert ledger.spent_stage("relectura", case.procedure.pk,
+                              run_kind=None, run_id=None) == real
+    assert sent.spent_stage_usd == real
+    out = StringIO()
+    call_command("gasto_externo", "--usuario", case.user.username, "--por-etapa", stdout=out)
+    text = out.getvalue()
+    assert f"Gasto real: {real.quantize(Decimal('0.000001'))} USD" in text
+    assert "Pedidos registrados: 1 " in text
+    assert "(estimado 0.000000 USD)" in text  # solo el rótulo; ningún importe
+
+
+@pytest.mark.xfail(strict=True, reason="H-425-8: el hecho previo queda como «lote en vuelo sin cerrar» para siempre")
+def test_round2_a_closed_point_is_not_reported_as_an_open_lot(
+        case, classified, fake_external, monkeypatch):
+    """H-425-8: después de un `ok`, `gasto_externo` no tendría que contar el hecho previo como un
+    lote en vuelo sin cerrar (no es un lote)."""
+    from io import StringIO
+    from django.core.management import call_command
+    from evaluon.accounts import permissions
+    from tests.conftest import TEST_PASSWORD
+    monkeypatch.setattr(permissions, "read_password", lambda prompt: TEST_PASSWORD)
+    fake_external.enable()
+    authorization = authorize(case)
+    _send_once(case, authorization, fake_external)
+    out = StringIO()
+    call_command("gasto_externo", "--usuario", case.user.username, "--por-etapa", stdout=out)
+    assert "Lotes en vuelo sin cerrar: 0" in out.getvalue()
+
+
+def test_round2_matriz_and_verificador_still_work_in_lots_and_direct(
+        case, classified, fake_external):
+    """REQ-216 (5): las etapas viejas siguen saliendo en lotes y en directo, sin autorización."""
+    fake_external.enable()
+    for stage in ("verificador", "matriz_extraccion"):
+        for mode in ("lotes", "directo"):
+            decision = ask(case, None, stage=stage, custom_id=f"{stage}-{mode}")
+            assert isinstance(decision, guard.Admitted), getattr(decision, "reasons", None)
+            sent = ledger.send([decision], mode=mode)
+            assert sent.answers[decision.custom_id].ok, (stage, mode)
+            assert not AuditEvent.objects.filter(
+                detail__custom_id=decision.custom_id, detail__previo_a_llamada=True).exists()
+
+
+@pytest.mark.parametrize("stage", ["matriz_relectura", "verificador_relectura", "Relectura",
+                                   "RELECTURA_x", "verificador_RELECTURA", "x_relectura_y"])
+def test_round2_names_that_contain_relectura_in_other_groups_are_blocked(
+        case, classified, stage):
+    """REQ-216 (H-425-3): `etapa_no_permitida`, con registro sin texto."""
+    assert_blocked(ask(case, None, stage=stage, custom_id=f"n-{stage}"[:60]),
+                   "etapa_no_permitida")
+
+
+def test_round2_a_relectura_stage_with_a_suffix_is_still_the_group_and_asks(case, classified):
+    """REQ-216: `relectura_x` es del grupo `relectura`: pide autorización y solo sale directo."""
+    assert_blocked(ask(case, None, stage="relectura_x", custom_id="sufijo"), "sin_autorizacion")
+    assert isinstance(ask(case, authorize(case), stage="relectura_x", custom_id="sufijo2"),
+                      guard.Admitted)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_round2_two_concurrent_sends_of_the_same_point_go_out_once(
+        case, classified, fake_external, monkeypatch):
+    """REQ-216 (f): dos hilos, cada uno con su conexión, mandan a la vez el mismo punto con la
+    misma autorización. Una barrera dentro de `authorization_used` obliga a que los dos lleguen a
+    la comprobación a la vez: sin el bloqueo de fila de `_claim` los dos pasarían; con él, el
+    segundo espera a que el primero deje su hecho previo y se bloquea."""
+    import threading
+    from django.db import connection
+
+    fake_external.enable()
+    authorization = authorize(case)
+    one = ask(case, authorization)
+    two = ask(case, authorization, custom_id="hilo-2")
+    barrier = threading.Barrier(2, timeout=3)
+    real_used = ledger.authorization_used
+
+    def used(*args):
+        try:
+            barrier.wait()
+        except threading.BrokenBarrierError:
+            pass
+        return real_used(*args)
+
+    monkeypatch.setattr(ledger, "authorization_used", used)
+    results, errors = {}, []
+
+    def worker(item):
+        try:
+            results[item.custom_id] = ledger.send([item], mode="directo").answers[item.custom_id]
+        except Exception as error:  # noqa: BLE001
+            errors.append(error)
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=worker, args=(item,)) for item in (one, two)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(30)
+    assert not errors, errors
+    outcomes = sorted(answer.outcome for answer in results.values())
+    assert outcomes == ["bloqueado", "ok"], outcomes
+    assert len(fake_external.messages) == 1
