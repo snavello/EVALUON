@@ -26,7 +26,7 @@ import pytest
 from django.core.management import call_command
 from django.urls import reverse
 
-from evaluon.ai.external import ledger
+from evaluon.ai.external import guard, ledger
 from evaluon.assessment import models as am
 from evaluon.assessment.services import external_stages
 from evaluon.audit.models import AuditEvent, EventType
@@ -417,11 +417,11 @@ def _nothing_of_the_sheet_left(paragraphs):
             assert paragraph not in sent
 
 
-def test_a_gate_block_by_a_compliance_sheet_goes_back_to_the_local_chain(
+def test_a_sheet_that_copies_a_clause_of_the_tender_does_not_block_the_request(
         small_case, operator_user, ext, fake_external, script, fake_ai):  # noqa: F811
-    """REQ-121, REQ-122: con una hoja de compliance inventada que copia una oración del pliego, la
-    puerta bloquea el pedido entero (huella), nada sale al proveedor, ningún registro tiene texto de
-    la hoja y la matriz se propone con la cadena local."""
+    """REQ-121, REQ-122 (ADR-0097): con una hoja de compliance inventada que copia una oración del
+    pliego, la puerta ya no bloquea por la coincidencia (la comparación por huellas se retiró): la
+    propuesta externa corre, ningún pedido tiene la palabra clave ni un párrafo de la hoja."""
     paragraphs = [f"Consulta {KEYWORD} inventada: el oferente copió la cláusula «{DECLARATION}»",
                   f"Situación previsional {KEYWORD} simulada, sin deuda exigible inventada."]
     _sheet(small_case.procedure, operator_user, paragraphs)
@@ -431,14 +431,10 @@ def test_a_gate_block_by_a_compliance_sheet_goes_back_to_the_local_chain(
 
     assert job.status == "done", job.error
     run = requested.run
-    assert fake_external.batches == [] and ext.payloads == []
-    blocked = requests_of(run)
-    assert blocked and all(e.detail["resultado"] == "bloqueado" for e in blocked)
-    assert all(e.detail["texto_enviado"] is None for e in blocked)
-    assert "huella_compliance" in blocked[0].detail["motivos"]
-    assert any(a["type"] == external.ANOMALY_BLOCKED and a["motivo"] == "huella_compliance"
-               for a in run.anomalies)
-    _assert_local_after_external(run, script, external.ANOMALY_BLOCKED, "bloqueado")
+    assert run.models["externo"]["etapas"]["matriz"] == "externo"
+    assert len(ext.payloads) == 2
+    assert not any(a["type"] == external.ANOMALY_BLOCKED for a in run.anomalies)
+    assert not any(e.detail["resultado"] == "bloqueado" for e in requests_of(run))
     _nothing_of_the_sheet_left(paragraphs)
 
 
@@ -833,3 +829,23 @@ def test_repeating_a_measurement_with_its_name_reuses_the_paid_answers(
     named = {e.detail["medicion"] for e in requests_of()} - {"MED-T291-prueba"}
     assert len(named) == 1 and next(iter(named)).startswith(f"medir_matriz-{procedure.number}-")
     assert len(fake_external.batches) == batches + 2
+
+
+def test_a_block_of_the_gate_goes_back_to_the_local_chain(
+        small_case, operator_user, ext, fake_external, script, fake_ai, monkeypatch):  # noqa: F811
+    """REQ-121, REQ-122 (T-419): cuando la puerta bloquea el pedido (acá, con la lista permitida
+    vacía, regla 1), nada sale al proveedor, el hecho queda `bloqueado` sin texto y la matriz se
+    propone con la cadena local."""
+    monkeypatch.setattr(guard, "TENDER_KINDS_ALLOWED", frozenset())
+    fake_external.enable("matriz")
+
+    requested, job = propose(operator_user, small_case.procedure)
+
+    assert job.status == "done", job.error
+    run = requested.run
+    assert fake_external.batches == [] and ext.payloads == []
+    blocked = requests_of(run)
+    assert blocked and all(e.detail["resultado"] == "bloqueado" for e in blocked)
+    assert all(e.detail["texto_enviado"] is None for e in blocked)
+    assert any(a["type"] == external.ANOMALY_BLOCKED for a in run.anomalies)
+    _assert_local_after_external(run, script, external.ANOMALY_BLOCKED, "bloqueado")

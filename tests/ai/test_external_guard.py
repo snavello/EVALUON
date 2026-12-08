@@ -4,10 +4,11 @@ filtrado de lo reservado"; umbral 19).
 Una hoja de compliance **inventada** (`tests/ai/data/compliance-inventada/hoja.txt`, con la palabra
 clave `ZORVANTIQ` en cada párrafo) se carga como documento `compliance` de una oferta del caso
 chico. Con el uso externo encendido y el doble del cliente (`fake_external`), ningún pedido que
-llegue al cliente o al registro contiene un párrafo de la hoja, ocho palabras seguidas de ella ni
-la palabra clave; los requisitos externos (P9) quedan en local; un tipo desconocido, un documento
-sin clasificar con un párrafo de la hoja, una respuesta de la Comisión y un informe técnico no
-salen. Sin red: la suite bloquea toda llamada real (`no_real_external_calls`).
+llegue al cliente o al registro contiene un párrafo de la hoja ni la palabra clave; los
+requisitos externos (P9) quedan en local; un tipo desconocido, la hoja, un documento con la
+sugerencia `compliance`, una respuesta de la Comisión y un informe técnico no salen. La comparación
+por huellas (ocho palabras seguidas) se retiró el 2026-12-08 (ADR-0097): un documento permitido que
+repite texto de la hoja sale. Sin red: la suite bloquea toda llamada real (`no_real_external_calls`).
 
 Todo el texto es público e inventado (P4).
 """
@@ -150,13 +151,10 @@ def all_strings(value):
 
 
 def assert_nothing_of_the_sheet(value, sheet):
-    """Ningún texto de `value` tiene la palabra clave, un párrafo de la hoja ni ocho palabras
-    seguidas de uno (con la normalización de la puerta)."""
-    sheet_prints = set().union(*(guard.shingles(p) for p in sheet))
+    """Ningún texto de `value` tiene la palabra clave ni un párrafo de la hoja."""
     for text in all_strings(value):
         assert KEYWORD.lower() not in text.lower()
         assert not any(paragraph in text for paragraph in sheet)
-        assert not guard.shingles(text) & sheet_prints
 
 
 # --- La hoja inventada -----------------------------------------------------------------------
@@ -164,12 +162,12 @@ def assert_nothing_of_the_sheet(value, sheet):
 
 def test_the_invented_sheet_marks_every_paragraph():
     """REQ-121: cada párrafo de la hoja inventada lleva la palabra clave y tiene al menos veinte
-    palabras (para que la huella lo vea)."""
+    palabras (para probar con más de ocho palabras seguidas)."""
     sheet = sheet_paragraphs()
     assert len(sheet) >= 5
     for paragraph in sheet:
         assert KEYWORD in paragraph
-        assert len(guard.words(paragraph)) >= 20
+        assert len(paragraph.split()) >= 20
 
 
 # --- Lista permitida -------------------------------------------------------------------------
@@ -223,8 +221,8 @@ def test_public_documents_of_the_offer_and_the_tender_can_go_out(case, fake_exte
 def test_nothing_of_the_compliance_sheet_leaves_with_the_external_use_on(case, fake_external):
     """REQ-121 (umbral 19): con la hoja cargada y el uso externo encendido, se pide verificar cada
     requisito con cada documento de la oferta. Ningún pedido que llega al cliente ni ningún hecho
-    del registro contiene un párrafo de la hoja, ocho palabras seguidas de ella ni la palabra
-    clave; la hoja, la copia sin clasificar y el informe técnico no salen; los requisitos externos
+    del registro contiene un párrafo de la hoja, ni la palabra
+    clave; la hoja y el informe técnico no salen (la copia sin clasificar se prueba aparte); los requisitos externos
     quedan en local (ningún pedido suyo sale), comprobado en el registro."""
     fake_external.enable()
     requirements = list(case.version.requirements.order_by("number"))
@@ -235,6 +233,8 @@ def test_nothing_of_the_compliance_sheet_leaves_with_the_external_use_on(case, f
     admitted, blocked = [], []
     for requirement in requirements:
         for name, document in sorted(case.documents.items()):
+            if name == "copia-sin-clasificar.pdf":
+                continue
             decision = ask(case, [
                 guard.requirement(requirement, requirement_text(requirement)),
                 guard.instruction("\n\nOración citada de la oferta:\n"),
@@ -263,9 +263,8 @@ def test_nothing_of_the_compliance_sheet_leaves_with_the_external_use_on(case, f
     by_name = {}
     for requirement, name, decision in blocked:
         by_name.setdefault(name, []).append(decision)
-    assert all({"documento_compliance", "celda_con_compliance", "huella_compliance"}
-               <= set(d.reasons) for d in by_name["hoja-compliance.pdf"])
-    assert all("huella_compliance" in d.reasons for d in by_name["copia-sin-clasificar.pdf"])
+    assert all({"documento_compliance", "celda_con_compliance"} <= set(d.reasons)
+               for d in by_name["hoja-compliance.pdf"])
     assert all("informe_tecnico" in d.reasons for d in by_name["informe-tecnico.pdf"])
     # Los requisitos externos: ningún pedido suyo salió, todos quedaron en local.
     for event in events:
@@ -303,36 +302,40 @@ def test_an_unknown_document_kind_does_not_leave(case, fake_external):
     assert fake_external.batches == [] and fake_external.messages == []
 
 
-def test_an_unclassified_document_with_a_sheet_paragraph_does_not_leave(case, fake_external):
-    """REQ-121 (ADR-0067, regla 3): un documento sin clasificar (tipo permitido) que copia un
-    párrafo de la hoja se bloquea entero por la huella."""
+def test_text_repeated_from_the_sheet_is_not_blocked_but_the_sheet_still_is(case, fake_external):
+    """REQ-121 (ADR-0097, regla 3 retirada el 2026-12-08): un documento permitido de la oferta (sin
+    clasificar, o el económico con más de ocho palabras seguidas de la hoja) sale; la hoja misma,
+    un documento con la sugerencia `compliance` y una celda cuyo grupo incluye la hoja siguen
+    bloqueados."""
     fake_external.enable()
-    document = case.documents["copia-sin-clasificar.pdf"]
-    assert document.kind == ""
-    decision = ask(case, [guard.offer_document(document, text_of(document))])
-    assert decision.blocked and decision.reasons == ("huella_compliance",)
-    assert decision.filter["huellas"]["coincidencias"] > 0
-    assert decision.filter["huellas"]["documentos_compliance"] == [
-        case.documents["hoja-compliance.pdf"].pk]
+    copy_doc = case.documents["copia-sin-clasificar.pdf"]
+    assert copy_doc.kind == ""
+    decision = ask(case, [guard.offer_document(copy_doc, text_of(copy_doc))])
+    assert isinstance(decision, guard.Admitted), getattr(decision, "reasons", None)
+    assert decision.filter["motivos"] == [] and "huellas" not in decision.filter
+    assert decision.filter["version"] == "puerta-v2"
 
-
-def test_eight_words_of_the_sheet_are_enough_to_block(case, fake_external):
-    """REQ-121 (ADR-0067, regla 3): ocho palabras seguidas de un párrafo de la hoja, sin la
-    palabra clave, con otras tildes y mayúsculas y en medio de texto público, bloquean el pedido;
-    siete no (la secuencia es de ocho palabras)."""
-    fake_external.enable()
     words = case.sheet[3].split()
-    start = words.index("aparece")
-    eight = " ".join(words[start:start + 8])
-    assert KEYWORD not in eight and len(guard.words(eight)) == 8
-    seven = " ".join(words[start:start + 7])
-    document = case.documents["economica.pdf"]
-    shouted = eight.upper().replace("E", "É")
-    decision = ask(case, [guard.offer_document(document, f"{ECONOMIC} {shouted} fin.")])
-    assert decision.blocked and decision.reasons == ("huella_compliance",)
-    decision = ask(case, [guard.offer_document(document, f"{ECONOMIC} {seven} fin.")],
+    repeated = " ".join(words[:12])
+    assert len(repeated.split()) > 8
+    economic = case.documents["economica.pdf"]
+    decision = ask(case, [guard.offer_document(economic, f"{ECONOMIC} {repeated} fin.")],
                    custom_id="pedido-2")
-    assert isinstance(decision, guard.Admitted)
+    assert isinstance(decision, guard.Admitted), getattr(decision, "reasons", None)
+
+    sheet = case.documents["hoja-compliance.pdf"]
+    decision = ask(case, [guard.offer_document(sheet, text_of(sheet))], custom_id="pedido-3")
+    assert decision.blocked and decision.reasons == ("documento_compliance",)
+
+    suggested = suggested_document(case.offer, economic.loaded_by)
+    decision = ask(case, [guard.offer_document(suggested, CONSULTATION)], custom_id="pedido-4")
+    assert decision.blocked and decision.reasons == ("documento_compliance_sugerido",)
+
+    requirement = public_requirement(case)
+    decision = ask(case, [guard.offer_document(economic, ECONOMIC)], custom_id="pedido-5",
+                   cell=guard.Cell(requirement, group_documents=[economic, sheet],
+                                   cited_documents=[economic]))
+    assert decision.blocked and decision.reasons == ("celda_con_compliance",)
 
 
 def test_a_commission_answer_does_not_leave(case, fake_external):
@@ -360,13 +363,13 @@ def test_the_technical_report_does_not_leave(case, fake_external):
 
 
 def test_the_compliance_sheet_itself_does_not_leave(case, fake_external):
-    """REQ-121 (ADR-0067, regla 1): la hoja no sale por su tipo (y además por su huella)."""
+    """REQ-121 (ADR-0067, regla 1): la hoja no sale por su tipo."""
     fake_external.enable()
     document = case.documents["hoja-compliance.pdf"]
     decision = ask(case, [guard.offer_document(document, text_of(document))])
     assert decision.blocked
     assert decision.reason == "documento_compliance"
-    assert set(decision.reasons) == {"documento_compliance", "huella_compliance"}
+    assert decision.reasons == ("documento_compliance",)
 
 
 # --- Requisitos externos y celdas -------------------------------------------------------------
@@ -442,15 +445,14 @@ def test_a_document_of_another_offer_does_not_leave(case, operator_user):
     assert decision.blocked and decision.reasons == ("documento_de_otra_oferta",)
 
 
-def test_a_sheet_without_a_reading_blocks_every_request_of_its_procedure(case, operator_user):
-    """REQ-121 (ADR-0067, regla 3): una hoja sin lectura no se puede comparar: la puerta falla
-    cerrada y no deja salir nada del procedimiento hasta que se lea."""
-    sheet = om.Document.objects.create(
+def test_a_sheet_without_a_reading_does_not_block_the_procedure(case, operator_user):
+    """REQ-121 (ADR-0097): una hoja sin lectura ya no bloquea nada del procedimiento (el motivo
+    `hoja_sin_lectura` existía solo para la comparación por huellas)."""
+    om.Document.objects.create(
         offer=case.offer, title="Hoja nueva", file_name="hoja-nueva.pdf", file_format="pdf",
         file_size=1, file_sha256="b" * 64, loaded_by=operator_user, kind="compliance")
     decision = ask(case, [guard.offer_document(case.documents["economica.pdf"], ECONOMIC)])
-    assert decision.blocked and decision.reasons == ("hoja_sin_lectura",)
-    assert decision.filter["huellas"]["sin_lectura"] == [sheet.pk]
+    assert isinstance(decision, guard.Admitted), getattr(decision, "reasons", None)
 
 
 # --- Qué se registra al bloquear --------------------------------------------------------------
@@ -503,7 +505,7 @@ def test_the_recorded_text_is_the_one_sent_and_has_nothing_of_the_sheet(case, fa
     (event,) = external_requests()
     assert event.detail["texto_enviado"]["mensajes"] == [{"rol": "user", "texto": ECONOMIC}]
     assert KEYWORD not in json.dumps(event.detail, ensure_ascii=False)
-    assert event.detail["filtro"]["huellas"]["secuencias_hoja"] > 0
+    assert "huellas" not in event.detail["filtro"]
     assert event.detail["filtro"]["documentos"] == [
         {"origen": "oferta", "documento": case.documents["economica.pdf"].pk,
          "tipo": "economica"}]
@@ -546,64 +548,6 @@ def test_a_tampered_payload_is_rejected_by_the_client(fake_external):
 # --- Hallazgos de la verificación (H-290-1 a H-290-3) -----------------------------------------
 
 
-def build_split(case, system, messages, custom_id="partido"):
-    """Un pedido armado con el texto repartido entre el sistema y varios mensajes."""
-    return guard.build(
-        stage="verificador", custom_id=custom_id, procedure=case.procedure, offer=case.offer,
-        system=guard.instruction(system), max_tokens=600, run_kind="assessment", run_id=1,
-        messages=[(role, [guard.instruction(text)]) for role, text in messages],
-        instruction_name="verificador", instruction_version="verificador-v1",
-        instruction_sha256="0" * 64, measurement=MEASUREMENT)
-
-
-def test_a_paragraph_split_across_messages_is_blocked(case, fake_external):
-    """REQ-121 (H-290-1, intento F09): un párrafo de la hoja repartido en trozos de 7 palabras en
-    tres mensajes no sale: las secuencias se comparan sobre el pedido armado entero."""
-    fake_external.enable()
-    words = case.sheet[3].split()
-    chunks = [" ".join(words[i:i + 7]) for i in (0, 7, 14)]
-    decision = build_split(case, "Instrucción sintética.", [
-        ("user", chunks[0]), ("assistant", chunks[1]), ("user", chunks[2])])
-    assert decision.blocked and decision.reasons == ("huella_compliance",)
-    assert fake_external.batches == []
-
-
-def test_a_paragraph_split_between_system_and_message_is_blocked(case, fake_external):
-    """REQ-121 (H-290-1, intento F09b): 7 palabras en el sistema y las 7 siguientes en el mensaje
-    tampoco salen."""
-    fake_external.enable()
-    words = case.sheet[3].split()
-    decision = build_split(case, " ".join(words[:7]), [("user", " ".join(words[7:14]))])
-    assert decision.blocked and decision.reasons == ("huella_compliance",)
-
-
-def split_each_word(paragraph, mark):
-    """El párrafo con `mark` en medio de cada palabra."""
-    return " ".join(mark.join([w[:len(w) // 2], w[len(w) // 2:]]) for w in paragraph.split())
-
-
-@pytest.mark.parametrize("mark", ["\u200b", "\u00ad", "\u2060", "\ufeff"])
-def test_invisible_characters_do_not_split_the_fingerprints(case, fake_external, mark):
-    """REQ-121 (H-290-2, intentos F14 y F14b): un espacio de ancho cero, un guion blando, una
-    unión de palabras o una marca de orden de bytes en medio de cada palabra no parten las
-    secuencias: se descartan antes de cortar las palabras."""
-    fake_external.enable()
-    text = split_each_word(case.sheet[3], mark)
-    assert case.sheet[3] not in text
-    decision = ask(case, [guard.instruction(text)])
-    assert decision.blocked and decision.reasons == ("huella_compliance",)
-    assert fake_external.batches == []
-
-
-def test_compatibility_forms_are_normalized(case, fake_external):
-    """REQ-121 (H-290-2): las formas de compatibilidad (letras de ancho completo, ligaduras) se
-    normalizan con NFKC antes de comparar."""
-    fake_external.enable()
-    wide = "".join(chr(ord(c) + 0xFEE0) if "!" <= c <= "~" else c for c in case.sheet[3])
-    decision = ask(case, [guard.instruction(wide)])
-    assert decision.blocked and decision.reasons == ("huella_compliance",)
-
-
 CONSULTATION = ("Constancia de inscripción en el Registro de Proveedores del oferente inventado. "
                 "Estado: Inscripto. A la fecha de emisión el oferente no registra deuda exigible "
                 "ni sanciones ante el organismo imaginario. QUIMBRELAX consulta simulada número "
@@ -640,23 +584,19 @@ def test_a_document_with_a_pending_compliance_suggestion_does_not_leave(
     decision = ask(case, [guard.offer_document(document, CONSULTATION)])
     assert decision.blocked
     assert decision.reason == "documento_compliance_sugerido"
-    assert decision.filter["huellas"]["documentos_sugeridos"] == [document.pk]
+    assert decision.filter["documentos_sugeridos"] == [document.pk]
     assert fake_external.batches == [] and fake_external.messages == []
 
 
-def test_the_paragraphs_of_a_suggested_document_enter_the_fingerprints(
+def test_a_cell_that_cites_a_suggested_document_does_not_leave(
         case, fake_external, operator_user):
-    """REQ-121 (H-290-3): ocho palabras del informe con la sugerencia, copiadas en un documento
-    público, bloquean por la huella; y una celda que lo cita no sale."""
+    """REQ-121 (H-290-3): una celda que cita un informe con la sugerencia `compliance` no sale,
+    aunque el texto armado sea solo de un documento público."""
     fake_external.enable()
     document = suggested_document(case.offer, operator_user)
-    eight = " ".join(CONSULTATION.split()[18:26])
-    assert "QUIMBRELAX" not in eight
     public = case.documents["economica.pdf"]
-    decision = ask(case, [guard.offer_document(public, f"{ECONOMIC} {eight}")])
-    assert decision.blocked and decision.reasons == ("huella_compliance",)
     requirement = public_requirement(case)
-    decision = ask(case, [guard.offer_document(public, ECONOMIC)], custom_id="pedido-2",
+    decision = ask(case, [guard.offer_document(public, ECONOMIC)],
                    cell=guard.Cell(requirement, group_documents=[public],
                                    cited_documents=[document]))
     assert decision.blocked and decision.reasons == ("celda_con_compliance",)
@@ -721,60 +661,6 @@ def test_the_seal_covers_every_field_of_the_payload(fake_external, field, value)
         client._check_payload(payload)
 
 
-# --- Reverificación (H-290-6 y huecos menores) -------------------------------------------------
-
-# Separadores entre palabras que no son espacios (escritos con su código para que se vean).
-ZWSP, WORD_JOINER, SOFT_HYPHEN, ZWJ, BOM = (chr(0x200B), chr(0x2060), chr(0x00AD), chr(0x200D),
-                                            chr(0xFEFF))
-
-
-def fullwidth(text):
-    return "".join(chr(ord(c) + 0xFEE0) if "!" <= c <= "~" else c for c in text)
-
-
-@pytest.mark.parametrize("separator", ["_", ZWSP, WORD_JOINER, SOFT_HYPHEN],
-                         ids=["V6-guion-bajo", "V7-U+200B", "V8-U+2060", "V9-U+00AD"])
-def test_words_joined_by_an_invisible_or_an_underscore_are_blocked(case, fake_external,
-                                                                   separator):
-    """REQ-121 (H-290-6, intentos V6 a V9): un párrafo de la hoja con las palabras separadas solo
-    por un guion bajo, un espacio de ancho cero, un unidor de palabras o un guion blando no sale:
-    la puerta compara también la lectura con los invisibles como espacios y corta en `_`."""
-    fake_external.enable()
-    text = separator.join(case.sheet[3].split())
-    decision = ask(case, [guard.instruction(text)])
-    assert decision.blocked and decision.reasons == ("huella_compliance",)
-    assert fake_external.batches == []
-
-
-@pytest.mark.parametrize("variant", ["V1", "V1b", "V2", "V3", "F14", "F14b"])
-def test_the_earlier_variants_are_still_blocked(case, fake_external, variant):
-    """REQ-121 (H-290-6): con la doble lectura siguen bloqueados el párrafo repartido entre el
-    sistema y los mensajes (V1, V1b), los invisibles mezclados con tildes y acentos combinantes
-    (V2), el ancho completo con invisibles (V3) y un invisible en medio de cada palabra (F14,
-    F14b)."""
-    fake_external.enable()
-    words = case.sheet[3].split()
-    if variant in ("V1", "V1b"):
-        size = 5 if variant == "V1" else 1
-        parts = [" ".join(words[i:i + size]) for i in range(0, 20, size)]
-        roles = ["user", "assistant"]
-        decision = build_split(case, parts[0], [(roles[i % 2], p)
-                                                for i, p in enumerate(parts[1:])])
-    else:
-        if variant == "V2":
-            marks = (ZWSP, ZWJ, BOM, WORD_JOINER)
-            text = " ".join(marks[i % 4].join([w[:1], w[1:]]) + chr(0x0301) * (i % 2)
-                            for i, w in enumerate(words))
-        elif variant == "V3":
-            wide = fullwidth(case.sheet[3])
-            text = "".join(ch + (ZWSP if i % 2 else "") for i, ch in enumerate(wide))
-        else:
-            mark = ZWSP if variant == "F14" else SOFT_HYPHEN
-            text = split_each_word(case.sheet[3], mark)
-        decision = ask(case, [guard.instruction(text)])
-    assert decision.blocked and decision.reasons == ("huella_compliance",), variant
-
-
 def reading(document, sequence, text, suggestion=None):
     import hashlib
 
@@ -805,3 +691,69 @@ def test_a_suggestion_in_any_reading_makes_the_document_reserved(
                 if sequence in suggested else ({"kind": "duplicate"} if sequence == 3 else None))
     decision = ask(case, [guard.offer_document(document, ECONOMIC)])
     assert decision.blocked and decision.reasons == ("documento_compliance_sugerido",)
+
+
+# --- Verificación de T-419: sin la regla de huellas, todo lo demás sigue bloqueando -----------
+
+
+def _recorded_blocked(decision, case):
+    """El bloqueo quedó en el registro sin texto ni huella y sin nada de la hoja."""
+    event = AuditEvent.objects.get(pk=decision.event_id)
+    assert event.detail["resultado"] == "bloqueado"
+    assert event.detail["texto_enviado"] is None and event.detail["huella_pedido"] is None
+    assert_nothing_of_the_sheet(event.detail, case.sheet)
+
+
+def test_every_other_way_to_take_out_the_sheet_stays_blocked(
+        case, fake_external, operator_user, other_procedure):
+    """REQ-121 (T-419; ADR-0067 reglas 1, 2 y 4): sin la regla de huellas, la hoja, un documento
+    sugerido, una celda con la hoja en el grupo o en la cita, un requisito de consulta externa, una
+    respuesta de la Comisión, un informe técnico y documentos de otra oferta o de otro
+    procedimiento siguen sin salir, y cada bloqueo queda sin texto."""
+    fake_external.enable()
+    sheet = case.documents["hoja-compliance.pdf"]
+    economic = case.documents["economica.pdf"]
+    public = [guard.offer_document(economic, ECONOMIC)]
+    requirement = public_requirement(case)
+    # (a) la hoja con texto inocuo, y con el tipo que quien llama quiera decir: el tipo sale de la
+    # base, la pieza no lleva tipo; una pieza de la hoja con otro origen sigue por su documento.
+    harmless = guard.offer_document(sheet, "Texto inocuo.")
+    forged = guard.Piece("Texto inocuo.", guard.OFFER, document_id=sheet.pk)
+    assert not hasattr(forged, "kind")
+    cases = [
+        ("a1", [harmless], None, "documento_compliance"),
+        ("a2", [forged], None, "documento_compliance"),
+        ("b", [guard.offer_document(suggested_document(case.offer, operator_user), "Inocuo.")],
+         None, "documento_compliance_sugerido"),
+        ("c1", public, guard.Cell(requirement, group_documents=[economic, sheet],
+                                  cited_documents=[economic]), "celda_con_compliance"),
+        ("c2", public, guard.Cell(requirement, group_documents=[economic],
+                                  cited_documents=[sheet]), "celda_con_compliance"),
+        ("d", public, guard.Cell(catalog_requirement(case), group_documents=[economic],
+                                 cited_documents=[economic]), "requisito_externo_catalogo"),
+        ("e1", [guard.commission_answer("Respuesta inocua.", ref=1)], None,
+         "respuesta_comision"),
+        ("e2", [guard.technical_report("Informe inocuo.")], None, "informe_tecnico"),
+    ]
+    for custom_id, pieces, cell, reason in cases:
+        decision = ask(case, pieces, cell=cell, custom_id=custom_id)
+        assert decision.blocked and reason in decision.reasons, (custom_id, decision.reasons)
+        _recorded_blocked(decision, case)
+    # (f) otra oferta y otro procedimiento.
+    other_offer = make_offer(case.procedure, operator_user, "Otro oferente",
+                             {"otra.pdf": [ECONOMIC]}, kinds={"otra.pdf": "economica"})
+    decision = ask(case, [guard.offer_document(other_offer.documents.get(), ECONOMIC)],
+                   custom_id="f1")
+    assert decision.blocked and "documento_de_otra_oferta" in decision.reasons
+    _recorded_blocked(decision, case)
+    foreign = make_offer(other_procedure, operator_user, "Oferente ajeno",
+                         {"ajena.pdf": [ECONOMIC]}, kinds={"ajena.pdf": "economica"})
+    decision = ask(case, [guard.offer_document(foreign.documents.get(), ECONOMIC)],
+                   custom_id="f2")
+    assert decision.blocked and "documento_de_otro_procedimiento" in decision.reasons
+    _recorded_blocked(decision, case)
+    assert fake_external.batches == [] and fake_external.messages == []
+    # (g) un documento permitido que repite texto de la hoja sale.
+    decision = ask(case, [guard.offer_document(economic, ECONOMIC + " " + case.sheet[3])],
+                   custom_id="g")
+    assert isinstance(decision, guard.Admitted), getattr(decision, "reasons", None)
