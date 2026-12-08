@@ -1,6 +1,6 @@
 # ADR-0086 · Enmienda de P3: la ausencia se verifica en los documentos que pueden responder el requisito
 
-Estado: propuesto · Fecha: 2026-12-06 · Decide: responsable del proyecto (falta su aprobación expresa del texto; hasta entonces la constitución no cambia)
+Estado: aceptado · Fecha: 2026-12-07 · Decidió: responsable del proyecto («1 a   2a (pidiendo autorizacion a evaluador para salir)   3 a», a la opción «A. Aprobar el texto» tal como se le planteó, con el antes y el después de la frase). La constitución pasó a la versión 1.7.
 
 ## Contexto
 
@@ -18,7 +18,7 @@ La ausencia sigue pidiendo la lectura completa de la oferta. Una página ilegibl
 ### 2. Enmendar P3 como se propone abajo
 La elegida en el diagnóstico.
 
-## Decisión (propuesta)
+## Decisión
 
 En P3, una sola frase cambia.
 
