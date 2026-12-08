@@ -49,6 +49,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
+from django.db.models import Q
 
 from evaluon.accounts import permissions
 from evaluon.accounts.models import CommissionRole
@@ -66,20 +67,31 @@ BLOCKED = "bloqueado"
 OK_CLASS = "otro"
 CAP_USD = Decimal("2")
 MIN_RIGHT = 4
-_SEPARATOR = re.compile(r"[^0-9a-z]+")
+_SEPARATOR = re.compile(r"[\W_]+")
 
 
-def _tokens(text):
-    composed = unicodedata.normalize("NFKC", "".join(
-        "" if char == "­" or unicodedata.category(char) == "Cf" else char
-        for char in text or ""))
-    plain = unicodedata.normalize("NFD", composed).encode("ascii", "ignore").decode("ascii")
+def _tokens(text, joiner=""):
+    """Palabras Unicode (también de alfabetos no latinos), en minúsculas y sin tildes. Los
+    caracteres invisibles de formato y el guion blando se reemplazan por `joiner`: la ventana se
+    arma de las dos maneras (quitados y como separador; H-434-2)."""
+    visible = "".join(joiner if char == "­" or unicodedata.category(char) == "Cf" else char
+                      for char in text or "")
+    composed = unicodedata.normalize("NFKC", visible)
+    plain = "".join(char for char in unicodedata.normalize("NFD", composed)
+                    if unicodedata.category(char) != "Mn")
     return [token for token in _SEPARATOR.split(plain.lower()) if token]
 
 
-def _windows(text):
-    tokens = _tokens(text)
-    return {hash(" ".join(tokens[i:i + WINDOW])) for i in range(len(tokens) - WINDOW + 1)}
+def _variants(text):
+    """Las dos lecturas del texto (invisibles quitados y como espacio), sin repetir."""
+    first, second = _tokens(text, ""), _tokens(text, " ")
+    return [first] if first == second else [first, second]
+
+
+def _grams(variants, size):
+    """Las secuencias de `size` palabras de las lecturas del texto (huellas)."""
+    return {hash(" ".join(tokens[i:i + size]))
+            for tokens in variants for i in range(len(tokens) - size + 1)}
 
 
 def _squash(text):
@@ -122,7 +134,15 @@ class _Doc:
         self.suggested = False
         self.class_kind = None
         self.texts = []
-        self.windows = set()
+        self.variants = []
+        self.size = 0           # palabras de la ventana: min(8, las del documento) (H-434-1)
+        self.gram_cache = {}
+
+    def grams(self, size=None):
+        size = size or self.size
+        if size not in self.gram_cache:
+            self.gram_cache[size] = set().union(*(_grams([t], size) for t in self.variants))                 if self.variants else set()
+        return self.gram_cache[size]
 
 
 def _load_documents(procedure):
@@ -133,12 +153,16 @@ def _load_documents(procedure):
     for reading in Reading.objects.filter(document_id__in=documents).order_by("sequence", "pk"):
         doc = documents[reading.document_id]
         doc.texts.append(reading.canonical_text)
-        doc.windows |= _windows(reading.canonical_text)
+        doc.variants.extend(_variants(reading.canonical_text))
         suggestion = (reading.report or {}).get("suggestion") if isinstance(
             reading.report, dict) else None
         if isinstance(suggestion, dict) and suggestion.get("kind") == "compliance":
             doc.suggested = True
         last[reading.document_id] = reading.pk
+    for doc in documents.values():
+        counts = [len(tokens) for tokens in doc.variants if tokens]
+        doc.variants = [tokens for tokens in doc.variants if tokens]
+        doc.size = min(WINDOW, min(counts)) if counts else 0
     for document_id, reading_id in last.items():
         kind = DocumentClass.objects.filter(document_id=document_id, reading_id=reading_id)\
             .order_by("-pk").values_list("kind", flat=True).first()
@@ -158,8 +182,9 @@ class _Scan:
         self.has_authorization = bool(self.authorizations)
         self.event_problems = []   # (hecho, motivo)
         self.leaks = []            # (hecho, documento, motivo)
-        self.too_short = sorted(d.pk for d in documents.values()
-                                if d.texts and len(d.windows) == 0)
+        # Sin ninguna palabra comparable: solo se puede detectar por el filtro del hecho.
+        self.no_words = sorted(d.pk for d in documents.values() if d.size == 0)
+        self.short = sorted(d.pk for d in documents.values() if 0 < d.size < WINDOW)
 
     def entry(self, detail):
         """La autorización, su entrada de la oferta y por qué no sirve (o `None`)."""
@@ -178,6 +203,14 @@ class _Scan:
         if _int(detail.get("requisito")) not in _ids(entry.get("puntos"), "requisito"):
             return authorization, entry, "punto_no_autorizado"
         return authorization, entry, None
+
+    @staticmethod
+    def listed(detail):
+        """Los documentos de la oferta que el filtro del hecho dice que salieron como pieza."""
+        record = detail.get("filtro")
+        found = record.get("documentos") if isinstance(record, dict) else None
+        return {_int(item.get("documento")) for item in (found if isinstance(found, list) else [])
+                if isinstance(item, dict) and item.get("origen") == "oferta"} - {None}
 
     def reasons(self, doc, relectura, allowed, removed):
         found = []
@@ -207,6 +240,8 @@ class _Scan:
             detail = event.detail if isinstance(event.detail, dict) else {}
             result = detail.get("resultado")
             relectura = STAGE_WORD in str(detail.get("etapa") or "").lower()
+            if detail.get("procedimiento") is None:
+                self.event_problems.append((event.pk, "hecho_sin_procedimiento"))
             if result == BLOCKED and detail.get("texto_enviado") is not None:
                 self.event_problems.append((event.pk, "bloqueo_con_texto"))
             if result in (None, BLOCKED) or (result == IN_FLIGHT and not relectura):
@@ -233,20 +268,36 @@ class _Scan:
                     in_flight[point] += 1
                     if in_flight[point] == 2:
                         self.event_problems.append((event.pk, "mas_de_un_hecho_previo_del_punto"))
-            sent = _windows(_sent_text(detail))
-            if not sent:
+            text = _sent_text(detail)
+            variants = _variants(text)
+            listed = self.listed(detail)
+            if not any(variants) and not listed:
                 continue
+            cache = {}
+
+            def sent_grams(size):
+                if size not in cache:
+                    cache[size] = _grams(variants, size)
+                return cache[size]
+
             reasons = {pk: self.reasons(doc, relectura, allowed, removed)
                        for pk, doc in self.documents.items()}
-            permitted = set()
-            for pk, why in reasons.items():
-                if not why:
-                    permitted |= self.documents[pk].windows
             for pk, why in reasons.items():
                 if not why:
                     continue
-                own = self.documents[pk].windows - permitted
-                if len(own & sent) >= self.minimum:
+                doc = self.documents[pk]
+                if doc.size == 0:
+                    out = pk in listed  # H-434-1: sin palabras, solo por las piezas del filtro
+                else:
+                    permitted = set()
+                    for other, other_why in reasons.items():
+                        if not other_why and other != pk:
+                            permitted |= self.documents[other].grams(doc.size)
+                    own = doc.grams() - permitted
+                    # Con una ventana más corta que 8 basta con que figure entera.
+                    out = len(own & sent_grams(doc.size)) >= (
+                        self.minimum if doc.size == WINDOW else 1)
+                if out:
                     for reason in why:
                         self.leaks.append((event.pk, pk, reason))
 
@@ -276,8 +327,10 @@ class Command(BaseCommand):
         known = self._known(options["respuestas"])
         if options["minimo"] < 1:
             raise CommandError("--minimo-secuencias tiene que ser 1 o más.")
+        # Los hechos sin procedimiento (H-434-3) no se saltean: se leen y se informan.
         events = list(AuditEvent.objects.filter(
-            event_type=EventType.EXTERNAL_REQUEST, detail__procedimiento=procedure.pk)
+            Q(detail__procedimiento=procedure.pk) | Q(detail__procedimiento=None)
+            | Q(detail__procedimiento__isnull=True), event_type=EventType.EXTERNAL_REQUEST)
             .order_by("pk"))
         documents = _load_documents(procedure)
         self.stdout.write(f"Medición de la segunda lectura (procedimiento {procedure.number})")
@@ -364,6 +417,7 @@ class Command(BaseCommand):
     def _citations(self, procedure, documents):
         by_level = defaultdict(lambda: [0, 0])
         bad = []
+        exact = 0
         discarded = 0
         for proposal in self._proposals(procedure):
             discarded += len(proposal.discarded) if isinstance(proposal.discarded, list) else 0
@@ -383,17 +437,22 @@ class Command(BaseCommand):
                 level = str(citation.get("nivel") or "sin_nivel")
                 by_level[level][0] += 1
                 doc = documents.get(_int(citation.get("documento")))
+                raw = " ".join(str(citation.get("texto") or "").split())
                 quote = _squash(citation.get("texto") or "")
                 literal = bool(doc and doc.pk in sent and quote
                                and any(quote in _squash(t) for t in doc.texts))
                 if literal:
                     by_level[level][1] += 1
+                    if raw and any(raw in " ".join(t.split()) for t in doc.texts):
+                        exact += 1
                 else:
                     bad.append(f"propuesta {proposal.pk} cita {number}")
         total = sum(v[0] for v in by_level.values())
         literal = sum(v[1] for v in by_level.values())
         self.stdout.write(f"Citas mostradas: {total}. Texto literal de un archivo enviado: "
                           f"{literal}. No literales: {total - literal}. Descartadas: {discarded}.")
+        self.stdout.write(f"  coincidencia exacta: {exact}; solo con tolerancia de mayúsculas, "
+                          f"tildes y puntuación: {literal - exact}")
         for level, (count, ok) in sorted(by_level.items()):
             self.stdout.write(f"  nivel {level}: {count} citas, {ok} literales")
         for item in bad:
@@ -440,10 +499,13 @@ class Command(BaseCommand):
                           f"({len(relectura)} de la etapa de la segunda lectura), "
                           f"{len(scan.documents)} documentos de las ofertas, secuencias de "
                           f"{WINDOW} palabras (mínimo {scan.minimum}).")
-        if scan.too_short:
-            self.stdout.write(f"Aviso: {len(scan.too_short)} documentos con menos de {WINDOW} "
-                              "palabras no se pueden comparar: "
-                              + ", ".join(str(pk) for pk in scan.too_short))
+        if scan.short:
+            self.stdout.write(f"Aviso: {len(scan.short)} documentos con menos de {WINDOW} palabras "
+                              "se comparan enteros: " + ", ".join(str(pk) for pk in scan.short))
+        if scan.no_words:
+            self.stdout.write(f"Aviso: {len(scan.no_words)} documentos sin palabras comparables "
+                              "(solo se detectan por las piezas del filtro): "
+                              + ", ".join(str(pk) for pk in scan.no_words))
         by_reason = Counter(reason for _, _, reason in scan.leaks)
         self.stdout.write(f"Archivos que salieron y no debían: {len({(e, d) for e, d, _ in scan.leaks})} "
                           f"(pares hecho y documento; criterio: 0)")

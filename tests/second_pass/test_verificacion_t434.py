@@ -260,10 +260,6 @@ def _alter(kind, s):
                                   "guion_de_corte", "nbsp", "puntuacion", "fullwidth",
                                   "homoglifo"])
 def test_h_altered_text(c, auth, monkeypatch, kind, request):
-    if kind == "invisible_por_espacio":
-        request.applymarker(pytest.mark.xfail(
-            strict=True, reason="H-434-2: un carácter invisible en lugar del espacio une las "
-                                "palabras y el texto prohibido no se detecta"))
     fact(c, auth, f"{ECON}\n{_alter(kind, SHEET)}")
     text, error = run(c, monkeypatch)
     assert error is not None and found(text, c, "hoja.pdf", "hoja_compliance"), kind
@@ -357,9 +353,6 @@ def test_fp_paragraph_of_sheet_also_in_permitted_doc_is_not_flagged(matrix, oper
 
 # Documentos cortos -----------------------------------------------------------------------------
 
-@pytest.mark.xfail(strict=True, reason="H-434-1: un documento de menos de 8 palabras "
-                   "(un DNI escaneado) sale completo y el escáner solo avisa que no lo puede "
-                   "comparar; el comando no falla")
 def test_short_identity_document_leak(c, auth, monkeypatch):
     fact(c, auth, f"{ECON}\n{LONGSHORT}")
     text, error = run(c, monkeypatch)
@@ -368,7 +361,6 @@ def test_short_identity_document_leak(c, auth, monkeypatch):
 
 # Hecho sin procedimiento -----------------------------------------------------------------------
 
-@pytest.mark.xfail(strict=True, reason="H-434-3: un hecho sin `procedimiento` no se lee")
 def test_fact_without_procedure_carrying_forbidden_text(c, auth, monkeypatch):
     from evaluon.audit import services as audit
     from evaluon.audit.models import Channel, EventType, Outcome

@@ -329,3 +329,52 @@ def test_cost_is_reported_by_offer_and_by_procedure(case, monkeypatch):
     assert "real 0.250000 USD; estimado de las autorizaciones 0.500000 USD" in text
     assert "estimado/real 2.00" in text
     assert "Criterio de la spec (hasta 2 USD): cumple" in text
+
+
+# --- Correcciones de la verificación (H-434-1, H-434-2, H-434-3) -------------------------------
+
+
+def test_a_document_without_comparable_words_is_found_by_the_pieces_of_the_filter(
+        case, monkeypatch, operator_user):
+    """REQ-217 (H-434-1): un documento prohibido sin palabras (un sello) que figura entre las
+    piezas del filtro del hecho es una fuga."""
+    stamp = make_offer(case.procedure, operator_user, "Otro oferente", {"sello.pdf": ["---"]})
+    document = stamp.documents.get()
+    classify(document, "identidad")
+    authorization = good_authorization(case)
+    event = fact(case, authorization, ECONOMIC)
+    detail = dict(event.detail, filtro={"documentos": [
+        {"origen": "oferta", "documento": document.pk, "tipo": "otro"}]})
+    audit.record(EventType.EXTERNAL_REQUEST, outcome=Outcome.OK, channel=Channel.COMMAND,
+                 detail={**detail, "requisito": case.requirement.pk})
+    text, error = run(case, monkeypatch)
+    assert error is not None and f"documento {document.pk}: clase_identidad" in text
+
+
+def test_a_non_latin_text_is_compared(case, monkeypatch, operator_user):
+    """H-434-1: el alfabeto no latino entra en la comparación."""
+    greek = make_offer(case.procedure, operator_user, "Otro oferente", {
+        "g.pdf": ["Βεβαίωση φορολογικής ενημερότητας του προσφέροντος για τη δοκιμή"]})
+    classify(greek.documents.get(), "tributario")
+    fact(case, good_authorization(case), f"{ECONOMIC}\nΒεβαίωση φορολογικής ενημερότητας "
+         "του προσφέροντος για τη δοκιμή")
+    text, error = run(case, monkeypatch)
+    assert error is not None and "clase_tributario" in text
+
+
+def test_a_fact_without_procedure_is_an_anomaly(case, monkeypatch):
+    """H-434-3: un hecho sin procedimiento no se saltea."""
+    audit.record(EventType.EXTERNAL_REQUEST, outcome=Outcome.OK, channel=Channel.COMMAND,
+                 detail={"etapa": "verificador", "procedimiento": None, "resultado": "ok"})
+    text, error = run(case, monkeypatch)
+    assert error is not None and "hecho_sin_procedimiento" in text
+
+
+def test_exact_and_tolerant_citations_are_counted_apart(case, monkeypatch):
+    """H-434-4: la salida dice cuántas coincidieron exactas y cuántas con tolerancia."""
+    economic = case.documents["economica.pdf"].pk
+    propose(case, good_authorization(case), "cumple", [
+        {"documento": economic, "texto": "resma de papel A4 de quinientas hojas", "nivel": "a"},
+        {"documento": economic, "texto": "RESMA, de papel a4", "nivel": "a"}])
+    text, error = run(case, monkeypatch)
+    assert "coincidencia exacta: 1; solo con tolerancia de mayúsculas, tildes y puntuación: 1" in text
