@@ -115,6 +115,7 @@ def classified_case(points_case):
     d = points_case.documents
     for name in ("economica.pdf", "tecnica.pdf"):
         classify_with(d[name], "otro")
+    classify_with(d["copia.pdf"], "otro")  # la copia de la económica: el mismo texto, la misma clase
     classify_with(d["tributaria.pdf"], "tributario")
     classify_with(d["identidad.pdf"], "identidad")
     classify_with(d["dudosa.pdf"], "dudoso", sp.ClassReason.CONTROL_DUDOSO)

@@ -46,6 +46,13 @@ class Point:
         return (self.offer.pk, self.requirement.pk)
 
 
+# Por qué un punto de causa de lectura no se consulta (claves cerradas; la pantalla las traduce).
+CRITERIO = "criterio_de_la_comision"
+EXTERNA = "consulta_externa"
+SIN_ARCHIVOS = "sin_archivos"
+NOT_CONSULTED = (CRITERIO, EXTERNA, SIN_ARCHIVOS)
+
+
 def _has_committee_criteria(result):
     facts = result.facts if isinstance(result.facts, dict) else {}
     return bool(facts.get("criterios"))
@@ -56,21 +63,45 @@ def _depends_on_external(point):
     return bool(guard._external_requirement(point.requirement.pk, point.offer.pk, False))
 
 
-def consultable(user, procedure, *, page=None, channel=Channel.SCREEN):
-    """Los puntos consultables del procedimiento, en el orden de la matriz (requisito y oferta).
-    `page` es la `matrix_page` si quien llama ya la tiene (así la cuenta sale de la misma página)."""
+def split(user, procedure, *, page=None, channel=Channel.SCREEN):
+    """`(consultables, excluidos)`: los puntos consultables, en el orden de la matriz, y
+    `{motivo: [Point]}` con los de causa de lectura que no se consultan (`CRITERIO`, `EXTERNA`).
+    Juntos son los puntos por decidir con causa de lectura de `por_hacer`."""
     if page is None:
         page = memo.matrix_page(user, procedure.pk, channel=channel)
-    found = []
+    found, left_out = [], {CRITERIO: [], EXTERNA: []}
     for punto in por_hacer.de(page).puntos:
         if punto.estado not in READING_CAUSES or punto.cell.result is None:
             continue
         point = Point(offer=punto.offer, requirement=punto.requirement, result=punto.cell.result,
                       estado=punto.estado)
-        if _has_committee_criteria(point.result) or _depends_on_external(point):
-            continue
-        found.append(point)
-    return found
+        if _has_committee_criteria(point.result):
+            left_out[CRITERIO].append(point)
+        elif _depends_on_external(point):
+            left_out[EXTERNA].append(point)
+        else:
+            found.append(point)
+    return found, left_out
+
+
+def consultable(user, procedure, *, page=None, channel=Channel.SCREEN):
+    """Los puntos consultables del procedimiento, en el orden de la matriz (requisito y oferta).
+    `page` es la `matrix_page` si quien llama ya la tiene (así la cuenta sale de la misma página)."""
+    return split(user, procedure, page=page, channel=channel)[0]
+
+
+def counts(consultables, left_out, offers_without_files=()):
+    """La cuenta de la pantalla («6 de 8»): `{"consultables": n, "criterio_de_la_comision": n,
+    "consulta_externa": n, "sin_archivos": n, "total": n}`. `offers_without_files` son los ids de las
+    ofertas sin ningún archivo que salga: sus puntos no se consultan (`sin_archivos`). `total` es la
+    cuenta de `por_hacer` de los puntos por decidir con causa de lectura."""
+    without = set(offers_without_files)
+    no_files = sum(1 for point in consultables if point.offer.pk in without)
+    result = {"consultables": len(consultables) - no_files,
+              CRITERIO: len(left_out[CRITERIO]), EXTERNA: len(left_out[EXTERNA]),
+              SIN_ARCHIVOS: no_files}
+    result["total"] = sum(result.values())
+    return result
 
 
 def by_offer(points):

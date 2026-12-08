@@ -1,7 +1,7 @@
 """Verificación plena de T-427 (REQ-215, REQ-216, REQ-217, REQ-220; ADR-0100; P3, P4, P6): intentos
 de romper la elegibilidad, la lista y la autorización.
 
-Los que muestran un defecto van como `xfail(strict=True)` con su código de hallazgo (H-427-N); los
+Los que mostraron un defecto llevan su código de hallazgo (H-427-N; ya corregidos, sin xfail); los
 demás son pruebas normales. Datos inventados (P4). Sin red.
 """
 
@@ -40,8 +40,6 @@ def salen_names(listing, offer):
 # --- REQ-215 --------------------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="H-427-1: la cuenta de la pantalla no es la del Cuadro si hay "
-                   "puntos con criterio de la Comisión o con marca de consulta externa")
 def test_h427_1_the_count_is_the_one_of_the_cuadro(points_case):
     """REQ-215: «la cuenta coincide con la del Cuadro de cumplimiento»: los puntos por decidir con
     causa de lectura (`por_hacer`) son los que ofrece la segunda lectura."""
@@ -50,7 +48,12 @@ def test_h427_1_the_count_is_the_one_of_the_cuadro(points_case):
         page = memo.matrix_page(case.user, case.procedure.pk)
         by_state = por_hacer.de(page).sin_determinar(sin_decidir=True)
     cuadro = sum(by_state[key] for key in eligibility.READING_CAUSES)
-    assert eligibility.count(case.user, case.procedure) == cuadro
+    found, left_out = eligibility.split(case.user, case.procedure)
+    counts = eligibility.counts(found, left_out)
+    # H-427-1: consultables + los que no se consultan (con su motivo) = la cuenta de `por_hacer`.
+    assert counts["total"] == cuadro == 8
+    assert counts["consultables"] == eligibility.count(case.user, case.procedure) == 6
+    assert (counts["criterio_de_la_comision"], counts["consulta_externa"]) == (1, 1)
 
 
 def test_a_point_with_a_previous_external_proposal_is_still_offered_and_a_decided_one_is_not(
@@ -190,8 +193,6 @@ def test_an_identical_copy_of_a_reserved_file_loaded_as_another_kind_does_not_go
                 if n.startswith("copia-")]
 
 
-@pytest.mark.xfail(strict=True, reason="H-427-2: dos archivos con el mismo texto, uno clasificado "
-                   "`otro` y otro tributario: sale el `otro` y el excluido no figura en la lista")
 def test_h427_2_two_files_with_the_same_text_one_otro_one_tributario_do_not_go_out(
         classified_case):
     """REQ-217: «ante la duda, tampoco sale»: si dos archivos de texto idéntico tienen clases
@@ -285,8 +286,6 @@ def test_a_relevant_change_changes_the_hash(classified_case, change):
     assert refused.value.reason == "lista_cambiada"
 
 
-@pytest.mark.xfail(strict=True, reason="H-427-3: el modelo y el destino que vio el evaluador no "
-                   "están en la huella: si cambian, se autoriza igual con el nuevo")
 def test_h427_3_a_change_of_model_after_seeing_the_list_is_rejected(classified_case, monkeypatch):
     """REQ-216: el evaluador vio «Claude Opus 5.5»; si antes de autorizar el modelo de la etapa
     cambia, lo que se autorizó no es lo que vio: debería rechazarse."""

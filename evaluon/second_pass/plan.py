@@ -49,7 +49,7 @@ from decimal import ROUND_UP, Decimal
 
 from django.conf import settings
 
-from evaluon.ai.external import guard, ledger
+from evaluon.ai.external import client, guard, ledger
 from evaluon.assessment import documents as assessment_documents
 from evaluon.assessment import grounds
 from evaluon.audit.models import Channel
@@ -75,8 +75,9 @@ INFORME_TECNICO = "informe_tecnico"
 SIN_LECTURA = "sin_lectura"
 DUDOSO = "dudoso"
 QUITADO = "quitado_por_evaluador"
+COPIA = "copia"
 REASONS = (HOJA_COMPLIANCE, SUGERIDO_COMPLIANCE, INFORME_TECNICO, *classify.EXCLUDED, DUDOSO,
-           SIN_LECTURA, QUITADO)
+           SIN_LECTURA, COPIA, QUITADO)
 
 
 # --- El resultado --------------------------------------------------------------------------------
@@ -97,6 +98,7 @@ class Listing:
     spent_usd: Decimal
     cap_usd: Decimal
     model: str
+    counts: dict = field(default_factory=dict)  # la cuenta de la pantalla (`eligibility.counts`)
     points: int = 0
     files: int = 0
     offers: list = field(default_factory=list)  # las ofertas (con puntos) de la lista
@@ -119,9 +121,18 @@ class Listing:
         return next((e for e in self.plan["ofertas"] if e["oferta"] == offer_id), None)
 
 
-def sha256_of(entries):
-    """La huella de una lista: JSON canónico de las ofertas."""
-    text = json.dumps(entries, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+def destination():
+    """Lo que el evaluador autoriza además de los archivos: el modelo, el servicio de destino y la
+    versión de la tabla de precios. Entra en la huella: si cambia entre «ver» y «autorizar», la
+    lista cambió."""
+    return {"modelo": settings.EXTERNAL_MODELS[STAGE], "servicio": client.PROVIDER,
+            "servidor": client.HOST, "precios": settings.EXTERNAL_PRICES["version"]}
+
+
+def sha256_of(entries, destination=None):
+    """La huella de una lista: JSON canónico de las ofertas y, si se da, del destino."""
+    text = json.dumps({"ofertas": entries, "destino": destination} if destination else entries,
+                      sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
@@ -161,42 +172,40 @@ def _latest_readings(documents):
 
 
 def _files(offer, suggested):
-    """`(salen, no_salen)` de la oferta, en el orden de carga, sin copias."""
+    """`(salen, no_salen)` de la oferta, en el orden de carga. Los archivos de texto idéntico van
+    juntos: si alguno no puede salir (cualquier motivo), ninguno sale y todos figuran en `no_salen` con
+    el motivo del primero excluido; si todos pueden, sale el primero y las demás copias figuran con el
+    motivo `copia`. Ninguna copia se omite en silencio."""
     documents = list(document_history.current_documents(offer))
     readings = _latest_readings(documents)
     rows = classify.classes_of(documents)
-    # Un texto idéntico a uno que nunca sale tampoco sale (su copia llevaría la misma hoja).
-    group_motive = {}
+    own = {}
     for document in documents:
         reading = readings.get(document.pk)
-        motive = _static_motive(document, suggested)
-        if reading is not None and motive and reading.canonical_sha256 not in group_motive:
-            group_motive[reading.canonical_sha256] = motive
-    first_seen, salen, no_salen = set(), [], []
-
-    def refused(document, motive):
-        no_salen.append({"documento": document.pk, "titulo": document.title,
-                         "archivo": document.file_name, "motivo": motive})
-
+        own[document.pk] = (_static_motive(document, suggested)
+                            or (SIN_LECTURA if reading is None else _class_motive(rows[document.pk])))
+    group_motive, groups = {}, {}
     for document in documents:
         reading = readings.get(document.pk)
-        motive = _static_motive(document, suggested)
-        if motive is None and reading is not None:
-            motive = group_motive.get(reading.canonical_sha256)
-        if motive:
-            refused(document, motive)
-            continue
         if reading is None:
-            refused(document, SIN_LECTURA)
             continue
-        if reading.canonical_sha256 in first_seen:
-            continue  # una copia de un archivo que ya está en la lista: no se repite
-        first_seen.add(reading.canonical_sha256)
-        row = rows[document.pk]
-        motive = _class_motive(row)
+        key = reading.canonical_sha256
+        groups.setdefault(key, []).append(document.pk)
+        if own[document.pk] and key not in group_motive:
+            group_motive[key] = own[document.pk]
+    first_of = {key: members[0] for key, members in groups.items()}
+    salen, no_salen = [], []
+    for document in documents:
+        reading = readings.get(document.pk)
+        key = reading.canonical_sha256 if reading is not None else None
+        motive = group_motive.get(key) if key else own[document.pk]
+        if motive is None and first_of[key] != document.pk:
+            motive = COPIA
         if motive:
-            refused(document, motive)
+            no_salen.append({"documento": document.pk, "titulo": document.title,
+                             "archivo": document.file_name, "motivo": motive})
             continue
+        row = rows[document.pk]
         salen.append({"documento": document.pk, "numero_en_pedido": len(salen) + 1,
                       "titulo": document.title, "archivo": document.file_name,
                       "sha256_archivo": document.file_sha256, "clase": row.pk})
@@ -212,14 +221,16 @@ def system_entries(user, procedure, *, page=None, channel=Channel.SCREEN):
     """La lista que arma el sistema: una entrada por oferta con puntos consultables, por número de
     oferta, sin lo que el evaluador quita. Devuelve `(entradas, ofertas, puntos)`; `puntos` es
     `{id de oferta: [Point]}`."""
-    grouped = eligibility.by_offer(eligibility.consultable(user, procedure, page=page, channel=channel))
+    found, left_out = eligibility.split(user, procedure, page=page, channel=channel)
+    grouped = eligibility.by_offer(found)
     suggested = guard.suggested_compliance(procedure.pk)
     entries = []
     for offer, points in grouped.items():
         salen, no_salen = _files(offer, suggested)
         entries.append({"oferta": offer.pk, "numero": offer.number, "salen": salen,
                         "no_salen": no_salen, "quitados": [], "puntos": _points(points)})
-    return entries, list(grouped), {offer.pk: points for offer, points in grouped.items()}
+    return (entries, list(grouped), {offer.pk: points for offer, points in grouped.items()},
+            (found, left_out))
 
 
 # --- Lo que quita el evaluador -------------------------------------------------------------------
@@ -311,14 +322,17 @@ def _estimate(final, points_by_offer):
 def build(user, procedure, removed=(), *, page=None, channel=Channel.SCREEN):
     """La lista de lo que saldría (ver el módulo). `removed`: ids de documento que el evaluador quitó;
     solo se quita, el id que el sistema no ponga en `salen` se ignora."""
-    entries, offers, points_by_offer = system_entries(user, procedure, page=page, channel=channel)
+    entries, offers, points_by_offer, (found, left_out) = system_entries(
+        user, procedure, page=page, channel=channel)
     final, taken, ignored = apply_removed(entries, list(removed))
     total, per_offer = _estimate(final, points_by_offer)
     for entry in final:
         value = per_offer.get(entry["oferta"], Decimal(0))
         entry["estimado_usd"] = str(value) if total is not None else None
+    without_files = [e["oferta"] for e in entries if not e["salen"]]
     return Listing(
-        procedure=procedure, entries=entries, list_sha256=sha256_of(entries),
+        procedure=procedure, entries=entries, list_sha256=sha256_of(entries, destination()),
+        counts=eligibility.counts(found, left_out, without_files),
         plan={"ofertas": final}, removed=taken, ignored=ignored, estimate_usd=total,
         spent_usd=ledger.spent_case(procedure.pk), cap_usd=ledger.case_cap(),
         model=settings.EXTERNAL_MODELS[STAGE],

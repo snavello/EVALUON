@@ -34,7 +34,7 @@ def test_what_goes_out_and_what_does_not_with_its_reason(classified_case):
     assert motives(entry) == {
         "hoja.pdf": "hoja_compliance", "informe.pdf": "informe_tecnico",
         "tributaria.pdf": "tributario", "identidad.pdf": "identidad", "dudosa.pdf": "dudoso",
-        "sin-lectura.pdf": "sin_lectura"}
+        "sin-lectura.pdf": "sin_lectura", "copia.pdf": "copia"}
     assert set(motives(entry).values()) <= set(plan.REASONS)
 
 
@@ -92,11 +92,12 @@ def test_a_class_of_an_old_instruction_does_not_go_out(classified_case):
 
 
 def test_a_copy_is_not_repeated_and_a_copy_of_a_reserved_file_does_not_go_out(classified_case):
-    """REQ-217: una copia de un archivo que sale no se repite; una copia de la hoja de compliance
+    """REQ-217: una copia de un archivo que sale no se repite (figura como `copia`); una copia de la hoja de compliance
     (texto idéntico) no sale, con el mismo motivo que la hoja."""
     case = classified_case
     entry = entry_of(plan.build(case.user, case.procedure), case.a)
-    assert "copia.pdf" not in [i["archivo"] for i in entry["salen"]] + list(motives(entry))
+    assert "copia.pdf" not in [i["archivo"] for i in entry["salen"]]
+    assert motives(entry)["copia.pdf"] == "copia"
     # Una copia de la hoja: el mismo texto que `hoja.pdf`, clasificada `otro`.
     from tests.offers.conftest import make_offer  # noqa: F401
     from evaluon.offers import models as om
@@ -259,3 +260,62 @@ def test_building_the_list_sends_nothing_and_records_no_request(classified_case)
     case = classified_case
     plan.build(case.user, case.procedure, [case.documents["tecnica.pdf"].pk])
     assert not AuditEvent.objects.filter(event_type=EventType.EXTERNAL_REQUEST).exists()
+
+
+def test_a_copy_of_a_file_that_cannot_go_out_does_not_go_out_either(classified_case):
+    """REQ-217 (H-427-2): dos archivos de texto idéntico, uno `otro` y otro `tributario`: ninguno sale
+    y los dos figuran en `no_salen` con el motivo del excluido; ninguna copia se omite en silencio."""
+    case = classified_case
+    text = "Texto idéntico inventado de un anexo cualquiera."
+    first = extra_document(case, "uno.pdf", text)
+    twin = extra_document(case, "dos.pdf", text)
+    classify_with(first, "otro")
+    classify_with(twin, "tributario")
+    entry = entry_of(plan.build(case.user, case.procedure), case.a)
+    assert {"uno.pdf", "dos.pdf"}.isdisjoint(i["archivo"] for i in entry["salen"])
+    assert motives(entry)["uno.pdf"] == motives(entry)["dos.pdf"] == "tributario"
+    listed = [i["archivo"] for i in entry["salen"]] + list(motives(entry))
+    assert len(listed) == len(set(listed)) == len(case.documents) + 2
+
+
+def test_every_file_is_in_some_list(classified_case):
+    """REQ-217: todo archivo vigente de la oferta figura en `salen` o en `no_salen`, una sola vez."""
+    case = classified_case
+    entry = entry_of(plan.build(case.user, case.procedure), case.a)
+    listed = [i["archivo"] for i in entry["salen"]] + [i["archivo"] for i in entry["no_salen"]]
+    assert sorted(listed) == sorted(case.documents)
+
+
+def test_the_hash_covers_the_model_the_service_and_the_price_table(classified_case, monkeypatch):
+    """REQ-216 (H-427-3): cambiar el modelo, el servicio de destino o la versión de los precios
+    cambia la huella; autorizar con la vista vieja se rechaza con `lista_cambiada`."""
+    from evaluon.ai.external import client
+    case = classified_case
+    seen = plan.build(case.user, case.procedure).list_sha256
+    monkeypatch.setitem(settings.EXTERNAL_MODELS, "relectura", "claude-sonnet-5-5")
+    assert plan.build(case.user, case.procedure).list_sha256 != seen
+    monkeypatch.setitem(settings.EXTERNAL_MODELS, "relectura", "claude-opus-5-5")
+    assert plan.build(case.user, case.procedure).list_sha256 == seen
+    monkeypatch.setattr(client, "HOST", "otro.example.test")
+    assert plan.build(case.user, case.procedure).list_sha256 != seen
+    monkeypatch.setattr(client, "HOST", "api.anthropic.com")
+    monkeypatch.setitem(settings.EXTERNAL_PRICES, "version", "2099-01-01")
+    assert plan.build(case.user, case.procedure).list_sha256 != seen
+
+
+def test_the_counts_say_how_many_are_not_consulted_and_why(classified_case):
+    """REQ-215 (H-427-1): consultables y no consultables suman la cuenta de `por_hacer`, con el motivo
+    en claves cerradas: criterio de la Comisión, consulta externa, sin archivos."""
+    case = classified_case
+    assert plan.build(case.user, case.procedure).counts == {
+        "consultables": 6, "criterio_de_la_comision": 1, "consulta_externa": 1,
+        "sin_archivos": 0, "total": 8}
+
+
+def test_the_points_of_an_offer_with_no_file_going_out_count_as_without_files(points_case):
+    """REQ-215: sin ningún archivo que salga (nada clasificado), los 6 puntos pasan a `sin_archivos`;
+    el total sigue siendo la cuenta de `por_hacer`."""
+    case = points_case
+    assert plan.build(case.user, case.procedure).counts == {
+        "consultables": 0, "criterio_de_la_comision": 1, "consulta_externa": 1,
+        "sin_archivos": 6, "total": 8}
