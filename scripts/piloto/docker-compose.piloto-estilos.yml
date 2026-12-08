@@ -1,0 +1,10 @@
+# Complemento del piloto: la imagen evaluon-app:local trae los estilos de cuando se construyo;
+# el codigo montado (./evaluon) trae los nuevos. Esto reune los estilos al arrancar `app`
+# (collectstatic) y despues arranca gunicorn con los mismos argumentos del compose del repositorio.
+# Se suma al final de la lista de -f. Sin esto, tras recrear `app` los estilos quedan viejos.
+services:
+  app:
+    command:
+      - sh
+      - -c
+      - python manage.py collectstatic --noinput && exec gunicorn evaluon.wsgi:application --bind 0.0.0.0:8000 --workers 1 --threads 4 --timeout 120 --access-logfile -
