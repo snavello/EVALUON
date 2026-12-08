@@ -70,7 +70,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (428)
+## Tareas (446)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -388,7 +388,7 @@ Qué significa cada prefijo:
 | **T-305** | 016 | Segunda comparación del verificador con claude-opus-5-5, solo si Sonnet no pasó el umbral 17 y la etapa pasó la puerta… | pendiente |
 | **T-306** | 016 | Cierre del paso 4: ADR-0073 (verificador: con o sin, y por qué) con las cifras, gasto real por etapa, registro del paso… | pendiente |
 | **T-307** | 016 | Verificación transversal con el uso externo apagado y encendido: suite completa sobre la combinación; caso-00 completo… | pendiente |
-| **T-419** | 016 | Se retira la regla de huellas (8 palabras) de la puerta de filtrado externa; el resto de la puerta no cambia (ADR-0097… | en curso |
+| **T-419** | 016 | Se retira la regla de huellas (8 palabras) de la puerta de filtrado externa; el resto de la puerta no cambia (ADR-0097… | terminada |
 | **T-308** | 017 | Esquema y perfil: User.theme, tabla Photo con sus restricciones, migración reversible, photos.py con pick_for (por… | terminada |
 | **T-309** | 017 | Tokens de los dos temas con alias de los viejos, estilos de evaluon.css, recorrido.css y punto.css en los dos temas… | terminada |
 | **T-310** | 017 | Tipografía Hanken Grotesk alojada con su licencia y los cuatro SVG de la marca 017 en static/marca/ | terminada |
@@ -501,9 +501,27 @@ Qué significa cada prefijo:
 | **T-417** | 028 | La parte «deberán incluir IVA» llega a la revisión dirigida cuando la oferta se leyó en grupos o el comentario termina… | terminada |
 | **T-418** | 028 | Cumple con aviso cuando el contraste solo objeta que la firma no se puede comprobar: instrucción contraste-v6 con… | terminada |
 | **T-420** | 028 | «No aplica» cuando el Portal muestra que la condición no se da, aunque la lectura haya citado un texto sin concluir… | en curso |
-| **T-421** | 028 | Las pantallas nombran por su causa los puntos sin dato y muestran el motivo guardado: tres frases aprobadas por el… | en curso |
+| **T-421** | 028 | Las pantallas nombran por su causa los puntos sin dato y muestran el motivo guardado: tres frases aprobadas por el… | terminada |
+| **T-422** | 028 | En las listas de «Por hacer», cada punto en su recuadro, con su número de orden grande y foco en el que se mira (carril… | terminada |
+| **T-423** | 030 | Crear la app second_pass con su esquema, los hechos de auditoría, los tipos de pedido de la cola y la configuración… | pendiente |
+| **T-424** | 030 | Preparar la maqueta de las dos pantallas y sus textos como oraciones, para que el responsable la apruebe | pendiente |
+| **T-425** | 030 | Agregar a la puerta la regla de autorización y al libro el estimador por etapa y el número de la autorización | pendiente |
+| **T-426** | 030 | Clasificar con la IA local los documentos de la oferta en la lista cerrada, con segunda lectura de control | pendiente |
+| **T-427** | 030 | Elegir los puntos consultables, armar la lista de archivos y autorizar el envío | pendiente |
+| **T-429** | 030 | Dar el texto de la subcláusula a la que remite un requisito | pendiente |
+| **T-428** | 030 | Armar el pedido externo, interpretar la respuesta con sus citas y guardar la propuesta | pendiente |
+| **T-430** | 030 | Crear el servicio con salida a internet que atiende la segunda pasada y su archivo de compose | pendiente |
+| **T-431** | 030 | Hacer la pantalla «Segunda lectura» para ver qué saldría y autorizar | pendiente |
+| **T-432** | 030 | Mostrar la propuesta externa en el punto y permitir aceptarla o rechazarla | pendiente |
+| **T-433** | 030 | Probar de punta a punta, con el doble del proveedor, que nada sale sin autorización y que apagada la función no cambia… | pendiente |
+| **T-434** | 030 | Crear el comando de medición de solo lectura con el escáner independiente de la puerta | pendiente |
+| **T-435** | 030 | Armar el caso inventado y público con los archivos plantados para el corte vertical | pendiente |
+| **T-436** | 030 | Medir el corte vertical con el caso inventado y calibrar el estimador | pendiente |
+| **T-437** | 030 | Medir con el caso real contra el criterio numérico de la spec | pendiente |
+| **T-438** | 030 | Auditar las fallas funcionales y la exposición de datos de la feature | pendiente |
+| **T-439** | 030 | Desplegar en el piloto con su runbook de habilitación, uso y apagado | pendiente |
 
-## Requisitos (222)
+## Requisitos (223)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -722,6 +740,7 @@ Qué significa cada prefijo:
 | **REQ-213** | 028 | Cumple con aviso cuando lo único que falta es ver la firma |  |
 | **REQ-214** | 028 | Lo que el pliego impone y la oferta no contradice se da por cumplido |  |
 | **REQ-222** | 028 | Los puntos sin dato dicen su causa y su motivo |  |
+| **REQ-223** | 028 | Cada punto de una lista larga se distingue del siguiente |  |
 | **REQ-215** | 030 | El sistema debe ofrecer la segunda pasada solo para los puntos que la evaluación local dejó sin determinar por una… |  |
 | **REQ-216** | 030 | Antes de enviar, el sistema debe mostrar al evaluador, por oferta, la lista de archivos que saldrían y la de los que no… |  |
 | **REQ-217** | 030 | Nunca salen: la hoja de compliance, los documentos que el sistema sugiere como compliance, las respuestas de la… |  |
@@ -730,7 +749,7 @@ Qué significa cada prefijo:
 | **REQ-220** | 030 | El sistema debe registrar cada envío: quién autorizó, cuándo, qué puntos y qué archivos salieron, a qué servicio, con… |  |
 | **REQ-221** | 030 | La función debe poder apagarse para todo el sistema. Apagada, no aparece en pantalla y la evaluación local no cambia. |  |
 
-## Decisiones (ADR) (98)
+## Decisiones (ADR) (102)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -832,6 +851,10 @@ Qué significa cada prefijo:
 | **ADR-0096** |  | Prueba de una segunda pasada con un modelo externo, autorizada por el evaluador | aceptado |
 | **ADR-0097** |  | Se retira la regla de huellas de la puerta de filtrado externa | aceptado |
 | **ADR-0098** |  | «No aplica» cuando el Portal muestra que la condición no se da, aunque la lectura haya citado un texto | aceptado |
+| **ADR-0099** |  | Cómo se habilita la salida a internet y la clave de la segunda pasada externa en el piloto | aceptado |
+| **ADR-0100** |  | La autorización del evaluador es un dato que la puerta comprueba, y la propuesta externa vive aparte del… | aceptado |
+| **ADR-0101** |  | Clasificación local de los documentos de la oferta en una lista cerrada, con una segunda lectura de control | aceptado |
+| **ADR-0102** |  | La segunda pasada usa el modo directo, un envío por oferta, y un estimador de salida propio | aceptado |
 
 ## Decisiones y definiciones de las instrucciones (D-NN) (88)
 
@@ -926,7 +949,7 @@ Qué significa cada prefijo:
 | **D-87** | 028 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la revisión de la ausencia, algo contradice… | derivada, pendiente de confirmación |
 | **D-88** | 028 | REQ-213 y ADR-0093 (el documento está y lo único que falta es ver la firma: «Cumple» con el aviso de que la firma se mira en el original, fuera de la… | decisión literal |
 
-## Hallazgos de verificación (171)
+## Hallazgos de verificación (174)
 
 | Código | Feature | Qué es | Dónde |
 |---|---|---|---|
@@ -1101,6 +1124,9 @@ Qué significa cada prefijo:
 | **H-299-1** | 016 | (código, medición) | T-299 |
 | **H-299-1, H-299-2, O-299-1 a O-299-9** | 016 | Corregidos: la segunda pasada de --verificador-sobre mide la pregunta de la celda cambiada (H-299-1), 17 controles con prueba… | T-299 (verificación: no pasa… |
 | **H-299-2** | 016 | (pruebas) | T-299 |
+| **H-419-1** | 016 | (media, cobertura; resuelto con tests agregados) | T-419 |
+| **H-419-2** | 016 | (baja, documental) | T-419 |
+| **H-419-3** | 016 | (informativa, riesgo residual aceptado por la decisión) | T-419 |
 
 ## Observaciones de verificación (293)
 
