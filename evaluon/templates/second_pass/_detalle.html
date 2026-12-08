@@ -1,0 +1,91 @@
+{% load static segunda_lectura %}{% comment %}El detalle del mosaico «Segunda lectura» de Evaluación y dictamen (feature 030, T-431, REQ-215, REQ-216, REQ-217, REQ-220, REQ-221), como la maqueta aprobada. Sin JavaScript: «Ver qué saldría» (con lo destildado), «Autorizar el envío» y el pedido de la lista son formularios POST a las rutas de `second_pass` y vuelven acá. El operador y el rol de lectura ven la cuenta y que la autoriza un evaluador, sin botones. La pantalla la arma `second_pass/views_authorize.py` (la etiqueta `segunda_lectura`); toda la lógica está en los servicios de `second_pass`.{% endcomment %}
+<link rel="stylesheet" href="{% static 'journey/fuentes.css' %}">
+<link rel="stylesheet" href="{% static 'journey/por_hacer_lista.css' %}">
+<link rel="stylesheet" href="{% static 'second_pass/segunda_lectura.css' %}">
+{% segunda_lectura as sl %}
+<div class="ph sl-pantalla" id="segunda-lectura">
+  {% if sl.show_count %}
+  <p class="ph-que sl-cuentaPuntos"><b>{{ sl.lead }}</b>{% if sl.rest %} {{ sl.rest }}{% endif %}{% if sl.not_consulted %} {{ sl.not_consulted }}{% endif %}</p>
+  {% endif %}
+
+  {% if sl.only_evaluator %}<p class="sl-aviso">{{ sl.only_evaluator }}</p>{% endif %}
+
+  {% for a in sl.alerts %}{% if not a.near_cost %}
+  <div class="sl-alerta sl-alerta-{{ a.tone }}" role="alert">
+    <p><b>{{ a.title }}</b> {{ a.rest }}</p>
+    {% if a.button == "ver" %}<p class="sl-fila"><a class="btn primario chico" href="{{ sl.reload_url }}">Ver qué saldría</a></p>
+    {% elif a.button == "preparar" %}<form method="post" action="{{ sl.prepare_url }}" class="sl-fila">{% csrf_token %}<button class="btn primario chico" type="submit">Ver qué saldría</button></form>{% endif %}
+  </div>
+  {% endif %}{% endfor %}
+
+  {% if sl.state == "antes" %}
+  <form method="post" action="{{ sl.prepare_url }}" class="sl-fila">{% csrf_token %}
+    <button class="btn primario" type="submit">Ver qué saldría</button>
+    <span class="suave">Todavía no sale nada: primero le mostramos qué archivos saldrían.</span>
+  </form>
+  {% endif %}
+
+  {% if sl.state == "clasificando" or sl.state == "enviando" %}
+  <div class="sl-clasif">
+    <p class="sl-aviso"><b>{{ sl.headline }}</b> {{ sl.headline_rest }}</p>
+    <div class="sl-avance"><div class="sl-pista" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ sl.percent }}" aria-label="{{ sl.progress_label }}"><span class="sl-pista-v p{{ sl.percent }}"></span></div><p class="sl-avance-t">{{ sl.progress_label }}</p></div>
+  </div>
+  {% endif %}
+
+  {% if sl.state == "terminado" %}
+  <div class="sl-resumen">
+    <p class="sl-aviso"><b>{{ sl.headline }}</b> {{ sl.headline_rest }}</p>
+    <p class="ph-que">{{ sl.summary_rest }}</p>
+    <p class="sl-fila"><a class="btn secundario" href="{{ sl.points_url }}">Ir a los puntos</a></p>
+  </div>
+  {% endif %}
+
+  {% if sl.state == "lista" %}
+  <section class="ph-grupo">
+    <header><h3>Los puntos que se consultarían</h3><span class="ph-n{% if not sl.point_count %} ph-cero{% endif %}">{{ sl.point_count }}</span></header>
+    <p class="ph-que">Cada uno con lo que pide el pliego y cómo está hoy. Solo se consultan los que dependen de leer la oferta.</p>
+    <ul class="ph-lista sl-lista sl-puntos">{% for p in sl.points %}<li><span><b>Oferta {{ p.offer }}</b> · requisito {{ p.requirement }}{% if p.label %}, {{ p.label }}{% endif %}{% if p.text %}: «{{ p.text }}»{% endif %}</span><span class="sl-res">{{ p.result }}</span></li>{% empty %}<li><span class="suave">Con lo que quedó marcado no queda ningún punto para consultar.</span></li>{% endfor %}</ul>
+  </section>
+
+  <form method="post" action="{{ sl.authorize_url }}" id="sl-form">{% csrf_token %}
+    <input type="hidden" name="huella" value="{{ sl.sha }}">
+    {% for id in sl.seen_ids %}<input type="hidden" name="visto" value="{{ id }}">{% endfor %}
+    <section class="ph-grupo">
+      <header><h3>Los archivos de cada oferta</h3></header>
+      <p class="ph-que">Estos son los archivos que saldrían y los que no. Los que no salen no se pueden agregar.</p>
+      {% for o in sl.offers %}
+      <article class="dec sl-oferta">
+        <header class="dec-cab"><span class="dec-tipo">Archivos</span>
+          <span class="dec-donde"><b>Oferta {{ o.number }}</b>{% if o.bidder %} · {{ o.bidder }}{% endif %}</span></header>
+        <div class="sl-cuerpo">
+          <p class="sl-cuenta"><b>Oferta {{ o.number }}:</b> <span class="sl-cuenta-t">{{ o.summary }}</span></p>
+          {% if o.files %}
+          <p class="dec-rot">Saldrían (desmarque los que no quiere enviar y apriete «Ver qué saldría»)</p>
+          <ul class="ph-lista sl-lista">{% for f in o.files %}<li><label class="sl-chk"><input type="checkbox" name="sale" value="{{ f.id }}"{% if f.checked %} checked{% endif %} aria-label="Enviar {{ f.name }}"><span><b>{{ f.name }}</b>{% if f.detail %} <span class="suave">· {{ f.detail }}</span>{% endif %}</span></label><span class="sl-nota">{{ f.note }}</span></li>{% endfor %}</ul>
+          {% endif %}
+          {% if o.blocked %}
+          <p class="dec-rot{% if o.files %} sl-rot2{% endif %}">No salen</p>
+          <ul class="ph-lista sl-lista">{% for name, why in o.blocked %}<li><span><b>{{ name }}</b></span><span class="sl-motivo">{{ why }}</span></li>{% endfor %}</ul>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </section>
+
+    <section class="ph-grupo">
+      <header><h3>Adónde va y cuánto cuesta</h3></header>
+      <div class="sl-destino">
+        <p class="sl-dest-rot">Destino</p>
+        <p><b>{{ sl.destination }}</b> Salen tal cual, sin ocultar datos. El proveedor los borra dentro de los 30 días y no los usa para entrenar.</p>
+      </div>
+      {% if sl.cost %}<p class="sl-costo"><b>{{ sl.cost }}</b> {{ sl.cost_rest }}</p>{% endif %}
+      {% for a in sl.alerts %}{% if a.near_cost %}<div class="sl-alerta sl-alerta-{{ a.tone }}" role="alert"><p><b>{{ a.title }}</b> {{ a.rest }}</p></div>{% endif %}{% endfor %}
+      <p class="sl-fila">
+        <button class="btn secundario" type="submit" formaction="{{ sl.see_url }}">Ver qué saldría</button>
+        {% if sl.can_authorize %}<button class="btn primario" type="submit">Autorizar el envío</button>
+        <span class="suave">Queda registrado quién lo autorizó, cuándo y qué archivos salieron.</span>{% endif %}
+      </p>
+    </section>
+  </form>
+  {% endif %}
+</div>

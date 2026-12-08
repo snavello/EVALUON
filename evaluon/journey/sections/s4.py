@@ -29,3 +29,17 @@ def upload_url(procedure, user=None):
               if getattr(user, "commission_role", "") == CommissionRole.EVALUATOR
               else "#dictamen-subir")
     return reverse("expedientes:evaluacion", args=[procedure.pk]) + anchor
+
+
+def tiles(section, user, procedure, contexts):
+    """El mosaico «Segunda lectura» (feature 030, T-431): con la función apagada no se dibuja
+    (REQ-221). La pantalla es de `second_pass/views_authorize.py`; se importa al usarla (evita
+    importaciones circulares con los temas)."""
+    from evaluon.second_pass import views_authorize
+    found = views_authorize.tile(user, procedure)
+    return [found] if found is not None else []
+
+
+def details(section, user, procedure, contexts):
+    from evaluon.second_pass import views_authorize
+    return views_authorize.details(user, procedure)

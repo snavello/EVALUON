@@ -33,10 +33,11 @@ def test_the_external_client_refuses_the_stage_while_it_is_off(monkeypatch):
         require_enabled("relectura")
 
 
-def test_the_route_prefix_exists_and_has_no_screens_yet():
-    """REQ-221: `segunda-lectura/` está incluido y todavía no tiene pantallas (T-431 y T-432
-    las agregan, cada una en su archivo de rutas)."""
+def test_the_route_prefix_exists_and_has_only_the_authorization_screen_yet():
+    """REQ-221: `segunda-lectura/` está incluido; T-431 agregó las rutas de la pantalla de
+    autorización y T-432 todavía no agregó las suyas (cada una en su archivo de rutas)."""
     from evaluon.second_pass import urls, urls_authorize, urls_proposal
 
     assert urls.app_name == "second_pass"
-    assert urls_authorize.urlpatterns == [] and urls_proposal.urlpatterns == []
+    assert [p.name for p in urls_authorize.urlpatterns] == ["preparar", "ver", "autorizar"]
+    assert urls_proposal.urlpatterns == []
