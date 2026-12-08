@@ -31,8 +31,9 @@ La única forma de mandar es `send(admitidos)`, con lo que devolvió `guard.buil
    (hora de `TIME_ZONE`), y se estima el lote (`estimate_batch`, calibrado con la medición T-293,
    D-293-5): caracteres entre `CHARS_PER_TOKEN` (1,9) por el precio de entrada, con el sistema
    cacheado a precio de escritura en el primer pedido de cada sistema del lote y de lectura en los
-   que lo comparten, más la salida esperada (`OUTPUT_TOKENS_ESTIMATE`, sin pasar de `max_tokens`)
-   por el precio de salida (a la mitad en lotes). Si el estimado pasa lo que queda del caso
+   que lo comparten, más la salida esperada (`OUTPUT_TOKENS_ESTIMATE`, o la de la etapa en
+   `EXTERNAL_OUTPUT_TOKENS_ESTIMATE`, ADR-0102; sin pasar de `max_tokens`) por el precio de salida
+   (a la mitad en lotes). Si el estimado pasa lo que queda del caso
    (`EXTERNAL_CASE_CAP_USD`) o del mes (`EXTERNAL_MONTH_CAP_USD`), el lote no sale: `bloqueado` con
    motivo `tope`. El `en_vuelo` de un lote cuyos pedidos ya están registrados no suma (ver arriba).
 
@@ -57,6 +58,7 @@ from decimal import ROUND_CEILING, Decimal, InvalidOperation
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+from django.db import transaction
 from django.db.models import DecimalField, Q, Sum
 from django.db.models.fields.json import KT
 from django.db.models.functions import Cast
@@ -82,6 +84,14 @@ RESULTS = (OK, ERROR, EXPIRED, BLOCKED, REUSED, IN_FLIGHT)
 CAP = "tope"
 STAGE_STOP = "etapa"
 NO_PRICE = "sin_precio"
+
+# La etapa de la segunda pasada (ADR-0100, ADR-0102): siempre en modo directo y con una autorización
+# del evaluador que sirve una sola vez por punto (T-425). Es el único lugar, con `settings.py`,
+# donde figura el nombre de la etapa: una prueba lo comprueba.
+RELECTURA = "relectura"
+DIRECT_ONLY_STAGES = frozenset({RELECTURA})
+MODE_NOT_ALLOWED = "modo_no_permitido"
+AUTHORIZATION_USED = "autorizacion_usada"
 
 # Anomalías que la etapa recibe para seguir por el camino local.
 ANOMALY_BLOCKED = "externo_bloqueado"
@@ -188,35 +198,81 @@ def estimate_tokens(chars):
     return Decimal(chars) / CHARS_PER_TOKEN
 
 
-def estimate_batch(payloads, mode):
-    """Estimación conservadora de cada pedido de un lote, en el mismo orden (ADR-0068, punto 4,
-    calibrado con T-293; D-293-5): los caracteres del sistema y de los mensajes entre
-    `CHARS_PER_TOKEN` por el precio de entrada y la salida esperada (`OUTPUT_TOKENS_ESTIMATE`, sin
-    pasar de `max_tokens`) por el de salida; en lotes, a la mitad. El sistema con caché paga la
-    escritura (`cache_escritura_1h`, la única tarifa de la tabla) en el primer pedido de cada
-    sistema del lote y la lectura (`cache_lectura`) en los que lo comparten. `None` en el lugar de
-    un pedido cuyo modelo no tiene precio."""
+def output_tokens_estimate(group):
+    """Tokens de salida que se supone por pedido de la etapa `group` (ADR-0102): el de
+    `EXTERNAL_OUTPUT_TOKENS_ESTIMATE` si la etapa figura ahí; si no, `OUTPUT_TOKENS_ESTIMATE`
+    (el de siempre). Un valor que no sea un entero positivo es `ImproperlyConfigured`."""
+    configured = settings.EXTERNAL_OUTPUT_TOKENS_ESTIMATE
+    if group not in configured:
+        return OUTPUT_TOKENS_ESTIMATE
+    value = configured[group]
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ImproperlyConfigured(
+            f"EXTERNAL_OUTPUT_TOKENS_ESTIMATE[{group}] tiene que ser un entero positivo "
+            f"(es {value!r}).")
+    return value
+
+
+@dataclass(frozen=True)
+class Size:
+    """El tamaño de un pedido, sin armarlo: lo único que el estimador necesita. `model`, `group`
+    (la etapa: da la salida esperada) y `max_tokens`; los caracteres del sistema y de los
+    mensajes; `system_key` identifica el sistema (los pedidos de un lote con el mismo sistema lo
+    comparten en la caché) y `cached` dice si se usa caché del prefijo."""
+
+    model: str
+    group: str
+    max_tokens: int
+    system_chars: int
+    message_chars: int
+    system_key: object = None
+    cached: bool = True
+
+    @classmethod
+    def of(cls, payload):
+        return cls(model=payload.model, group=payload.stage_group, max_tokens=payload.max_tokens,
+                   system_chars=len(payload.system),
+                   message_chars=sum(len(text) for _, text in payload.messages),
+                   system_key=payload.system,
+                   cached=bool(payload.cache_system_ttl and payload.system))
+
+
+def estimate_sizes(sizes, mode):
+    """Estimación de cada pedido de un lote a partir de su tamaño (`Size`), en el mismo orden y
+    sin armar el pedido: la pantalla de la segunda pasada la usa para mostrar el estimado antes
+    de autorizar (T-425, ADR-0102). Es la cuenta de `estimate_batch`: los caracteres del sistema
+    y de los mensajes entre `CHARS_PER_TOKEN` por el precio de entrada y la salida esperada de la
+    etapa (`output_tokens_estimate`, sin pasar de `max_tokens`) por el de salida; en lotes, a la
+    mitad. El sistema con caché paga la escritura (`cache_escritura_1h`, la única tarifa de la
+    tabla) en el primer pedido de cada sistema y la lectura (`cache_lectura`) en los que lo
+    comparten. `None` en el lugar de un pedido cuyo modelo no tiene precio."""
     table = settings.EXTERNAL_PRICES
     write = _positive("EXTERNAL_PRICES.cache_escritura_1h", table["cache_escritura_1h"])
     read = _positive("EXTERNAL_PRICES.cache_lectura", table["cache_lectura"])
     factor = _mode_factor(mode)
     written, estimates = set(), []
-    for payload in payloads:
-        prices = _model_prices(payload.model)
+    for size in sizes:
+        prices = _model_prices(size.model)
         if prices is None:
             estimates.append(None)
             continue
         entrada, salida = prices
         system_rate = Decimal(1)
-        if payload.cache_system_ttl and payload.system:
-            system_rate = read if payload.system in written else write
-            written.add(payload.system)
-        messages = sum(len(text) for _, text in payload.messages)
-        tokens_in = (estimate_tokens(len(payload.system)) * system_rate
-                     + estimate_tokens(messages))
-        tokens_out = Decimal(min(payload.max_tokens, OUTPUT_TOKENS_ESTIMATE))
+        if size.cached and size.system_chars:
+            system_rate = read if size.system_key in written else write
+            written.add(size.system_key)
+        tokens_in = (estimate_tokens(size.system_chars) * system_rate
+                     + estimate_tokens(size.message_chars))
+        tokens_out = Decimal(min(size.max_tokens, output_tokens_estimate(size.group)))
         estimates.append(_round((tokens_in * entrada + tokens_out * salida) / MILLION * factor))
     return estimates
+
+
+def estimate_batch(payloads, mode):
+    """Estimación conservadora de cada pedido de un lote, en el mismo orden (ADR-0068, punto 4,
+    calibrado con T-293; D-293-5): la cuenta de `estimate_sizes` sobre el tamaño de cada pedido.
+    `None` en el lugar de un pedido cuyo modelo no tiene precio."""
+    return estimate_sizes([Size.of(payload) for payload in payloads], mode)
 
 
 def estimate(payload, mode):
@@ -246,6 +302,16 @@ def cost_of(model, usage, mode):
 
 def _requests():
     return AuditEvent.objects.filter(event_type=EventType.EXTERNAL_REQUEST)
+
+
+def authorization_used(authorization_id, offer_id, requirement_id):
+    """La autorización ya sirvió para ese punto: hay un hecho de pedido con esa autorización, esa
+    oferta y ese requisito que pudo haber salido (regla 5 de la puerta, ADR-0100: una vez por
+    punto, sea cual sea el `custom_id`). Cuenta todo resultado salvo `bloqueado`, también el
+    `en_vuelo` (el hecho que deja `send` antes de la llamada)."""
+    return _requests().filter(
+        detail__autorizacion=authorization_id, detail__oferta=offer_id,
+        detail__requisito=requirement_id).exclude(detail__resultado=BLOCKED).exists()
 
 
 def counted(queryset):
@@ -331,7 +397,8 @@ def _usage(usage):
 
 
 def _base(*, stage, custom_id, procedure_id, offer_id, requirement_id, run_kind, run_id,
-          model, parameters, instruction, definitions, measurement, filter):
+          model, parameters, instruction, definitions, measurement, filter,
+          authorization_id=None):
     return {
         "proveedor": client.PROVIDER, "modelo": model, "modelo_respuesta": None,
         "etapa": stage, "etapa_grupo": str(stage).split("_", 1)[0],
@@ -339,7 +406,7 @@ def _base(*, stage, custom_id, procedure_id, offer_id, requirement_id, run_kind,
         "modo": None, "lote_id": None, "custom_id": custom_id, "parametros": parameters,
         "procedimiento": procedure_id, "oferta": offer_id, "requisito": requirement_id,
         "corrida": {"tipo": run_kind, "numero": run_id}, "medicion": measurement,
-        "texto_enviado": None, "huella_pedido": None, "respuesta": None, "uso": None,
+        "autorizacion": authorization_id, "texto_enviado": None, "huella_pedido": None, "respuesta": None, "uso": None,
         "costo_usd": 0.0, "tabla_de_precios": price_table(), "duracion_s": None,
         "resultado": None, "error": None, "motivo": None, "filtro": filter,
     }
@@ -351,7 +418,8 @@ def _payload_base(payload, *, measurement, filter):
                  requirement_id=payload.requirement_id, run_kind=payload.run_kind,
                  run_id=payload.run_id, model=payload.model, parameters=_parameters(payload),
                  instruction=_instruction(payload), definitions=_definitions(payload),
-                 measurement=measurement, filter=filter)
+                 measurement=measurement, filter=filter,
+                 authorization_id=payload.authorization_id)
 
 
 def _write(detail, *, channel, user):
@@ -364,13 +432,14 @@ def _write(detail, *, channel, user):
 def record_blocked(*, stage, custom_id, reason, filter, procedure_id, offer_id=None,
                    requirement_id=None, run_kind=None, run_id=None, model="", parameters=None,
                    instruction=None, definitions=None, measurement=None, channel=None,
-                   user=None, reasons=None):
+                   user=None, reasons=None, authorization_id=None):
     """Registra un pedido que no salió: `bloqueado`, **sin texto ni huella del texto**, con el
     motivo y lo que comprobó la puerta (`filter`, sin texto). Lo usan la puerta y el tope."""
     detail = _base(stage=stage, custom_id=custom_id, procedure_id=procedure_id,
                    offer_id=offer_id, requirement_id=requirement_id, run_kind=run_kind,
                    run_id=run_id, model=model, parameters=parameters, instruction=instruction,
-                   definitions=definitions, measurement=measurement, filter=filter)
+                   definitions=definitions, measurement=measurement, filter=filter,
+                   authorization_id=authorization_id)
     detail.update(resultado=BLOCKED, motivo=reason, motivos=list(reasons or [reason]))
     return _write(detail, channel=channel, user=user)
 
@@ -412,6 +481,37 @@ def _record_failure(admitted, error, *, mode, measurement, channel, user, batch_
         error={"motivo": error.reason, "mensaje": str(error), "estado_http": error.status,
                "detalle": error.detail, "cancelado": error.canceled})
     return _write(detail, channel=channel, user=user)
+
+
+def _record_before_call(admitted, *, measurement, channel, user):
+    """El hecho que deja `send` ANTES de una llamada directa de la etapa con autorización: el
+    resultado `en_vuelo` del libro, con la autorización, la oferta y el requisito, sin texto y de
+    costo 0 (el costo real lo registra el hecho del pedido). Si el proceso muere a mitad de la
+    llamada, el punto cuenta como usado."""
+    payload = admitted.payload
+    detail = _payload_base(payload, measurement=measurement, filter=admitted.filter)
+    detail.update(modo="directo", resultado=IN_FLIGHT, previo_a_llamada=True)
+    return _write(detail, channel=channel, user=user)
+
+
+def _claim(admitted, record):
+    """Antes de la llamada directa de un pedido con autorización: dentro de una transacción con la
+    fila de la autorización bloqueada, vuelve a comprobar que no sirvió ya para ese punto y deja
+    el hecho previo. `True` si puede salir; `False` si ya se usó (queda `bloqueado`, sin texto).
+    Un `Admitted` mandado dos veces, o dos armados antes del primer envío, salen una sola vez."""
+    from evaluon.second_pass.models import Authorization
+
+    payload = admitted.payload
+    if payload.authorization_id is None:
+        return True
+    with transaction.atomic():
+        found = list(Authorization.objects.select_for_update().filter(
+            pk=payload.authorization_id).values_list("pk", flat=True))
+        if found and not authorization_used(
+                payload.authorization_id, payload.offer_id, payload.requirement_id):
+            _record_before_call(admitted, **record)
+            return True
+    return False
 
 
 def _record_reused(admitted, original, *, measurement, channel, user):
@@ -559,6 +659,13 @@ def begin(admitted, *, measurement=None, mode=None, channel=None, user=None):
 
     pending = []
     for item in items:
+        if item.payload.stage_group in DIRECT_ONLY_STAGES and mode != "directo":
+            event = _record_payload_blocked(item, MODE_NOT_ALLOWED, **record)
+            sent.answers[item.payload.custom_id] = Answer(
+                item.payload.custom_id, BLOCKED, event_id=event.pk, reason=MODE_NOT_ALLOWED)
+            sent.anomalies.append({"anomalia": ANOMALY_BLOCKED, "motivo": MODE_NOT_ALLOWED,
+                                   "etapa": first.stage, "pedidos": 1})
+            continue
         original = _reusable(item.payload, measurement)
         if original is None:
             pending.append(item)
@@ -710,6 +817,13 @@ def _finish_batch(started, sent, record):
 
 def _send_direct(items, sent, record):
     for item in items:
+        if not _claim(item, record):
+            event = _record_payload_blocked(item, AUTHORIZATION_USED, **record)
+            sent.answers[item.payload.custom_id] = Answer(
+                item.payload.custom_id, BLOCKED, event_id=event.pk, reason=AUTHORIZATION_USED)
+            sent.anomalies.append({"anomalia": ANOMALY_BLOCKED, "motivo": AUTHORIZATION_USED,
+                                   "etapa": item.payload.stage, "pedidos": 1})
+            continue
         try:
             result = client.send_message(item.payload)
         except client.ExternalError as error:

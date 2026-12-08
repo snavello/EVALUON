@@ -198,3 +198,82 @@ def test_d_293_5_the_estimate_of_a_closed_batch_does_not_use_up_the_cap_of_the_n
     second = ledger.send([nxt], measurement=MEASUREMENT)
 
     assert second.answers["pedido-3"].ok, second.answers["pedido-3"].reason
+
+
+# --- T-425 (REQ-220, ADR-0102): estimador de salida por etapa y estimación por tamaño ---------
+
+
+def _size(**overrides):
+    fields = {"model": "claude-sonnet-5-5", "group": "matriz", "max_tokens": 32_000,
+              "system_chars": 19_000, "message_chars": 3_800, "system_key": "s"}
+    fields.update(overrides)
+    return ledger.Size(**fields)
+
+
+def test_t425_the_output_estimate_of_the_old_stages_is_the_one_of_always(settings):
+    """REQ-220: una etapa que no figura en `EXTERNAL_OUTPUT_TOKENS_ESTIMATE` (`matriz`,
+    `verificador`) conserva las 10.000 de siempre, también si la configuración trae otras."""
+    settings.EXTERNAL_OUTPUT_TOKENS_ESTIMATE = {"relectura": 3000}
+    assert ledger.output_tokens_estimate("matriz") == ledger.OUTPUT_TOKENS_ESTIMATE == 10_000
+    assert ledger.output_tokens_estimate("verificador") == 10_000
+    settings.EXTERNAL_OUTPUT_TOKENS_ESTIMATE = {}
+    assert ledger.output_tokens_estimate("relectura") == 10_000
+
+
+def test_t425_the_stage_estimate_uses_the_configured_output_tokens(settings):
+    """REQ-220, ADR-0102: `relectura` estima 3.000 tokens de salida y no 10.000 (sin pasar de
+    `max_tokens`); el estimado de la etapa vieja no cambia."""
+    settings.EXTERNAL_OUTPUT_TOKENS_ESTIMATE = {"relectura": 3000}
+    prices = settings.EXTERNAL_PRICES["modelos"]["claude-sonnet-5-5"]
+    old = ledger.estimate_sizes([_size()], "directo")[0]
+    short = ledger.estimate_sizes([_size(group="relectura")], "directo")[0]
+    assert old - short == ledger._round(
+        Decimal(7000) * prices["salida"] / Decimal(1_000_000))
+    capped = ledger.estimate_sizes([_size(group="relectura", max_tokens=1000)], "directo")[0]
+    assert short - capped == ledger._round(
+        Decimal(2000) * prices["salida"] / Decimal(1_000_000))
+
+
+def test_t425_estimate_batch_and_estimate_sizes_are_the_same_account(settings):
+    """REQ-220: `estimate_batch` es `estimate_sizes` sobre el tamaño de cada pedido (con la
+    caché: escritura en el primero, lectura en el que comparte el sistema); sin precio, `None`."""
+    first = external_payload(system="s" * 19_000, messages=[{"role": "user",
+                                                            "content": "m" * 570}])
+    second = external_payload(system="s" * 19_000, messages=[{"role": "user",
+                                                             "content": "n" * 661}],
+                              custom_id="ext-0002")
+    plain = external_payload(system="t" * 500, cache_system_ttl=None, custom_id="ext-0003")
+    unknown = external_payload(model="modelo-sin-precio", custom_id="ext-0004")
+    payloads = [first, second, plain, unknown]
+    for mode in ("lotes", "directo"):
+        assert ledger.estimate_batch(payloads, mode) == ledger.estimate_sizes(
+            [ledger.Size.of(p) for p in payloads], mode)
+    estimates = ledger.estimate_batch(payloads, "lotes")
+    assert estimates[1] < estimates[0] and estimates[3] is None
+
+
+def test_t425_the_old_stages_give_the_same_figures_as_before_the_estimator_by_stage(settings):
+    """REQ-220: con la configuración por etapa puesta, `matriz` y `verificador` dan la cifra de
+    siempre: la de la cuenta con 10.000 tokens de salida, calculada aparte."""
+    settings.EXTERNAL_OUTPUT_TOKENS_ESTIMATE = {"relectura": 3000}
+    prices = settings.EXTERNAL_PRICES
+    entrada, salida = (Decimal(str(prices["modelos"]["claude-sonnet-5-5"][k]))
+                       for k in ("entrada", "salida"))
+    for stage in ("matriz_extraccion", "verificador"):
+        payload = external_payload(stage=stage, system="s" * 1900, max_tokens=32_000,
+                                   messages=[{"role": "user", "content": "m" * 190}])
+        expected = ledger._round(
+            (Decimal(1900) / Decimal("1.9") * Decimal(str(prices["cache_escritura_1h"]))
+             * entrada + Decimal(190) / Decimal("1.9") * entrada + Decimal(10_000) * salida)
+            / Decimal(1_000_000) * Decimal(str(prices["lotes"])))
+        assert ledger.estimate_batch([payload], "lotes") == [expected]
+
+
+@pytest.mark.parametrize("value", [0, -5, "3000", 3000.5, True, None])
+def test_t425_an_output_estimate_that_is_not_a_positive_integer_is_a_configuration_error(
+        settings, value):
+    """REQ-220: un valor inválido en la configuración de la etapa no se usa: error de
+    configuración (como el resto de los topes y estimados)."""
+    settings.EXTERNAL_OUTPUT_TOKENS_ESTIMATE = {"relectura": value}
+    with pytest.raises(ImproperlyConfigured):
+        ledger.estimate_sizes([_size(group="relectura")], "directo")

@@ -44,6 +44,23 @@ Reglas (ADR-0067), todas en `build`; si alguna falla, el pedido entero no sale:
    motivo y lo que se comprobó (`ledger.record_blocked`), y `build` devuelve `Blocked` con la
    anomalía `externo_bloqueado` para que la etapa siga por el camino local, sin bajar la celda.
 
+5. **Autorización del evaluador** (T-425; ADR-0100; `puerta-v3`), **solo para la etapa
+   `relectura`** (las demás no la miran): el pedido sale únicamente con una autorización
+   (`second_pass.Authorization`, que se vuelve a leer de la base) del mismo procedimiento y de la
+   misma oferta, cuya lista incluya el punto de la celda; cada pieza de documento de la oferta
+   tiene que estar entre los archivos que salen de esa oferta (y no entre los que quitó el
+   evaluador), con la huella del archivo de la lista, vigente, y con la última clase de su
+   lectura vigente en `otro`; y la autorización no puede haber servido ya para ese punto.
+   Todo se decide con datos de la base, nunca con texto libre. Falla cerrada: ante cualquier
+   duda (también una lista mal formada) el pedido se bloquea. Motivos: `sin_autorizacion`,
+   `autorizacion_de_otro_procedimiento`, `autorizacion_de_otra_oferta`, `punto_no_autorizado`,
+   `documento_no_autorizado`, `clase_no_permitida`, `documento_cambiado`, `autorizacion_usada`.
+   Una autorización sirve una vez **por punto** (autorización, oferta y requisito), no por el
+   `custom_id`; el libro lo vuelve a comprobar al mandar (`ledger._claim`). Una etapa con
+   `relectura` en el nombre pero de otro grupo (`matriz_relectura`) es `etapa_no_permitida`.
+   La regla se suma a las demás: la hoja de compliance, el informe técnico y lo sugerido siguen
+   bloqueados por las reglas 1 y 2 aunque figuren en la lista.
+
 Lo admitido (`Admitted`) se manda con `ledger.send([...])`, que registra cada pedido.
 
 Lo que la puerta guarda en el registro (`filtro`) son tipos, identificadores, motivos y cuentas:
@@ -61,7 +78,7 @@ from evaluon.offers.models import Reading as OfferReading
 from evaluon.tenders.models import Document as TenderDocument
 from evaluon.tenders.models import Requirement
 
-VERSION = "puerta-v2"
+VERSION = "puerta-v3"
 ANOMALY = "externo_bloqueado"
 
 # Orígenes de una pieza de texto.
@@ -82,6 +99,10 @@ TENDER_KINDS_ALLOWED = frozenset({
     "respuesta_consulta"})
 OFFER_KINDS_ALLOWED = frozenset({"economica", "tecnica", "garantia", "anexo_tecnico", "otro", ""})
 COMPLIANCE = "compliance"
+# La regla 5 (autorización del evaluador) vale solo para esta etapa (ADR-0100) y solo deja salir
+# documentos de esta clase (ADR-0101).
+AUTHORIZED_STAGE = ledger.RELECTURA
+ALLOWED_CLASS = "otro"
 
 # Motivos de bloqueo (los guarda el registro y los recibe la etapa).
 R_SOURCE = "origen_no_permitido"
@@ -98,6 +119,16 @@ R_CATALOG = "requisito_externo_catalogo"
 R_MODEL = "requisito_externo_modelo"
 R_CELL = "celda_con_compliance"
 R_SUGGESTED = "documento_compliance_sugerido"
+# Regla 5 (autorización del evaluador).
+R_NO_AUTHORIZATION = "sin_autorizacion"
+R_AUTH_OTHER_PROCEDURE = "autorizacion_de_otro_procedimiento"
+R_AUTH_OTHER_OFFER = "autorizacion_de_otra_oferta"
+R_POINT = "punto_no_autorizado"
+R_DOCUMENT_NOT_AUTHORIZED = "documento_no_autorizado"
+R_CLASS = "clase_no_permitida"
+R_DOCUMENT_CHANGED = "documento_cambiado"
+R_AUTH_USED = "autorizacion_usada"
+R_STAGE = "etapa_no_permitida"
 
 EXCLUSIONS = (R_COMMISSION, R_TECHNICAL, R_CATALOG, R_MODEL, R_CELL)
 
@@ -243,6 +274,41 @@ def _external_requirement(requirement_id, offer_id, flagged):
     return found
 
 
+def _int(value):
+    """El entero de un id guardado en la lista de una autorización, o `None` si no lo es."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.isascii() and value.isdigit():
+        try:
+            return int(value)
+        except ValueError:  # más de 4.300 dígitos
+            return None
+    return None
+
+
+def _ids(entries, key):
+    """Los ids que traen las entradas de una lista (las que no son un dict o no lo traen, no
+    cuentan: ante una lista mal formada, falla cerrada)."""
+    if not isinstance(entries, list):
+        return set()
+    return {found for entry in entries if isinstance(entry, dict)
+            for found in (_int(entry.get(key)),) if found is not None}
+
+
+def _current_class(document_id):
+    """La última clase del documento sobre su lectura vigente (la última lectura), o `None`."""
+    from evaluon.second_pass.models import DocumentClass
+
+    reading_id = OfferReading.objects.filter(document_id=document_id).order_by(
+        "-sequence", "-pk").values_list("pk", flat=True).first()
+    if reading_id is None:
+        return None
+    return DocumentClass.objects.filter(document_id=document_id, reading_id=reading_id).order_by(
+        "-pk").values_list("kind", flat=True).first()
+
+
 class _Check:
     """Las comprobaciones de un pedido: junta todos los motivos y lo que se miró."""
 
@@ -256,6 +322,8 @@ class _Check:
         # el pedido es sobre una oferta o una celda.
         self.exclusions = {R_COMMISSION, R_TECHNICAL}
         self.suggested = suggested_compliance(procedure_id)
+        self.authorization_id = None
+        self.authorization_checked = False
 
     def fail(self, reason, **data):
         entry = {"motivo": reason, **data}
@@ -361,11 +429,67 @@ class _Check:
         elif procedure_id != self.procedure_id:
             self.fail(R_REQUIREMENT_OTHER, requisito=requirement_id)
 
+    def authorization(self, pieces, authorization_id, requirement_id):
+        """La regla 5 (T-425; ADR-0100): todo se vuelve a leer de la base; la autorización que
+        llega es solo un número."""
+        from evaluon.offers.services import document_history
+        from evaluon.second_pass.models import Authorization
+
+        self.authorization_id = authorization_id
+        self.authorization_checked = True
+        row = (Authorization.objects.filter(pk=authorization_id).first()
+               if isinstance(authorization_id, int) and 0 < authorization_id < 2 ** 63 else None)
+        if row is None:
+            self.fail(R_NO_AUTHORIZATION, autorizacion=authorization_id)
+            return
+        if row.procedure_id != self.procedure_id:
+            self.fail(R_AUTH_OTHER_PROCEDURE, autorizacion=row.pk)
+            return
+        plan = row.plan if isinstance(row.plan, dict) else {}
+        offers = plan.get("ofertas")
+        entry = next((e for e in (offers if isinstance(offers, list) else [])
+                      if isinstance(e, dict) and self.offer_id is not None
+                      and _int(e.get("oferta")) == self.offer_id), None)
+        if entry is None:
+            self.fail(R_AUTH_OTHER_OFFER, autorizacion=row.pk, oferta=self.offer_id)
+            return
+        if requirement_id is None or requirement_id not in _ids(entry.get("puntos"), "requisito"):
+            self.fail(R_POINT, autorizacion=row.pk, requisito=requirement_id)
+        if requirement_id is not None and ledger.authorization_used(
+                row.pk, self.offer_id, requirement_id):
+            self.fail(R_AUTH_USED, autorizacion=row.pk)
+        salen = {}
+        for item in entry.get("salen") if isinstance(entry.get("salen"), list) else []:
+            if isinstance(item, dict) and _int(item.get("documento")) is not None:
+                salen[_int(item["documento"])] = item
+        quitados = entry.get("quitados")
+        removed = {_int(value) for value in (quitados if isinstance(quitados, list) else [])}
+        document_ids = sorted({p.document_id for p in pieces
+                               if p.source == OFFER and p.document_id is not None})
+        rows = {d.pk: d for d in OfferDocument.objects.filter(pk__in=document_ids)}
+        for document_id in document_ids:
+            item = salen.get(document_id)
+            if item is None or document_id in removed:
+                self.fail(R_DOCUMENT_NOT_AUTHORIZED, documento=document_id)
+                continue
+            document = rows.get(document_id)
+            if document is None:
+                continue  # `documento_inexistente`, de la regla 1
+            sha = item.get("sha256_archivo")
+            if (not isinstance(sha, str) or not sha or document.file_sha256 != sha
+                    or document_history.state(document) != document_history.STATE_CURRENT):
+                self.fail(R_DOCUMENT_CHANGED, documento=document_id)
+            if _current_class(document_id) != ALLOWED_CLASS:
+                self.fail(R_CLASS, documento=document_id)
+
     def record(self):
-        return {"version": VERSION, "documentos": list(self.documents.values()),
-                "piezas": dict(sorted(self.sources.items())),
-                "exclusiones": sorted(self.exclusions),
-                "documentos_sugeridos": sorted(self.suggested), "motivos": self.reasons}
+        record = {"version": VERSION, "documentos": list(self.documents.values()),
+                  "piezas": dict(sorted(self.sources.items())),
+                  "exclusiones": sorted(self.exclusions),
+                  "documentos_sugeridos": sorted(self.suggested), "motivos": self.reasons}
+        if self.authorization_checked:
+            record["autorizacion"] = self.authorization_id
+        return record
 
 
 # --- Armado -----------------------------------------------------------------------------------
@@ -402,7 +526,7 @@ def build(*, stage, custom_id, procedure, system, messages, max_tokens, offer=No
           output_schema=None, model=None, effort=None, thinking=None, cache_system_ttl="1h",
           run_kind=None, run_id=None, instruction_name="", instruction_version="",
           instruction_sha256="", definitions_version="", definitions_sha256="",
-          measurement=None, channel=None, user=None):
+          measurement=None, channel=None, user=None, authorization=None):
     """Arma un pedido externo pasando por todas las reglas. Devuelve `Admitted` (con el
     `ExternalPayload`) o `Blocked` (ya registrado como `bloqueado`, sin texto).
 
@@ -411,7 +535,9 @@ def build(*, stage, custom_id, procedure, system, messages, max_tokens, offer=No
     `procedure` (obligatorio), `offer` y `cell`: el procedimiento, la oferta y la celda del pedido
     (objetos o ids). `model`, `effort` y `thinking`, por omisión los de la etapa
     (`EXTERNAL_MODELS`, `EXTERNAL_EFFORT`, `EXTERNAL_THINKING`). `measurement`, `channel` y `user`
-    van al registro del bloqueo. Un dato mal formado (texto suelto, rol desconocido) es
+    van al registro del bloqueo. `authorization`: la autorización del evaluador (objeto o id);
+    la regla 5 solo la mira para la etapa `relectura` y para las demás se ignora. Un dato mal
+    formado (texto suelto, rol desconocido) es
     `TypeError` o `ValueError`: no es un bloqueo, es un error de quien llama.
     """
     procedure_id = _pk(procedure)
@@ -425,21 +551,35 @@ def build(*, stage, custom_id, procedure, system, messages, max_tokens, offer=No
     effort = effort or settings.EXTERNAL_EFFORT.get(group)
     thinking = thinking or settings.EXTERNAL_THINKING.get(group, "off")
     requirement_id = _pk(cell.requirement) if cell is not None else None
+    needs_authorization = group == AUTHORIZED_STAGE
+    authorization_id = None
+    if needs_authorization and authorization is not None:
+        try:
+            authorization_id = _pk(authorization)
+        except (TypeError, ValueError):  # un tipo raro o un objeto sin guardar: bloquea (H-425-5)
+            authorization_id = None
 
     system_pieces = _pieces(system, "El sistema")
     message_pieces = _messages(messages)
     every = system_pieces + [p for _, pieces in message_pieces for p in pieces]
 
     check = _Check(procedure_id, offer_id)
+    if group != AUTHORIZED_STAGE and AUTHORIZED_STAGE in str(stage).lower():
+        # Un nombre que contiene `relectura` pero es de otro grupo esquivaría la regla 5
+        # (`stage_group` corta en el primer guion bajo): no sale (H-425-3).
+        check.fail(R_STAGE, etapa=str(stage))
     check.pieces(every)
     if cell is not None:
         check.cell(cell)
+    if needs_authorization:
+        check.authorization(every, authorization_id, requirement_id)
     system_text = "".join(p.text for p in system_pieces)
     texts = [(role, "".join(p.text for p in pieces)) for role, pieces in message_pieces]
     filter_record = check.record()
 
     ids = {"procedure_id": procedure_id, "offer_id": offer_id, "requirement_id": requirement_id,
-           "run_kind": run_kind, "run_id": run_id, "instruction_name": instruction_name,
+           "run_kind": run_kind, "run_id": run_id, "authorization_id": authorization_id,
+           "instruction_name": instruction_name,
            "instruction_version": instruction_version, "instruction_sha256": instruction_sha256,
            "definitions_version": definitions_version,
            "definitions_sha256": definitions_sha256}
@@ -454,7 +594,8 @@ def build(*, stage, custom_id, procedure, system, messages, max_tokens, offer=No
                          "sha256": instruction_sha256},
             definitions=({"version": definitions_version, "sha256": definitions_sha256}
                          if definitions_version or definitions_sha256 else None),
-            measurement=measurement, channel=channel, user=user)
+            measurement=measurement, channel=channel, user=user,
+            authorization_id=authorization_id)
         return Blocked(custom_id=custom_id, stage=stage, reason=reasons[0], reasons=reasons,
                        filter=filter_record, event_id=event.pk)
 

@@ -313,7 +313,7 @@ def test_text_repeated_from_the_sheet_is_not_blocked_but_the_sheet_still_is(case
     decision = ask(case, [guard.offer_document(copy_doc, text_of(copy_doc))])
     assert isinstance(decision, guard.Admitted), getattr(decision, "reasons", None)
     assert decision.filter["motivos"] == [] and "huellas" not in decision.filter
-    assert decision.filter["version"] == "puerta-v2"
+    assert decision.filter["version"] == "puerta-v3"
 
     words = case.sheet[3].split()
     repeated = " ".join(words[:12])
