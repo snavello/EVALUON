@@ -1,0 +1,41 @@
+# Servicio de la segunda pasada con un modelo externo (feature 030; ADR-0099; REQ-216, REQ-221).
+#
+# Se suma al compose del piloto; sin este archivo nada de esto existe:
+#
+#   export SEGUNDA_PASADA_ENV_FILE=<ruta de un archivo FUERA del repositorio con la línea ANTHROPIC_API_KEY=...>
+#   docker compose -f docker-compose.yml -f docker-compose.segunda-pasada.yml up -d segunda_pasada_worker
+#
+# Agrega un solo servicio, `segunda_pasada_worker`: la misma imagen, variables y montajes que
+# `portal_worker` (por `extends`), el comando `procesar_segunda_pasada` y:
+#
+#   - la red `egress` (con salida a internet), además de `internal` para llegar a la base;
+#   - la clave del proveedor, solo en su entorno, desde el archivo que nombra
+#     SEGUNDA_PASADA_ENV_FILE. La variable no tiene valor por omisión: sin ella `docker compose`
+#     se detiene con el mensaje de abajo. La clave no pasa por `.env`, por la línea de comandos ni
+#     por este archivo, y el archivo de la clave debe contener solo la clave: los interruptores
+#     `EXTERNAL_*` se leen del `.env` del piloto, igual para `app` y para este servicio.
+#
+# `app` y `worker` no se tocan: no reciben la clave ni `egress`. Los interruptores `EXTERNAL_*` que
+# `app` necesita para dibujar la pantalla ya los trae `docker-compose.yml` (apagados por omisión).
+# El código solo conecta a `api.anthropic.com` por HTTPS (evaluon/ai/external/client.py) y solo con
+# `EXTERNAL_ENABLED` y la etapa `relectura` en `externo`.
+# Para cortar la salida: `docker compose stop segunda_pasada_worker` (o no usar este archivo) y
+# revocar la clave. tests/second_pass/test_network_overlay.py comprueba el reparto.
+
+services:
+  segunda_pasada_worker:
+    extends:
+      file: docker-compose.yml
+      service: portal_worker
+    command: ["python", "manage.py", "procesar_segunda_pasada"]
+    env_file:
+      - ${SEGUNDA_PASADA_ENV_FILE:?Falta SEGUNDA_PASADA_ENV_FILE (ruta de un archivo fuera del repositorio con ANTHROPIC_API_KEY)}
+    networks:
+      - internal
+      - egress
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
