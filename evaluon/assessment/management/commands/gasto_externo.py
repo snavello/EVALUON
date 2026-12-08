@@ -21,7 +21,9 @@ Opciones:
   es el control independiente.
 
 Los hechos `en_vuelo` (uno por lote, O-290-6) no son pedidos ni gasto real: se informan aparte
-los lotes sin cerrar, con su estimado.
+los lotes sin cerrar, con su estimado. El hecho previo a la llamada de la segunda lectura
+(`previo_a_llamada`) no es un lote: deja de informarse cuando su punto ya tiene su hecho de
+pedido (H-425-8).
 
 Imprime el gasto real (la suma de `costo_usd`, el que se calculó con el uso informado por el
 proveedor) y la cantidad de pedidos por resultado; cada registro de medición pega esta salida.
@@ -131,6 +133,11 @@ def _closed_batches():
                .values_list("detail__lote_id", flat=True))
 
 
+def _point(detail):
+    """El punto de un pedido de la segunda lectura: autorización, oferta y requisito."""
+    return (detail.get("autorizacion"), detail.get("oferta"), detail.get("requisito"))
+
+
 def _usd(value):
     return f"{Decimal(value).quantize(Decimal('0.000001'))} USD"
 
@@ -190,6 +197,8 @@ class Command(BaseCommand):
     def _spend(self, events, scope, *, by_stage):
         total, counts, stages = Decimal(0), {}, {}
         flights = [e for e in events if e.detail.get("resultado") == IN_FLIGHT]
+        answered = {_point(e.detail) for e in events
+                    if e.detail.get("resultado") in ("ok", "error", "vencido", "reutilizado")}
         events = [e for e in events if e.detail.get("resultado") != IN_FLIGHT]
         for event in events:
             detail = event.detail
@@ -210,7 +219,10 @@ class Command(BaseCommand):
         # Un lote en vuelo es un hecho por lote, no un pedido (O-290-6): sin cerrar, su proceso no
         # registró todavía los pedidos (o murió esperando) y se informa con su estimado.
         closed = _closed_batches()
-        open_ = [e for e in flights if e.detail.get("lote_id") not in closed]
+        # El hecho previo a una llamada directa de la segunda lectura (T-425) no es un lote: se
+        # cierra con el hecho `ok`, `error`, `vencido` o `reutilizado` de su punto (H-425-8).
+        open_ = [e for e in flights if e.detail.get("lote_id") not in closed
+                 and not (e.detail.get("previo_a_llamada") and _point(e.detail) in answered)]
         estimated = sum((Decimal(str(e.detail.get("costo_usd") or 0)) for e in open_), Decimal(0))
         self.stdout.write(f"Lotes en vuelo sin cerrar: {len(open_)} (estimado {_usd(estimated)})")
         if by_stage:
