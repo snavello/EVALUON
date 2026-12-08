@@ -54,7 +54,7 @@ def test_la_celda_abierta_trae_pliego_oferta_ubicaciones_y_motivo(client, caso_v
     # La duda de otra celda: el nombre de su causa y una frase llana (feature 026, REQ-196, REQ-198).
     _, duda, offer, req = abrir(client, caso, 0, "declaración jurada")
     # Feature 027 (T-382, REQ-200): la frase dice qué falta y de qué punto del pliego.
-    assert re.search(r'No encontrado en la oferta</b> <span class="op-llano">— (falta «[^»]+» · '
+    assert re.search(r'Sin dato suficiente para decidir</b> <span class="op-llano">— (falta «[^»]+» · '
                      r'punto [\d.]+ del pliego|la oferta no trae lo que pide (el|este) punto[^<]*)'
                      r'</span>', duda[duda.index('id="cu-panel"'):])
 

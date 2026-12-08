@@ -1,6 +1,6 @@
 # ADR-0067 · Un solo punto de filtrado de lo reservado antes de cualquier pedido externo
 
-Estado: aceptado · Fecha: 2026-10-15 · Propuso: planificador (plan 016) · Decidió: responsable del proyecto (2026-10-15, «Apruebo el plan 016 y los ADR 0066 a 0070»)
+Estado: aceptado · Fecha: 2026-10-15 · Propuso: planificador (plan 016) · Decidió: responsable del proyecto (2026-10-15, «Apruebo el plan 016 y los ADR 0066 a 0070») · Enmendado por el ADR-0097 (2026-12-08): se retira la regla 3, huellas.
 
 ## Contexto
 

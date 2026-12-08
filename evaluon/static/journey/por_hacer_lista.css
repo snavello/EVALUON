@@ -50,7 +50,8 @@ body.app .ph .ph-grupo > header h3 { margin: 0; font: 600 var(--ev-t-h3)/1.2 var
 
 /* La ficha de un punto. Ninguna cadena larga la ensancha (REQ-180): todo el texto puede cortarse donde
    haga falta (`overflow-wrap: anywhere`) y nada se oculta ni se recorta. */
-.ph .dec { background: var(--bg); border: 1px solid var(--line); border-radius: var(--ev-radio-panel); margin: 0 0 18px; scroll-margin-top: 5rem; min-width: 0; overflow-wrap: anywhere; }
+.ph .dec { background: var(--bg); border: 1px solid var(--line); border-radius: var(--ev-radio-panel); margin: 0 0 30px; scroll-margin-top: 5rem; min-width: 0; overflow-wrap: anywhere;
+  transition: border-color .15s, box-shadow .15s; }
 .ph .dec-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 9px 18px; border-bottom: 1px solid var(--line); font-size: var(--ev-t-sm); color: var(--ink-2); }
 .ph .dec-tipo { font-size: var(--ev-t-2xs); font-weight: 600; letter-spacing: var(--ev-espaciado-etiqueta); text-transform: uppercase; color: var(--ink); }
 .ph .dec-requisito { margin: 0; padding: 8px 18px; border-bottom: 1px solid var(--line); }
@@ -82,3 +83,19 @@ body.app .ph .ph-grupo > header h3 { margin: 0; font: 600 var(--ev-t-h3)/1.2 var
 .ph .ph-dec { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 14px; padding: 12px 18px 8px; border-top: 1px solid var(--line); background: var(--tile); border-radius: 0 0 var(--ev-radio-panel) var(--ev-radio-panel); }
 .ph .ph-dec .dec-rot { margin: 6px 10px 0 0; }
 .ph .dec-acc { flex: 1 1 auto; min-width: 0; }
+
+/* T-422 (REQ-223): cada punto en su propio recuadro, con su número de orden grande a la derecha y foco en el
+   que se mira (mouse encima, foco de teclado adentro, detalle abierto o destino del ancla). Sin JavaScript. */
+.ph .dec-num { order: 3; margin-left: 4px; font: 800 calc(var(--ev-t-sm) * 4)/1 var(--f); color: var(--focus); user-select: none; pointer-events: none; }
+@media (max-width: 600px) { .ph .dec-num { font-size: calc(var(--ev-t-sm) * 3); } }
+.ph .dec:hover, .ph .dec:focus-within, .ph .dec:target {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus), 0 6px 18px color-mix(in srgb, var(--focus) 30%, transparent);
+}
+/* Aparte: un navegador sin `:has` descarta solo esta regla y conserva el foco de las de arriba (H-422-1). */
+.ph .dec:has(details[open]) {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus), 0 6px 18px color-mix(in srgb, var(--focus) 30%, transparent);
+}
+@media (prefers-reduced-motion: reduce) { .ph .dec { transition: none; } }
+@media print { .ph .dec-num { font-size: 1rem; color: var(--ink); } .ph .dec { box-shadow: none; break-inside: avoid; } }

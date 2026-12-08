@@ -148,7 +148,7 @@ def cell_text(html, result):
 SPEC_TABLE = [
     # T-382 (REQ-200): sin punto ni parte marcada guardados, la frase no nombra el documento.
     (Outcome.SIN_DOCUMENTO, "", False,
-     "No encontrado en la oferta — la oferta no trae lo que pide este punto del pliego"),
+     "Falta el documento — la oferta no trae lo que pide este punto del pliego"),
     (Outcome.NO_DETERMINADO, Doubt.DUDA, True,
      "Evidencia insuficiente en la oferta — con lo que encontró no pudo decidir"),
     (Outcome.NO_DETERMINADO, Doubt.SIN_CORROBORAR, True,
@@ -160,17 +160,17 @@ SPEC_TABLE = [
      "Evidencia insuficiente en la oferta — con lo que encontró no pudo decidir, y una parte de la "
      "oferta quedó sin leer"),
     (Outcome.NO_DETERMINADO, Doubt.LECTURA_INCOMPLETA, False,
-     "No encontrado en la oferta — no está en lo que se leyó, y una parte de la oferta quedó sin "
+     "Sin dato suficiente para decidir — no está en lo que se leyó, y una parte de la oferta quedó sin "
      "leer"),
     (Outcome.NO_DETERMINADO, Doubt.SIN_DATO, False,
-     "No encontrado en la oferta — la oferta no trae lo que pide este punto del pliego"),
+     "Sin dato suficiente para decidir — la oferta no trae lo que pide este punto del pliego"),
     (Outcome.NO_DETERMINADO, Doubt.SIN_CITA, False,
      "Evidencia insuficiente en la oferta — la frase en que se apoyaba no se encontró tal cual en "
      "los archivos"),
     (Outcome.NO_DETERMINADO, Doubt.EXTERNO, False,
      "Se resuelve con una consulta externa — se verifica fuera de la oferta"),
     (Outcome.NO_DETERMINADO, Doubt.NO_SE_PUDO_LEER, False,
-     "No encontrado en la oferta — no se pudo leer el archivo de la oferta"),
+     "Sin dato suficiente para decidir — no se pudo leer el archivo de la oferta"),
 ]
 
 
@@ -181,8 +181,8 @@ def fake(outcome, doubt="", facts=None):
 @pytest.mark.parametrize("outcome, doubt, quoted, shown", SPEC_TABLE)
 def test_cada_motivo_se_dice_como_en_la_tabla_de_la_spec(outcome, doubt, quoted, shown):
     """REQ-196, REQ-197: el resultado y la frase llana son, letra por letra, los de la tabla «Los
-    textos» de la spec y de su enmienda (REQ-198); «no se encontró el documento» es «No encontrado
-    en la oferta» (ADR-0083, punto 4)."""
+    textos» de la spec y de su enmienda (REQ-198); «no se encontró el documento» es «Falta el
+    documento» (T-421, REQ-222)."""
     result = fake(outcome, doubt)
     assert (f"{opinion.name_of(result, quoted)} — {opinion.phrase_of(result, quoted=quoted)}"
             == shown)
@@ -380,7 +380,7 @@ def test_lo_que_quedo_sin_leer_se_nombra_con_archivo_y_pagina(client, three, pro
     text = visible(opinion_block(par_page(client, procedure, doubtful)))
     # T-382 (REQ-200, REQ-201): la frase del resultado y «Dónde se buscó» nombran lo que no se leyó.
     assert "No se pudo leer: la página 4 del archivo «anexo-inventado.pdf»" in text
-    assert ("No encontrado en la oferta — no está en lo que se leyó, y quedó sin leer la página 4 "
+    assert ("Sin dato suficiente para decidir — no está en lo que se leyó, y quedó sin leer la página 4 "
             "del archivo «anexo-inventado.pdf»") in text
     met = point(procedure, evaluator, b, DECLARATION, Outcome.CUMPLE, quotes=1,
                 documents=record(b, unread=[2, 3]), steps=both_read(b))
@@ -574,9 +574,8 @@ def every_result(three, procedure, evaluator):  # noqa: F811
     return {
         "Cumple": point(procedure, evaluator, a, DECLARATION, Outcome.CUMPLE, quotes=1),
         "No cumple": point(procedure, evaluator, b, DECLARATION, Outcome.NO_CUMPLE, quotes=1),
-        "No encontrado en la oferta ": point(procedure, evaluator, c, DECLARATION,
-                                             Outcome.SIN_DOCUMENTO),
-        "No encontrado en la oferta": point(procedure, evaluator, a, GUARANTEE,
+        "Falta el documento": point(procedure, evaluator, c, DECLARATION, Outcome.SIN_DOCUMENTO),
+        "Sin dato suficiente para decidir": point(procedure, evaluator, a, GUARANTEE,
                                             Outcome.NO_DETERMINADO, Doubt.DUDA),
         "No aplica": point(procedure, evaluator, b, GUARANTEE, Outcome.CUMPLE, facts={
             "aplica": False, "regla": not_applicable.GUARANTEE_RULE}),
@@ -606,35 +605,34 @@ def test_la_celda_y_el_detalle_dicen_el_mismo_resultado(client, procedure, every
                 assert visible(block).startswith(f"Opinión del sistema {expected}"), expected
                 assert f"<b>{expected}</b>" in block, expected
             assert "No se encontró el documento" not in text
-    missing = every_result["No encontrado en la oferta "]
+    missing = every_result["Falta el documento"]
     html = cuadro(client, procedure, missing)
-    assert cell_text(html, missing) == "No encontrado en la oferta falta el documento por decidir"
-    assert ('<small class="cu-nota">falta el documento</small><small class="cu-nota">por decidir'
-            '</small>') in html
+    assert cell_text(html, missing) == "Falta el documento por decidir"
+    assert '<small class="cu-nota">por decidir</small>' in html
     # T-382 (REQ-200): la frase dice qué falta y de qué punto del pliego.
-    assert re.search(r"No encontrado en la oferta — (?:falta «[^»]+» · punto [\d.]+ del pliego"
+    assert re.search(r"Falta el documento — (?:falta «[^»]+» · punto [\d.]+ del pliego"
                      r"|la oferta no trae lo que pide el punto [\d.]+ del pliego)",
                      visible(opinion_block(panel(html))))
 
 
 def test_corregir_y_la_propuesta_usan_los_mismos_nombres(client, procedure, every_result,
                                                         evaluator):
-    """REQ-197, REQ-198: la lista de «Corregir» dice «No encontrado en la oferta — falta el
+    """REQ-197, REQ-198: la lista de «Corregir» dice «Sin dato suficiente para decidir — falta el
     documento» y no «No se encontró el documento» ni «No cumple — falta el documento»; la tabla de
     «Propuesta del sistema» y la línea de una decisión, también."""
     met = every_result["Cumple"]
     html = par_page(client, procedure, met)
-    assert ('<option value="sin_documento">No encontrado en la oferta — falta el documento</option>'
+    assert ('<option value="sin_documento">Falta el documento</option>'
             in html)
     assert '<option value="no_cumple">No cumple</option>' in html
-    missing = every_result["No encontrado en la oferta "]
+    missing = every_result["Falta el documento"]
     decide(evaluator, missing, am.Action.CORREGIR, outcome_after=Outcome.SIN_DOCUMENTO,
            note="Inventado.")
     text = visible(par_page(client, procedure, missing))
-    assert "resultado: No encontrado en la oferta — falta el documento" in text
+    assert "resultado: Falta el documento" in text
     tab = visible(evaluation(client, procedure))
     assert "No se encontró el documento" not in tab
-    assert "No encontrado en la oferta — falta el documento" in tab
+    assert "Falta el documento" in tab
     assert "No cumple — falta el documento" not in tab
 
 

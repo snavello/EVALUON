@@ -127,7 +127,8 @@ def test_req211_el_punto_que_no_se_pudo_evaluar_tiene_nombre_y_no_es_evidencia_i
 
 def test_req211_la_suma_de_los_nueve_resultados_da_el_total_de_puntos(cuentas):
     """REQ-211: la suma de las cuentas por resultado sigue dando el total (también por oferta)."""
-    assert list(por_hacer.RESULTADOS) == ["ok", "no", "ne", "ei", "df", "nse", "na", "esp", "pe"]
+    assert list(por_hacer.RESULTADOS) == ["ok", "no", "ne", "cs", "fd", "ei", "df", "nse", "na", "esp",
+                                          "pe"]
     assert cuentas.total_puntos == 18
     assert sum(cuentas.por_resultado.values()) == 18
     for numero, contados in cuentas.por_oferta.items():
@@ -157,8 +158,8 @@ def test_req211_el_cuadro_lo_nombra_lo_filtra_y_lo_cuenta_una_vez(client, con_ns
     # La leyenda nombra los cuatro y dice «cada uno con su tono».
     ayuda = html[html.index('class="cu-ayuda"'):]
     leyenda = re.findall(r'<span class="cu-cel [^"]*cu-muestra">([^<]*)</span>', ayuda)
-    assert leyenda == ["No encontrado en la oferta", EI, "Se resuelve con una consulta externa",
-                       NOMBRE]
+    assert leyenda == ["Sin dato suficiente para decidir", "Falta saber si este punto aplica",
+                       "Falta el documento", EI, "Se resuelve con una consulta externa", NOMBRE]
     filtrado = pagina(client, con_nse, "cuadro", query="?filtro=no-se-pudo-evaluar")
     assert re.findall(r'class="cu-cel nd[^"]*"[^>]*>[^<]*<span class="cu-sr">[^<]*</span>'
                       + NOMBRE, filtrado)
@@ -188,7 +189,7 @@ def test_req211_la_portada_y_el_mapa_lo_cuentan_una_vez(client, con_nse, cuentas
     assert texto.count("3 no se pudieron evaluar") >= 2  # el dato del paso 4 y su nota
     assert "con evidencia insuficiente" not in texto
     assert "De 18 puntos (9 requisitos × 2 ofertas evaluadas): 7 cumplen, 1 no cumple, " in texto
-    assert ("1 no encontrado en la oferta, 3 no se pudieron evaluar y 6 esperan el informe "
+    assert ("1 sin dato suficiente para decidir, 3 no se pudieron evaluar y 6 esperan el informe "
             "técnico.") in texto
 
 

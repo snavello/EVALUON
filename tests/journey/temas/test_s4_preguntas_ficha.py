@@ -246,7 +246,7 @@ def test_the_system_box_has_the_notice_the_motive_by_name_and_the_whole_explanat
     mine = ficha(block(client, procedure), f"preg-{open_.pk}")
     sistema = opinion_of(mine)
     assert "decide la Comisión" not in sistema.lower()
-    assert "<b>No encontrado en la oferta</b>" in sistema and 'class="est nodet"' in sistema
+    assert "<b>Sin dato suficiente para decidir</b>" in sistema and 'class="est nodet"' in sistema
     assert re.search(r"— (?:falta «[^»]+» · punto [\d.]+ del pliego|la oferta no trae lo que pide "
                      r"(?:el|este) punto)", sistema)  # T-382 (REQ-200)
     assert "Falta un dato" not in sistema and "sin_dato" not in sistema

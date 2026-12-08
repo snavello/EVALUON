@@ -61,6 +61,7 @@ Ritmo de trabajo (ADR-0024 y ADR-0025): las ramas de tarea no tocan este archivo
 | T-305 | Segunda comparación del verificador con `claude-opus-5-5`, solo si Sonnet no pasó el umbral 17 y la etapa pasó la puerta de ajuste: misma instrucción, una vez, sobre las mismas evaluaciones guardadas; se cierra sin correr si no corresponde | REQ-124 | T-304 | pendiente |
 | T-306 | Cierre del paso 4: ADR-0073 (verificador: con o sin, y por qué) con las cifras, gasto real por etapa, registro del paso y pull request `016-integracion` → `main` | REQ-125 | T-304, T-305 | pendiente |
 | T-307 | Verificación transversal con el uso externo apagado y encendido: suite completa sobre la combinación; caso-00 completo con el uso externo apagado, mismas celdas que la corrida final del paso 2 (0 diferencias) y dentro de los tiempos; `gasto_externo --verificar-filtro` sobre todo el registro (0) y el gasto total de la feature contra los topes; 100 % de los pedidos con sus campos. Umbrales 19 a 21 | REQ-121, REQ-122, REQ-125 | T-306, T-300 | pendiente |
+| T-419 | Se retira la regla de huellas (8 palabras) de la puerta de filtrado externa; el resto de la puerta no cambia (ADR-0097, decisión del responsable del 2026-12-08) | REQ-121 | T-290 | terminada |
 
 ## Paralelismo y cola de GPU
 
