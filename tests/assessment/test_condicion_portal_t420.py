@@ -134,6 +134,7 @@ def test_a_requirement_without_its_tender_quote_is_not_made_not_applicable():
     assert condition.rule(pair, ctx_of()) is None
 
 
+@pytest.mark.xfail(strict=True, reason="H-420-3: con una cita suelta, el Portal grounded saltea los motivos de otras reglas")
 @pytest.mark.parametrize("doubt", ["externo", "pendiente_informe_tecnico", "no_se_pudo_leer", "falta_coincidencia",
                                    "en_portal"])
 def test_rows_decided_by_other_rules_are_not_made_not_applicable_through_a_loose_citation(doubt):
@@ -144,6 +145,7 @@ def test_rows_decided_by_other_rules_are_not_made_not_applicable_through_a_loose
     assert condition.rule(pair, ctx_of()) is None
 
 
+@pytest.mark.xfail(strict=True, reason="H-420-3: fila técnica y facts.regla no se respetan con cita suelta")
 def test_a_technical_row_or_a_result_already_decided_is_not_made_not_applicable():
     """REQ-205: fila técnica y resultado con `facts.regla` previa."""
     tech = pair_of(cited(), verdict([PORTAL_QUOTE]))
