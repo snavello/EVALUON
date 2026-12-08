@@ -65,8 +65,8 @@ MODE = "directo"
 MAX_TOKENS = 6000  # lo probado (plan 030, «Configuración»)
 # Supuestos del estimado hasta que el pedido real lo mida: la instrucción `relectura-v1` y, en el
 # mensaje de cada punto, los datos del Portal y el texto de una subcláusula (REQ-219).
-INSTRUCTION_CHARS = 4000
-MESSAGE_RESERVE_CHARS = 3000
+INSTRUCTION_CHARS = 2200   # `relectura-v2`: 2.132 caracteres, más el rótulo de los documentos
+MESSAGE_RESERVE_CHARS = 2000   # rótulos y datos del Portal (unos 350) más una subcláusula típica
 
 # Claves de motivo de «no sale».
 HOJA_COMPLIANCE = "hoja_compliance"
