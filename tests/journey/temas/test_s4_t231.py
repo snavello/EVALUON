@@ -181,7 +181,7 @@ def test_an_offer_with_a_missing_document_and_no_decision_is_not_without_observa
     text = situation_of(client, procedure, c)
     assert "Sin observaciones" not in text
     # Feature 026 (REQ-197; ADR-0083, punto 4): con el nombre del Cuadro.
-    assert "No encontrado en la oferta, falta el documento (requisito" in text
+    assert "Falta el documento (requisito" in text
     assert "No cumple" not in text
     assert "Subsanación por decidir" in text
     text_a = situation_of(client, procedure, a)

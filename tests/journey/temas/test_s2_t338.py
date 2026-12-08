@@ -139,7 +139,9 @@ def test_sin_documentos_que_el_portal_liste_y_falten_el_hay_no_cambia(
 def counts_of(sub):
     """`{categoría: cantidad}` de la línea de apoyo del mosaico."""
     found = {}
-    for key, pattern in (("no", r"(\d+) no cumple"), ("ne", r"(\d+) no encontrados? en la oferta"),
+    for key, pattern in (("no", r"(\d+) no cumple"), ("ne", r"(\d+) sin dato suficiente para decidir"),
+                         ("cs", r"(\d+) faltan? por saber si aplican?"),
+                         ("fd", r"(\d+) sin el documento exigido"),
                          ("ei", r"(\d+) con evidencia insuficiente"),
                          ("df", r"(\d+) se resuelven? con una consulta externa"),
                          ("pe", r"(\d+) sin resultado")):
@@ -160,11 +162,12 @@ def test_el_cumplimiento_desglosa_todas_las_categorias_y_la_suma_cuadra(
                                                        channel=Channel.SCREEN))
     ok = sum(o.ok for o in fig.offers)
     no = fig.no
-    ne, ei, df = (fig.sin_determinar(clave) for clave in ("ne", "ei", "df"))
+    ne, cs, fd, ei, df = (fig.sin_determinar(clave) for clave in ("ne", "cs", "fd", "ei", "df"))
     pe = sum(o.pe for o in fig.offers)
-    total = ok + no + ne + ei + df + pe
+    total = ok + no + ne + cs + fd + ei + df + pe
     assert tile.big == ok and tile.unit == "cumplen"
-    assert counts_of(tile.sub) == {"no": no, "ne": ne, "ei": ei, "df": df, "pe": pe}
+    assert counts_of(tile.sub) == {"no": no, "ne": ne, "cs": cs, "fd": fd, "ei": ei, "df": df,
+                                  "pe": pe}
     assert not re.search(r"no determinad", tile.sub, re.I)
     assert f"De {total}" in tile.sub
     assert "Propuesta del sistema; decide la Comisión" in tile.sub

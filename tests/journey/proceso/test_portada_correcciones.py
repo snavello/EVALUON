@@ -57,15 +57,15 @@ def test_req146_un_solo_calculo_por_pedido_contado_en_los_dos_modulos(
 def test_req146_la_nota_del_paso_4_cuenta_todos_los_puntos_y_suma(client, caso_varios_en_curso):
     """REQ-146 (H1), REQ-187, REQ-198: «De 18 puntos…»: 5 + 1 + 6 + 6 = 18 puntos (2 ofertas × 9
     requisitos), de las mismas cifras que el cuadro (`figures_of`) y con los nombres de `por_hacer`
-    (las 6 dudas sin cita son «no encontrados en la oferta»)."""
+    (las 6 dudas sin cita son «sin dato suficiente para decidir»)."""
     caso = caso_varios_en_curso
     cuatro = fila_de(html_de(client, caso), 4)
     nota = re.search(r'<p class="pr-nota">(De \d+ puntos[^<]*)</p>', cuatro).group(1)
     assert nota == ("De 18 puntos (9 requisitos × 2 ofertas evaluadas): 5 cumplen, 1 no cumple, "
-                    "6 no encontrados en la oferta y 6 esperan el informe técnico.")
+                    "6 sin dato suficiente para decidir y 6 esperan el informe técnico.")
     total = int(re.match(r"De (\d+)", nota).group(1))
     partes = [int(n) for n in re.findall(
-        r"(\d+) (?:cumplen|no cumple|no encontrados en la oferta|esperan)", nota)]
+        r"(\d+) (?:cumplen|no cumple|sin dato suficiente para decidir|esperan)", nota)]
     assert sum(partes) == total
     with viewing(caso.user):
         cifras = s4_propuesta.figures_of(memo.matrix_page(caso.user, caso.procedure.pk))
@@ -84,7 +84,8 @@ def test_req146_la_nota_de_puntos_suma_con_cualquier_reparto():
                  cuentas(4, 1, 1, 1, 1, 2), cuentas(1, 0, 1, 0, 0, 0, ei=2, df=3)):
         nota = vista.nota_de_puntos(dado)
         total = int(re.match(r"De (\d+)", nota).group(1))
-        patron = (r"(\d+) (?:cumple|cumplen|no cumple|no cumplen|no encontrados? en la oferta"
+        patron = (r"(\d+) (?:cumple|cumplen|no cumple|no cumplen|sin dato suficiente para decidir|falta saber si aplica|faltan por saber si aplican"
+                  r"|sin el documento exigido"
                   r"|con evidencia insuficiente|se resuelven? con una consulta externa"
                   r"|no aplica|no aplican|espera|esperan|sin resultado)")
         assert sum(int(n) for n in re.findall(patron, nota)) == total == dado.total_puntos

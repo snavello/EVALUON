@@ -475,8 +475,9 @@ def test_m2_las_flechas_parten_del_paso_con_el_foco():
     assert 'foco = document.activeElement.closest(".evi-nodo")' in js and "n = foco ? +foco.dataset.n" in js
 
 
-TRES_NOMBRES = ("Qué quieren decir «No encontrado en la oferta», «Evidencia insuficiente en la oferta» y "
-                "«Se resuelve con una consulta externa»")
+TRES_NOMBRES = ("Qué quieren decir «Sin dato suficiente para decidir», «Falta saber si este punto aplica», "
+                "«Falta el documento», «Evidencia insuficiente en la oferta» y «Se resuelve con una consulta "
+                "externa»")  # T-421 (REQ-222)
 
 
 def test_p6_la_guia_explica_los_tres_sin_determinar_y_los_cuatro_estados_una_sola_vez(

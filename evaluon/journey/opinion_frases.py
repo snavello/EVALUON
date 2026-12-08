@@ -30,15 +30,20 @@ oración de esa explicación. Solo presentación: nada se decide acá (P3).
 | 7 | Rige solo si pasa algo y la oferta dice que no pasa | `condicion_no_se_da` con cita |
 | 8 | Rige solo si pasa algo y la oferta no lo menciona | `condicion_no_se_da` leyendo todo |
 | 9 | El pliego da a elegir entre formas y la oferta eligió otra | `forma_garantia_no_elegida` |
-| 10 | El documento no está | «No encontrado en la oferta» |
+| 10 | El pliego exige un documento y no está | `sin_documento`: «Falta el documento» |
 | 11 | Hay algo, pero no alcanza para decidir | «Evidencia insuficiente» |
 | 12 | El pliego prohíbe algo y la oferta parece hacerlo | `facts.ausencia` contradicha |
-| 13 | La oferta dice las dos cosas | contradicción o `condicion_sin_determinar` |
+| 13 | La oferta dice las dos cosas, o no se sabe si el punto aplica | contradicción o `condicion_sin_determinar` («Falta saber si este punto aplica») |
 | 14 | No se pudo leer una página que podía responder | `facts.lectura`, `facts.ilegible` |
 | 15 | Falta un dato para hacer la cuenta | `facts.cuenta` no calculada |
 | 16 | La respuesta está en un registro | motivo «externo» |
 | 17 | El sistema falló al evaluar | motivo «no se pudo evaluar» |
 | 18 | Requisito técnico | espera el informe técnico |
+| 19 | Hay lectura pero no alcanza el dato | `sin_dato` que no es la 13: «Sin dato suficiente para decidir» |
+
+T-421 (REQ-222): las tres causas que antes se llamaban «No encontrado en la oferta» (10, 13 y 19) se
+distinguen solo por datos estructurados (`Result.outcome`, `Result.doubt`, `facts.regla`), nunca por
+palabras del texto libre; «cárguela o intime» queda solo en la 10.
 """
 
 import re
@@ -56,6 +61,9 @@ from evaluon.journey import por_hacer
 TODO_SIGNATURE = ("abra el original y mire si está firmada. Este punto no entra en la confirmación en "
                   "bloque.")
 TODO_NOT_FOUND = "si la tiene por otra vía, cárguela; si no, decida si se intima a presentarla."
+TODO_UNKNOWN_CONDITION = "indique si se da; si no se da, el punto no aplica."
+TODO_ANSWER = "responda la pregunta del punto."
+MOTIVE_MAX = 220  # el motivo guardado, mostrado tal cual; más largo se corta con «…» (entero en el detalle)
 TODO_ENOUGH = "decida si alcanza o si se pide una aclaración."
 TODO_EXTERNAL = "haga la consulta y cargue el resultado."
 TODO_RERUN = "volver a evaluar este punto."
@@ -256,7 +264,9 @@ def situation_of(view):
         return 15
     if view.cause == por_hacer.EI:
         return 11
-    return 14 if _unread_gaps(view) else 10
+    if _unread_gaps(view):
+        return 14
+    return 10 if result.outcome == Outcome.SIN_DOCUMENTO else 19
 
 
 # --- Las frases de cada situación --------------------------------------------------------------------
@@ -422,20 +432,67 @@ def _contradiction(view, ids):
     facts = _facts(view)
     verified = op._dict(facts.get("condicion_verificada"))
     if facts.get("regla") == condition_rule.RULE_UNSURE:
-        cond = _condition_of(view)
-        why = op._text(verified.get("por_que_no_se_sabe"))
-        if why == "contradiccion":
-            sentence = f"No se puede saber si {cond}: un archivo dice que sí y otro que no."
-        else:
-            short = op.UNKNOWN_SHORT.get(why, op.UNKNOWN_SHORT["no_se_comprobo"])
-            sentence = f"No se pudo saber si {cond}: {short}."
+        # T-421 (REQ-222): «Falta saber si este punto aplica. Rige solo si {condición}, y con lo leído no
+        # se pudo saber. Qué hacer: indique si se da; si no se da, el punto no aplica.» La condición va
+        # tal como la pone el pliego, entre comillas angulares.
+        sentence = f"Rige solo si {_quoted_condition(view)}, y con lo leído no se pudo saber."
         known = _condition_cites(view, ids, limit=2)
         cites = known or [_quote_cite(q) for q in view.quotes[:2]]
-        return (sentence, f"si {cond}, falta lo que pide este punto; "
-                "si no, el punto no aplica.", cites)
+        return sentence, TODO_UNKNOWN_CONDITION, cites
     cites = [_quote_cite(q) for q in view.quotes[:2]]
     return ("Dos archivos de la oferta dicen cosas opuestas sobre este punto del pliego.",
             TODO_OPPOSED, cites)
+
+
+def _quoted_condition(view):
+    """La condición tal como la guarda el pliego, entre comillas angulares y sin su «Si» inicial (para
+    no decir «si Si …»); sin condición guardada, «se da lo que pone el pliego»."""
+    cond = _condition_of(view)
+    if len(cond) > 2 and cond[:2].lower() == "si" and cond[2] == " ":
+        cond = cond[3:].lstrip()
+    return f"«{cond}»" if cond else "se da lo que pone el pliego"
+
+
+def _motive(view):
+    """El motivo guardado del punto (su explicación, dicha sin alias de archivo), tal cual; con más de
+    `MOTIVE_MAX` caracteres se corta en una palabra con «…» (el texto entero está en el detalle)."""
+    text = " ".join(view.say(view.result.explanation).split())
+    if not text:
+        text = " ".join(op._text(view.phrase).split())
+    if len(text) > MOTIVE_MAX:
+        cut = text.rfind(" ", 0, MOTIVE_MAX)
+        text = text[:cut if cut > MOTIVE_MAX // 2 else MOTIVE_MAX].rstrip(" ,;:.") + "…"
+    return text if not text or text.endswith((".", "!", "?", "…")) else text + "."
+
+
+def _no_data(view):
+    """Situación 19: hay lectura pero no alcanza el dato. «Motivo: {motivo guardado}.», y si el sistema
+    registró la lectura completa, «Se leyeron completos los N archivos.»"""
+    motive = _motive(view)
+    sentence = f"Motivo: {motive}" if motive else "No consta el motivo."
+    count = _complete_count(view)
+    note = ("" if not count else "Se leyó completo el archivo." if count == 1
+            else f"Se leyeron completos los {count} archivos.")
+    return sentence, note, (TODO_ANSWER if view.questions else TODO_ENOUGH)
+
+
+def _missing_document(view):
+    """Situación 10: el pliego exige presentar un documento y ninguno de los archivos leídos lo es. Lo
+    que exige es la parte marcada del requisito (`where.part`) o, sin ella, el comienzo de su texto."""
+    part = view.where.part
+    if part and len(part) <= op.PART_MAX:
+        asks = f"El pliego exige «{part}»"
+    else:
+        start = view.pliego_pide
+        if len(start) > 120:
+            cut = start.rfind(" ", 0, 120)
+            start = start[:cut if cut > 60 else 120].rstrip(" ,;:") + "…"
+        asks = f"El pliego exige: «{start}»" if start else "El pliego exige un documento"
+    count = _complete_count(view)
+    read = ("y el archivo leído no lo es" if count == 1 else
+            f"y ninguno de los {count} archivos leídos lo es" if count else
+            "y ninguno de los archivos leídos lo es")
+    return f"{asks} {read}.", TODO_NOT_FOUND
 
 
 def _clash(view, ids):
@@ -496,11 +553,7 @@ def summary_of(view):
         name = NOT_APPLICABLE_NAME
         sentence, note = _guarantee_form(view)
     elif number == 10:
-        count = _complete_count(view)
-        where = (f"ninguno de los {count} archivos de la oferta" if count > 1 else
-                 _files_of(count) if count == 1 else "lo que se leyó de la oferta")
-        sentence = f"{_capital_ref(view)} no está en {where}."
-        todo = TODO_NOT_FOUND
+        sentence, todo = _missing_document(view)
     elif number == 11:
         sentence = _usable_explanation(view) or _sentence(view.phrase)
         cites = [_quote_cite(view.quotes[0])] if view.quotes else []
@@ -521,6 +574,8 @@ def summary_of(view):
         todo = TODO_EXTERNAL
     elif number == 17:
         sentence, todo = SENTENCE_RERUN, TODO_RERUN
+    elif number == 19:
+        sentence, note, todo = _no_data(view)
     else:
         sentence = SENTENCE_WAITING
     return Summary(number, name, sentence, cites, note, todo, link)

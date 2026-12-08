@@ -22,7 +22,7 @@ def _filas(response):
 def test_a_decidir_deja_solo_las_filas_con_una_celda_a_decidir(client, caso_varios_en_curso):
     """REQ-153, REQ-189, REQ-198: con 6 puntos sin determinar (las dudas sin cita: «No encontrado
     en la oferta»), la clave vieja `a-decidir` deja las filas que tienen alguno y marca los tres
-    filtros de los sin determinar; el número de «No encontrados en la oferta» cuenta puntos (6), no
+    filtros de los sin determinar; el número de «Sin dato suficiente para decidir» cuenta puntos (6), no
     filas; «Todos» cuenta los 18 puntos de las ofertas evaluadas (9 requisitos × 2 ofertas)."""
     caso = caso_varios_en_curso
     entrar(client, caso.user)
@@ -35,11 +35,13 @@ def test_a_decidir_deja_solo_las_filas_con_una_celda_a_decidir(client, caso_vari
     assert cantidades["no-encontrado"] == sum(1 for r in _filas(todas) for c in r["cells"]
                                               if c["key"] == "ne") == 6
     assert cantidades["evidencia-insuficiente"] == cantidades["falta-documento"] == 0
+    assert cantidades["falta-saber-si-aplica"] == cantidades["documento-exigido"] == 0
     assert cantidades["todos"] == 18 and len(_filas(todas)) == 9
     html = filtrada.content.decode()
-    assert 'aria-current="true"' in html and "No encontrados en la oferta <b>6</b>" in html
+    assert 'aria-current="true"' in html and "Sin dato suficiente para decidir <b>6</b>" in html
     assert [f["clave"] for f in filtrada.context["filtros"] if f["act"]] == [
-        "no-encontrado", "evidencia-insuficiente", "falta-documento", "no-se-pudo-evaluar"]
+        "no-encontrado", "falta-saber-si-aplica", "documento-exigido", "evidencia-insuficiente",
+        "falta-documento", "no-se-pudo-evaluar"]
     propia = client.get(url_de(caso.procedure, "?filtro=no-encontrado"))
     assert len(_filas(propia)) == len(esperadas)
 

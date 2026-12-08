@@ -342,7 +342,7 @@ def test_req210_la_cuenta_que_no_se_hizo_dice_que_falta_y_no_se_contradice(clien
     va una sola vez en «Qué encontró en la oferta», con su archivo y su página: nunca «Ningún texto»."""
     for pantalla, bloque in _vistas(client, nueve.procedure, nueve.cuenta_no_hecha).items():
         visto = visible(bloque)
-        assert ("No encontrado en la oferta — no se pudo hacer la cuenta: falta el total ofertado"
+        assert ("Sin dato suficiente para decidir — no se pudo hacer la cuenta: falta el total ofertado"
                 ) in visto or ("Evidencia insuficiente en la oferta — no se pudo hacer la cuenta: "
                                "falta el total ofertado") in visto, pantalla
         assert "la oferta no trae lo que pide" not in visto, pantalla
@@ -438,8 +438,10 @@ def test_req205_la_condicion_que_no_se_pudo_saber_se_dice_y_la_pregunta_la_nombr
     oferta no trae lo que pide; «Qué falta» dice la condición; la pregunta la nombra."""
     _en_las_dos(
         client, nueve.procedure, nueve.sin_saber,
-        "No encontrado en la oferta — no se pudo saber si se da la condición que pone el pliego: los "
-        "archivos se contradicen",
+        "Falta saber si este punto aplica — no se pudo saber si se da la condición que pone el pliego: "
+        "los archivos se contradicen",
+        f"Rige solo si «{CONDICION}», y con lo leído no se pudo saber. Qué hacer: indique si se da; "
+        "si no se da, el punto no aplica.",
         f"Qué falta No se pudo saber si se da la condición «{CONDICION}» · los archivos de la oferta "
         "se contradicen sobre la condición.",
         f"¿La oferta cumple la condición «{CONDICION}»? Si no la cumple, el requisito no aplica a esta "
@@ -553,7 +555,7 @@ def test_req208_la_pagina_sin_leer_que_podia_responder_lo_dice(client, nueve):
     original = reverse("offers:document_original", args=[c.documents.first().pk]) + "#page=3"
     for pantalla, bloque in _vistas(client, nueve.procedure, nueve.sin_leer_responde).items():
         visto = visible(bloque)
-        assert ("No encontrado en la oferta — no está en lo que se leyó, y quedó sin leer la página 3 "
+        assert ("Sin dato suficiente para decidir — no está en lo que se leyó, y quedó sin leer la página 3 "
                 "del archivo «poliza-caucion.pdf»") in visto, pantalla
         assert ("Una página de «poliza-caucion.pdf» no se pudo leer y podía responder este "
                 "requisito (la página 3).") in visto, pantalla
@@ -567,7 +569,7 @@ def test_req208_la_pagina_sin_leer_que_no_podia_responder_lo_dice(client, nueve)
     el nombre es la común y el aviso queda en «Dónde se buscó»."""
     for pantalla, bloque in _vistas(client, nueve.procedure, nueve.sin_leer_no_responde).items():
         visto = visible(bloque)
-        assert ("No encontrado en la oferta — la oferta no trae lo que pide el punto 2.2 del "
+        assert ("Sin dato suficiente para decidir — la oferta no trae lo que pide el punto 2.2 del "
                 "pliego") in visto, pantalla
         assert "quedó sin leer" not in visto, pantalla
         assert ("Dónde se buscó Una página de «ficha-tecnica.pdf» no se pudo leer y no podía "
@@ -684,7 +686,7 @@ def _filas(data):
 
 def test_la_exportacion_nombra_cada_causa_como_las_pantallas(client, three, procedure, evaluator):
     """REQ-205: la planilla y el cuadro dicen el mismo nombre que las pantallas para cada punto sin
-    determinar («No encontrado en la oferta», «Evidencia insuficiente en la oferta», «Se resuelve con
+    determinar («Sin dato suficiente para decidir», «Evidencia insuficiente en la oferta», «Se resuelve con
     una consulta externa», «No se pudo evaluar») y «No aplica (condición que no se da)»; la lista de
     nombres no se duplica."""
     open_matrix()
@@ -714,7 +716,7 @@ def test_la_exportacion_nombra_cada_causa_como_las_pantallas(client, three, proc
         assert fila(result).proposed == nombre, clave
         assert fila(result).effective == nombre, clave
         assert "No determinado" not in (fila(result).proposed, fila(result).effective)
-    assert fila(sin_documento).proposed == por_hacer.RESULTADOS[por_hacer.NE]
+    assert fila(sin_documento).proposed == por_hacer.RESULTADOS[por_hacer.FD]
     assert fila(na).proposed == "No aplica (condición que no se da)"
     assert fila(na).effective == "No aplica (condición que no se da)"
     assert fila(cumple).proposed == "Cumple"
@@ -751,8 +753,8 @@ def test_la_descarga_del_excel_trae_las_causas_y_no_dice_no_determinado(client, 
                                        args=[procedure.pk, documento, "xlsx"]))
         assert respuesta.status_code == 200
         celdas = [t for rows in read_xlsx(b"".join(respuesta.streaming_content)).values() for row in rows for t in row]
-        assert "No encontrado en la oferta" in celdas or any(
-            t.startswith("No encontrado en la oferta") for t in celdas), documento
+        assert "Sin dato suficiente para decidir" in celdas or any(
+            t.startswith("Sin dato suficiente para decidir") for t in celdas), documento
         assert any(t.startswith("No se pudo evaluar") for t in celdas), documento
         assert any(t.startswith("No aplica (condición que no se da)") for t in celdas), documento
         assert not any(t.startswith("No determinado") for t in celdas), documento
@@ -803,14 +805,19 @@ def test_adr0083_los_tres_casos_nuevos_son_evidencia_insuficiente_y_lo_demas_no_
         return {"regla": condition.RULE_UNSURE, "condicion_verificada": {
             "por_que_no_se_sabe": why, "citas": list(citas)}}
 
-    ei = [{"ausencia": contradice}, con_cifra, condicion("sin_respuesta", [cita]),
-          condicion("contradiccion", [cita])]
+    ei = [{"ausencia": contradice}, con_cifra]
     ne = [{}, {"ausencia": sin_cita}, {"ausencia": {"resultado": absence.UNVERIFIED}}, sin_cifra,
-          condicion("lectura_incompleta"), condicion("sin_lectura"), {"lectura": {"archivos": []}},
-          # Sin un texto ubicado para mostrar, el punto se llama como antes (T-397, hallazgo 1).
-          condicion("contradiccion"), condicion("si_sin_cita"), condicion("citas_sin_ubicar"),
-          condicion("contradiccion", [{"tipo": "oferta", "texto": ""}]),
+          {"lectura": {"archivos": []}},
           {"cuenta": "basura", "ausencia": 3, "condicion_verificada": None}]
+    # T-421 (REQ-222): la condición que no se pudo saber es «Falta saber si este punto aplica», con o
+    # sin texto de la oferta a la vista: lo dice `facts.regla`, no las palabras del texto.
+    cs = [condicion("sin_respuesta", [cita]), condicion("contradiccion", [cita]),
+          condicion("lectura_incompleta"), condicion("sin_lectura"), condicion("contradiccion"),
+          condicion("si_sin_cita"), condicion("citas_sin_ubicar"),
+          condicion("contradiccion", [{"tipo": "oferta", "texto": ""}])]
+    for facts in cs:
+        assert por_hacer.cause_of(_resultado(Doubt.SIN_DATO, facts), False) == por_hacer.CS, facts
+        assert por_hacer.cause_of(_resultado(Doubt.DUDA, facts), True) == por_hacer.CS, facts
     for facts in ei:
         assert por_hacer.cause_of(_resultado(Doubt.SIN_DATO, facts), False) == por_hacer.EI, facts
     for facts in ne:
@@ -830,16 +837,19 @@ def test_adr0083_el_nombre_cambia_igual_en_toda_pantalla_y_las_cuentas_suman(cli
     with memo.scope():
         cuentas = por_hacer.de(memo.matrix_page(nueve.user, nueve.procedure.pk))
     assert cuentas.por_resultado[por_hacer.EI] == 2
-    assert cuentas.por_resultado[por_hacer.NE] == 3
+    assert cuentas.por_resultado[por_hacer.NE] == 2
+    assert cuentas.por_resultado[por_hacer.CS] == 1
     assert sum(cuentas.por_resultado.values()) == cuentas.total_puntos
     for contados in cuentas.por_oferta.values():
         assert sum(contados.values()) == cuentas.requisitos
     tres = [nueve.cuenta_no_hecha, nueve.contradicha]
-    dos = [nueve.sin_saber, nueve.sin_leer_responde, nueve.sin_leer_no_responde]
+    dos = [nueve.sin_leer_responde, nueve.sin_leer_no_responde]
     html = cuadro(client, nueve.procedure)
     filtros = {a.group(1): int(a.group(2)) for a in re.finditer(
         r'<a href="[^"]*filtro=[^"]*"[^>]*>([^<]*?) <b>(\d+)</b>', html)}
-    assert filtros[EI] == 2 and filtros["No encontrados en la oferta"] == 3
+    assert filtros[EI] == 2 and filtros["Sin dato suficiente para decidir"] == 2
+    assert filtros["Falta saber si este punto aplica"] == 1
+    assert cell_text(html, nueve.sin_saber).startswith("Falta saber si este punto aplica")
     for result in tres:
         assert cell_text(html, result).startswith(EI), result.pk
     for result in dos:
@@ -862,6 +872,8 @@ def test_adr0083_el_nombre_cambia_igual_en_toda_pantalla_y_las_cuentas_suman(cli
     for result in dos:
         for bloque in _vistas(client, nueve.procedure, result).values():
             assert visible(bloque).startswith(f"Opinión del sistema {NE}. ")
+    for bloque in _vistas(client, nueve.procedure, nueve.sin_saber).values():
+        assert visible(bloque).startswith("Opinión del sistema Falta saber si este punto aplica. ")
     filas = _filas(export_service.collect(nueve.user, pk, names=por_hacer.export_names))
     for result in tres:
         assert filas[(result.offer.number, result.requirement.number)].proposed == EI
@@ -886,11 +898,11 @@ def test_req210_la_frase_de_la_cuenta_no_hecha_dice_que_no_se_pudo_hacer_y_que_f
 # --- Retoques de la verificación (hallazgos 1 a 6) ------------------------------------------------------
 
 
-def test_adr0083_la_condicion_con_texto_ubicado_lo_muestra_y_se_llama_evidencia_insuficiente(
+def test_adr0083_la_condicion_con_texto_ubicado_lo_muestra_y_se_llama_falta_saber_si_aplica(
         client, three, procedure, evaluator):
     """ADR-0083, REQ-205: cuando `condicion_verificada` trae una cita ubicada, el punto se llama
-    «Evidencia insuficiente en la oferta» y «Qué encontró en la oferta» muestra esa cita (archivo, página,
-    texto), no «Ningún texto»."""
+    «Falta saber si este punto aplica» (T-421) y «Qué encontró en la oferta» muestra esa cita (archivo,
+    página, texto), no «Ningún texto»."""
     open_matrix()
     c = three[2]
     cita = {"tipo": "oferta", "documento": "oferta-economica.pdf", "pagina": 4,
@@ -903,7 +915,7 @@ def test_adr0083_la_condicion_con_texto_ubicado_lo_muestra_y_se_llama_evidencia_
                    explanation=unsure.explanation, facts=unsure.facts)
     assert unsure.facts["condicion_verificada"]["citas"] == [cita]
     _en_las_dos(client, procedure, result,
-                "Evidencia insuficiente en la oferta — no se pudo saber si se da la condición",
+                "Falta saber si este punto aplica — no se pudo saber si se da la condición",
                 "Qué encontró en la oferta Archivo «oferta-economica.pdf», página 4: «Los precios "
                 "pueden expresarse en dólares.»")
     for bloque in _vistas(client, procedure, result).values():
@@ -1057,13 +1069,14 @@ SITUACIONES = {
     7: "El requisito rige solo si pasa algo, y la oferta dice que no pasa",
     8: "El requisito rige solo si pasa algo, y la oferta no lo menciona",
     9: "El pliego da a elegir entre formas y la oferta eligió otra",
-    10: "El documento no está", 11: "Hay algo, pero no alcanza para decidir",
+    10: "El pliego exige un documento y no está", 11: "Hay algo, pero no alcanza para decidir",
     12: "El pliego prohíbe algo y la oferta parece hacerlo",
     13: "El requisito rige solo si pasa algo, y la oferta dice las dos cosas",
     14: "No se pudo leer una página que podía tener la respuesta",
     15: "Falta un dato para hacer la cuenta",
     16: "La respuesta no está en la oferta sino en un registro",
-    17: "El sistema falló al evaluar este punto", 18: "Requisito técnico"}
+    17: "El sistema falló al evaluar este punto", 18: "Requisito técnico",
+    19: "Hay lectura pero no alcanza el dato"}
 
 
 class _Vista(HTMLParser):
@@ -1360,13 +1373,13 @@ def test_t413_s09_el_pliego_da_a_elegir_entre_formas_y_la_oferta_eligio_otra(cas
 
 
 def test_t413_s10_el_documento_no_esta(caso):
-    """REQ-205 (frase 10): «No encontrado en la oferta.», que no está en ninguno de los archivos, y qué
-    hacer."""
+    """REQ-205, REQ-222 (frase 10): «Falta el documento.», lo que exige el pliego y que ninguno de los
+    archivos leídos lo es, y qué hacer (cargar o intimar)."""
     result = punto(caso, "constancia de inscripción", Outcome.SIN_DOCUMENTO,
                    explanation=combine.ALL_READ if hasattr(combine, "ALL_READ") else "Inventado.")
-    ver(caso, 10, result, "No encontrado en la oferta. Lo que pide este punto no está en ninguno de los 4 archivos de la "
-        "oferta.", "Qué hacer: si la tiene por otra vía, cárguela; si no, decida si se intima a "
-        "presentarla.")
+    ver(caso, 10, result, "Falta el documento. El pliego exige: «Acompañar la constancia de inscripción "
+        "del oferente en el registro de proveedores.» y ninguno de los 4 archivos leídos lo es.",
+        "Qué hacer: si la tiene por otra vía, cárguela; si no, decida si se intima a presentarla.")
 
 
 def test_t413_s11_hay_algo_pero_no_alcanza_para_decidir(caso):
@@ -1398,8 +1411,8 @@ def test_t413_s12_el_pliego_prohibe_algo_y_la_oferta_parece_hacerlo(caso):
 
 
 def test_t413_s13_rige_solo_si_pasa_algo_y_la_oferta_dice_las_dos_cosas(caso):
-    """REQ-205 (frase 13): «Evidencia insuficiente en la oferta.», que un archivo dice que sí y otro que
-    no, las dos frases y qué hacer."""
+    """REQ-205, REQ-222 (frase 13): «Falta saber si este punto aplica.», cuándo rige, las dos frases de la
+    oferta y qué hacer."""
     texto = "el oferente subcontrata"
     dado = verdicto(texto, condition.ANSWER_UNKNOWN, "", por_que="contradiccion",
                     citas=[de_oferta("oferta.pdf", 1, SUBCONTRATA),
@@ -1412,15 +1425,14 @@ def test_t413_s13_rige_solo_si_pasa_algo_y_la_oferta_dice_las_dos_cosas(caso):
                    facts=ss.facts)
     uno, enlace_uno = cita(caso, "oferta.pdf", SUBCONTRATA)
     otro, enlace_otro = cita(caso, "declaracion.pdf", NO_SUBCONTRATA)
-    ver(caso, 13, result, "Evidencia insuficiente en la oferta. No se puede saber si el oferente "
-        "subcontrata: un archivo dice que sí y otro que no.", f"{uno} {otro}",
-        "Qué hacer: si el oferente subcontrata, falta lo que pide este punto; si no, el punto no "
-        "aplica.",
+    ver(caso, 13, result, "Falta saber si este punto aplica. Rige solo si «el oferente subcontrata», y "
+        "con lo leído no se pudo saber.", f"{uno} {otro}",
+        "Qué hacer: indique si se da; si no se da, el punto no aplica.",
         enlaces=[enlace_uno, enlace_otro])
 
 
 def test_t413_s14_no_se_pudo_leer_una_pagina_que_podia_tener_la_respuesta(caso):
-    """REQ-208 (frase 14): «No encontrado en la oferta.», qué página no se pudo leer y puede tener la
+    """REQ-208 (frase 14): «Sin dato suficiente para decidir.», qué página no se pudo leer y puede tener la
     respuesta, y qué hacer con el enlace a esa página."""
     document = doc(caso, "poliza.pdf")
     archivo = SimpleNamespace(document=SimpleNamespace(pk=document.pk, kind="garantia", file_name="poliza.pdf"))
@@ -1428,7 +1440,7 @@ def test_t413_s14_no_se_pudo_leer_una_pagina_que_podia_tener_la_respuesta(caso):
                          [archivo])
     result = punto(caso, "garantía de mantenimiento", Outcome.NO_DETERMINADO, Doubt.LECTURA_INCOMPLETA,
                    sin_leer=[("poliza.pdf", 2)], facts={"lectura": aviso})
-    ver(caso, 14, result, "No encontrado en la oferta. Lo que pide este punto no está en lo que se pudo leer. La "
+    ver(caso, 14, result, "Sin dato suficiente para decidir. Lo que pide este punto no está en lo que se pudo leer. La "
         "página 2 de «poliza.pdf» no se pudo leer y puede tenerlo.", "Qué hacer: abra esa página · ver",
         enlaces=[reverse("offers:document_original", args=[document.pk]) + "#page=2"])
 

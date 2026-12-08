@@ -13,13 +13,14 @@ paga). Solo lee: no decide nada (P3).
 
 **Resultado de un punto** (REQ-188, REQ-198, REQ-211), el que ven todas las pantallas
 (`RESULTADOS`): `ok` Cumple, `no` No cumple (solo el «no cumple» guardado), los cuatro del punto sin
-determinar (`SIN_DETERMINAR`: `ne` No encontrado en la oferta, `ei` Evidencia insuficiente en la
-oferta, `df` Se resuelve con una consulta externa y `nse` No se pudo evaluar), `na` No aplica, `esp`
-Espera el informe técnico y `pe` Sin resultado. Los cuatro sin determinar son el «no determinado»
+determinar (`SIN_DETERMINAR`: `ne` Sin dato suficiente para decidir, `cs` Falta saber si este punto
+aplica, `fd` Falta el documento, `ei` Evidencia insuficiente en la oferta, `df` Se resuelve con una
+consulta externa y `nse` No se pudo evaluar), `na` No aplica, `esp`
+Espera el informe técnico y `pe` Sin resultado. Los seis sin determinar son el «no determinado»
 guardado (P3), nombrado por su causa con la regla del ADR-0083 (`cause`); `nse` (feature 028, T-408)
 es el del punto cuyo pedido al modelo no respondió (`Doubt.NO_SE_PUDO_EVALUAR`). Con ellos, «no se
-encontró el documento» es «No encontrado en la oferta» (ADR-0083, punto 4): el resultado guardado
-no cambia. Los puntos de una fila técnica cuya oferta no tiene
+encontró el documento» es «Falta el documento» (T-421, REQ-222): el resultado guardado
+no cambia; `cs` sale de `facts.regla = condicion_sin_determinar`, nunca de palabras del texto. Los puntos de una fila técnica cuya oferta no tiene
 todavía el ok del informe esperan ese informe, aunque el sistema ya tenga una propuesta para ellos:
 su decisión es el ok del informe, no la de la Comisión punto por punto.
 
@@ -29,8 +30,8 @@ fila técnica cuyo informe ya tiene el ok (lo decidió ese ok). Un punto que la 
 «Sin resultado» hasta una evaluación nueva: no está ni decidido ni por decidir.
 
 **Invariantes** (para cualquier procedimiento; los prueba `tests/journey/test_por_hacer.py`):
-1. total de puntos = la suma de los nueve resultados: cumple + no cumple + no encontrado en la
-   oferta + evidencia insuficiente + se resuelve con una consulta externa + no se pudo evaluar + no aplica + espera el
+1. total de puntos = la suma de los once resultados: cumple + no cumple + sin dato suficiente + falta saber si
+   aplica + falta el documento + evidencia insuficiente + se resuelve con una consulta externa + no se pudo evaluar + no aplica + espera el
    informe técnico + sin resultado;
 2. T (`de_los_que_no_esperan`, los puntos que se deciden) = total − espera el informe técnico − sin
    resultado;
@@ -62,12 +63,19 @@ POR_HACER = "Por hacer"
 PUNTO, PUNTOS = "punto", "puntos"
 
 OK, NO, NE, EI, DF, NSE, NA, ESP, PE = ("ok", "no", "ne", "ei", "df", "nse", "na", "esp", "pe")
+# T-421 (REQ-222): `ne` («No encontrado en la oferta») se partió por su causa. `ne` queda para el punto
+# con lectura pero sin el dato (`sin_dato`), con el nombre «Sin dato suficiente para decidir»; `cs` es
+# el punto condicional cuya condición no se pudo saber y `fd` el documento que el pliego exige y no está.
+CS, FD = "cs", "fd"
 # El punto sin determinar (el «no determinado» guardado), nombrado por su causa (ADR-0083). `nse`
 # (T-408, REQ-206): el punto cuya lectura no obtuvo respuesta; su causa no es la oferta sino la
 # evaluación, y por eso lleva su propio nombre.
-SIN_DETERMINAR = (NE, EI, DF, NSE)
+SIN_DETERMINAR = (NE, CS, FD, EI, DF, NSE)
+# Las causas en que la opinión dice qué falta («Qué falta», «Dónde se buscó»).
+CAUSAS_DE_FALTA = (NE, CS, FD, EI)
 # El orden en que se listan los nueve resultados y el nombre de cada uno.
-RESULTADOS = {OK: "Cumple", NO: "No cumple", NE: "No encontrado en la oferta",
+RESULTADOS = {OK: "Cumple", NO: "No cumple", NE: "Sin dato suficiente para decidir",
+              CS: "Falta saber si este punto aplica", FD: "Falta el documento",
               EI: "Evidencia insuficiente en la oferta", DF: "Se resuelve con una consulta externa",
               NSE: "No se pudo evaluar",
               NA: "No aplica", ESP: "Espera el informe técnico", PE: "Sin resultado"}
@@ -77,10 +85,12 @@ NOMBRE_FIRMA = "Cumple, falta mirar la firma"
 # El tono de cada sin determinar (REQ-198), definido una sola vez: el mismo en la celda del Cuadro,
 # el mosaico de su causa, la dona, la caja «Opinión del sistema» y el ícono. Son tonos que ya existen
 # en `diseno/tokens.css`: `nd` (--nd), `mute` (--s2, la serie neutra) y `ext` (--ext, lo externo).
-TONOS = {NE: "nd", EI: "mute", DF: "ext", NSE: "nd"}
+TONOS = {NE: "nd", CS: "nd", FD: "nd", EI: "mute", DF: "ext", NSE: "nd"}
 # En las cuentas, en singular y en plural: «1 no encontrado en la oferta», «3 con evidencia
 # insuficiente», «2 se resuelven con una consulta externa».
-EN_CUENTAS = {NE: ("no encontrado en la oferta", "no encontrados en la oferta"),
+EN_CUENTAS = {NE: ("sin dato suficiente para decidir", "sin dato suficiente para decidir"),
+              CS: ("falta saber si aplica", "faltan por saber si aplican"),
+              FD: ("sin el documento exigido", "sin el documento exigido"),
               EI: ("con evidencia insuficiente", "con evidencia insuficiente"),
               DF: ("se resuelve con una consulta externa",
                    "se resuelven con una consulta externa"),
@@ -187,6 +197,9 @@ def cause_of(result, quoted):
     """`cause` de un resultado: `quoted` dice si tiene una cita de la oferta. Un «falta un dato» con un
     texto o una cifra de la oferta a la vista es «Evidencia insuficiente» (T-397, ADR-0083)."""
     named = cause(doubt_of(result), quoted)
+    if (named in (NE, EI) and result is not None and result.outcome == Outcome.NO_DETERMINADO
+            and _dict(result.facts).get("regla") == condition_rule.RULE_UNSURE):
+        return CS  # T-421: la condición no se pudo saber (dato estructurado, no el texto)
     if named == NE and doubt_of(result) == Doubt.SIN_DATO and finds_text(result):
         return EI
     return named
@@ -225,8 +238,8 @@ def bucket(cell, quoted=frozenset()):
     if cell.effective_outcome == Outcome.NO_CUMPLE:
         return NO
     if cell.effective_outcome == Outcome.SIN_DOCUMENTO:
-        # «No se encontró el documento» se llama «No encontrado en la oferta» (ADR-0083, punto 4).
-        return NE
+        # «No se encontró el documento» es «Falta el documento» (T-421; antes ADR-0083, punto 4).
+        return FD
     return cause_of(cell.result, cell.result.pk in quoted)
 
 
@@ -297,7 +310,7 @@ def export_names(page):
         if key in waiting or doubt_of(result) == Doubt.PENDIENTE_INFORME_TECNICO:
             return RESULTADOS[ESP]
         if result.outcome == Outcome.SIN_DOCUMENTO:
-            return RESULTADOS[NE]
+            return RESULTADOS[FD]
         return RESULTADOS[cause_of(result, result.pk in quoted)]
 
     return name

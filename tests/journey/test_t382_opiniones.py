@@ -1,7 +1,7 @@
 """La opinión que no afirma dice qué falta, qué encontró y dónde se buscó, y la consulta externa se
 llama por su nombre (feature 027, T-382; REQ-199, REQ-200, REQ-201, REQ-202, REQ-203).
 
-Un punto «No encontrado en la oferta» o «Evidencia insuficiente en la oferta» abre con «El pliego
+Un punto «Sin dato suficiente para decidir» o «Evidencia insuficiente en la oferta» abre con «El pliego
 pide», «Qué falta», «Qué encontró en la oferta», «Dónde se buscó» y «Qué le pregunta a la Comisión»;
 uno que se resuelve con una consulta externa dice qué registro se consulta. Los puntos que afirman no
 cambian. Resultados, citas y pedidos de lectura guardados directo, sin el modelo; todo el material es
@@ -75,13 +75,13 @@ def make_missing(procedure, evaluator, offer, **extra):
 
 def test_un_documento_que_falta_dice_que_falta_donde_se_busco_y_que_ninguno_es(
         procedure, three, evaluator):
-    """REQ-199, REQ-200, REQ-201, REQ-202: «No encontrado en la oferta» por un documento que no
+    """REQ-199, REQ-200, REQ-201, REQ-202: «Falta el documento» por un documento que no
     está: la frase dice qué falta y el punto; «El pliego pide», «Qué falta» con el dato de la
     condición, «Ningún texto que responda…» y «Dónde se buscó» con los archivos."""
     a = three[0]
     found, text = shown(make_missing(procedure, evaluator, a))
     print("\n[a]", text)
-    assert f"No encontrado en la oferta — falta «{PART}» · punto {LABEL} del pliego" in text
+    assert f"Falta el documento — falta «{PART}» · punto {LABEL} del pliego" in text
     for row in ROWS:
         assert row in text, row
     assert [text.index(row) for row in ROWS] == sorted(text.index(row) for row in ROWS)
@@ -184,7 +184,7 @@ def test_una_pagina_ilegible_dice_cual_y_ofrece_el_original(procedure, three, ev
     result = make_illegible(procedure, evaluator, a, pages=(1,))
     found, text = shown(result)
     print("\n[c]", text)
-    assert "No encontrado en la oferta — no se pudo leer la página 1 del archivo «anexo-inventado.pdf»" in text
+    assert "Sin dato suficiente para decidir — no se pudo leer la página 1 del archivo «anexo-inventado.pdf»" in text
     assert (f"Comprobar lo que pide el pliego: «{PART}». La respuesta puede estar en la página que no "
             "se pudo leer.") in text
     assert ("No se pudo leer: la página 1 del archivo «anexo-inventado.pdf» · ver el original "
@@ -204,7 +204,7 @@ def test_lectura_incompleta_sin_cita_nombra_lo_que_quedo_sin_leer(procedure, thr
     result = point(procedure, evaluator, a, GUARANTEE, Outcome.NO_DETERMINADO,
                    Doubt.LECTURA_INCOMPLETA, documents=record(a, unread=[4]), steps=both_read(a))
     found, text = shown(result)
-    assert ("No encontrado en la oferta — no está en lo que se leyó, y quedó sin leer la página 4 "
+    assert ("Sin dato suficiente para decidir — no está en lo que se leyó, y quedó sin leer la página 4 "
             "del archivo «anexo-inventado.pdf»") in text
     assert "No se pudo leer: la página 4 del archivo «anexo-inventado.pdf»" in text
 

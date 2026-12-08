@@ -85,7 +85,7 @@ CONDITION_ICONS = {
 # del ADR-0083): «Evidencia insuficiente en la oferta» si trae una cita y, si no, «No encontrado en
 # la oferta».
 CONDITION_UNDETERMINED = {True: ("nodet", por_hacer.RESULTADOS[por_hacer.EI]),
-                          False: ("nodet", por_hacer.RESULTADOS[por_hacer.NE])}
+                          False: ("nodet", por_hacer.RESULTADOS[por_hacer.NE])}  # T-421: «Sin dato suficiente»
 STATE_TEXT = {
     matrix_service.PENDING: "Propuesto, sin decidir",
     matrix_service.CONFIRMED: "Confirmado",
@@ -597,13 +597,15 @@ CLASS_LABELS = {RequirementClass.FORMAL: "Formales", RequirementClass.ECONOMICO:
 @dataclass(frozen=True)
 class OfferFigures:
     """Cuántos requisitos de la oferta están en cada estado. `ok + no + ne + ei + df + nse + pe + na` es la
-    cantidad de requisitos de la matriz; `na` (no aplica) no entra en ningún total. `ne`, `ei`, `df` y
-    `nse` son los cuatro sin determinar (REQ-198): no hay una suma con un nombre propio."""
+    cantidad de requisitos de la matriz; `na` (no aplica) no entra en ningún total. `ne`, `cs`, `fd`, `ei`, `df` y
+    `nse` son los seis sin determinar (REQ-198): no hay una suma con un nombre propio."""
 
     number: int
     ok: int = 0
     no: int = 0
     ne: int = 0
+    cs: int = 0
+    fd: int = 0
     ei: int = 0
     df: int = 0
     nse: int = 0
@@ -654,7 +656,7 @@ def _offer_figures(number, counts):
     no tiene resultado vigente, o espera el informe técnico, es pendiente."""
     return OfferFigures(
         number=number, ok=counts[por_hacer.OK], no=counts[por_hacer.NO], ne=counts[por_hacer.NE],
-        ei=counts[por_hacer.EI], df=counts[por_hacer.DF], nse=counts[por_hacer.NSE],
+        cs=counts[por_hacer.CS], fd=counts[por_hacer.FD], ei=counts[por_hacer.EI], df=counts[por_hacer.DF], nse=counts[por_hacer.NSE],
         pe=counts[por_hacer.PE] + counts[por_hacer.ESP], na=counts[por_hacer.NA])
 
 
@@ -691,13 +693,20 @@ def _plural(n, one, many):
 
 # Los mosaicos de los tres sin determinar (REQ-198): clave, resultado y línea de apoyo.
 UNDETERMINED_TILES = (
-    ("noencontrado", por_hacer.NE, "en que no hay en la oferta un texto ni un dato que responda al "
-                                   "requisito"),
-    ("evidenciainsuficiente", por_hacer.EI, "en que el texto encontrado no alcanza para afirmar que "
-                                            "cumple ni que no cumple"),
-    ("documentofalta", por_hacer.DF, "que no se verifican leyendo la oferta: falta cargar la hoja "
-                                     "de compliance"),
-    ("nosepudoevaluar", por_hacer.NSE, "que el sistema no llegó a evaluar"),
+    # (clave del mosaico, resultado, «Puntos» + calificativo, qué son, cierre). T-421 (REQ-222): las
+    # descripciones del responsable, una por causa; «Puntos {en N ofertas evaluadas} …» las completa.
+    ("noencontrado", por_hacer.NE, "", "en que lo leído no alcanza para decidir; cada uno dice su motivo",
+     "los resuelve la Comisión"),
+    ("faltasaberaplica", por_hacer.CS, " condicionales", "en que no se pudo saber si la condición del "
+     "pliego se da", "los resuelve la Comisión"),
+    ("documentoexigido", por_hacer.FD, "", "en que falta un documento que el pliego exige presentar",
+     ""),
+    ("evidenciainsuficiente", por_hacer.EI, "", "en que el texto encontrado no alcanza para afirmar "
+     "que cumple ni que no cumple", "los resuelve la Comisión"),
+    ("documentofalta", por_hacer.DF, "", "que no se verifican leyendo la oferta: falta cargar la hoja "
+     "de compliance", "los resuelve la Comisión"),
+    ("nosepudoevaluar", por_hacer.NSE, "", "que el sistema no llegó a evaluar",
+     "se pueden volver a evaluar desde el Cuadro de cumplimiento"),
 )
 
 
@@ -715,7 +724,7 @@ def tiles(user, procedure, ctx):
                 for key, title, width in (
                     ("resultado", "Resultado por oferta", 2), ("nocumple", "No cumple", 1),
                     *((key, por_hacer.RESULTADOS[clave], 1)
-                      for key, clave, _ in UNDETERMINED_TILES),
+                      for key, clave, *_ in UNDETERMINED_TILES),
                     ("tipo", "Cuadro de cumplimiento (resumen por tipo)", 2))]  # sin tono: sin dato
     evaluated = len(fig.offers)
     sub = ("Puntos que cumple cada una, según el resultado vigente. «Sin resultado»: "
@@ -729,7 +738,7 @@ def tiles(user, procedure, ctx):
     scope = f"en {_plural(evaluated, 'oferta evaluada', 'ofertas evaluadas')}"
     donuts = charts.Donuts(
         uid="s4-resultado", title="Resultado por oferta",
-        items=[charts.DonutItem(o.label, ok=o.ok, no=o.no, ne=o.ne, ei=o.ei, df=o.df, nse=o.nse,
+        items=[charts.DonutItem(o.label, ok=o.ok, no=o.no, ne=o.ne, cs=o.cs, fd=o.fd, ei=o.ei, df=o.df, nse=o.nse,
                                 pe=o.pe)
                for o in fig.offers])
     heat = charts.Heat(
@@ -749,11 +758,9 @@ def tiles(user, procedure, ctx):
         *(Tile(key=key, title=por_hacer.RESULTADOS[clave], detail=DETAIL,
                accent=por_hacer.TONOS[clave],
                big=fig.sin_determinar(clave), unit=points_word(fig.sin_determinar(clave)),
-               sub=f"Puntos {scope} {sub_text}; " + (
-                   "se pueden volver a evaluar desde el Cuadro de cumplimiento"
-                   if clave == por_hacer.NSE else "los resuelve la Comisión"),
+               sub=f"Puntos{qualifier} {scope} {sub_text}" + (f"; {tail}" if tail else ""),
                missing=MISSING)
-          for key, clave, sub_text in UNDETERMINED_TILES),
+          for key, clave, qualifier, sub_text, tail in UNDETERMINED_TILES),
         Tile(key="tipo", title="Cuadro de cumplimiento (resumen por tipo)", detail=DETAIL, width=2,
              big=fig.requirements, unit=requirements_word(fig.requirements),
              sub=f"Cumplen / total, por tipo y oferta · matriz versión {fig.version}",
