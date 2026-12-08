@@ -176,3 +176,35 @@ def test_un_requisito_no_se_trae_a_si_mismo_y_un_numero_inexistente_se_anota(ten
     assert not own and own.notes == []
     missing = subclauses.for_requirement(requirement(tender, "Ver el punto 8.8.", number=2))
     assert missing.found == [] and [n.reason for n in missing.notes] == [subclauses.NOT_FOUND]
+
+
+@pytest.mark.parametrize("text, esperado", [
+    ("Según el punto 8 del Anexo I de la Disposición N° 2/2023.", []),
+    ("Según la cláusula 5 de la Resolución 11/2017.", []),
+    ("Según el punto 3, de la Ley 27.437.", []),
+    ("Según el artículo 7.3 del pliego.", []),
+    ("Según el punto 7.3 del presente pliego.", ["7.3"]),
+    ("Según la cláusula 12 del Anexo I del pliego.", ["12"]),
+    ("Según el apartado 7.3 de la Disposición N° 2/2023 y la subcláusula 7.4.", ["7.4"]),
+])
+def test_segunda_ronda_normas_externas_y_pliego(text, esperado):
+    """REQ-219 (segunda ronda): norma externa descartada, pliego detectado, «artículo» no."""
+    assert subclauses.references(text)[0] == esperado
+
+
+def test_autorremision_no_esconde_una_remision_real(tender):
+    """REQ-219: el requisito citado en 7.2 que dice «punto 7.2» y «subcláusula 7.3» trae solo 7.3."""
+    row = requirement(tender, "Lo exigido en el punto 7.2 y en la subcláusula 7.3.",
+                      segment=tender.segments["7.2."])
+    result = subclauses.for_requirement(row)
+    assert [f.label for f in result.found] == ["7.3."] and result.notes == []
+
+
+def test_una_subclausula_que_no_entra_se_anota_con_tope(tender):
+    """REQ-219: con poco lugar tras la primera, la segunda no se manda en pedazo y queda `tope`."""
+    big = "7.9. " + "palabra " * 100
+    make_document(tender.procedure, tender.user, "Anexo H", [("7.9.", big), ("7.8.", "7.8. " + "z " * 200)],
+                  kind="anexo")
+    result = subclauses.for_requirement(requirement(tender, "Ver subcláusulas 7.9 y 7.8."), max_chars=len(big) + 10)
+    assert [f.label for f in result.found] == ["7.9."]
+    assert [(n.reference, n.reason) for n in result.notes] == [("7.8", subclauses.CAP)]
