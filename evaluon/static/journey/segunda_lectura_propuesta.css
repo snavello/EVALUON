@@ -1,0 +1,26 @@
+/* Feature 030, T-432 (REQ-218): el bloque «Segunda lectura con un modelo externo (propuesta)» de un punto,
+   como la maqueta aprobada (entregables/2026-12-08/maqueta-segunda-lectura.html). Usa los tokens de la
+   aplicación y las clases de la «Opinión del sistema» (`opinion.css`, `fuentes.css`). Sin JavaScript. */
+.marca.m-ext { background: var(--tile-h); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.sl-tit { font-weight: 600; margin-left: 6px; font-size: var(--ev-t-base); letter-spacing: 0; text-transform: none; }
+.op.sl-prop .op-rot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; }
+.op.sl-prop { background: var(--tile); outline: 1.5px solid var(--ink-2); outline-offset: -1.5px; }
+.op.sl-prop .sl-origen { color: var(--ink-2); font-size: var(--ev-t-sm); }
+.op.sl-prop .op-cita { background: var(--bg); }
+.op.sl-prop .sl-decide { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--line); }
+.op.sl-prop .sl-sinacep { padding: 8px 12px; background: var(--bg); border-radius: var(--ev-radio-btn); border-left: 3px solid var(--ink-2); }
+.op.sl-prop .sl-sinprop { padding: 8px 12px; background: var(--bg); border-radius: var(--ev-radio-btn); }
+.op.sl-prop .sl-descarte { margin: 6px 0 0; padding: 6px 10px; background: var(--nd-bg); border-radius: var(--ev-radio-btn); }
+.op.sl-prop .sl-nota { margin: 6px 0 0; font-size: var(--ev-t-sm); color: var(--ink-2); }
+.op.sl-prop .sl-yadecidio { margin: 10px 0 0; font-size: var(--ev-t-sm); color: var(--ink-2); }
+.op.sl-prop .sl-botones { margin: 10px 0 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.op.sl-prop .sl-botones form.en-linea { margin: 0; }
+.op.sl-prop .sl-botones details.acc { margin: 0; }
+.op.sl-prop .sl-botones .ayuda { flex-basis: 100%; margin: 2px 0 0; font-size: var(--ev-t-xs); color: var(--ink-2); }
+.op.sl-prop .sl-registro { margin: 10px 0 0; padding: 8px 12px; background: var(--ok-bg); border-radius: var(--ev-radio-btn); font-size: var(--ev-t-sm); }
+.op.sl-prop .sl-registro.sl-rechazo { background: var(--bg); border-left: 3px solid var(--ink-2); }
+.op.sl-prop textarea { background: var(--bg); }
+.op.sl-prop details.acc > summary.btn { background: var(--bg); box-shadow: inset 0 0 0 1px var(--ink-3); }
+.op.sl-prop details.acc[open] { display: block; max-width: 36rem; }
+.op.sl-prop details.acc > summary { list-style: none; cursor: pointer; display: inline-block; }
+.op.sl-prop details.acc > summary::-webkit-details-marker { display: none; }

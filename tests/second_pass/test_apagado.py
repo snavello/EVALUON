@@ -39,4 +39,7 @@ def test_the_route_prefix_exists_and_has_no_screens_yet():
     from evaluon.second_pass import urls, urls_authorize, urls_proposal
 
     assert urls.app_name == "second_pass"
-    assert urls_authorize.urlpatterns == [] and urls_proposal.urlpatterns == []
+    assert urls_authorize.urlpatterns == []
+    # T-432: las rutas de la propuesta (aceptar y rechazar) ya están.
+    assert [pattern.name for pattern in urls_proposal.urlpatterns] == [
+        "propuesta_aceptar", "propuesta_rechazar"]
