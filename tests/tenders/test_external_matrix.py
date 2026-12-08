@@ -26,7 +26,7 @@ import pytest
 from django.core.management import call_command
 from django.urls import reverse
 
-from evaluon.ai.external import ledger
+from evaluon.ai.external import guard, ledger
 from evaluon.assessment import models as am
 from evaluon.assessment.services import external_stages
 from evaluon.audit.models import AuditEvent, EventType
@@ -829,3 +829,23 @@ def test_repeating_a_measurement_with_its_name_reuses_the_paid_answers(
     named = {e.detail["medicion"] for e in requests_of()} - {"MED-T291-prueba"}
     assert len(named) == 1 and next(iter(named)).startswith(f"medir_matriz-{procedure.number}-")
     assert len(fake_external.batches) == batches + 2
+
+
+def test_a_block_of_the_gate_goes_back_to_the_local_chain(
+        small_case, operator_user, ext, fake_external, script, fake_ai, monkeypatch):  # noqa: F811
+    """REQ-121, REQ-122 (T-419): cuando la puerta bloquea el pedido (acá, con la lista permitida
+    vacía, regla 1), nada sale al proveedor, el hecho queda `bloqueado` sin texto y la matriz se
+    propone con la cadena local."""
+    monkeypatch.setattr(guard, "TENDER_KINDS_ALLOWED", frozenset())
+    fake_external.enable("matriz")
+
+    requested, job = propose(operator_user, small_case.procedure)
+
+    assert job.status == "done", job.error
+    run = requested.run
+    assert fake_external.batches == [] and ext.payloads == []
+    blocked = requests_of(run)
+    assert blocked and all(e.detail["resultado"] == "bloqueado" for e in blocked)
+    assert all(e.detail["texto_enviado"] is None for e in blocked)
+    assert any(a["type"] == external.ANOMALY_BLOCKED for a in run.anomalies)
+    _assert_local_after_external(run, script, external.ANOMALY_BLOCKED, "bloqueado")

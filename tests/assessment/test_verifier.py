@@ -438,9 +438,40 @@ def test_a_sentence_repeated_from_a_compliance_sheet_is_not_blocked(
     registry = results[numbers["registro"].number]
     assert registry.outcome == "cumple"
     assert registry.facts["verificador"]["respuesta"] == "si"
-    assert "anomalia" not in registry.facts["verificador"] or         not registry.facts["verificador"]["anomalia"]
+    assert not registry.facts["verificador"].get("anomalia")
     assert not AuditEvent.objects.filter(detail__resultado="bloqueado").exists()
     assert results[numbers["declaracion"].number].facts["verificador"]["respuesta"] == "si"
+
+
+def test_a_block_of_the_guard_leaves_the_cell_with_the_anomaly(
+        procedure, operator_user, model, fake_external, fake_ai, numbers, monkeypatch):
+    """REQ-121, REQ-124 (T-419): cuando la puerta bloquea el pedido de una celda (acá, con la lista
+    permitida de la oferta vacía, regla 1), el pedido no sale, queda `bloqueado` sin texto y la
+    celda queda «cumple» con la anomalía `externo_bloqueado`."""
+    monkeypatch.setattr(guard, "OFFER_KINDS_ALLOWED", frozenset())
+    offer = make_offer(procedure, operator_user, "Oferente con documentos sin salida", {
+        "oferta.pdf": [DECLARATION + " " + PRICES], "nota.pdf": [sheet_paragraphs()[1]]})
+    copied = sheet_paragraphs()[1]
+    fake_external.enable(verifier.STAGE)
+    fake_external.respond(SI)
+
+    def script(call):
+        if "registro de proveedores" in call.requirement:
+            return cumple(call, copied)
+        if "declaración jurada" in call.requirement:
+            return cumple(call, DECLARATION)
+        return None
+
+    model.evaluates(script)
+    _, runs = run_all(operator_user, procedure, offers=[offer])
+    results = results_of(runs[0])
+    registry = results[numbers["registro"].number]
+    assert registry.outcome == "cumple"
+    assert registry.facts["verificador"]["anomalia"]["motivo"] == guard.ANOMALY
+    event = AuditEvent.objects.get(pk=registry.facts["verificador"]["hecho"])
+    assert event.detail["resultado"] == "bloqueado" and event.detail["texto_enviado"] is None
+    assert results[numbers["declaracion"].number].facts["verificador"]["anomalia"]["motivo"] ==         guard.ANOMALY
+    assert fake_external.batches == []
 
 
 # --- Lo reservado no sale (REQ-121) --------------------------------------------------------------
