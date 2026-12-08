@@ -691,3 +691,69 @@ def test_a_suggestion_in_any_reading_makes_the_document_reserved(
                 if sequence in suggested else ({"kind": "duplicate"} if sequence == 3 else None))
     decision = ask(case, [guard.offer_document(document, ECONOMIC)])
     assert decision.blocked and decision.reasons == ("documento_compliance_sugerido",)
+
+
+# --- Verificación de T-419: sin la regla de huellas, todo lo demás sigue bloqueando -----------
+
+
+def _recorded_blocked(decision, case):
+    """El bloqueo quedó en el registro sin texto ni huella y sin nada de la hoja."""
+    event = AuditEvent.objects.get(pk=decision.event_id)
+    assert event.detail["resultado"] == "bloqueado"
+    assert event.detail["texto_enviado"] is None and event.detail["huella_pedido"] is None
+    assert_nothing_of_the_sheet(event.detail, case.sheet)
+
+
+def test_every_other_way_to_take_out_the_sheet_stays_blocked(
+        case, fake_external, operator_user, other_procedure):
+    """REQ-121 (T-419; ADR-0067 reglas 1, 2 y 4): sin la regla de huellas, la hoja, un documento
+    sugerido, una celda con la hoja en el grupo o en la cita, un requisito de consulta externa, una
+    respuesta de la Comisión, un informe técnico y documentos de otra oferta o de otro
+    procedimiento siguen sin salir, y cada bloqueo queda sin texto."""
+    fake_external.enable()
+    sheet = case.documents["hoja-compliance.pdf"]
+    economic = case.documents["economica.pdf"]
+    public = [guard.offer_document(economic, ECONOMIC)]
+    requirement = public_requirement(case)
+    # (a) la hoja con texto inocuo, y con el tipo que quien llama quiera decir: el tipo sale de la
+    # base, la pieza no lleva tipo; una pieza de la hoja con otro origen sigue por su documento.
+    harmless = guard.offer_document(sheet, "Texto inocuo.")
+    forged = guard.Piece("Texto inocuo.", guard.OFFER, document_id=sheet.pk)
+    assert not hasattr(forged, "kind")
+    cases = [
+        ("a1", [harmless], None, "documento_compliance"),
+        ("a2", [forged], None, "documento_compliance"),
+        ("b", [guard.offer_document(suggested_document(case.offer, operator_user), "Inocuo.")],
+         None, "documento_compliance_sugerido"),
+        ("c1", public, guard.Cell(requirement, group_documents=[economic, sheet],
+                                  cited_documents=[economic]), "celda_con_compliance"),
+        ("c2", public, guard.Cell(requirement, group_documents=[economic],
+                                  cited_documents=[sheet]), "celda_con_compliance"),
+        ("d", public, guard.Cell(catalog_requirement(case), group_documents=[economic],
+                                 cited_documents=[economic]), "requisito_externo_catalogo"),
+        ("e1", [guard.commission_answer("Respuesta inocua.", ref=1)], None,
+         "respuesta_comision"),
+        ("e2", [guard.technical_report("Informe inocuo.")], None, "informe_tecnico"),
+    ]
+    for custom_id, pieces, cell, reason in cases:
+        decision = ask(case, pieces, cell=cell, custom_id=custom_id)
+        assert decision.blocked and reason in decision.reasons, (custom_id, decision.reasons)
+        _recorded_blocked(decision, case)
+    # (f) otra oferta y otro procedimiento.
+    other_offer = make_offer(case.procedure, operator_user, "Otro oferente",
+                             {"otra.pdf": [ECONOMIC]}, kinds={"otra.pdf": "economica"})
+    decision = ask(case, [guard.offer_document(other_offer.documents.get(), ECONOMIC)],
+                   custom_id="f1")
+    assert decision.blocked and "documento_de_otra_oferta" in decision.reasons
+    _recorded_blocked(decision, case)
+    foreign = make_offer(other_procedure, operator_user, "Oferente ajeno",
+                         {"ajena.pdf": [ECONOMIC]}, kinds={"ajena.pdf": "economica"})
+    decision = ask(case, [guard.offer_document(foreign.documents.get(), ECONOMIC)],
+                   custom_id="f2")
+    assert decision.blocked and "documento_de_otro_procedimiento" in decision.reasons
+    _recorded_blocked(decision, case)
+    assert fake_external.batches == [] and fake_external.messages == []
+    # (g) un documento permitido que repite texto de la hoja sale.
+    decision = ask(case, [guard.offer_document(economic, ECONOMIC + " " + case.sheet[3])],
+                   custom_id="g")
+    assert isinstance(decision, guard.Admitted), getattr(decision, "reasons", None)
