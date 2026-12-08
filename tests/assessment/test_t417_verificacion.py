@@ -226,4 +226,4 @@ def test_p2_in_the_candidate_the_trimmed_datum_of_a_real_part_reaches_the_review
 def test_p6_the_version_is_v22():
     """P6: reglas-v22."""
     from django.conf import settings
-    assert settings.ASSESSMENT_RULES_VERSION == "reglas-v22"
+    assert settings.ASSESSMENT_RULES_VERSION == "reglas-v23"
