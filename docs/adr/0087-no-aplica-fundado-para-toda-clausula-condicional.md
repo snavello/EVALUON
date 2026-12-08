@@ -1,6 +1,6 @@
 # ADR-0087 · «No aplica» fundado para toda cláusula condicional: un paso propio por condición y doble llave
 
-Estado: aceptado · Fecha: 2026-12-06 · Decidió: Coordinador, dentro del plan de la feature 028, aprobado por adelantado por el responsable («ya te di todas las indicaciones, no me pidas mas autorizaciones para seguir adelante ni para desplegar»); desarrolla una decisión suya del ADR-0084
+Estado: aceptado · Fecha: 2026-12-06 · Decidió: Coordinador, dentro del plan de la feature 028, aprobado por adelantado por el responsable («ya te di todas las indicaciones, no me pidas mas autorizaciones para seguir adelante ni para desplegar»); desarrolla una decisión suya del ADR-0084 · Enmendado por el ADR-0098 (2026-12-08): con un dato del Portal, la cita sola no bloquea el «No aplica».
 
 ## Contexto
 

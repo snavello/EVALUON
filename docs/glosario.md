@@ -35,7 +35,7 @@ Qué significa cada prefijo:
 | **P10** |  | Simplicidad |  |
 | **P11** |  | Compuertas humanas |  |
 
-## Features (29)
+## Features (30)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -60,6 +60,7 @@ Qué significa cada prefijo:
 | **027** | 027 | Opiniones que orientan y confirmación en bloque: Toda opinión que no afirma dice qué documento o dato falta, con su nombre, qué punto del pliego lo pide, qué… |  |
 | **028** | 028 | El sistema resuelve lo que puede leer: «No aplica» fundado para las cláusulas condicionales que la oferta no activó y clasificación de cada… |  |
 | **029** | 029 | Proponer con dos niveles: El sistema propone en firme o como probable, diciendo qué lo sostiene y qué falta para confirmarlo; cuando la… |  |
+| **030** | 030 | Segunda pasada con un modelo externo: Los puntos que la lectura local deja sin determinar se pueden consultar a un modelo externo, solo con… |  |
 | **004** | 004 | Evaluación asistida de ofertas: Por cada oferta y cada requisito de la matriz, una propuesta de cumple, no cumple o no determinado con su… |  |
 | **005** | 005 | Hojas de compliance: La carga, por la Comisión, del documento de compliance de cada oferta: lo verificado en sistemas no… |  |
 | **009** | 009 | Validación continua con la Comisión: Un circuito único para que la Comisión responda y valide preguntas y respuestas del sistema, y registre sus… |  |
@@ -69,7 +70,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (425)
+## Tareas (428)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -387,6 +388,7 @@ Qué significa cada prefijo:
 | **T-305** | 016 | Segunda comparación del verificador con claude-opus-5-5, solo si Sonnet no pasó el umbral 17 y la etapa pasó la puerta… | pendiente |
 | **T-306** | 016 | Cierre del paso 4: ADR-0073 (verificador: con o sin, y por qué) con las cifras, gasto real por etapa, registro del paso… | pendiente |
 | **T-307** | 016 | Verificación transversal con el uso externo apagado y encendido: suite completa sobre la combinación; caso-00 completo… | pendiente |
+| **T-419** | 016 | Se retira la regla de huellas (8 palabras) de la puerta de filtrado externa; el resto de la puerta no cambia (ADR-0097… | en curso |
 | **T-308** | 017 | Esquema y perfil: User.theme, tabla Photo con sus restricciones, migración reversible, photos.py con pick_for (por… | terminada |
 | **T-309** | 017 | Tokens de los dos temas con alias de los viejos, estilos de evaluon.css, recorrido.css y punto.css en los dos temas… | terminada |
 | **T-310** | 017 | Tipografía Hanken Grotesk alojada con su licencia y los cuatro SVG de la marca 017 en static/marca/ | terminada |
@@ -498,8 +500,10 @@ Qué significa cada prefijo:
 | **T-416** | 028 | El comentario libre del modelo deja de ser filtro de las partes impuestas: decide la revisión dirigida, con un veto… | terminada |
 | **T-417** | 028 | La parte «deberán incluir IVA» llega a la revisión dirigida cuando la oferta se leyó en grupos o el comentario termina… | terminada |
 | **T-418** | 028 | Cumple con aviso cuando el contraste solo objeta que la firma no se puede comprobar: instrucción contraste-v6 con… | terminada |
+| **T-420** | 028 | «No aplica» cuando el Portal muestra que la condición no se da, aunque la lectura haya citado un texto sin concluir… | en curso |
+| **T-421** | 028 | Las pantallas nombran por su causa los puntos sin dato y muestran el motivo guardado: tres frases aprobadas por el… | en curso |
 
-## Requisitos (214)
+## Requisitos (222)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -717,8 +721,16 @@ Qué significa cada prefijo:
 | **REQ-212** | 028 | La medición lee las respuestas conocidas por cláusula y por oferente |  |
 | **REQ-213** | 028 | Cumple con aviso cuando lo único que falta es ver la firma |  |
 | **REQ-214** | 028 | Lo que el pliego impone y la oferta no contradice se da por cumplido |  |
+| **REQ-222** | 028 | Los puntos sin dato dicen su causa y su motivo |  |
+| **REQ-215** | 030 | El sistema debe ofrecer la segunda pasada solo para los puntos que la evaluación local dejó sin determinar por una… |  |
+| **REQ-216** | 030 | Antes de enviar, el sistema debe mostrar al evaluador, por oferta, la lista de archivos que saldrían y la de los que no… |  |
+| **REQ-217** | 030 | Nunca salen: la hoja de compliance, los documentos que el sistema sugiere como compliance, las respuestas de la… |  |
+| **REQ-218** | 030 | La respuesta del modelo externo debe quedar en el punto como una propuesta marcada con su origen, con resultado… |  |
+| **REQ-219** | 030 | Cuando el requisito remite a otra parte del pliego, el pedido debe llevar también ese texto. |  |
+| **REQ-220** | 030 | El sistema debe registrar cada envío: quién autorizó, cuándo, qué puntos y qué archivos salieron, a qué servicio, con… |  |
+| **REQ-221** | 030 | La función debe poder apagarse para todo el sistema. Apagada, no aparece en pantalla y la evaluación local no cambia. |  |
 
-## Decisiones (ADR) (96)
+## Decisiones (ADR) (98)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -818,6 +830,8 @@ Qué significa cada prefijo:
 | **ADR-0094** |  | Lo que el pliego impone y la oferta no contradice se da por cumplido | aceptado |
 | **ADR-0095** |  | Diagnóstico con los datos reales antes de ajustar, y registro del código medido | aceptado |
 | **ADR-0096** |  | Prueba de una segunda pasada con un modelo externo, autorizada por el evaluador | aceptado |
+| **ADR-0097** |  | Se retira la regla de huellas de la puerta de filtrado externa | aceptado |
+| **ADR-0098** |  | «No aplica» cuando el Portal muestra que la condición no se da, aunque la lectura haya citado un texto | aceptado |
 
 ## Decisiones y definiciones de las instrucciones (D-NN) (88)
 
