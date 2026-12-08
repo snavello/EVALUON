@@ -1,5 +1,8 @@
 """«No aplica» cuando el Portal muestra que la condición no se da, aunque la lectura haya citado un texto
-sin concluir (REQ-205; ADR-0087; ADR-0098; T-420). Textos inventados (P4); pruebas de la regla sin base."""
+sin concluir (REQ-205; ADR-0087; ADR-0098; T-420). Textos inventados (P4); pruebas de la regla sin base.
+
+Tres de estos tests no fallaban con el código anterior a T-420: son guardas (conclusión propia que bloquea,
+doble llave con cita de la oferta, sin cita del requisito en el pliego), no discriminan el cambio."""
 
 from types import SimpleNamespace
 
@@ -42,11 +45,11 @@ def test_portal_says_not_given_and_the_reading_only_cited_without_concluding_is_
     """REQ-205: con el Portal, una cita suelta de la lectura sin conclusión no impide «No aplica»; el
     registro dice qué se dejó de lado (P6)."""
     group = SimpleNamespace(index=0, result="no_determinado", citations=[CITE], portal=[])
-    pair = pair_of(cited(), verdict([PORTAL_QUOTE]), groups=[group], records=[LOOSE])
+    pair = pair_of(cited(), verdict([PORTAL_QUOTE]), groups=[group])
     assert rules.apply(pair, ctx_of()) == "condicion_no_se_da"
     assert not_applicable.is_not_applicable(pair.combined) and pair.combined.facts["aplica"] is False
     aside = pair.combined.facts["condicion_verificada"]["lectura_propia_sin_conclusion"]
-    assert aside == {"citas_oferta": 1, "condiciones_con_dato_sin_conclusion": 1}
+    assert aside == {"citas_oferta": 1}
 
 
 @pytest.mark.parametrize("conclusion", ["cumple", "no_cumple"])
@@ -70,15 +73,7 @@ def test_a_not_given_founded_on_an_offer_quote_keeps_the_double_key():
     assert not not_applicable.is_not_applicable(pair.combined)
 
 
-def test_with_an_incomplete_reading_the_portal_does_not_make_it_not_applicable():
-    """REQ-205: con la lectura incompleta no hay «No aplica» aunque el Portal diga que no se da."""
-    pair = pair_of(combine.Combined(outcome="no_determinado", doubt="lectura_incompleta",
-                                    unread_warning=True, citations=[CITE]), verdict([PORTAL_QUOTE]))
-    assert rules.apply(pair, ctx_of()) == "condicion_sin_determinar"
-    assert not not_applicable.is_not_applicable(pair.combined)
-
-
-def test_portal_grounded_is_read_from_the_quote_type_not_from_words():
+def test_portal_grounded_is_read_from_the_structure_not_from_words():
     """REQ-205: «fundado en el Portal» sale del tipo de la cita, no de su texto."""
     assert condition.portal_grounded(verdict([PORTAL_QUOTE]))
     assert not condition.portal_grounded(verdict([{**OFFER_QUOTE, "texto": "El Portal informa"}]))
@@ -100,7 +95,6 @@ def model_verdict(quotes):
                              "no_se_da", "cita", "", list(quotes), ["oferta.pdf"], [group], 1)
 
 
-@pytest.mark.xfail(strict=True, reason="H-420-1: una cita del Portal que eligió el modelo hace `portal_grounded` verdadero")
 def test_a_not_given_read_by_the_model_citing_the_portal_keeps_the_double_key():
     """REQ-205 (alcance: solo condiciones comprobadas con un dato del Portal): el «no se da» que sale de la
     lectura del modelo, aunque cite un bloque del Portal, conserva la doble llave."""
@@ -134,7 +128,6 @@ def test_a_requirement_without_its_tender_quote_is_not_made_not_applicable():
     assert condition.rule(pair, ctx_of()) is None
 
 
-@pytest.mark.xfail(strict=True, reason="H-420-3: con una cita suelta, el Portal grounded saltea los motivos de otras reglas")
 @pytest.mark.parametrize("doubt", ["externo", "pendiente_informe_tecnico", "no_se_pudo_leer", "falta_coincidencia",
                                    "en_portal"])
 def test_rows_decided_by_other_rules_are_not_made_not_applicable_through_a_loose_citation(doubt):
@@ -145,7 +138,6 @@ def test_rows_decided_by_other_rules_are_not_made_not_applicable_through_a_loose
     assert condition.rule(pair, ctx_of()) is None
 
 
-@pytest.mark.xfail(strict=True, reason="H-420-3: fila técnica y facts.regla no se respetan con cita suelta")
 def test_a_technical_row_or_a_result_already_decided_is_not_made_not_applicable():
     """REQ-205: fila técnica y resultado con `facts.regla` previa."""
     tech = pair_of(cited(), verdict([PORTAL_QUOTE]))
@@ -155,11 +147,15 @@ def test_a_technical_row_or_a_result_already_decided_is_not_made_not_applicable(
         assert condition.rule(pair, ctx_of()) is None
 
 
-def test_a_loose_datum_without_conclusion_alone_makes_it_not_applicable_and_is_recorded():
-    """REQ-205 (ver H-420-2): un dato suelto sin cita ni conclusión (texto libre del modelo) hoy deja pasar el «No aplica»."""
+def test_a_loose_datum_without_conclusion_still_blocks_not_applicable():
+    """REQ-205 (H-420-2): el dato libre de una condición (texto del modelo) sigue bloqueando el «No aplica»."""
     pair = pair_of(combine.Combined(outcome="no_determinado", doubt="sin_dato"), verdict([PORTAL_QUOTE]),
                    records=[{**LOOSE, "dato": "La oferta cotiza el 35 % del total."}])
-    decided = condition.rule(pair, ctx_of())
-    assert decided is not None
-    aside = decided.facts["condicion_verificada"]["lectura_propia_sin_conclusion"]
-    assert aside == {"condiciones_con_dato_sin_conclusion": 1}
+    assert condition.rule(pair, ctx_of()) is None
+
+
+def test_incomplete_reading_with_a_loose_citation_stays_unchanged():
+    """REQ-205 (H-420-4): lectura incompleta, Portal «no se da» y cita suelta: sin cambio (la regla no decide)."""
+    pair = pair_of(combine.Combined(outcome="no_determinado", doubt="lectura_incompleta", unread_warning=True,
+                                    citations=[CITE]), verdict([PORTAL_QUOTE]))
+    assert condition.rule(pair, ctx_of()) is None

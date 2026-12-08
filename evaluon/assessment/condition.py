@@ -46,13 +46,15 @@ cita de la oferta, un dato del Portal o una conclusión apoyada en otra cita: do
 dos citas pueden ser o no el mismo texto, no lo son. Con la lectura incompleta, la marca `usa_opcion = si`
 y las dudas de la lectura no cambia nada.
 
-**Portal que muestra que la condición no se da (T-420, 2026-12-08, ADR-0098).** Si el «no se da» se funda
-en un dato del Portal (`portal_grounded`: todas las citas del veredicto son de tipo `portal`, como las da
-`portal_verdict`), las citas de la lectura propia (de la oferta o del Portal) y el dato suelto de una condición
-sin conclusión dejan de contar como «tema mostrado»; `facts.condicion_verificada.lectura_propia_sin_conclusion`
-guarda cuántas se dejaron de lado y de qué tipo (P6). Siguen bloqueando una conclusión propia («cumple» o
-«no cumple», también la que no se pudo sostener), la marca `usa_opcion = si` y la lectura que no se hizo.
-Las condiciones que salen de lo que leyó el modelo conservan la doble llave tal cual.
+**Portal que muestra que la condición no se da (T-420, 2026-12-08, ADR-0098).** Solo si el SISTEMA comprobó
+la condición con un dato del Portal (`portal_grounded`: la opción del Portal, sin grupos ni pedidos al modelo,
+como la da `portal_verdict`; un «no se da» que leyó el modelo, aunque cite un bloque del Portal, no entra), las
+citas sueltas de la lectura propia (de la oferta o del Portal) dejan de contar como «tema mostrado»;
+`facts.condicion_verificada.lectura_propia_sin_conclusion` guarda cuántas y de qué tipo (P6). Siguen
+bloqueando una conclusión propia («cumple» o «no cumple», también la que no se pudo sostener), el dato libre de
+una condición, la marca `usa_opcion = si` y la lectura que no se hizo. Con una cita suelta, tampoco sale «No
+aplica» un par con el motivo de otra regla, una fila técnica, un resultado con `facts.regla` ni con la lectura
+incompleta (queda como antes). Las condiciones que salen de lo que leyó el modelo conservan la doble llave.
 
 **Si no se sabe**, el punto no sale «No aplica»: queda «no determinado» con su motivo y la pregunta a
 la Comisión nombra la condición (`combine.condition_question`). Desde T-411 (ajuste B) lo dice aunque la
@@ -406,38 +408,35 @@ def _supported_elsewhere(item, proofs, ctx=None):
 
 
 def portal_grounded(verdict):
-    """Si el «no se da» está fundado en un dato del Portal: la respuesta es «no se da» por una cita y TODAS
-    las citas del veredicto son del tipo `portal` (dato estructurado de `portal_verdict`, nunca palabras
-    de un texto). T-420 (ADR-0098)."""
+    """Si el «no se da» lo comprobó el SISTEMA con un dato del Portal (`portal_verdict`), sin pedirle nada al
+    modelo: la condición es la opción del Portal (`PORTAL_OPTION`, que `of_requirement` siempre manda a
+    `portal_verdict`), no hay grupos ni pedidos al modelo (`requests == 0`) y las citas son del Portal. El
+    modelo no puede producir esa combinación: sus citas de un bloque del Portal vienen con grupos y pedidos
+    (T-420, H-420-1; ADR-0098)."""
     quotes = verdict.quotes or []
-    return (verdict.answer == ANSWER_NOT_GIVEN and verdict.basis == BASIS_QUOTE and bool(quotes)
-            and all(q.get("tipo") == "portal" for q in quotes))
+    return (verdict.answer == ANSWER_NOT_GIVEN and verdict.basis == BASIS_QUOTE
+            and verdict.condition.option == PORTAL_OPTION
+            and not verdict.groups and not verdict.requests
+            and bool(quotes) and all(q.get("tipo") == "portal" for q in quotes))
 
 
 def _set_aside(pair, aside):
-    """Anota en `aside` qué citas y datos sueltos de la lectura propia se dejaron de lado (P6)."""
+    """Anota en `aside` cuántas citas sueltas de la lectura propia (de la oferta y del Portal) se dejaron de
+    lado (P6). El dato libre de una condición no se deja de lado: sigue bloqueando."""
     groups = getattr(pair, "groups", None) or []
-    combined = pair.combined
     own = _own_citations(pair)
-    portal = list(combined.portal or [])
+    portal = list(pair.combined.portal or [])
     for group in groups:
         portal += [c for c in (getattr(group, "portal", None) or []) if c not in portal]
-    records = [item for found in (getattr(pair, "conditions", None) or {}).values()
-               for item in found] + criteria.conditions_of(pair)
-    seen = []
-    for item in records:
-        if (item.get("dato") or "").strip() and item not in seen:
-            seen.append(item)
-    loose = len(seen)
-    for key, count in (("citas_oferta", len(own)), ("citas_portal", len(portal)),
-                       ("condiciones_con_dato_sin_conclusion", loose)):
+    for key, count in (("citas_oferta", len(own)), ("citas_portal", len(portal))):
         if count:
             aside[key] = count
 
 
-def _concluded_by_reading(pair):
-    """Si la lectura propia llegó a una conclusión («cumple» o «no cumple») o a una que no se pudo
-    sostener: lo único que bloquea el «No aplica» cuando el Portal muestra que la condición no se da."""
+def _concluded_by_reading(pair, ctx=None):
+    """Si la lectura propia llegó a una conclusión («cumple» o «no cumple»), a una que no se pudo sostener o
+    trae un dato de una condición (texto libre del modelo): lo que sigue bloqueando el «No aplica» cuando el
+    Portal muestra que la condición no se da. Solo las citas sueltas dejan de bloquear."""
     combined = pair.combined
     groups = getattr(pair, "groups", None) or []
     if _concluded(combined.outcome) or _concluded(combined.proposed) or combined.proposed:
@@ -451,8 +450,15 @@ def _concluded_by_reading(pair):
         return True
     records = [item for found in (getattr(pair, "conditions", None) or {}).values()
                for item in found] + criteria.conditions_of(pair)
-    return any(_concluded(item.get("resultado_modelo") or item.get("resultado"))
-               or _concluded(item.get("resultado")) for item in records)
+    return any(_says_something(item, ctx) for item in records)
+
+
+def _protected(pair):
+    """Si el par lo trata otra regla o causa y una cita suelta no alcanza para pisarlo: fila técnica,
+    resultado con `facts.regla` o motivo de `_OTHER_DOUBTS` (H-420-3)."""
+    combined = pair.combined
+    return (getattr(pair.requirement, "category", "") == "tecnico" or bool((combined.facts or {}).get("regla"))
+            or combined.doubt in _OTHER_DOUBTS)
 
 
 def shows_topic(pair, verdict, ignored=None, ctx=None, aside=None):
@@ -468,10 +474,14 @@ def shows_topic(pair, verdict, ignored=None, ctx=None, aside=None):
     groups = getattr(pair, "groups", None) or []
     if portal_grounded(verdict):
         # T-420 (ADR-0098): con el Portal mostrando que no se da, una cita suelta no es «tema mostrado».
-        if _concluded_by_reading(pair):
+        if _concluded_by_reading(pair, ctx):
             return True
+        found = {}
+        _set_aside(pair, found)
+        if found and (_protected(pair) or not criteria.complete(combined)):
+            return True   # con una cita suelta, el resguardo de antes: otra regla o lectura incompleta (H-420-3/4)
         if aside is not None:
-            _set_aside(pair, aside)
+            aside.update(found)
         return False
     parcial = verdict.condition.option == PORTAL_OPTION
     echo = _echo(pair, verdict)
