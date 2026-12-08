@@ -145,3 +145,6 @@ fbc4b32c452779de990471cb2c266124b01a7120ba840066398a0e5bff408d6d  evaluon/tender
 # T-426 (spec 030, REQ-217; ADR-0101): la clase de un documento de la oferta y su segunda lectura de control
 a89430968c47af05920b7b9b0e3814dc7ca8edd3f5dbe039dac16efee1325a9e  evaluon/offers/prompts/clase-documento-v1.md
 72e0cb85f074963b06c16d85720fd7a9f56b32186f5ce273c5c2b971e5dae27b  evaluon/offers/prompts/clase-documento-control-v1.md
+# T-426 (corrección H-426-3, ADR-0096): las definiciones de las cuatro clases; las v1 quedan publicadas
+ed34f7ec83be4c03e68883ee7ce2a3fbc40a71adb70811e75ee1611d9a6e62c1  evaluon/offers/prompts/clase-documento-v2.md
+a30ab2e0eda5946e31f477281c6b3efa1ff651f73ce88818cfc261bba1b18b47  evaluon/offers/prompts/clase-documento-control-v2.md

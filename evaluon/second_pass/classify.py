@@ -48,8 +48,11 @@ from evaluon.assessment import documents as assessment_documents
 from evaluon.assessment import sizing
 from evaluon.audit import services as audit
 from evaluon.audit.models import Channel, EventType, Outcome
+from evaluon.offers.models import DocumentKind as OfferDocumentKind
 from evaluon.offers.models import Reading
 from evaluon.offers.services import document_history, sheets
+from evaluon.offers.services import offers as offers_service
+from evaluon.offers import suggestions
 from evaluon.second_pass.models import ClassReason, DocumentClass, DocumentKind
 from evaluon.tenders import jobs
 
@@ -189,8 +192,9 @@ def decide(windows):
     """`(clase, motivo)` de un documento a partir de las ventanas que se pidieron, solo con campos
     cerrados (ver el cuadro del módulo). Cualquier cosa que no sea «todo `otro` y todo `no`» no
     es `otro`."""
-    asked = [window for window in windows if not window.get("sin_texto")]
-    if not asked:
+    asked = [window for window in windows if "primera" in window]
+    unseen = any(window.get("sin_ver") for window in windows)
+    if not asked and not unseen:
         return DocumentKind.DUDOSO, ClassReason.SIN_LECTURA
     firsts = [_fields(window.get("primera")) for window in asked]
     controls = [_fields(window.get("control")) for window in asked]
@@ -200,6 +204,10 @@ def decide(windows):
             return DocumentKind(kind), ClassReason.CLASE_EXCLUIDA
     if any(first is None for first in firsts) or any(control is None for control in controls):
         return DocumentKind.DUDOSO, ClassReason.SIN_RESPUESTA
+    if unseen:
+        # H-426-1: hay texto leído que la clasificación no vio; el motivo es `sin_lectura` porque el
+        # esquema no admite uno propio (la ventana `sin_ver` del registro dice qué páginas).
+        return DocumentKind.DUDOSO, ClassReason.SIN_LECTURA
     if (all(first["clase"] == OTHER for first in firsts)
             and all(answer == NO for control in controls for answer in control.values())):
         return DocumentKind.OTRO, ClassReason.OTRO_CONFIRMADO
@@ -227,9 +235,45 @@ def _windows(text):
             "paginas": [first, last],
             "tokens": text.header_tokens + sum(text.page_tokens[index] for index in part),
             "texto": text.render() if whole else text.render(first, last),
-            "con_texto": any(page["readable"] and not page.get("handwritten") for page in pages),
+            # Toda página con texto leído va al modelo, también la marcada «manuscrita»: el pedido
+            # externo manda ese texto (`sizing.render_page` solo mira `readable`).
+            "con_texto": any(page["readable"] for page in pages),
+            "paginas_con_texto": [page["page"] for page in pages
+                                  if page["readable"] and (page["text"] or "").strip()],
         })
     return result
+
+
+def _unseen_pages(parts, windows):
+    """Las páginas con texto leído que ningún pedido mostró al modelo (H-426-1)."""
+    seen = {page for window in windows if "primera" in window
+            for page in range(window["paginas"][0], window["paginas"][1] + 1)}
+    with_text = {page for part in parts for page in part["paginas_con_texto"]}
+    return sorted(with_text - seen)
+
+
+def classified_pages(document):
+    """Las páginas del documento que vio la clasificación vigente: `[número de página]`, o `None` si
+    el documento no tiene clase vigente. Es todo lo que el pedido externo puede mandar de ese
+    documento, y solo si su clase es `otro`: cualquier página con texto fuera de esta lista no pasó por
+    la clasificación (y entonces el documento no es `otro`)."""
+    row = classes_of([document])[getattr(document, "pk", document)]
+    if row is None:
+        return None
+    pages = set()
+    for window in row.windows:
+        if "primera" in window:
+            pages.update(range(window["paginas"][0], window["paginas"][1] + 1))
+    return sorted(pages)
+
+
+def never_leaves(document):
+    """Los documentos que nunca salen por su tipo —la hoja de compliance, el que el sistema sugiere
+    como compliance y el informe técnico— no se clasifican: no gastan motor local ni tienen clase."""
+    if document.kind in (OfferDocumentKind.COMPLIANCE, OfferDocumentKind.INFORME_TECNICO):
+        return True
+    suggestion = offers_service.suggestion_of(document)
+    return bool(suggestion and suggestion.get("kind") == suggestions.SUGGEST_COMPLIANCE)
 
 
 def classify_document(document, count=None):
@@ -238,8 +282,9 @@ def classify_document(document, count=None):
     count = count or generation.count_tokens_batch
     text = assessment_documents.read_document(document, count)
     windows = []
-    if text.reading is not None:
-        for window in _windows(text):
+    parts = _windows(text) if text.reading is not None else []
+    if parts:
+        for window in parts:
             entry = {"paginas": window["paginas"], "tokens": window["tokens"]}
             if not window["con_texto"]:
                 windows.append({**entry, "sin_texto": True})
@@ -253,6 +298,9 @@ def classify_document(document, count=None):
             windows.append(entry)
             if _fields(entry["primera"]) is None or _fields(entry["control"]) is None:
                 break   # sin respuesta válida: no se piden las ventanas que siguen
+        unseen = _unseen_pages(parts, windows)
+        if unseen:
+            windows.append({"paginas": [unseen[0], unseen[-1]], "tokens": 0, "sin_ver": unseen})
     kind, reason = decide(windows)
     version, sha = instruction()
     return DocumentClass.objects.create(
@@ -266,7 +314,8 @@ def classify_document(document, count=None):
 
 def _pending(offer):
     """Los documentos vigentes de la oferta que faltan clasificar y cuántos ya lo estaban."""
-    documents = list(document_history.current_documents(offer))
+    documents = [document for document in document_history.current_documents(offer)
+                 if not never_leaves(document)]
     rows = classes_of(documents)
     pending = [document for document in documents if _needs_classifying(rows[document.pk])]
     return pending, len(documents) - len(pending)

@@ -12,7 +12,7 @@ from evaluon.offers import models as om
 from evaluon.second_pass import classify
 from evaluon.second_pass import models as sp
 from tests.second_pass.test_classify import (  # noqa: F401  (fixtures y ayudas del archivo de T-426)
-    IDENTIDAD, OTRO, PAGE, TRIBUTARIO, Model, classify_all, model, offer_of, one, small_windows, user)
+    IDENTIDAD, OTRO, PAGE, TRIBUTARIO, Model, add_document, classify_all, model, offer_of, one, small_windows, user)
 
 pytestmark = pytest.mark.django_db
 
@@ -142,23 +142,14 @@ def test_a_document_with_a_reading_but_zero_pages_is_not_otro(procedure, user, m
 # --- Hallazgos ----------------------------------------------------------------------------------
 
 
-def _handwritten(document, pages):
-    reading = document.readings.get()
-    reading.report = {**reading.report, "handwritten": [{"page": p} for p in pages]}
-    reading.save(update_fields=["report"])
-
-
-@pytest.mark.xfail(strict=True, reason="H-426-1: una ventana de páginas «manuscritas» no se manda al "
-                   "modelo aunque su texto impreso exista y el pedido externo lo mande "
-                   "(`sizing.render_page` solo mira `readable`)")
 def test_text_of_handwritten_pages_that_the_external_request_would_send_is_classified(
         procedure, user, model, small_windows):
     """REQ-217, ADR-0101 (6): las páginas 3 y 4 traen un documento de identidad impreso y un pasaje
     manuscrito ilegible. Su texto está en la lectura y `render_page` lo entrega tal cual (cuenta como
     legible). El documento no debe quedar `otro` solo porque la ventana no se le mostró al modelo."""
-    document = offer_of(procedure, user, {"m.pdf": [
-        PAGE.format(n=1), PAGE.format(n=2), IDENTIDAD, IDENTIDAD]}).documents.get()
-    _handwritten(document, [3, 4])
+    offer = offer_of(procedure, user, {"base.pdf": [OTRO]})
+    document = add_document(offer, user, "m.pdf", [PAGE.format(n=1), PAGE.format(n=2), IDENTIDAD, IDENTIDAD],
+                            {"handwritten": [{"page": 3}, {"page": 4}]})
     classify_all(procedure, user)
     sent = "\n".join(call.pages for call in model.calls)
     assert one(document).kind != "otro" or "DOCUMENTO DE IDENTIDAD" in sent

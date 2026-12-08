@@ -95,8 +95,8 @@ SIMPLIFIED = {
     "matriz-clasificacion-v1": {"path": "evaluon/tenders/prompts/matriz-clasificacion-v1.md"},
     # T-426 (spec 030; ADR-0101): la clase de un documento de la oferta y su segunda lectura de control
     # (no decisoras: 50 líneas y 5.000 caracteres; sin el bloque de definiciones).
-    "clase-documento-v1": {"path": "evaluon/offers/prompts/clase-documento-v1.md"},
-    "clase-documento-control-v1": {"path": "evaluon/offers/prompts/clase-documento-control-v1.md"},
+    "clase-documento-v2": {"path": "evaluon/offers/prompts/clase-documento-v2.md"},
+    "clase-documento-control-v2": {"path": "evaluon/offers/prompts/clase-documento-control-v2.md"},
 }
 
 # Los esquemas de salida de las instrucciones simplificadas: `{nombre: "módulo:atributo"}`; el
@@ -126,8 +126,8 @@ SIMPLIFIED_SCHEMAS = {
     "ausencia-revision-v1": "tests.test_instrucciones_largo:absence_review_output_schema",  # T-395
     "matriz-clasificacion-v1": "evaluon.tenders.proposal.classification:example_schema",  # T-388
     # T-426: los esquemas cerrados de la clasificación de documentos (sin texto libre: sin largos).
-    "clase-documento-v1": "evaluon.second_pass.classify:CLASS_SCHEMA",
-    "clase-documento-control-v1": "evaluon.second_pass.classify:CONTROL_SCHEMA",
+    "clase-documento-v2": "evaluon.second_pass.classify:CLASS_SCHEMA",
+    "clase-documento-control-v2": "evaluon.second_pass.classify:CONTROL_SCHEMA",
 }
 
 
@@ -312,7 +312,7 @@ def test_the_limits_are_the_ones_of_the_plan():
                   "informe-tecnico-v3", "oferente-nombre-v3", "procedimiento-datos-v3",
                   "consulta-v6", "verificador-v3",
                   "condicion-v1", "ausencia-v1", "ausencia-revision-v1",
-                  "matriz-clasificacion-v1", "clase-documento-v1", "clase-documento-control-v1"):
+                  "matriz-clasificacion-v1", "clase-documento-v2", "clase-documento-control-v2"):
         assert limits_of(other) == (50, 5000), other
     assert limits_of("matriz-definiciones-v10") == (None, 5000)
     assert DESCRIPTION_CHARS == 80
@@ -723,7 +723,7 @@ def test_a_classification_row_with_an_option_is_always_conditional():
 
 # --- T-426 (spec 030): la clasificación de documentos ------------------------------------------------
 
-NEW_030 = ("clase-documento-v1", "clase-documento-control-v1")
+NEW_030 = ("clase-documento-v2", "clase-documento-control-v2")
 
 
 @pytest.mark.parametrize("version", NEW_030)
@@ -748,8 +748,11 @@ def test_the_030_instructions_have_the_skeleton_of_their_schema_and_a_way_out(ve
     assert list(_output_skeleton(text)) == list(schema["properties"])
     assert schema["additionalProperties"] is False
     assert all("maxLength" not in field for field in schema["properties"].values())
-    if version == "clase-documento-v1":
-        assert "Si dudás entre \"otro\" y una de las cuatro, elegí la clase y no \"otro\"" in text
+    if version == "clase-documento-v2":
+        assert 'Si dudás de verdad entre "otro" y una de las cuatro, elegí la clase y no "otro"' in text
+        assert "alguna parte es de una de las cuatro primeras clases" in text
+        assert "aunque mencionen impuestos" in text
     else:
-        assert 'Si dudás, respondé "si" o "no_se", nunca "no".' in text
-        assert '- "no_se" si no podés decidirlo.' in text
+        assert 'Si dudás de verdad, respondé "si" o "no_se", nunca "no".' in text
+        assert "aunque mencionen impuestos" in text
+        assert '- "no_se" si dudás de verdad.' in text

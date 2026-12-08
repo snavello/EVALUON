@@ -180,7 +180,7 @@ def test_the_remaining_instructions_are_the_ones_that_t248_reviewed():
         "vision-v6",  # T-285
         "consulta-v6",  # T-285
         "oferente-nombre-v3", "procedimiento-datos-v3",
-        "clase-documento-v1", "clase-documento-control-v1"}  # T-426 (spec 030)
+        "clase-documento-v2", "clase-documento-control-v2"}  # T-426 (spec 030)
     assert all(path.is_file() for path in current().values())
 
 

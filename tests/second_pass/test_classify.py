@@ -107,6 +107,29 @@ def offer_of(procedure, user, documents, **options):
     return make_offer(procedure, user, "Oferente inventado", documents, **options)
 
 
+def add_document(offer, user, name, pages, report=None, kind=""):
+    """Un documento leído con un informe de lectura propio (`make_offer` no deja ponerlo: las lecturas
+    son de solo inserción)."""
+    import hashlib
+
+    document = om.Document.objects.create(
+        offer=offer, title=name, file_name=name, file_format="pdf", file_size=1, kind=kind,
+        file_sha256=hashlib.sha256(name.encode()).hexdigest(), loaded_by=user)
+    canonical = "\n".join(pages)
+    reading = om.Reading.objects.create(
+        document=document, sequence=1, pages={"pages": []}, canonical_text=canonical,
+        canonical_sha256=hashlib.sha256(canonical.encode()).hexdigest(), tool_versions={},
+        report={"pages": len(pages), "unread": [], **(report or {})})
+    start = 0
+    for number, text in enumerate(pages, start=1):
+        om.Passage.objects.create(
+            reading=reading, order=number, key=f"p{number}/b1", page=number, char_start=start,
+            char_end=start + len(text), text=text, text_origin="pdf_text",
+            embedding=[0.0] * 1023 + [1.0])
+        start += len(text) + 1
+    return document
+
+
 def job_for(procedure, user):
     return jobs.enqueue(tm.JobKind.CLASSIFY_DOCUMENTS, procedure=procedure, requested_by=user)
 
@@ -360,7 +383,8 @@ def test_a_failure_in_a_window_stops_that_document(procedure, user, model, small
 
     row = one(document)
     assert (row.kind, row.reason) == ("dudoso", "sin_respuesta")
-    assert len(row.windows) == 2 and row.windows[1]["control"] is None
+    assert len(row.windows) == 3 and row.windows[1]["control"] is None
+    assert row.windows[2]["sin_ver"] == [4, 5, 6]   # lo que no se pidió queda dicho
     assert len(model.asked(control=False)) == 2 and len(model.asked(control=True)) == 1
 
 
@@ -549,14 +573,14 @@ def test_each_row_keeps_the_instruction_the_model_and_the_raw_output_of_every_re
     classify_all(procedure, user)
 
     row = one(offer.documents.get())
-    assert row.instruction_version == "clase-documento-v1+clase-documento-control-v1"
+    assert row.instruction_version == "clase-documento-v2+clase-documento-control-v2"
     assert len(row.instruction_sha256) == 64
     assert row.model == generation_client.model_for(settings.GENERATION_BATCH_URL)
     window = row.windows[0]
     assert window["paginas"] == [1, 1] and window["tokens"] > 0
     assert window["primera"]["finish_reason"] == "stop"
-    assert window["primera"]["instruccion"]["version"] == "clase-documento-v1"
-    assert window["control"]["instruccion"]["version"] == "clase-documento-control-v1"
+    assert window["primera"]["instruccion"]["version"] == "clase-documento-v2"
+    assert window["control"]["instruccion"]["version"] == "clase-documento-control-v2"
     assert window["control"]["campos"] == {"tributario": "no", "previsional": "no",
                                            "sanciones": "no", "identidad": "no"}
     first_call, control_call = model.calls
@@ -597,7 +621,7 @@ def test_one_event_per_offer_with_the_counts(procedure, user, model):
         "por_motivo": {"otro_confirmado": 1, "clase_excluida": 1}}
     assert events[1].detail["counts"]["por_clase"] == {"identidad": 1}
     assert [i["version"] for i in events[0].detail["instrucciones"]] == [
-        "clase-documento-v1", "clase-documento-control-v1"]
+        "clase-documento-v2", "clase-documento-control-v2"]
     assert all(len(i["sha256"]) == 64 for i in events[0].detail["instrucciones"])
     assert events[0].detail["model"] and events[0].detail["procedure"] == procedure.pk
 
@@ -670,3 +694,66 @@ def test_only_the_current_documents_of_the_offers_are_classified(procedure, user
 
     assert one(offer.documents.get(file_name="a.pdf")).kind == "otro"
     assert classify.classes_of([retired])[retired.pk] is None
+
+
+# --- Corrección de la verificación (H-426-1, H-426-4) -------------------------------------------
+
+
+def test_pages_marked_handwritten_with_read_text_go_to_the_model(procedure, user, model,
+                                                                  small_windows):
+    """H-426-1: una página con texto leído, aunque esté marcada «manuscrita», se manda al modelo como
+    cualquier otra; el documento con una identidad ahí no queda `otro`."""
+    offer = offer_of(procedure, user, {"base.pdf": [OTRO]})
+    document = add_document(offer, user, "m.pdf",
+                            [PAGE.format(n=1), PAGE.format(n=2), IDENTIDAD, IDENTIDAD],
+                            {"handwritten": [{"page": 3}, {"page": 4}]})
+
+    classify_all(procedure, user)
+
+    assert "DOCUMENTO DE IDENTIDAD" in "\n".join(call.pages for call in model.calls)
+    assert one(document).kind == "identidad"
+    assert classify.classified_pages(document) == [1, 2, 3, 4]
+
+
+def test_text_that_the_classification_did_not_see_makes_the_document_not_otro():
+    """H-426-1: si hay una página con texto leído que ningún pedido mostró, el documento es `dudoso`
+    por `sin_lectura` aunque todo lo que se vio dio `otro` y `no`; una clase excluida igual gana."""
+    seen = {"paginas": [1, 2], "tokens": 1, "primera": {"campos": {"clase": "otro"}},
+            "control": {"campos": {k: "no" for k in classify.EXCLUDED}}}
+    unseen = {"paginas": [3, 3], "tokens": 0, "sin_ver": [3]}
+
+    assert classify.decide([seen]) == ("otro", "otro_confirmado")
+    assert classify.decide([seen, unseen]) == ("dudoso", "sin_lectura")
+    assert classify.decide([unseen]) == ("dudoso", "sin_lectura")
+    excluded = {**seen, "primera": {"campos": {"clase": "identidad"}}}
+    assert classify.decide([excluded, unseen]) == ("identidad", "clase_excluida")
+
+
+def test_classified_pages_are_the_ones_the_model_saw(procedure, user, model, small_windows):
+    """H-426-1: `classified_pages` da las páginas de las ventanas pedidas del documento (todas,
+    con el solape) y `None` si no tiene clase vigente."""
+    document = long_document(procedure, user)
+    assert classify.classified_pages(document) is None
+
+    classify_all(procedure, user)
+
+    assert classify.classified_pages(document) == [1, 2, 3, 4, 5, 6]
+    assert classify.classified_pages(document.pk) == [1, 2, 3, 4, 5, 6]
+
+
+def test_documents_that_never_leave_by_their_kind_are_not_classified(procedure, user, model):
+    """H-426-4: la hoja de compliance, el documento que el sistema sugiere como compliance y el
+    informe técnico no se mandan al modelo ni tienen fila de clase; los demás sí."""
+    offer = offer_of(procedure, user, {"propuesta.pdf": [OTRO]})
+    add_document(offer, user, "hoja.pdf", [TRIBUTARIO], kind=om.DocumentKind.COMPLIANCE)
+    add_document(offer, user, "informe.pdf", [OTRO], kind=om.DocumentKind.INFORME_TECNICO)
+    add_document(offer, user, "sugerido.pdf", [TRIBUTARIO], {"suggestion": {"kind": "compliance"}})
+
+    classify_all(procedure, user)
+
+    assert sp.DocumentClass.objects.values_list("document__file_name", flat=True).get() == "propuesta.pdf"
+    assert len(model.asked(control=False)) == 1
+    event = AuditEvent.objects.filter(event_type=EventType.SECOND_PASS_CLASS).get()
+    assert event.detail["counts"]["clasificados"] == 1
+    for name in ("hoja.pdf", "informe.pdf", "sugerido.pdf"):
+        assert one(offer.documents.get(file_name=name)) is None

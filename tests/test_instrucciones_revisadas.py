@@ -725,6 +725,18 @@ DERIVED = {
         "Derivada de D-89 (REQ-217: «cumplimiento tributario, previsional o de sanciones y documentos "
         "de identidad de personas»); origen: T-426, redacción de `clase-documento-v1` y "
         "`clase-documento-control-v1`")),
+    "D-94": ("pendiente", (
+        "Derivada de D-89 y del ADR-0096 (lo que no sale son documentos de cumplimiento tributario, "
+        "previsional o de sanciones, y documentos de identidad de personas); origen: T-426, "
+        "corrección H-426-3 de la verificación, redacción de `clase-documento-v2` y "
+        "`clase-documento-control-v2`")),
+    "D-95": ("pendiente", (
+        "Derivada de D-89 y del ADR-0096; origen: T-426, corrección H-426-3 de la verificación, "
+        "redacción de `clase-documento-v2` y `clase-documento-control-v2`")),
+    "D-96": ("pendiente", (
+        "Derivada de D-89 y D-90 (ADR-0101: el error caro es dejar salir un documento de esas clases; "
+        "constitución P4); origen: T-426, corrección H-426-3 de la verificación, redacción de "
+        "`clase-documento-v2` y `clase-documento-control-v2`")),
     "D-93": ("pendiente", (
         "Derivada de D-89 y D-90 (ADR-0101: el error caro es dejar salir un documento de esas clases, "
         "no excluir uno de más; constitución P4); origen: T-426, redacción de `clase-documento-v1` y "
@@ -876,7 +888,7 @@ def test_the_028_report_has_no_case_text():
 
 # --- T-426 (spec 030): el informe de las dos instrucciones de la clasificación de documentos ------------
 
-NEW_030 = ("clase-documento-v1", "clase-documento-control-v1")
+NEW_030 = ("clase-documento-v2", "clase-documento-control-v2")
 
 
 def test_the_030_report_has_its_decisions_and_a_table_for_each_new_instruction():
@@ -906,7 +918,7 @@ def test_the_030_derived_definitions_are_pending_and_in_the_control_table():
     assert derived_problems(report) == []
     found = [key for key, row in decisions_of(report).items()
              if row[1].startswith("Definición derivada")]
-    assert found == ["D-92", "D-93"]
+    assert found == ["D-92", "D-93", "D-94", "D-95", "D-96"]
     assert all(DERIVED[key][0] == "pendiente" for key in found)
     assert not [p for p in derived_problems(read_report_028()) if "D-9" in p]
     assert not [p for p in derived_problems(read_report_016()) if "D-9" in p]

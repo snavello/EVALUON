@@ -51,6 +51,9 @@ PUBLICADAS_DESPUES = {
     # T-426 (spec 030, REQ-217): la clase de un documento de la oferta y su segunda lectura de control.
     "evaluon/offers/prompts/clase-documento-v1.md",
     "evaluon/offers/prompts/clase-documento-control-v1.md",
+    # T-426 (corrección H-426-3): las definiciones del ADR-0096; las v1 siguen publicadas.
+    "evaluon/offers/prompts/clase-documento-v2.md",
+    "evaluon/offers/prompts/clase-documento-control-v2.md",
 }
 
 
