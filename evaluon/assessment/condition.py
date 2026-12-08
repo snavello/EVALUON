@@ -46,6 +46,14 @@ cita de la oferta, un dato del Portal o una conclusión apoyada en otra cita: do
 dos citas pueden ser o no el mismo texto, no lo son. Con la lectura incompleta, la marca `usa_opcion = si`
 y las dudas de la lectura no cambia nada.
 
+**Portal que muestra que la condición no se da (T-420, 2026-12-08, ADR-0098).** Si el «no se da» se funda
+en un dato del Portal (`portal_grounded`: todas las citas del veredicto son de tipo `portal`, como las da
+`portal_verdict`), las citas de la lectura propia (de la oferta o del Portal) y el dato suelto de una condición
+sin conclusión dejan de contar como «tema mostrado»; `facts.condicion_verificada.lectura_propia_sin_conclusion`
+guarda cuántas se dejaron de lado y de qué tipo (P6). Siguen bloqueando una conclusión propia («cumple» o
+«no cumple», también la que no se pudo sostener), la marca `usa_opcion = si` y la lectura que no se hizo.
+Las condiciones que salen de lo que leyó el modelo conservan la doble llave tal cual.
+
 **Si no se sabe**, el punto no sale «No aplica»: queda «no determinado» con su motivo y la pregunta a
 la Comisión nombra la condición (`combine.condition_question`). Desde T-411 (ajuste B) lo dice aunque la
 lectura propia tenga citas: queda `condicion_sin_determinar` con esas citas a la vista; el «no cumple» de la
@@ -397,7 +405,57 @@ def _supported_elsewhere(item, proofs, ctx=None):
     return not (cite and any(_same_text(cite, q) for q in proofs))
 
 
-def shows_topic(pair, verdict, ignored=None, ctx=None):
+def portal_grounded(verdict):
+    """Si el «no se da» está fundado en un dato del Portal: la respuesta es «no se da» por una cita y TODAS
+    las citas del veredicto son del tipo `portal` (dato estructurado de `portal_verdict`, nunca palabras
+    de un texto). T-420 (ADR-0098)."""
+    quotes = verdict.quotes or []
+    return (verdict.answer == ANSWER_NOT_GIVEN and verdict.basis == BASIS_QUOTE and bool(quotes)
+            and all(q.get("tipo") == "portal" for q in quotes))
+
+
+def _set_aside(pair, aside):
+    """Anota en `aside` qué citas y datos sueltos de la lectura propia se dejaron de lado (P6)."""
+    groups = getattr(pair, "groups", None) or []
+    combined = pair.combined
+    own = _own_citations(pair)
+    portal = list(combined.portal or [])
+    for group in groups:
+        portal += [c for c in (getattr(group, "portal", None) or []) if c not in portal]
+    records = [item for found in (getattr(pair, "conditions", None) or {}).values()
+               for item in found] + criteria.conditions_of(pair)
+    seen = []
+    for item in records:
+        if (item.get("dato") or "").strip() and item not in seen:
+            seen.append(item)
+    loose = len(seen)
+    for key, count in (("citas_oferta", len(own)), ("citas_portal", len(portal)),
+                       ("condiciones_con_dato_sin_conclusion", loose)):
+        if count:
+            aside[key] = count
+
+
+def _concluded_by_reading(pair):
+    """Si la lectura propia llegó a una conclusión («cumple» o «no cumple») o a una que no se pudo
+    sostener: lo único que bloquea el «No aplica» cuando el Portal muestra que la condición no se da."""
+    combined = pair.combined
+    groups = getattr(pair, "groups", None) or []
+    if _concluded(combined.outcome) or _concluded(combined.proposed) or combined.proposed:
+        return True
+    if combined.doubt in (combine.NO_CITATION, combine.UNCORROBORATED, combine.CONTRADICTION,
+                          combine.NOT_EVALUATED, combine.DOUBT):
+        return True
+    if "si" in (getattr(pair, "option_use", None) or {}).values():
+        return True
+    if any(_concluded(getattr(g, "result", "")) for g in groups):
+        return True
+    records = [item for found in (getattr(pair, "conditions", None) or {}).values()
+               for item in found] + criteria.conditions_of(pair)
+    return any(_concluded(item.get("resultado_modelo") or item.get("resultado"))
+               or _concluded(item.get("resultado")) for item in records)
+
+
+def shows_topic(pair, verdict, ignored=None, ctx=None, aside=None):
     """Si la propia lectura del requisito muestra su tema (la segunda llave): una cita de la oferta,
     un dato del Portal, una conclusión «cumple» o «no cumple» del requisito, de un grupo o de una de
     sus condiciones, o una conclusión que el sistema no pudo sostener (sin cita, sin corroborar o
@@ -408,6 +466,13 @@ def shows_topic(pair, verdict, ignored=None, ctx=None):
     esas citas."""
     combined = pair.combined
     groups = getattr(pair, "groups", None) or []
+    if portal_grounded(verdict):
+        # T-420 (ADR-0098): con el Portal mostrando que no se da, una cita suelta no es «tema mostrado».
+        if _concluded_by_reading(pair):
+            return True
+        if aside is not None:
+            _set_aside(pair, aside)
+        return False
     parcial = verdict.condition.option == PORTAL_OPTION
     echo = _echo(pair, verdict)
     if not echo and (combined.citations or any(getattr(g, "citations", None) for g in groups)):
@@ -453,13 +518,15 @@ def _quote_text(quote):
     return f"la oferta dice: «{quote['texto']}»{where}"
 
 
-def _not_applicable(pair, ctx, verdict, ignored=()):
+def _not_applicable(pair, ctx, verdict, ignored=(), aside=None):
     combined = pair.combined
     text = verdict.condition.text
     titles = criteria.documents_read(ctx)
     record = verdict.record()
     if ignored:
         record["lectura_propia_mismo_texto"] = list(ignored)
+    if aside:
+        record["lectura_propia_sin_conclusion"] = dict(aside)
     if verdict.basis == BASIS_QUOTE:
         shown = "; ".join(_quote_text(q) for q in verdict.quotes)
         why = f"el pliego pone la condición «{text}» y no se da: {shown}"
@@ -535,11 +602,11 @@ def rule(pair, ctx):
             return None
         why = verdict.why
     else:
-        ignored = []
-        if shows_topic(pair, verdict, ignored, ctx):
+        ignored, aside = [], {}
+        if shows_topic(pair, verdict, ignored, ctx, aside):
             return None
         if criteria.complete(combined):
-            return _not_applicable(pair, ctx, verdict, ignored)
+            return _not_applicable(pair, ctx, verdict, ignored, aside)
         why = "lectura_incompleta"
     if not _may_override(pair):
         return None

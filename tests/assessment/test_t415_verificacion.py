@@ -577,7 +577,7 @@ def test_a6_p6_the_coverage_leaves_the_facts(offer, portal):
 def test_p6_the_rules_version_is_v20():
     """P6: la versión de las reglas cambió con el cambio de lo que deciden."""
     from django.conf import settings
-    assert settings.ASSESSMENT_RULES_VERSION == "reglas-v23"
+    assert settings.ASSESSMENT_RULES_VERSION == "reglas-v24"
 
 
 # =================================================================================================================

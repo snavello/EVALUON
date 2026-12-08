@@ -193,7 +193,7 @@ def test_the_current_contrast_instruction_is_v6_and_says_the_signature_rule():
     body = prompting.load_prompt("contraste")
     assert "Una firma no se puede comprobar leyendo texto" in body
     assert '"firma_no_verificable" y evaluá el resto como siempre' in body
-    assert settings.ASSESSMENT_RULES_VERSION == "reglas-v23"
+    assert settings.ASSESSMENT_RULES_VERSION == "reglas-v24"
 
 
 # --- De punta a punta, con el modelo de guion -----------------------------------------------------
