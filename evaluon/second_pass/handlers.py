@@ -12,7 +12,13 @@ def run_classify_documents(job):
         from evaluon.second_pass import classify
     except ImportError as error:
         raise NotImplementedError("La clasificación de documentos todavía no existe (T-426).") from error
-    return classify.run_classify_documents(job)
+    from evaluon.audit.models import Channel
+    from evaluon.second_pass import eligibility
+
+    # Solo las ofertas con puntos que se pueden consultar (REQ-215): no se gasta motor local en el resto.
+    offers = ([] if job.procedure is None else eligibility.offers_with_points(
+        job.requested_by, job.procedure, channel=Channel.COMMAND))
+    return classify.run_classify_documents(job, offers=offers)
 
 
 def run_second_pass(job):

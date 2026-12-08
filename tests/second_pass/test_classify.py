@@ -651,10 +651,15 @@ def test_an_unexpected_error_leaves_a_failed_event_and_keeps_what_was_saved(
 # --- El pedido de la cola -----------------------------------------------------------------------
 
 
-def test_the_handler_is_the_real_one_and_the_worker_runs_it(procedure, user, model):
+def test_the_handler_is_the_real_one_and_the_worker_runs_it(procedure, matrix, user, model):
     """REQ-217: `handlers.run_classify_documents` ya no es un esqueleto; `jobs.run` deja el pedido
-    terminado, con el avance anotado."""
+    terminado, con el avance anotado. Clasifica las ofertas con puntos consultables (T-427): esta
+    tiene un punto «sin dato suficiente»."""
+    from evaluon.assessment import models as am
+    from tests.second_pass.points_case import save_results
     offer = offer_of(procedure, user, {"propuesta.pdf": [OTRO]})
+    requirement = procedure.matrix_versions.get(number=1).requirements.order_by("number").first()
+    save_results(user, procedure, offer, {requirement: (am.Outcome.NO_DETERMINADO, am.Doubt.SIN_DATO, {})})
     job = job_for(procedure, user)
     job.status = tm.JobStatus.RUNNING
     job.save(update_fields=["status"])

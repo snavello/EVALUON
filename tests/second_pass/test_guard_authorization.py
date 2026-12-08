@@ -59,12 +59,19 @@ def case(matrix, operator_user):
 
 
 def classify(document, kind="otro"):
+    """Una fila de clase con las instrucciones vigentes: la clase que la puerta lee es la de
+    `classify.classes_of` (T-427)."""
+    from evaluon.second_pass import classify as classifier
+    version, sha = classifier.instruction()
     reading = document.readings.order_by("-sequence").first()
     return sp.DocumentClass.objects.create(
         document=document, reading=reading, kind=kind,
         reason=(sp.ClassReason.OTRO_CONFIRMADO if kind == "otro" else sp.ClassReason.CLASE_EXCLUIDA),
-        windows=[], instruction_version="clase-documento-v1", instruction_sha256="0" * 64,
+        windows=[], instruction_version=version, instruction_sha256=sha,
         model="modelo-local-inventado")
+
+
+classify_current = classify
 
 
 @pytest.fixture
@@ -414,3 +421,46 @@ def test_a_huge_number_in_the_plan_or_an_odd_authorization_blocks_with_a_record(
     assert_blocked(ask(case, authorize(case, plan=plan)), "documento_no_autorizado")
     for odd in (1.5, [1], object(), True):
         assert_blocked(ask(case, odd), "sin_autorizacion")
+
+
+# --- La clase vigente es la de `classify.classes_of` (T-427; H-426-2) ---------------------------
+
+
+def test_a_class_otro_of_an_old_instruction_version_does_not_let_the_document_out(
+        case, fake_external):
+    """REQ-217 (H-426-2): la puerta decide la clase con `classify.classes_of`, que exige la versión y
+    la huella de las instrucciones vigentes. Un documento con clase `otro` de una versión vieja de las
+    instrucciones queda bloqueado (`clase_no_permitida`); con la fila de la versión vigente, sale."""
+    from evaluon.second_pass import classify
+    fake_external.enable()
+    economic = case.documents["economica.pdf"]
+    sp.DocumentClass.objects.create(
+        document=economic, reading=economic.readings.order_by("-sequence").first(), kind="otro",
+        reason=sp.ClassReason.OTRO_CONFIRMADO, windows=[],
+        instruction_version="clase-documento-v0+clase-documento-control-v0",
+        instruction_sha256="0" * 64, model="modelo-local-inventado")
+    authorization = authorize(case)
+    assert_blocked(ask(case, authorization), "clase_no_permitida")
+    classify_current(economic)
+    assert isinstance(ask(case, authorization), guard.Admitted)
+
+
+def test_the_guard_and_classes_of_agree_on_every_case(case):
+    """REQ-217: sobre los mismos casos (sin clase, de la versión vigente, de una vieja, de otra
+    huella, de una lectura anterior), `guard._current_class` da la clase de `classes_of` o `None`."""
+    from evaluon.second_pass import classify
+    documents = list(case.documents.values())
+    version, sha = classify.instruction()
+    reading = lambda d: d.readings.order_by("-sequence").first()  # noqa: E731
+    make = lambda d, kind, v, s: sp.DocumentClass.objects.create(  # noqa: E731
+        document=d, reading=reading(d), kind=kind, reason=sp.ClassReason.CLASE_EXCLUIDA,
+        windows=[], instruction_version=v, instruction_sha256=s, model="m")
+    make(documents[0], "otro", version, sha)
+    make(documents[1], "otro", "clase-documento-v0", sha)
+    make(documents[2], "tributario", version, "f" * 64)
+    make(documents[3], "identidad", version, sha)
+    rows = classify.classes_of(documents)
+    for document in documents:
+        row = rows[document.pk]
+        assert guard._current_class(document.pk) == (row.kind if row else None)
+    assert [guard._current_class(d.pk) for d in documents] == ["otro", None, None, "identidad"]
