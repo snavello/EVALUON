@@ -12,7 +12,7 @@ from evaluon.offers import models as om
 from evaluon.second_pass import classify
 from evaluon.second_pass import models as sp
 from tests.second_pass.test_classify import (  # noqa: F401  (fixtures y ayudas del archivo de T-426)
-    IDENTIDAD, OTRO, PAGE, TRIBUTARIO, Model, add_document, classify_all, model, offer_of, one, small_windows, user)
+    IDENTIDAD, OTRO, PAGE, TRIBUTARIO, Model, add_document, long_document, classify_all, model, offer_of, one, small_windows, user)
 
 pytestmark = pytest.mark.django_db
 
@@ -172,3 +172,75 @@ def test_the_old_guard_definition_of_current_class_ignores_the_instruction_versi
                   .order_by("-pk").values_list("kind", flat=True).first())
     assert guard_view == "otro"
     assert classify.classes_of([document])[document.pk] is None
+
+
+# --- Segunda ronda: páginas sin ver, páginas clasificadas, lo que nunca sale ---------------------
+
+
+def test_truth_table_with_unseen_pages_gives_otro_only_if_nothing_is_unseen():
+    """REQ-217 (H-426-1): se repite el recorrido exhaustivo sumando una ventana `sin_ver` opcional:
+    `otro` si y solo si todas las ventanas pedidas dieron `otro` y `no` Y no hay páginas sin ver."""
+    firsts = [None, *({"clase": c} for c in classify.CLASSES)]
+    controls = [None, NO4, {**NO4, "identidad": "si"}, {**NO4, "previsional": "no_se"}]
+    unseen = {"paginas": [3, 3], "tokens": 0, "sin_ver": [3]}
+    checked = 0
+    for count in (0, 1, 2, 3):
+        for combo in itertools.product(itertools.product(firsts, controls), repeat=count):
+            for has_unseen in (False, True):
+                windows = [fields(f, c) for f, c in combo] + ([unseen] if has_unseen else [])
+                kind, _ = classify.decide(windows)
+                truly = (count > 0 and not has_unseen
+                         and all(f and f["clase"] == "otro" and c == NO4 for f, c in combo))
+                assert (kind == "otro") == truly, (combo, has_unseen)
+                checked += 1
+    assert checked > 28000
+
+
+def test_classified_pages_with_an_unreadable_page_in_the_middle(procedure, user, model, small_windows):
+    """REQ-217: `classified_pages` devuelve las páginas de las ventanas pedidas; una página ilegible
+    en el medio queda dentro de su ventana (va marcada «no se pudo leer») y el documento es `otro`."""
+    offer = offer_of(procedure, user, {"p.pdf": [PAGE.format(n=n) for n in range(1, 7)]},
+                     unread=[("p.pdf", 3)])
+    document = offer.documents.get()
+    classify_all(procedure, user)
+    assert one(document).kind == "otro"
+    assert classify.classified_pages(document) == [1, 2, 3, 4, 5, 6]
+
+
+def test_classified_pages_after_a_failure_in_the_middle_never_make_the_document_otro(
+        procedure, user, model, small_windows):
+    """REQ-217: con una falla en la ventana 2, `classified_pages` solo trae las ventanas pedidas y el
+    documento queda `dudoso`: las páginas que no se vieron no pueden salir como `otro`."""
+    model.on_first = lambda pages, n: "no es JSON" if "número 3 " in pages else None
+    document = long_document(procedure, user)
+    classify_all(procedure, user)
+    assert one(document).kind == "dudoso"
+    assert classify.classified_pages(document) == [1, 2, 3]
+    assert 4 not in classify.classified_pages(document)
+
+
+def test_classified_pages_follow_the_current_class(procedure, user, model, small_windows):
+    """REQ-217: sin clase vigente (lectura nueva) no hay páginas clasificadas."""
+    document = long_document(procedure, user)
+    classify_all(procedure, user)
+    om.Reading.objects.create(document=document, sequence=2, pages={"pages": []}, canonical_text="x",
+                              canonical_sha256="3" * 64, tool_versions={}, report={"pages": 1, "unread": []})
+    assert classify.classified_pages(document) is None
+
+
+def test_documents_that_never_leave_have_no_class_so_nothing_makes_them_sendable(
+        procedure, user, model):
+    """REQ-217 (H-426-4): sin fila, `classes_of` da `None` (la puerta de T-425 exige `otro`), también
+    si ya había una fila de una versión anterior de la instrucción o si el tipo se fija después."""
+    offer = offer_of(procedure, user, {"a.pdf": [OTRO]})
+    document = offer.documents.get()
+    classify_all(procedure, user)
+    assert one(document).kind == "otro"
+    document.kind = om.DocumentKind.COMPLIANCE
+    document.save(update_fields=["kind"])
+    assert classify.never_leaves(document)
+    calls = len(model.calls)
+    classify_all(procedure, user)
+    assert len(model.calls) == calls          # no se vuelve a pedir
+    new = classify.classes_of([document])[document.pk]
+    assert new is not None and new.kind == "otro"   # la fila vieja sigue; la puerta bloquea por tipo
