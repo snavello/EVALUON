@@ -96,3 +96,17 @@
   .op .op-fila { grid-template-columns: minmax(0, 1fr); }
   .op-fuentes { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* T-413: lo que se ve de la ficha de un punto, tres líneas como máximo (`journey/opinion_frases.py`); el
+   resto va plegado en «Ver el detalle». */
+.op .op-linea { margin: 0 0 6px; font-size: var(--ev-t-base); line-height: 1.45; max-width: 92ch; }
+.op .op-l1 { font-size: var(--ev-t-lg); }
+.op .op-l1 .op-nombre { font-weight: 600; }
+.op .op-cita { background: var(--tile); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.op .op-detalle { margin: 10px 0 0; }
+.op .op-detalle > summary { cursor: pointer; font-size: var(--ev-t-xs); font-weight: 600; color: var(--ink-2); padding: 4px 0; }
+.op .op-detalle > .op-res { margin: 6px 0 12px; }
+
+/* T-413: «El pliego pide:» arriba de la opinión, a la vista; sobrio, como una nota. */
+.op-pliego-pide { margin: 10px 0 0; padding: 6px 12px; border-left: 3px solid var(--ink-2); background: var(--tile); font-size: var(--ev-t-sm); line-height: 1.45; max-width: 100ch; overflow-wrap: anywhere; }
+.ph .dec > .op-pliego-pide { margin: 12px 18px 0; }

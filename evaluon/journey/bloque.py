@@ -56,6 +56,17 @@ def _one_line(text, chars=LINE_CHARS):
 def confirmables(page):
     """`{id de la oferta: [Item]}` de los puntos confirmables en bloque de `page`, en el orden de la
     matriz (requisito) y solo de ofertas con alguno. Dos consultas más las de `por_hacer`."""
+    return _classify(page)[0]
+
+
+def signature_counts(page):
+    """`{id de la oferta: cuántos puntos}` que el sistema propone «Cumple», todavía sin decisión, y quedan
+    fuera del bloque porque hay que mirar la firma en el original (T-413, REQ-213)."""
+    return _classify(page)[1]
+
+
+def _classify(page):
+    """`(confirmables, con aviso de firma)` de `page`: la definición única de `review.block_checks`."""
     found = por_hacer.de(page)
     candidates = []
     for requirement in page.requirements:
@@ -68,9 +79,11 @@ def confirmables(page):
     checks = review.block_checks([c[2].result for c in candidates])
     sentences = points.sentences_of_page(page)
     base = reverse("expedientes:cuadro", args=[page.procedure.pk])
-    out = {}
+    out, signed = {}, {}
     for offer, requirement, cell, estado in candidates:
         check = checks[cell.result.pk]
+        if check.reason == "signature":
+            signed[offer.pk] = signed.get(offer.pk, 0) + 1
         if not check.confirmable:
             continue
         anchor = f"c-{offer.pk}-{requirement.pk}"
@@ -78,7 +91,7 @@ def confirmables(page):
             result=cell.result, requirement=requirement, estado=estado, ground=check.ground,
             sentences=points.limit(sentences.get(requirement.pk, [])),
             url=f"{base}?celda={offer.pk}-{requirement.pk}#{anchor}"))
-    return out
+    return out, signed
 
 
 def counts(page, user):
@@ -86,6 +99,18 @@ def counts(page, user):
     if not can_confirm(user):
         return {}
     return {offer_id: len(items) for offer_id, items in confirmables(page).items()}
+
+
+def signature_note(count):
+    """La frase de la pantalla de «Confirmar en bloque» sobre los puntos que quedan fuera por la firma;
+    vacía si no hay (T-413, REQ-213)."""
+    if not count:
+        return ""
+    if count == 1:
+        return ("1 punto queda fuera porque hay que mirar la firma en el original: se confirma de a "
+                "uno, desde su ficha.")
+    return (f"{count} puntos quedan fuera porque hay que mirar la firma en el original: se confirman "
+            "de a uno, desde su ficha.")
 
 
 def _fundamento(item, grounds):

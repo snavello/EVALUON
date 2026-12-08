@@ -4,6 +4,7 @@
     <span class="dec-donde"><b>Oferta {{ f.offer.number }}</b> · {{ f.offer.bidder }} <span class="dec-sep" aria-hidden="true">/</span> <b>Requisito {{ f.requirement.number }}</b>{% with first=f.sentences.0 %}{% if first.label %} · punto {{ first.label }} del pliego{% endif %}{% endwith %}</span>
     <span class="dec-estado">{% include "journey/_icono.html" with icon=f.icon name=f.name %} {{ f.name }}</span>
   </header>
+  {% include "journey/_pliego_pide.html" with o=f.opinion %}
   {% include "journey/_opinion.html" with o=f.opinion %}
   <details class="op-puro"><summary>Ver el texto completo del pliego y de la oferta</summary>
   <div class="dec-fuentes">

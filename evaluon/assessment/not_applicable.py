@@ -23,8 +23,9 @@ se muestra como «no aplica». Las dos reglas se cuentan juntas, con la clave `K
 LABEL = "No aplica (forma de garantía no elegida)"
 OPTION_LABEL = "No aplica (opción no usada)"
 CONDITION_LABEL = "No aplica (condición que no se da)"
-# La fila de las cuentas suma las dos reglas (decisión del Coordinador sobre T-257).
-COUNT_LABEL = "No aplica (forma u opción no elegida)"
+# La fila de las cuentas suma las tres reglas (decisión del Coordinador sobre T-257; T-397 suma la
+# condición que no se da).
+COUNT_LABEL = "No aplica (forma de garantía, opción o condición que no se da)"
 # La regla que dejó el requisito sin aplicar (`facts.regla`) y su texto.
 GUARANTEE_RULE = "forma_garantia_no_elegida"
 OPTION_RULE = "opcion_no_usada"
