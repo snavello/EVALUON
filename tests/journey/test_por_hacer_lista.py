@@ -700,3 +700,17 @@ def test_req191_pliego_y_oferta_lado_a_lado_desde_1280_y_una_columna_bajo_900():
                      css)
     assert "minmax(0, 1fr) minmax(0, 1fr)" in css and "overflow-wrap: anywhere" in css
     assert "min-width: 0" in css
+
+
+def test_req223_cada_punto_trae_su_numero_grande_y_su_recuadro_propio(client, caso, cuentas):
+    """REQ-223: cada punto de la lista va en su recuadro (`article.dec`) con su número de orden (1, 2, 3 ...)
+    decorativo (`aria-hidden`), y los estilos traen el espacio entre recuadros, el foco y la impresión."""
+    fichas = fichas_de(_pagina(client, caso, "evaluacion"))
+    assert len(fichas) >= 3
+    numeros = [re.search(r'<span class="dec-num" aria-hidden="true">(\d+)</span>', f) for f in fichas]
+    assert all(numeros) and [int(m.group(1)) for m in numeros] == list(range(1, len(fichas) + 1))
+    assert all(f.count("dec-num") == 1 for f in fichas)
+    css = LISTA_CSS.read_text(encoding="utf-8")
+    for regla in (".ph .dec-num", ".ph .dec:hover", ".ph .dec:focus-within", ":has(details[open])",
+                  ".ph .dec:target", "prefers-reduced-motion", "@media print"):
+        assert regla in css
