@@ -255,7 +255,7 @@ def _situation(units_of, undecided_points, row_note, observed=()):
 
 
 MISSING_OLD = "No se encontró el documento ("
-MISSING_NEW = "No encontrado en la oferta, falta el documento ("  # ADR-0083, punto 4
+MISSING_NEW = "Falta el documento ("  # T-421 (REQ-222): el nombre del resultado
 
 
 def _same_name(text):

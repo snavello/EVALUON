@@ -99,7 +99,7 @@ def test_la_ruta_es_la_que_arma_cuadro_url(caso_varios_en_curso):
 def test_el_cuadro_del_caso_en_curso(client, caso_varios_en_curso):
     """REQ-152: una fila por requisito en tres grupos, una columna por oferta, el estado de cada
     celda en texto; «sin confirmar» debajo de «Cumple» y «No cumple» que nadie confirmó y «por
-    decidir» debajo de un sin determinar («No encontrado en la oferta», la duda sin cita) que nadie
+    decidir» debajo de un sin determinar («Sin dato suficiente para decidir», la duda sin cita) que nadie
     decidió (feature 025, REQ-188, REQ-189; REQ-198)."""
     caso = caso_varios_en_curso
     entrar(client, caso.user)
@@ -111,7 +111,7 @@ def test_el_cuadro_del_caso_en_curso(client, caso_varios_en_curso):
     assert [len(g["rows"]) for g in response.context["groups"]] == [4, 2, 3]
     assert len(response.context["columns"]) == 2
     textos = {c["text"] for g in response.context["groups"] for r in g["rows"] for c in r["cells"]}
-    assert textos == {"Cumple", "No cumple", "No encontrado en la oferta",
+    assert textos == {"Cumple", "No cumple", "Sin dato suficiente para decidir",
                       "Espera el informe técnico"}
     for g in response.context["groups"]:
         for r in g["rows"]:
@@ -176,7 +176,7 @@ def test_con_filas_tecnicas_en_espera_el_pie_es_igual_a_figures_of(
     tecnicas = [c for g in grupos if g["kind"] == "tecnico" for r in g["rows"] for c in r["cells"]]
     assert len(tecnicas) == 18 and Counter(c["key"] for c in tecnicas) == {"esp": 15, "pe": 3}
     for estado, clave in (("Cumple", "ok"), ("No cumple", "no"),
-                          ("No encontrado en la oferta", "ne")):
+                          ("Sin dato suficiente para decidir", "ne")):
         por_oferta = [sum(1 for g in grupos if g["kind"] != "tecnico" for r in g["rows"]
                           if r["cells"][i]["key"] == clave) for i in range(3)]
         assert por_oferta == [c[clave] for c in response.context["columns"]], estado
@@ -219,7 +219,7 @@ def test_filas_tecnicas_sin_ok_esperan_informe_en_todas_las_cuentas(
     total = sum(vistos.values(), Counter())
     paso4 = next(p for p in proceso.pasos if p.numero == 4)
     assert paso4.dato == (f"{total['ok']} cumplen · {total['no']} no cumple · "
-                          f"{total['ne']} no encontrados en la oferta · {total['esp']} esperan el informe "
+                          f"{total['ne']} sin dato suficiente para decidir · {total['esp']} esperan el informe "
                           f"técnico · {total['pe']} sin resultado")
     portada = client.get(reverse("expedientes:portada", args=[procedure.pk])).content.decode()
     nota = re.search(r'<p class="pr-nota">(De \d+ puntos[^<]*)</p>', portada).group(1)
@@ -228,7 +228,7 @@ def test_filas_tecnicas_sin_ok_esperan_informe_en_todas_las_cuentas(
         pie.update({"ok": c["ok"], "no": c["no"], "ne": c["ne"], "esp": c["waiting"],
                     "pe": c["without"]})
     assert nota == (f"De {sum(pie.values())} puntos (30 requisitos × 3 ofertas evaluadas): "
-                    f"{pie['ok']} cumplen, {pie['no']} no cumplen, {pie['ne']} no encontrados en la oferta, "
+                    f"{pie['ok']} cumplen, {pie['no']} no cumplen, {pie['ne']} sin dato suficiente para decidir, "
                     f"{pie['esp']} esperan el informe técnico y {pie['pe']} sin resultado.")
     assert sum(pie.values()) == 30 * 3
     assert (pie["ok"], pie["no"], pie["ne"], pie["esp"], pie["pe"]) == (
@@ -239,13 +239,14 @@ def test_los_nueve_textos_y_su_clave():
     """REQ-156, REQ-198, REQ-211: los nueve textos (el «no determinado», por su causa, y «No se pudo
     evaluar»), cada uno con su clase; los cuatro sin determinar, con la de siempre."""
     assert {k: v[0] for k, v in vista.TEXTO_CELDA.items()} == {
-        "ok": "Cumple", "no": "No cumple", "ne": "No encontrado en la oferta",
+        "ok": "Cumple", "no": "No cumple", "ne": "Sin dato suficiente para decidir",
+        "cs": "Falta saber si este punto aplica", "fd": "Falta el documento",
         "ei": "Evidencia insuficiente en la oferta", "df": "Se resuelve con una consulta externa",
         "nse": "No se pudo evaluar",
         "esp": "Espera el informe técnico", "pe": "Sin resultado", "na": "No aplica"}
     # Cada sin determinar con el tono de su causa; sin el lila de lo externo (REQ-157).
-    assert [vista.TEXTO_CELDA[k][1] for k in ("ne", "ei", "df", "nse")] == [
-        "nd", "mute", "nd", "nd"]
+    assert [vista.TEXTO_CELDA[k][1] for k in ("ne", "cs", "fd", "ei", "df", "nse")] == [
+        "nd", "nd", "nd", "mute", "nd", "nd"]
     na = SimpleNamespace(result=object(), effective_outcome=am.Outcome.CUMPLE,
                          effective_key=not_applicable.KEY, reason="")
     assert vista.estado_de(na) == "na"
@@ -269,7 +270,7 @@ def test_cada_estado_lleva_el_texto_y_el_nombre_de_los_siete_pasos(client, caso_
     for celda in celdas:
         limpio = " ".join(re.sub(r"<[^>]+>", " ", re.sub(r'<span class="cu-sr">.*?</span>', "", celda)).split())
         assert limpio.split(" sin confirmar")[0].split(" por decidir")[0] in {
-            "Cumple", "No cumple", "No encontrado en la oferta", "Espera el informe técnico",
+            "Cumple", "No cumple", "Sin dato suficiente para decidir", "Espera el informe técnico",
             "Sin resultado", "No aplica"}
 
 
@@ -323,17 +324,19 @@ def test_la_hoja_y_la_plantilla_no_traen_colores_sueltos_ni_estilos_en_linea():
 
 
 def test_la_linea_secundaria_del_pie_dice_cada_cifra_en_su_lugar(client, caso_varios_en_curso):
-    """REQ-152, REQ-198: «No cumple N · No encontrado en la oferta N · Evidencia insuficiente en la
+    """REQ-152, REQ-198: «No cumple N · Sin dato suficiente para decidir N · Evidencia insuficiente en la
     oferta N · Se resuelve con una consulta externa N · No se pudo evaluar N · Espera el informe técnico N» de cada
     oferta, con cada cifra en su lugar (Oferta 1: 1, 2, 0, 0, 3; Oferta 2: 0, 4, 0, 0, 3); si se
     cruzan dos, falla."""
     caso = caso_varios_en_curso
     entrar(client, caso.user)
     html = client.get(url_de(caso.procedure)).content.decode()
-    assert ("No cumple 1 · No encontrado en la oferta 2 · Evidencia insuficiente en la oferta 0 · "
+    assert ("No cumple 1 · Sin dato suficiente para decidir 2 · Falta saber si este punto aplica 0 · "
+            "Falta el documento 0 · Evidencia insuficiente en la oferta 0 · "
             "Se resuelve con una consulta externa 0 · No se pudo evaluar 0 · "
             "Espera el informe técnico 3") in html
-    assert ("No cumple 0 · No encontrado en la oferta 4 · Evidencia insuficiente en la oferta 0 · "
+    assert ("No cumple 0 · Sin dato suficiente para decidir 4 · Falta saber si este punto aplica 0 · "
+            "Falta el documento 0 · Evidencia insuficiente en la oferta 0 · "
             "Se resuelve con una consulta externa 0 · No se pudo evaluar 0 · "
             "Espera el informe técnico 3") in html
     assert "Sin resultado" not in html[html.index("<tfoot>"):]  # ninguna oferta tiene puntos sin resultado

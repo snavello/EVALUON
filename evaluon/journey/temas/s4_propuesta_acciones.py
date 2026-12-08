@@ -66,7 +66,8 @@ def pair_url(procedure, offer_id, requirement_id):
 # Los filtros del cuadro de cumplimiento (REQ-153); `desde=cuadro` es el único valor nuevo y `filtro` solo vale si es de acá,
 # así el regreso nunca sale del sitio.
 # `a-decidir` es la clave de antes de REQ-198 (los tres sin determinar juntos): sus enlaces siguen andando.
-FILTROS_CUADRO = ("todos", "pendiente", "no-encontrado", "evidencia-insuficiente", "falta-documento",
+FILTROS_CUADRO = ("todos", "pendiente", "no-encontrado", "falta-saber-si-aplica", "documento-exigido",
+                  "evidencia-insuficiente", "falta-documento",
                   "no-se-pudo-evaluar", "a-decidir", "no-cumple", "espera-informe")
 
 

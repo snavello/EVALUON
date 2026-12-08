@@ -79,12 +79,12 @@ def test_the_tab_shows_each_requirement_by_offer_with_its_grounds(
     for offer in evaluated:
         assert f"Oferta {offer.number}" in html and offer.bidder in html
     # Los resultados con el nombre del Cuadro (feature 026, REQ-197, REQ-198): «no se encontró el
-    # documento» y la duda sin cita son «No encontrado en la oferta», con «falta el documento» el
-    # primero; el motivo se dice en la opinión, en lenguaje llano.
-    for name in ("Cumple", "No cumple", "No encontrado en la oferta"):
+    # documento» es «Falta el documento» y la duda sin cita «Sin dato suficiente para decidir»; el
+    # motivo se dice en la opinión, en lenguaje llano.
+    for name in ("Cumple", "No cumple", "Sin dato suficiente para decidir", "Falta el documento"):
         assert f'aria-label="{name}"' in html
     assert not re.search(r"no determinad", html, re.I)
-    assert "No se encontró el documento" not in html and "falta el documento" in html
+    assert "No se encontró el documento" not in html and "Falta el documento" in html
     assert "Lo dice el texto." in html  # la explicación del sistema, en «Por qué»
     assert "Opinión del sistema" in html and "No es texto del pliego ni de la oferta" not in html
     assert "Declaro ba" in html and "página 1" in html  # la cita de la oferta

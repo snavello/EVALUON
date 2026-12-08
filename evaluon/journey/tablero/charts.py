@@ -209,7 +209,7 @@ class Bars(Chart):
 
 @dataclass
 class DonutItem:
-    """Cumple, no cumple, los cuatro sin determinar (`ne`, `ei`, `df`, `nse`; REQ-198, REQ-206) y sin resultado
+    """Cumple, no cumple, los seis sin determinar (`ne`, `cs`, `fd`, `ei`, `df`, `nse`; REQ-198, REQ-206, REQ-222) y sin resultado
     (`pe`) de una oferta (cantidades de requisitos). «Sin resultado» no es la columna «Pendiente» de
     la tabla de la propuesta (esa es «sin decidir por la Comisión»): es el requisito sin resultado
     vigente o a la espera del informe técnico."""
@@ -218,6 +218,8 @@ class DonutItem:
     ok: int = 0
     no: int = 0
     ne: int = 0
+    cs: int = 0
+    fd: int = 0
     ei: int = 0
     df: int = 0
     nse: int = 0

@@ -31,8 +31,8 @@ from tests.journey.test_tablero_secciones import Pagina, revisar
 pytestmark = pytest.mark.django_db
 
 DETALLE = "d-s4-propuesta"
-CAUSAS = ["noencontrado", "evidenciainsuficiente", "documentofalta",
-          "nosepudoevaluar"]  # REQ-198, REQ-211
+CAUSAS = ["noencontrado", "faltasaberaplica", "documentoexigido", "evidenciainsuficiente",
+          "documentofalta", "nosepudoevaluar"]  # REQ-198, REQ-211, REQ-222
 CLAVES = ["resultado", "nocumple", *CAUSAS, "tipo"]
 
 
@@ -91,11 +91,14 @@ def esperado(offer, procedure):
             cuenta["ok"] += 1
         elif outcome == "no_cumple":
             cuenta["no"] += 1
-        elif outcome == "sin_documento":  # «No encontrado en la oferta» (ADR-0083, punto 4)
-            cuenta["ne"] += 1
+        elif outcome == "sin_documento":  # «Falta el documento» (T-421, REQ-222)
+            cuenta["fd"] += 1
         else:  # la regla del ADR-0083 (REQ-198), contada de nuevo acá
             doubt = result.doubt if result.outcome == "no_determinado" else ""
-            if doubt == "externo":
+            if (result.outcome == "no_determinado"
+                    and result.facts.get("regla") == "condicion_sin_determinar"):
+                cuenta["cs"] += 1  # la condición que no se pudo saber (T-421)
+            elif doubt == "externo":
                 cuenta["df"] += 1
             elif doubt in ("sin_dato", "no_se_pudo_leer"):
                 cuenta["ne"] += 1
@@ -158,14 +161,17 @@ def test_las_cifras_coinciden_con_las_celdas_guardadas(evaluated, procedure, tab
     for oferta in evaluated:
         cuenta, total = esperado(oferta, procedure)
         item = dona[f"Of. {oferta.number}"]
-        assert (item.ok, item.no, item.ne, item.ei, item.df, item.pe) == (
-            cuenta["ok"], cuenta["no"], cuenta["ne"], cuenta["ei"], cuenta["df"],
-            cuenta["pe"]), oferta.number
+        assert (item.ok, item.no, item.ne, item.cs, item.fd, item.ei, item.df, item.pe) == (
+            cuenta["ok"], cuenta["no"], cuenta["ne"], cuenta["cs"], cuenta["fd"], cuenta["ei"],
+            cuenta["df"], cuenta["pe"]), oferta.number
         assert item.total + cuenta["na"] == total
         suma.update(cuenta)
-    # B no cumple una; C no encontró un documento y tiene una duda sin cita: dos «no encontrado».
+    # B no cumple una; C no encontró un documento (falta el documento) y tiene una duda sin cita
+    # (sin dato suficiente).
     assert mosaicos["nocumple"].big == suma["no"] == 1
-    assert mosaicos["noencontrado"].big == suma["ne"] == 2
+    assert mosaicos["noencontrado"].big == suma["ne"] == 1
+    assert mosaicos["documentoexigido"].big == suma["fd"] == 1
+    assert mosaicos["faltasaberaplica"].big == suma["cs"] == 0
     assert mosaicos["evidenciainsuficiente"].big == suma["ei"] == 0
     assert mosaicos["documentofalta"].big == suma["df"] == 0
     assert mosaicos["resultado"].big == 3
@@ -340,7 +346,8 @@ def test_la_pagina_muestra_las_cifras_de_las_celdas(client, evaluated, procedure
     partes = {p.split('id="m-')[1].split('"')[0]: p.split("</a>")[0]
               for p in html.split('<a class="tile')[1:] if 'id="m-' in p}
     assert 'class="big">1<small>' in partes["nocumple"]
-    assert 'class="big">2<small>' in partes["noencontrado"]
+    assert 'class="big">1<small>' in partes["noencontrado"]
+    assert 'class="big">1<small>' in partes["documentoexigido"]
     assert 'class="big">3<small>de 3 ofertas evaluadas</small>' in partes["resultado"]
     assert "Of. 1" in partes["resultado"] and "<svg" in partes["resultado"]
     assert "<svg" in partes["tipo"]

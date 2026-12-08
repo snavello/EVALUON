@@ -7,9 +7,9 @@ qué evidencia, y qué le pregunta a la Comisión. Este módulo arma eso para mu
 del punto, la ficha de «Por hacer», el detalle de «Propuesta del sistema» y «Observaciones».
 
 - **El nombre del resultado** es el de `por_hacer.RESULTADOS`, el mismo de la celda del Cuadro.
-  «No se encontró el documento» no es un resultado aparte: es «No encontrado en la oferta», con la
-  frase de qué pasó (ADR-0083, punto 4).
-  Un punto sin determinar se llama por su causa (REQ-198, ADR-0083): «No encontrado en la oferta»,
+  «No se encontró el documento» no es un resultado aparte: es «Falta el documento» (T-421, REQ-222).
+  Un punto sin determinar se llama por su causa (REQ-198, ADR-0083, REQ-222): «Sin dato suficiente
+  para decidir», «Falta saber si este punto aplica», «Falta el documento»,
   «Evidencia insuficiente en la oferta» o «Se resuelve con una consulta externa»; y el punto cuyo
   pedido no respondió, «No se pudo evaluar» (feature 028, REQ-206) (`por_hacer.cause`), y la frase no repite la causa.
 - **La frase llana** dice qué pasó, sin el nombre interno del motivo (`Doubt`). «Lectura incompleta»
@@ -23,8 +23,8 @@ del punto, la ficha de «Por hacer», el detalle de «Propuesta del sistema» y 
   su página (o los archivos leídos sin encontrarlo), el dato del Portal, la norma y la respuesta de la
   Comisión, y lo que quedó sin leer.
 
-- **La opinión que no afirma** (feature 027, T-382; REQ-199 a REQ-203): un punto «No encontrado en la
-  oferta» o «Evidencia insuficiente en la oferta» no se explica con «Por qué» y «Con qué evidencia»
+- **La opinión que no afirma** (feature 027, T-382; REQ-199 a REQ-203): un punto sin dato, con la
+  condición sin saber, sin el documento o con evidencia insuficiente no se explica con «Por qué» y «Con qué evidencia»
   sino con lo que orienta a la Comisión: «El pliego pide», «Qué falta», «Qué encontró en la oferta»,
   «Dónde se buscó» y «Qué le pregunta a la Comisión». Uno «Se resuelve con una consulta externa» dice
   qué consulta falta y que no sale de los archivos. Todo sale de lo ya guardado.
@@ -62,13 +62,13 @@ UNDECIDED = "Falta su decisión: confirmar, corregir o rechazar la propuesta."
 NAMES = {
     Outcome.CUMPLE: por_hacer.RESULTADOS[por_hacer.OK],
     Outcome.NO_CUMPLE: por_hacer.RESULTADOS[por_hacer.NO],
-    Outcome.SIN_DOCUMENTO: por_hacer.RESULTADOS[por_hacer.NE],
+    Outcome.SIN_DOCUMENTO: por_hacer.RESULTADOS[por_hacer.FD],
 }
 NOT_APPLICABLE = por_hacer.RESULTADOS[por_hacer.NA]
 WAITING = por_hacer.RESULTADOS[por_hacer.ESP]
 WITHOUT = por_hacer.RESULTADOS[por_hacer.PE]
-# Debajo de «No encontrado en la oferta» en la celda del Cuadro y en la lista de «Corregir», cuando
-# el resultado es «no se encontró el documento».
+# «Falta el documento» ya es el nombre del resultado «no se encontró el documento» (T-421): esta frase
+# solo se usa en el registro de las decisiones.
 MISSING_SHORT = "falta el documento"
 
 # Resultado -> (ícono, clase que tiñe la opinión).
@@ -474,7 +474,7 @@ def look_of(result, quoted=False):
     if is_waiting_report(result):
         return WAITING_LOOK
     if result.outcome == Outcome.SIN_DOCUMENTO:
-        return undetermined_look(por_hacer.NE)
+        return undetermined_look(por_hacer.FD)
     if result.outcome == Outcome.NO_DETERMINADO:
         return undetermined_look(por_hacer.cause_of(result, quoted))
     return LOOK[result.outcome]
@@ -601,11 +601,10 @@ def phrase_of(result, quoted=False, portal=False, where=None, gaps=None):
 
 def outcome_name(value, result=None, quoted=False):
     """El nombre de un resultado guardado (`Outcome`) para la lista de «Corregir» y la línea de una
-    decisión: «No encontrado en la oferta — falta el documento» para `sin_documento` (ADR-0083,
-    punto 4); el «no determinado» de `result` con el nombre de su causa (el que tendría su celda:
+    decisión: «Falta el documento» para `sin_documento` (T-421); el «no determinado» de `result` con el nombre de su causa (el que tendría su celda:
     REQ-197, REQ-198); si no, el de `RESULTADOS`. `quoted`: `result` tiene una cita de la oferta."""
     if value == Outcome.SIN_DOCUMENTO:
-        return f"{NAMES[value]} — {MISSING_SHORT}"
+        return NAMES[value]
     if value == Outcome.NO_DETERMINADO:
         return por_hacer.RESULTADOS[
             por_hacer.cause_of(result, quoted) if result is not None
@@ -631,10 +630,8 @@ def cell_name(cell, waiting=False, quoted=frozenset()):
 
 
 def cell_note(cell):
-    """Lo que va debajo de «No encontrado en la oferta» en la celda: «falta el documento» si el
-    resultado vigente es «no se encontró el documento» (ADR-0083, punto 4)."""
-    if cell.result is not None and cell.effective_outcome == Outcome.SIN_DOCUMENTO:
-        return MISSING_SHORT
+    """Lo que va debajo del nombre en la celda: nada (T-421). «Falta el documento» ya es el nombre del
+    resultado «no se encontró el documento» y no se repite debajo."""
     return ""
 
 
@@ -806,7 +803,7 @@ class Opinion:
         vacío: el punto afirma o espera el informe técnico y se muestra como antes."""
         if self.cause == por_hacer.DF:
             return LAYOUT_EXTERNAL
-        return LAYOUT_MISSING if self.cause in (por_hacer.NE, por_hacer.EI) else ""
+        return LAYOUT_MISSING if self.cause in por_hacer.CAUSAS_DE_FALTA else ""
 
     def say(self, text):
         """Un texto guardado del resultado (la explicación, una condición, una pregunta) dicho sin
@@ -969,7 +966,7 @@ def first_conclusion(facts):
 
 
 def missing_lines(view):
-    """«Qué falta» de un punto «No encontrado en la oferta» o «Evidencia insuficiente en la oferta»:
+    """«Qué falta» de un punto sin dato, con la condición sin saber, sin el documento o con evidencia insuficiente:
     una línea por cada condición guardada que no cumple; la revisión que no sostuvo la primera
     conclusión; y, sin condiciones, la parte marcada del requisito (REQ-199)."""
     facts = view.result.facts or {}
@@ -1516,12 +1513,12 @@ def _ensure_offers(results):
 
 
 def point_cause(result, quoted=False):
-    """`por_hacer.NE`, `EI` o `DF` si el sistema no afirma este punto (y no espera el informe técnico
+    """`por_hacer.NE`, `CS`, `FD`, `EI` o `DF` si el sistema no afirma este punto (y no espera el informe técnico
     ni es «No aplica»); si no, vacío."""
     if not_applicable.shows_not_applicable(result) or is_waiting_report(result):
         return ""
     if result.outcome == Outcome.SIN_DOCUMENTO:
-        return por_hacer.NE
+        return por_hacer.FD
     if result.outcome == Outcome.NO_DETERMINADO:
         return por_hacer.cause_of(result, quoted)
     return ""
@@ -1618,7 +1615,7 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
             sentences=shown_sentences,
             pliego_fallback=fallbacks.get(result.requirement_id, ""),
             quotes=_quotes(offer_quotes),
-            read=read if (absence or not offer_quotes or cause in (por_hacer.NE, por_hacer.EI))
+            read=read if (absence or not offer_quotes or cause in por_hacer.CAUSAS_DE_FALTA)
             else None, absence=absence, cause=cause, where=where,
             titles=titles,
             external=external, portal=portal_groups(portal),

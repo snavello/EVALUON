@@ -1,9 +1,9 @@
 """Un punto sin determinar se llama por su causa (feature 026, enmienda del 2026-12-05, T-381;
 REQ-198, ADR-0083).
 
-«No determinado» deja de ser un nombre: «No encontrado en la oferta», «Evidencia insuficiente en la
+«No determinado» deja de ser un nombre: «Sin dato suficiente para decidir», «Evidencia insuficiente en la
 oferta» o «Se resuelve con una consulta externa», según el motivo guardado y si el resultado tiene
-una cita de la oferta; «no se encontró el documento» también es «No encontrado en la oferta»
+una cita de la oferta; «no se encontró el documento» también es «Sin dato suficiente para decidir»
 (ampliación del mismo día). Las cuentas dan los tres números donde antes daban uno, y son los mismos
 en todas las pantallas. Resultados y citas guardados directo, sin el modelo; todo el material es
 inventado (P4)."""
@@ -39,12 +39,14 @@ from tests.journey.test_opinion_fundada import (  # noqa: F401  (fixture)
 
 pytestmark = pytest.mark.django_db
 
-NE = "No encontrado en la oferta"
+NE = "Sin dato suficiente para decidir"
+CS = "Falta saber si este punto aplica"
+FD = "Falta el documento"  # T-421 (REQ-222): «no se encontró el documento»
 EI = "Evidencia insuficiente en la oferta"
 DF = "Se resuelve con una consulta externa"
 NSE = "No se pudo evaluar"
 OLD = re.compile(r"no determinad", re.I)  # «No determinado», «no determinados», «No determinada»
-OLD_MISSING = re.compile(r"No cumple\W+falta el documento", re.I)
+OLD_MISSING = re.compile(r"No cumple\s*[,—-]\s*falta el documento", re.I)
 
 
 def fake(outcome, doubt="", pk=1, facts=None):
@@ -68,7 +70,7 @@ AMENDMENT_TABLE = [
      "la oferta no trae lo que pide este punto del pliego"),
     (Outcome.NO_DETERMINADO, Doubt.NO_SE_PUDO_LEER, False, NE,
      "no se pudo leer el archivo de la oferta"),
-    (Outcome.SIN_DOCUMENTO, "", False, NE, "la oferta no trae lo que pide este punto del pliego"),
+    (Outcome.SIN_DOCUMENTO, "", False, FD, "la oferta no trae lo que pide este punto del pliego"),
     (Outcome.NO_DETERMINADO, Doubt.SIN_CORROBORAR, True, EI,
      "hay un texto, pero al revisarlo no alcanza para afirmar lo que pide este punto del pliego"),
     (Outcome.NO_DETERMINADO, Doubt.SIN_CITA, False, EI,
@@ -121,29 +123,31 @@ def test_espera_el_informe_y_no_aplica_no_cambian_y_no_cumple_es_solo_el_guardad
     assert opinion.look_of(fake(Outcome.SIN_DOCUMENTO)) == ("nodet", "r-nodet")
 
 
-def test_nueve_resultados_y_sus_cuentas_en_plural():
-    """REQ-198, REQ-211: nueve resultados con nombre, una sola definición; las cuentas en plural."""
+def test_once_resultados_y_sus_cuentas_en_plural():
+    """REQ-198, REQ-211, REQ-222: once resultados con nombre, una sola definición; las cuentas en plural."""
     assert list(por_hacer.RESULTADOS.values()) == [
-        "Cumple", "No cumple", NE, EI, DF, "No se pudo evaluar", "No aplica",
+        "Cumple", "No cumple", NE, CS, FD, EI, DF, "No se pudo evaluar", "No aplica",
         "Espera el informe técnico", "Sin resultado"]
-    assert por_hacer.SIN_DETERMINAR == (por_hacer.NE, por_hacer.EI, por_hacer.DF, por_hacer.NSE)
+    assert por_hacer.SIN_DETERMINAR == (por_hacer.NE, por_hacer.CS, por_hacer.FD, por_hacer.EI,
+                                        por_hacer.DF, por_hacer.NSE)
     assert [por_hacer.cuenta(c, 1) for c in por_hacer.SIN_DETERMINAR] == [
-        "1 no encontrado en la oferta", "1 con evidencia insuficiente",
+        "1 sin dato suficiente para decidir", "1 falta saber si aplica",
+        "1 sin el documento exigido", "1 con evidencia insuficiente",
         "1 se resuelve con una consulta externa", "1 no se pudo evaluar"]
     assert [por_hacer.cuenta(c, 3) for c in por_hacer.SIN_DETERMINAR] == [
-        "3 no encontrados en la oferta", "3 con evidencia insuficiente",
+        "3 sin dato suficiente para decidir", "3 faltan por saber si aplican",
+        "3 sin el documento exigido", "3 con evidencia insuficiente",
         "3 se resuelven con una consulta externa", "3 no se pudieron evaluar"]
 
 
 def test_corregir_nombra_el_no_determinado_por_la_causa_que_tendria_su_celda():
     """REQ-198: en «Corregir», la opción «no determinado» lleva el nombre de la causa que tendría la
     celda (un resultado corregido no tiene motivo: según tenga cita); «no se encontró el documento»
-    se lee «No encontrado en la oferta — falta el documento»."""
+    se lee «Falta el documento»."""
     met = fake(Outcome.CUMPLE)
     assert dict(opinion.corrected_options(met, quoted=True))[Outcome.NO_DETERMINADO] == EI
     assert dict(opinion.corrected_options(met, quoted=False))[Outcome.NO_DETERMINADO] == NE
-    assert dict(opinion.corrected_options(met))[Outcome.SIN_DOCUMENTO] == (
-        f"{NE} — falta el documento")
+    assert dict(opinion.corrected_options(met))[Outcome.SIN_DOCUMENTO] == FD
     external = fake(Outcome.NO_DETERMINADO, Doubt.EXTERNO)
     assert opinion.outcome_name(Outcome.NO_DETERMINADO, external) == DF
 
@@ -181,8 +185,9 @@ def causas(three, procedure, evaluator):  # noqa: F811
     )
 
 
-EXPECTED = {NE: 2, EI: 1, DF: 1}
-PLURAL = {NE: ("no encontrado en la oferta", "no encontrados en la oferta"),
+EXPECTED = {NE: 1, FD: 1, EI: 1, DF: 1}
+PLURAL = {NE: ("sin dato suficiente para decidir", "sin dato suficiente para decidir"),
+          FD: ("sin el documento exigido", "sin el documento exigido"),
           EI: ("con evidencia insuficiente", "con evidencia insuficiente"),
           DF: ("se resuelve con una consulta externa", "se resuelven con una consulta externa")}
 
@@ -193,7 +198,7 @@ def cuentas_de(user, procedure):
 
 
 def test_las_cuentas_del_procedimiento_inventado(procedure, causas, evaluator):
-    """REQ-198: dos «No encontrado en la oferta» (la duda sin cita y el documento que no se
+    """REQ-198: dos «Sin dato suficiente para decidir» (la duda sin cita y el documento que no se
     encontró), una «Evidencia insuficiente» y una «Se resuelve con una consulta externa»; «No
     cumple» es solo el guardado."""
     found = cuentas_de(evaluator, procedure)
@@ -220,12 +225,13 @@ def test_el_cuadro_celdas_filtros_y_pie_dan_los_tres_numeros(client, procedure, 
     assert cell_text(html, causas.no_encontrado) == f"{NE} por decidir"
     assert cell_text(html, causas.insuficiente) == f"{EI} por decidir"
     assert cell_text(html, causas.documento) == f"{DF} por decidir"
-    assert cell_text(html, causas.falta) == f"{NE} falta el documento por decidir"
+    assert cell_text(html, causas.falta) == f"{FD} por decidir"
     assert cell_text(html, causas.no_cumple) == "No cumple sin confirmar"
     nav = _nav(html)
     filters = {visible(m.group(1)).rsplit(" ", 1)[0]: int(visible(m.group(1)).rsplit(" ", 1)[1])
                for m in re.finditer(r"<a [^>]*>(.*?)</a>", nav, re.S)}
-    assert filters["No encontrados en la oferta"] == EXPECTED[NE]
+    assert filters["Sin dato suficiente para decidir"] == EXPECTED[NE]
+    assert filters["Falta el documento"] == EXPECTED[FD]
     assert filters["Evidencia insuficiente en la oferta"] == EXPECTED[EI]
     assert filters["Se resuelven con una consulta externa"] == EXPECTED[DF]
     assert filters["No cumple"] == 1
@@ -239,8 +245,8 @@ def test_el_cuadro_celdas_filtros_y_pie_dan_los_tres_numeros(client, procedure, 
 
 
 @pytest.mark.parametrize("clave, names", [
-    ("no-encontrado", {NE}), ("evidencia-insuficiente", {EI}), ("falta-documento", {DF}),
-    ("a-decidir", {NE, EI, DF})])
+    ("no-encontrado", {NE}), ("documento-exigido", {FD}), ("evidencia-insuficiente", {EI}),
+    ("falta-documento", {DF}), ("a-decidir", {NE, FD, EI, DF})])
 def test_cada_filtro_deja_su_causa_y_la_clave_vieja_los_tres(client, procedure, causas, clave,
                                                             names):
     """REQ-198: el filtro de cada causa deja las filas que la tienen; la clave vieja `a-decidir`
@@ -254,11 +260,12 @@ def test_cada_filtro_deja_su_causa_y_la_clave_vieja_los_tres(client, procedure, 
     nav = _nav(html)
     marked = {visible(a).rsplit(" ", 1)[0] for a in re.findall(r'<a [^>]*class="act"[^>]*>(.*?)</a>',
                                                                 nav, re.S)}
-    wanted = {"No encontrados en la oferta": NE, "Evidencia insuficiente en la oferta": EI,
+    wanted = {"Sin dato suficiente para decidir": NE, "Falta saber si este punto aplica": CS,
+              "Falta el documento": FD, "Evidencia insuficiente en la oferta": EI,
               "Se resuelven con una consulta externa": DF, "No se pudieron evaluar": NSE}
     # La clave vieja marca también el filtro de «No se pudieron evaluar» (T-408); este procedimiento
     # no tiene puntos de ese nombre y se prueba con ellos en el test que sigue.
-    assert {wanted[m] for m in marked} - {NSE} == names
+    assert {wanted[m] for m in marked} - {NSE, CS} == names
 
 
 @pytest.mark.parametrize("clave", ["no-se-pudo-evaluar", "a-decidir"])
@@ -313,7 +320,8 @@ def test_evaluacion_mosaicos_tabla_por_hacer_y_propuesta(client, procedure, caus
     text = visible(html)
     assert not OLD.search(text), OLD.search(text)
     assert not OLD_MISSING.search(text)
-    for key, name in (("noencontrado", NE), ("evidenciainsuficiente", EI), ("documentofalta", DF)):
+    for key, name in (("noencontrado", NE), ("documentoexigido", FD),
+                      ("evidenciainsuficiente", EI), ("documentofalta", DF)):
         tile = html[html.index(f'id="m-{key}"'):]
         tile = visible(tile[tile.index(">") + 1:tile.index("</a>")])
         n = EXPECTED[name]
@@ -321,11 +329,11 @@ def test_evaluacion_mosaicos_tabla_por_hacer_y_propuesta(client, procedure, caus
     table = html[html.index('id="s4-resultado"'):]
     table = table[:table.index("</table>")]
     head = [visible(th) for th in re.findall(r"<th scope=\"col\"[^>]*>(.*?)</th>", table, re.S)]
-    assert [NE, EI, DF] == head[3:6]
+    assert [NE, CS, FD, EI, DF] == head[3:8]
     rows = [[visible(td) for td in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)]
             for tr in re.findall(r"<tr><th scope=\"row\">.*?</tr>", table, re.S)]
-    assert [sum(int(r[2 + i]) for r in rows if len(r) > 5) for i in range(3)] == [
-        EXPECTED[NE], EXPECTED[EI], EXPECTED[DF]]
+    assert [sum(int(r[2 + i]) for r in rows if len(r) > 7) for i in range(5)] == [
+        EXPECTED[NE], 0, EXPECTED[FD], EXPECTED[EI], EXPECTED[DF]]
     chips = visible(html[html.index('class="ph-chips"'):].split("</p>", 1)[0])
     for name, n in EXPECTED.items():
         assert _numbers_in(chips, name) == [n], (name, chips)
@@ -353,7 +361,7 @@ def test_celda_panel_y_pagina_dicen_el_mismo_nombre(client, procedure, causas, n
     result = getattr(causas, name)
     html = cuadro(client, procedure, result)
     expected = _name(cell_text(html, result))
-    assert expected in (NE, EI, DF)
+    assert expected in (NE, FD, EI, DF)
     for detail in (panel(html), par_page(client, procedure, result)):
         block = opinion_block(detail)
         assert visible(block).startswith(f"Opinión del sistema {expected}"), expected
@@ -448,7 +456,7 @@ def test_los_encabezados_largos_se_parten_y_la_tabla_no_ensancha_la_pagina(clien
     html = evaluation(client, procedure)
     table = html[html.index('id="s4-resultado"'):]
     table = table[:table.index("</thead>")]
-    for name in (NE, EI, DF, "Espera el informe técnico"):
+    for name in (NE, CS, FD, EI, DF, "Espera el informe técnico"):
         assert f'<th scope="col" class="n partido">{name}</th>' in table, name
 
 
@@ -461,8 +469,8 @@ def test_el_mosaico_de_pliego_y_matriz_da_los_tres_numeros(client, procedure, ca
     tile = html[html.index('id="m-cumplimiento"'):]
     tile = visible(tile[tile.index(">") + 1:tile.index("</a>")])
     assert not OLD.search(tile), tile
-    assert ("1 no cumple · 2 no encontrados en la oferta · 1 con evidencia insuficiente · "
-            "1 se resuelve con una consulta externa · ") in tile, tile
+    assert ("1 no cumple · 1 sin dato suficiente para decidir · 0 faltan por saber si aplican · "
+            "1 sin el documento exigido · 1 con evidencia insuficiente · 1 se resuelve con una consulta externa · ") in tile, tile
 
 
 def test_la_hoja_de_compliance_nombra_el_resultado_como_el_cuadro(client, procedure, causas):
@@ -478,7 +486,7 @@ def test_la_hoja_de_compliance_nombra_el_resultado_como_el_cuadro(client, proced
 
 @pytest.mark.parametrize("name, tone, cell", [
     ("no_encontrado", "nd", "nd"), ("insuficiente", "mute", "mute"), ("documento", "ext", "nd"),
-    ("falta", "nd", "nd")])
+    ("falta", "nd", "nd")])  # «falta» es «Falta el documento» (T-421)
 def test_cada_causa_lleva_su_tono_en_la_celda_la_opinion_y_el_icono(client, procedure, causas,
                                                                     name, tone, cell):
     """REQ-198: un tono por causa, definido una vez (`por_hacer.TONOS`), en la celda del Cuadro, la
@@ -502,7 +510,8 @@ def test_el_tono_se_define_una_vez_y_vale_en_todas_partes(client, procedure, cau
     Cuadro muestra los tres nombres con su tono."""
     from evaluon.journey.tablero import charts
     from evaluon.journey.views import cuadro as vista
-    assert por_hacer.TONOS == {"ne": "nd", "ei": "mute", "df": "ext", "nse": "nd"}
+    assert por_hacer.TONOS == {"ne": "nd", "cs": "nd", "fd": "nd", "ei": "mute", "df": "ext",
+                               "nse": "nd"}
     for clave, tone in por_hacer.TONOS.items():
         assert charts.DONUT_TONES[clave] == tone
         assert vista.TEXTO_CELDA[clave][1] == vista.SIN_LILA.get(tone, tone)
@@ -517,10 +526,10 @@ def test_el_tono_se_define_una_vez_y_vale_en_todas_partes(client, procedure, cau
     for css in (cells, op, tiles):
         assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(", css)
     html = evaluation(client, procedure)
-    for key, tone in (("noencontrado", "nd"), ("evidenciainsuficiente", "mute"),
-                      ("documentofalta", "ext")):
+    for key, tone in (("noencontrado", "nd"), ("documentoexigido", "nd"),
+                      ("evidenciainsuficiente", "mute"), ("documentofalta", "ext")):
         assert re.search(rf'<a class="tile w1 acento-{tone}" id="m-{key}"', html), key
     ayuda = cuadro(client, procedure)
     ayuda = ayuda[ayuda.index('class="cu-ayuda"'):]
-    for name, tone in ((NE, "nd"), (EI, "mute"), (DF, "nd")):
+    for name, tone in ((NE, "nd"), (CS, "nd"), (FD, "nd"), (EI, "mute"), (DF, "nd")):
         assert f'<span class="cu-cel {tone} cu-muestra">{name}</span>' in ayuda
