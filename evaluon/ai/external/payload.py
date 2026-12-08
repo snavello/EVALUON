@@ -70,7 +70,8 @@ class ExternalPayload:
     de un lote).
 
     Campos que el registro necesita (ADR-0068, sin efecto en el pedido): `procedure_id`,
-    `offer_id`, `requirement_id`, `run_kind`, `run_id`, y la instrucción y las definiciones
+    `offer_id`, `requirement_id`, `run_kind`, `run_id`, `authorization_id` (la autorización del
+    evaluador de la etapa `relectura`, T-425; ADR-0100; va dentro del sello), y la instrucción y las definiciones
     que la acompañan (`instruction_name`, `instruction_version`, `instruction_sha256`,
     `definitions_version`, `definitions_sha256`).
     """
@@ -90,6 +91,7 @@ class ExternalPayload:
     requirement_id: int | str | None = None
     run_kind: str | None = None
     run_id: int | str | None = None
+    authorization_id: int | str | None = None
     instruction_name: str = ""
     instruction_version: str = ""
     instruction_sha256: str = ""
@@ -164,8 +166,8 @@ class ExternalPayload:
                 raise ValueError("ExternalPayload: output_schema tiene que ser un esquema JSON.")
             schema_text = canonical_json(output_schema)
         known = {"procedure_id", "offer_id", "requirement_id", "run_kind", "run_id",
-                 "instruction_name", "instruction_version", "instruction_sha256",
-                 "definitions_version", "definitions_sha256"}
+                 "authorization_id", "instruction_name", "instruction_version",
+                 "instruction_sha256", "definitions_version", "definitions_sha256"}
         unknown = set(ids) - known
         if unknown:
             raise TypeError(f"ExternalPayload: campos desconocidos {sorted(unknown)}.")
