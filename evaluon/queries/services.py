@@ -211,13 +211,15 @@ BUSY_NOTICE = ("La consulta de normativa no está disponible mientras el sistema
                "matriz; vuelva a intentar cuando termine.")
 
 # Pedidos del `worker` que usan el motor de lotes mientras corren: la matriz, la evaluación, la ficha
-# de una oferta y las dos propuestas de datos (el alta desde el pliego y la de una oferta desde sus
-# archivos). Leer documentos (el OCR corre en el `worker`, sin el modelo) y los pedidos del Portal
+# de una oferta, las dos propuestas de datos (el alta desde el pliego y la de una oferta desde sus
+# archivos) y la clasificación de los documentos de las ofertas de la segunda lectura (feature 030,
+# T-426: la lee el `worker` con el motor de lotes). Leer documentos (el OCR corre en el `worker`, sin el modelo) y los pedidos del Portal
 # (los atiende otro servicio) no lo ocupan. Un tipo de pedido nuevo se clasifica acá: una prueba
 # comprueba que todos lo estén. No cubre lo que la cola encadena al terminar la lectura de una
 # oferta (el informe técnico, `jobs.AFTER_DONE`): para entonces el pedido ya está terminado.
 BATCH_ENGINE_JOB_KINDS = (JobKind.PROPOSE_MATRIX, JobKind.EVALUATE_OFFERS, JobKind.BUILD_SHEET,
-                          JobKind.PROPOSE_PROCEDURE, JobKind.PROPOSE_OFFER)
+                          JobKind.PROPOSE_PROCEDURE, JobKind.PROPOSE_OFFER,
+                          JobKind.CLASSIFY_DOCUMENTS)
 
 
 def batch_engine_busy():

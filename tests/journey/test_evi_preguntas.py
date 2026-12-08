@@ -48,6 +48,12 @@ PUBLICADAS_DESPUES = {
     "evaluon/tenders/prompts/matriz-clasificacion-v1.md",
     # T-418 (spec 028, REQ-213): el contraste que dice por campos cerrados qué objeta.
     "evaluon/assessment/prompts/contraste-v6.md",
+    # T-426 (spec 030, REQ-217): la clase de un documento de la oferta y su segunda lectura de control.
+    "evaluon/offers/prompts/clase-documento-v1.md",
+    "evaluon/offers/prompts/clase-documento-control-v1.md",
+    # T-426 (corrección H-426-3): las definiciones del ADR-0096; las v1 siguen publicadas.
+    "evaluon/offers/prompts/clase-documento-v2.md",
+    "evaluon/offers/prompts/clase-documento-control-v2.md",
 }
 
 
