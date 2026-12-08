@@ -45,11 +45,11 @@ def test_portal_says_not_given_and_the_reading_only_cited_without_concluding_is_
     """REQ-205: con el Portal, una cita suelta de la lectura sin conclusión no impide «No aplica»; el
     registro dice qué se dejó de lado (P6)."""
     group = SimpleNamespace(index=0, result="no_determinado", citations=[CITE], portal=[])
-    pair = pair_of(cited(), verdict([PORTAL_QUOTE]), groups=[group])
+    pair = pair_of(cited(), verdict([PORTAL_QUOTE]), groups=[group], records=[LOOSE])
     assert rules.apply(pair, ctx_of()) == "condicion_no_se_da"
     assert not_applicable.is_not_applicable(pair.combined) and pair.combined.facts["aplica"] is False
     aside = pair.combined.facts["condicion_verificada"]["lectura_propia_sin_conclusion"]
-    assert aside == {"citas_oferta": 1}
+    assert aside == {"citas_oferta": 1, "condiciones_con_dato_sin_conclusion": 1}
 
 
 @pytest.mark.parametrize("conclusion", ["cumple", "no_cumple"])
@@ -147,10 +147,29 @@ def test_a_technical_row_or_a_result_already_decided_is_not_made_not_applicable(
         assert condition.rule(pair, ctx_of()) is None
 
 
-def test_a_loose_datum_without_conclusion_still_blocks_not_applicable():
-    """REQ-205 (H-420-2): el dato libre de una condición (texto del modelo) sigue bloqueando el «No aplica»."""
+def test_a_loose_datum_without_conclusion_does_not_block_not_applicable_and_is_recorded():
+    """REQ-205 (decisión del responsable): el dato de una condición que no concluyó no es una conclusión propia:
+    con el veredicto del Portal sale «No aplica», con el registro de lo dejado de lado (la misma condición una vez)."""
     pair = pair_of(combine.Combined(outcome="no_determinado", doubt="sin_dato"), verdict([PORTAL_QUOTE]),
-                   records=[{**LOOSE, "dato": "La oferta cotiza el 35 % del total."}])
+                   records=[{**LOOSE, "dato": "La oferta cotiza una parte inventada."}])
+    assert rules.apply(pair, ctx_of()) == "condicion_no_se_da"
+    aside = pair.combined.facts["condicion_verificada"]["lectura_propia_sin_conclusion"]
+    assert aside == {"condiciones_con_dato_sin_conclusion": 1}
+
+
+@pytest.mark.parametrize("conclusion", ["cumple", "no_cumple"])
+def test_a_condition_with_a_conclusion_and_a_datum_still_blocks_not_applicable(conclusion):
+    """REQ-205: la condición con resultado «cumple» o «no cumple» sí es una conclusión propia."""
+    pair = pair_of(combine.Combined(outcome="no_determinado", doubt="sin_dato"), verdict([PORTAL_QUOTE]),
+                   records=[{"resultado": conclusion, "resultado_modelo": conclusion, "dato": "Dato inventado."}])
+    assert condition.rule(pair, ctx_of()) is None
+
+
+def test_a_protected_row_with_only_a_loose_datum_is_not_made_not_applicable():
+    """REQ-205 (H-420-3): una fila técnica con solo un dato sin conclusión tampoco sale «No aplica»."""
+    pair = pair_of(combine.Combined(outcome="no_determinado", doubt="sin_dato"), verdict([PORTAL_QUOTE]),
+                   records=[LOOSE])
+    pair.requirement.category = "tecnico"
     assert condition.rule(pair, ctx_of()) is None
 
 

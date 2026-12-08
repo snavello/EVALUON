@@ -49,12 +49,16 @@ y las dudas de la lectura no cambia nada.
 **Portal que muestra que la condición no se da (T-420, 2026-12-08, ADR-0098).** Solo si el SISTEMA comprobó
 la condición con un dato del Portal (`portal_grounded`: la opción del Portal, sin grupos ni pedidos al modelo,
 como la da `portal_verdict`; un «no se da» que leyó el modelo, aunque cite un bloque del Portal, no entra), las
-citas sueltas de la lectura propia (de la oferta o del Portal) dejan de contar como «tema mostrado»;
-`facts.condicion_verificada.lectura_propia_sin_conclusion` guarda cuántas y de qué tipo (P6). Siguen
-bloqueando una conclusión propia («cumple» o «no cumple», también la que no se pudo sostener), el dato libre de
-una condición, la marca `usa_opcion = si` y la lectura que no se hizo. Con una cita suelta, tampoco sale «No
-aplica» un par con el motivo de otra regla, una fila técnica, un resultado con `facts.regla` ni con la lectura
-incompleta (queda como antes). Las condiciones que salen de lo que leyó el modelo conservan la doble llave.
+citas sueltas de la lectura propia (de la oferta o del Portal) y el dato de una condición que no concluyó dejan
+de contar como «tema mostrado»; `facts.condicion_verificada.lectura_propia_sin_conclusion` guarda cuántas y
+de qué tipo (P6). Decisión del responsable: el «No aplica» «sigue bloqueándolo si la lectura llegó a una
+conclusión propia ("cumple" o "no cumple")»; aceptó que, si el dato del Portal estuviera mal cargado y la oferta
+lo desmintiera sin que la lectura concluya nada, saldría un «No aplica» de más: «La Comisión igual lo confirma
+o lo corrige». Siguen bloqueando toda conclusión propia (resultado, `proposed`, grupo o condición con resultado
+«cumple» o «no cumple»), la que no se pudo sostener, la marca `usa_opcion = si` y la lectura que no se hizo. Con
+algo suelto de lado, tampoco sale «No aplica» un par con el motivo de otra regla, una fila técnica, un resultado
+con `facts.regla` ni con la lectura incompleta (queda como antes). Las condiciones que salen de lo que leyó el
+modelo conservan la doble llave.
 
 **Si no se sabe**, el punto no sale «No aplica»: queda «no determinado» con su motivo y la pregunta a
 la Comisión nombra la condición (`combine.condition_question`). Desde T-411 (ajuste B) lo dice aunque la
@@ -421,22 +425,29 @@ def portal_grounded(verdict):
 
 
 def _set_aside(pair, aside):
-    """Anota en `aside` cuántas citas sueltas de la lectura propia (de la oferta y del Portal) se dejaron de
-    lado (P6). El dato libre de una condición no se deja de lado: sigue bloqueando."""
+    """Anota en `aside` cuántas citas sueltas de la lectura propia (de la oferta y del Portal) y cuántas
+    condiciones con un dato sin conclusión se dejaron de lado (P6; cada condición una vez)."""
     groups = getattr(pair, "groups", None) or []
     own = _own_citations(pair)
     portal = list(pair.combined.portal or [])
     for group in groups:
         portal += [c for c in (getattr(group, "portal", None) or []) if c not in portal]
-    for key, count in (("citas_oferta", len(own)), ("citas_portal", len(portal))):
+    records = [item for found in (getattr(pair, "conditions", None) or {}).values()
+               for item in found] + criteria.conditions_of(pair)
+    loose = []
+    for item in records:
+        if (item.get("dato") or "").strip() and item not in loose:
+            loose.append(item)
+    for key, count in (("citas_oferta", len(own)), ("citas_portal", len(portal)),
+                       ("condiciones_con_dato_sin_conclusion", len(loose))):
         if count:
             aside[key] = count
 
 
 def _concluded_by_reading(pair, ctx=None):
-    """Si la lectura propia llegó a una conclusión («cumple» o «no cumple»), a una que no se pudo sostener o
-    trae un dato de una condición (texto libre del modelo): lo que sigue bloqueando el «No aplica» cuando el
-    Portal muestra que la condición no se da. Solo las citas sueltas dejan de bloquear."""
+    """Si la lectura propia llegó a una conclusión («cumple» o «no cumple») o a una que no se pudo sostener:
+    lo que sigue bloqueando el «No aplica» cuando el Portal muestra que la condición no se da. Una cita
+    suelta o el dato de una condición sin conclusión no bloquean."""
     combined = pair.combined
     groups = getattr(pair, "groups", None) or []
     if _concluded(combined.outcome) or _concluded(combined.proposed) or combined.proposed:
@@ -450,7 +461,8 @@ def _concluded_by_reading(pair, ctx=None):
         return True
     records = [item for found in (getattr(pair, "conditions", None) or {}).values()
                for item in found] + criteria.conditions_of(pair)
-    return any(_says_something(item, ctx) for item in records)
+    return any(_concluded(item.get("resultado_modelo") or item.get("resultado"))
+               or _concluded(item.get("resultado")) for item in records)
 
 
 def _protected(pair):
