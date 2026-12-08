@@ -27,19 +27,19 @@ Reglas (ADR-0067), todas en `build`; si alguna falla, el pedido entero no sale:
    lo enmienda el Coordinador):** un documento de la oferta con la sugerencia `compliance` en el
    informe de alguna de sus lecturas (`report["suggestion"]["kind"] == "compliance"`, la que pone
    `offers/suggestions.py` a un informe de consultas, T-259) se trata como reservado aunque nadie
-   la haya confirmado y su tipo sea otro: no sale (motivo `documento_compliance_sugerido`), una
-   celda que lo tenga en su grupo o su cita no sale, y sus párrafos entran en la comparación por
-   huellas igual que los de una hoja.
+   la haya confirmado y su tipo sea otro: no sale (motivo `documento_compliance_sugerido`) y una
+   celda que lo tenga en su grupo o su cita no sale.
 2. **Exclusiones por contenido**: las respuestas de la Comisión, el informe técnico del área (como
    pieza o como documento de ese tipo), y en un pedido sobre una oferta, los requisitos que
    dependen de consultas externas (por el catálogo de `assessment/externals.py`, por la marca del
    modelo que trae la celda o por una marca ya guardada en un resultado del par), y toda celda cuyo
    grupo de lectura o cuya cita salga de un documento `compliance` (o con la sugerencia).
-3. **Huellas**: el pedido armado entero (sistema, salto de línea y mensajes en orden: H-290-1) se
-   compara con los párrafos de todos los
-   documentos `compliance` del procedimiento, en secuencias de 8 palabras normalizadas (sin tildes
-   ni mayúsculas). Una coincidencia bloquea el pedido entero. Una hoja sin lectura no se puede
-   comparar: bloquea también (falla cerrada).
+3. (Retirada el 2026-12-08, por decisión del responsable, ADR-0097: la comparación por huellas.
+   Comparaba el pedido armado con los párrafos de las hojas `compliance` en secuencias de 8
+   palabras y bloqueaba el pedido entero por una coincidencia. Bloqueaba por texto público que la
+   hoja repite, como la razón social, el CUIT, la tabla de renglones del Portal y los rótulos de
+   los formularios, y la hoja no trae datos trascendentes que no estén en otro lado. La hoja
+   misma sigue sin salir por la regla 1 y la 2.)
 4. **Al bloquear**: el pedido no sale, queda en el registro como `bloqueado` **sin texto**, con el
    motivo y lo que se comprobó (`ledger.record_blocked`), y `build` devuelve `Blocked` con la
    anomalía `externo_bloqueado` para que la etapa siga por el camino local, sin bajar la celda.
@@ -47,11 +47,9 @@ Reglas (ADR-0067), todas en `build`; si alguna falla, el pedido entero no sale:
 Lo admitido (`Admitted`) se manda con `ledger.send([...])`, que registra cada pedido.
 
 Lo que la puerta guarda en el registro (`filtro`) son tipos, identificadores, motivos y cuentas:
-nunca texto ni huellas del texto reservado.
+nunca texto del reservado.
 """
 
-import re
-import unicodedata
 from dataclasses import dataclass
 
 from django.conf import settings
@@ -59,14 +57,12 @@ from django.conf import settings
 from evaluon.ai.external import ledger
 from evaluon.ai.external.payload import ExternalPayload, stage_group
 from evaluon.offers.models import Document as OfferDocument
-from evaluon.offers.models import Passage as OfferPassage
 from evaluon.offers.models import Reading as OfferReading
 from evaluon.tenders.models import Document as TenderDocument
 from evaluon.tenders.models import Requirement
 
-VERSION = "puerta-v1"
+VERSION = "puerta-v2"
 ANOMALY = "externo_bloqueado"
-FINGERPRINT_WORDS = 8
 
 # Orígenes de una pieza de texto.
 INSTRUCTION = "instruccion"
@@ -101,8 +97,6 @@ R_REQUIREMENT_OTHER = "requisito_de_otro_procedimiento"
 R_CATALOG = "requisito_externo_catalogo"
 R_MODEL = "requisito_externo_modelo"
 R_CELL = "celda_con_compliance"
-R_FINGERPRINT = "huella_compliance"
-R_UNREAD = "hoja_sin_lectura"
 R_SUGGESTED = "documento_compliance_sugerido"
 
 EXCLUSIONS = (R_COMMISSION, R_TECHNICAL, R_CATALOG, R_MODEL, R_CELL)
@@ -214,39 +208,7 @@ class Blocked:
     blocked = True
 
 
-# --- Huellas ----------------------------------------------------------------------------------
-
-
-# Una palabra son letras y números seguidos: el guion bajo también corta (H-290-6).
-_WORD = re.compile(r"[^\W_]+")
-
-
-def _invisible(ch):
-    """Un carácter invisible de formato (categoría Unicode `Cf`) o el guion blando."""
-    return ch == "\u00ad" or unicodedata.category(ch) == "Cf"
-
-
-def words(text, *, invisible=""):
-    """Las palabras de `text` sin tildes ni mayúsculas. Antes de cortar se reemplazan los
-    caracteres invisibles de formato (categoría `Cf`: espacio de ancho cero, unión de palabras,
-    marca de orden de bytes) y el guion blando por `invisible` (por omisión se descartan, H-290-2)
-    y se normaliza con NFKC (letras de ancho completo, ligaduras). Las palabras se cortan en todo
-    lo que no sea letra o número, también el guion bajo (H-290-6)."""
-    visible = "".join(invisible if _invisible(ch) else ch for ch in (text or ""))
-    plain = unicodedata.normalize("NFKD", unicodedata.normalize("NFKC", visible))
-    plain = "".join(ch for ch in plain if not unicodedata.combining(ch)).lower()
-    return _WORD.findall(plain)
-
-
-def shingles(text, size=FINGERPRINT_WORDS):
-    """Las secuencias de `size` palabras seguidas de `text`, de dos lecturas del texto (H-290-6):
-    con los invisibles descartados (un invisible en medio de una palabra no la parte) y con los
-    invisibles como espacios (un invisible entre dos palabras no las pega)."""
-    found = set()
-    for invisible in ("", " "):
-        sequence = words(text, invisible=invisible)
-        found |= {tuple(sequence[i:i + size]) for i in range(len(sequence) - size + 1)}
-    return found
+# --- Lo sugerido como reservado ---------------------------------------------------------------
 
 
 def suggested_compliance(procedure_id):
@@ -255,25 +217,6 @@ def suggested_compliance(procedure_id):
     return set(OfferReading.objects.filter(
         document__offer__procedure_id=procedure_id,
         report__suggestion__kind=COMPLIANCE).values_list("document_id", flat=True))
-
-
-def _compliance_fingerprints(procedure_id, suggested):
-    """Las secuencias de los documentos `compliance` del procedimiento y de los que tienen la
-    sugerencia `compliance` (todas sus lecturas y pasajes), por documento, y las hojas que no
-    tienen lectura."""
-    sheets = set(OfferDocument.objects.filter(
-        kind=COMPLIANCE, offer__procedure_id=procedure_id).values_list("pk", flat=True))
-    documents = sorted(sheets | set(suggested))
-    by_document = {pk: set() for pk in documents}
-    for document_id, text in OfferReading.objects.filter(document_id__in=documents) \
-            .values_list("document_id", "canonical_text"):
-        by_document[document_id] |= shingles(text)
-    for document_id, text in OfferPassage.objects.filter(
-            reading__document_id__in=documents).values_list("reading__document_id", "text"):
-        by_document[document_id] |= shingles(text)
-    read = set(OfferReading.objects.filter(document_id__in=documents)
-               .values_list("document_id", flat=True))
-    return by_document, [pk for pk in documents if pk not in read]
 
 
 # --- Comprobaciones ---------------------------------------------------------------------------
@@ -418,37 +361,14 @@ class _Check:
         elif procedure_id != self.procedure_id:
             self.fail(R_REQUIREMENT_OTHER, requisito=requirement_id)
 
-    def fingerprints(self, text):
-        by_document, unread = _compliance_fingerprints(self.procedure_id, self.suggested)
-        sent = shingles(text)
-        matched = {}
-        for document_id, prints in by_document.items():
-            common = len(sent & prints)
-            if common:
-                matched[document_id] = common
-        for document_id in unread:
-            self.fail(R_UNREAD, documento=document_id)
-        for document_id, count in sorted(matched.items()):
-            self.fail(R_FINGERPRINT, documento=document_id, secuencias=count)
-        return {"palabras": FINGERPRINT_WORDS, "documentos_compliance": sorted(by_document),
-                "secuencias_hoja": sum(len(p) for p in by_document.values()),
-                "secuencias_pedido": len(sent), "coincidencias": sum(matched.values()),
-                "sin_lectura": unread, "documentos_sugeridos": sorted(self.suggested)}
-
-    def record(self, fingerprints):
+    def record(self):
         return {"version": VERSION, "documentos": list(self.documents.values()),
                 "piezas": dict(sorted(self.sources.items())),
-                "exclusiones": sorted(self.exclusions), "huellas": fingerprints,
-                "motivos": self.reasons}
+                "exclusiones": sorted(self.exclusions),
+                "documentos_sugeridos": sorted(self.suggested), "motivos": self.reasons}
 
 
 # --- Armado -----------------------------------------------------------------------------------
-
-
-def assembled(system, messages):
-    """El pedido armado como un solo texto: el sistema y los mensajes en orden, separados por un
-    salto de línea. Es lo que se compara con las hojas (H-290-1)."""
-    return "\n".join([system, *messages])
 
 
 def _pieces(value, what):
@@ -516,10 +436,7 @@ def build(*, stage, custom_id, procedure, system, messages, max_tokens, offer=No
         check.cell(cell)
     system_text = "".join(p.text for p in system_pieces)
     texts = [(role, "".join(p.text for p in pieces)) for role, pieces in message_pieces]
-    # H-290-1: las secuencias salen del pedido armado entero (sistema, salto de línea y los
-    # mensajes en orden), no de cada parte: un párrafo repartido entre partes se ve igual.
-    fingerprints = check.fingerprints(assembled(system_text, [text for _, text in texts]))
-    filter_record = check.record(fingerprints)
+    filter_record = check.record()
 
     ids = {"procedure_id": procedure_id, "offer_id": offer_id, "requirement_id": requirement_id,
            "run_kind": run_kind, "run_id": run_id, "instruction_name": instruction_name,

@@ -411,11 +411,11 @@ def test_no_valid_answer_leaves_the_cell_with_the_anomaly(offer, operator_user, 
     assert run.counts["externo"]["verificador"]["sin_respuesta"] == 3
 
 
-def test_a_block_of_the_guard_leaves_the_cell_with_the_anomaly(
+def test_a_sentence_repeated_from_a_compliance_sheet_is_not_blocked(
         procedure, operator_user, model, fake_external, fake_ai, numbers):
-    """REQ-121, REQ-124: una oración citada que copia un párrafo de una hoja de compliance (de otra
-    oferta del procedimiento) bloquea su pedido en la puerta: no sale, queda `bloqueado` sin texto
-    y la celda queda «cumple» con la anomalía."""
+    """REQ-121 (ADR-0097): una oración citada que repite un párrafo de una hoja de compliance (de
+    otra oferta del procedimiento) ya no bloquea su pedido: la comparación por huellas se retiró.
+    La hoja misma sigue sin salir (la comprueba `tests/ai/test_external_guard.py`)."""
     sheet = sheet_paragraphs()
     make_offer(procedure, operator_user, "Oferente con la hoja", {"hoja.pdf": sheet},
                kinds={"hoja.pdf": "compliance"})
@@ -437,13 +437,10 @@ def test_a_block_of_the_guard_leaves_the_cell_with_the_anomaly(
     results = results_of(runs[0])
     registry = results[numbers["registro"].number]
     assert registry.outcome == "cumple"
-    assert registry.facts["verificador"]["anomalia"]["motivo"] == guard.ANOMALY
-    event = AuditEvent.objects.get(pk=registry.facts["verificador"]["hecho"])
-    assert event.detail["resultado"] == "bloqueado" and event.detail["texto_enviado"] is None
-    assert "huella_compliance" in event.detail["motivos"]
+    assert registry.facts["verificador"]["respuesta"] == "si"
+    assert "anomalia" not in registry.facts["verificador"] or         not registry.facts["verificador"]["anomalia"]
+    assert not AuditEvent.objects.filter(detail__resultado="bloqueado").exists()
     assert results[numbers["declaracion"].number].facts["verificador"]["respuesta"] == "si"
-    for payload in [p for batch in fake_external.batches for p in batch]:
-        assert KEYWORD not in payload_text(payload)
 
 
 # --- Lo reservado no sale (REQ-121) --------------------------------------------------------------

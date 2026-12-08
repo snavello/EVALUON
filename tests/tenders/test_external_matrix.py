@@ -417,11 +417,11 @@ def _nothing_of_the_sheet_left(paragraphs):
             assert paragraph not in sent
 
 
-def test_a_gate_block_by_a_compliance_sheet_goes_back_to_the_local_chain(
+def test_a_sheet_that_copies_a_clause_of_the_tender_does_not_block_the_request(
         small_case, operator_user, ext, fake_external, script, fake_ai):  # noqa: F811
-    """REQ-121, REQ-122: con una hoja de compliance inventada que copia una oración del pliego, la
-    puerta bloquea el pedido entero (huella), nada sale al proveedor, ningún registro tiene texto de
-    la hoja y la matriz se propone con la cadena local."""
+    """REQ-121, REQ-122 (ADR-0097): con una hoja de compliance inventada que copia una oración del
+    pliego, la puerta ya no bloquea por la coincidencia (la comparación por huellas se retiró): la
+    propuesta externa corre, ningún pedido tiene la palabra clave ni un párrafo de la hoja."""
     paragraphs = [f"Consulta {KEYWORD} inventada: el oferente copió la cláusula «{DECLARATION}»",
                   f"Situación previsional {KEYWORD} simulada, sin deuda exigible inventada."]
     _sheet(small_case.procedure, operator_user, paragraphs)
@@ -431,14 +431,10 @@ def test_a_gate_block_by_a_compliance_sheet_goes_back_to_the_local_chain(
 
     assert job.status == "done", job.error
     run = requested.run
-    assert fake_external.batches == [] and ext.payloads == []
-    blocked = requests_of(run)
-    assert blocked and all(e.detail["resultado"] == "bloqueado" for e in blocked)
-    assert all(e.detail["texto_enviado"] is None for e in blocked)
-    assert "huella_compliance" in blocked[0].detail["motivos"]
-    assert any(a["type"] == external.ANOMALY_BLOCKED and a["motivo"] == "huella_compliance"
-               for a in run.anomalies)
-    _assert_local_after_external(run, script, external.ANOMALY_BLOCKED, "bloqueado")
+    assert run.models["externo"]["etapas"]["matriz"] == "externo"
+    assert len(ext.payloads) == 2
+    assert not any(a["type"] == external.ANOMALY_BLOCKED for a in run.anomalies)
+    assert not any(e.detail["resultado"] == "bloqueado" for e in requests_of(run))
     _nothing_of_the_sheet_left(paragraphs)
 
 
