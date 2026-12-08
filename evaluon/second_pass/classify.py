@@ -373,10 +373,11 @@ def classify_procedure(procedure, user, *, offers=None, job=None, count=None):
     return {"ofertas": len(offers), "documentos": saved}
 
 
-def run_classify_documents(job):
+def run_classify_documents(job, offers=None):
     """Manejador del pedido `classify_documents` (ADR-0101): clasifica los documentos de las ofertas
-    del procedimiento del pedido. No marca el estado del pedido: eso es de `jobs.run`."""
+    del procedimiento del pedido, o solo los de `offers` (el manejador pasa las que tienen puntos
+    consultables, T-427). No marca el estado del pedido: eso es de `jobs.run`."""
     procedure = job.procedure
     if procedure is None or (job.target_id is not None and job.target_id != procedure.pk):
         raise ValueError("El procedimiento del pedido no es el que se pidió clasificar.")
-    return classify_procedure(procedure, job.requested_by, job=job)
+    return classify_procedure(procedure, job.requested_by, offers=offers, job=job)

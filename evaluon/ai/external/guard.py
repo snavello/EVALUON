@@ -298,15 +298,14 @@ def _ids(entries, key):
 
 
 def _current_class(document_id):
-    """La última clase del documento sobre su lectura vigente (la última lectura), o `None`."""
-    from evaluon.second_pass.models import DocumentClass
+    """La clase vigente del documento, o `None`: la de `classify.classes_of` (T-427; H-426-2), que es
+    la última fila de su lectura vigente y de las instrucciones vigentes (versión y huella). Una clase
+    de una instrucción vieja o de una lectura anterior no vale. Es un solo criterio, el estricto, para
+    la lista del evaluador y para la puerta."""
+    from evaluon.second_pass import classify
 
-    reading_id = OfferReading.objects.filter(document_id=document_id).order_by(
-        "-sequence", "-pk").values_list("pk", flat=True).first()
-    if reading_id is None:
-        return None
-    return DocumentClass.objects.filter(document_id=document_id, reading_id=reading_id).order_by(
-        "-pk").values_list("kind", flat=True).first()
+    row = classify.classes_of([document_id])[document_id]
+    return None if row is None else row.kind
 
 
 class _Check:

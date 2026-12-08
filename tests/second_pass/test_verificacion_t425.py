@@ -224,14 +224,24 @@ def test_a_document_with_an_older_otro_class_and_a_new_unclassified_reading_is_b
     assert_blocked(ask(case, authorization), "clase_no_permitida")
     sp.DocumentClass.objects.create(
         document=economic, reading=second, kind="dudoso", reason=sp.ClassReason.CLASE_EXCLUIDA,
-        windows=[], instruction_version="clase-documento-v1", instruction_sha256="0" * 64,
+        windows=[], instruction_version=_version(), instruction_sha256=_sha(),
         model="modelo-local-inventado")
     assert_blocked(ask(case, authorization), "clase_no_permitida")
     sp.DocumentClass.objects.create(
         document=economic, reading=second, kind="otro", reason=sp.ClassReason.OTRO_CONFIRMADO,
-        windows=[], instruction_version="clase-documento-v1", instruction_sha256="0" * 64,
+        windows=[], instruction_version=_version(), instruction_sha256=_sha(),
         model="modelo-local-inventado")
     assert isinstance(ask(case, authorization), guard.Admitted)
+
+
+def _version():
+    from evaluon.second_pass import classify
+    return classify.instruction()[0]
+
+
+def _sha():
+    from evaluon.second_pass import classify
+    return classify.instruction()[1]
 
 
 def test_a_replaced_file_with_the_same_title_is_not_the_authorized_one(case, classified):
