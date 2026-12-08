@@ -309,7 +309,7 @@ def test_end_to_end_the_facts_and_the_audit_of_a_signature_cumple(offer, operato
     assert contrast["instruccion"]["version"] == "contraste-v6"
     assert contrast["documento_presente"] == "si" and contrast["objecion"] == ["firma_no_verificable"]
     # OBSERVACION O-418-1: a diferencia de `rules.apply`, `absence` e `imposed`, esta ruta no deja
-    # `facts.version_reglas`; la versión (reglas-v23) queda en el registro de la corrida (P6).
+    # `facts.version_reglas`; la versión (reglas-v24) queda en el registro de la corrida (P6).
     assert "version_reglas" not in result.facts
     current = evaluate.current_result(result.offer, requirement_of(procedure, "declaración jurada"))
     check = review.block_checks([current], offer_id=result.offer_id)[current.pk]
