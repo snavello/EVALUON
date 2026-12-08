@@ -987,7 +987,7 @@ def _cited(item):
     return isinstance(cite, dict) and cite.get("tipo") == "oferta"
 
 
-def criteria_doubt(pair, records, *, strays=True):
+def criteria_doubt(pair, records, *, strays=True, mixed=False):
     """Por qué no rigen la ausencia ni el IVA en esta celda (D-257-2, D-257-3), o `""`: la lectura
     incompleta, una duda (sin corroborar, sin cita, contradicción), algo que la contradice, o un
     texto de la oferta que el modelo citó y que no sostiene una condición que cumple (en el grupo y
@@ -995,13 +995,23 @@ def criteria_doubt(pair, records, *, strays=True):
     combined = pair.combined
     if not criteria.complete(combined):
         return "la lectura de la oferta está incompleta"
-    if combined.doubt in criteria.DOUBTFUL or combined.proposed:
+    if (combined.doubt in criteria.DOUBTFUL and not (mixed and _mixed_groups(pair))) or combined.proposed:
         return "hay un texto dudoso o el contraste no corroboró una conclusión"
     if criteria.contradicted(pair):
         return "un texto de la oferta lo contradice"
     if strays and stray_citations(pair, records):
         return "el modelo citó un texto de la oferta que no sostiene una condición"
     return ""
+
+
+def _mixed_groups(pair):
+    """Si la «duda» del par viene solo de que un grupo concluyó «cumple» y otro quedó «no determinado» (T-417): la
+    unión de los grupos (`combine.combine`) la llama `duda`, pero ningún grupo dijo «no cumple» ni se contradicen.
+    Solo para la marca del IVA del Portal y las partes impuestas, que pasan por la revisión dirigida."""
+    combined = pair.combined
+    results = [getattr(g, "result", "") for g in getattr(pair, "groups", None) or []]
+    return (combined.doubt == combine.DOUBT and bool(results) and "cumple" in results
+            and all(r in ("cumple", "no_determinado") for r in results))
 
 
 def stray_citations(pair, records):
@@ -1052,7 +1062,7 @@ def cover(records, kind, comparison, combined, pair=None, ctx=None, requirement_
     doubt = criteria_doubt(pair, records)
     # T-416: un texto citado que no sostiene ninguna condición («stray») frena el criterio directo pero no la marca
     # del IVA del Portal: la parte pasa a la revisión dirigida, que lee la oferta completa.
-    hard_doubt = criteria_doubt(pair, records, strays=False)
+    hard_doubt = criteria_doubt(pair, records, strays=False, mixed=True)
     stray = bool(doubt and not hard_doubt)
     talk = criteria.price_talk(pair, ctx)
     iva_ok = criteria.IVA in comparison.criteria and not doubt and not talk
