@@ -66,6 +66,10 @@ HANDLERS = {
     # Feature 014 (ADR-0049, T-220): el manejador de la propuesta desde los archivos de una
     # oferta.
     JobKind.PROPOSE_OFFER: "evaluon.offers.services.offer_proposal.run_propose_offer",
+    # Feature 030 (ADR-0099 y ADR-0101, T-423): por ruta; los módulos reales llegan con T-426
+    # y T-428 y hasta entonces los manejadores levantan `NotImplementedError` al ejecutarse.
+    JobKind.CLASSIFY_DOCUMENTS: "evaluon.second_pass.handlers.run_classify_documents",
+    JobKind.SECOND_PASS: "evaluon.second_pass.handlers.run_second_pass",
 }
 
 # Qué hacer cuando un pedido de este tipo terminó bien (ya marcado `done`): función (o su ruta),
