@@ -113,7 +113,7 @@ flowchart LR
 | [025 · Por hacer: un solo nombre y un solo número](#025) | Lo que falta hacer en la evaluación se llama y se cuenta igual en todas las pantallas: «punto» en lugar de «par», una sola lista «Por hacer» con puntos por decidir, informes técnicos por cargar y observaciones por decidir, y una sola ficha por punto, que incluye su pregunta o su subsanación (pedido del responsable del 2026-12-04, carril liviano) | 6 de 7 · Auditoría | 2/2 | ██████████ 100% |
 | [026 · La opinión del sistema, fundada y primero](#026) | Cada punto abre con la opinión del sistema: el resultado en lenguaje llano, por qué y con qué evidencia (la oración completa del pliego, el archivo y la página de la oferta o los archivos leídos sin encontrarlo); después el texto puro del pliego y de la oferta; el aviso de que decide la Comisión una sola vez y el mismo nombre de resultado en el Cuadro y en el detalle (pedido del responsable del 2026-12-05, carril liviano) | Terminada | 3/3 | ██████████ 100% |
 | [027 · Opiniones que orientan y confirmación en bloque](#027) | Toda opinión que no afirma dice qué documento o dato falta, con su nombre, qué punto del pliego lo pide, qué debería contener y en qué archivos se buscó; una consulta externa se nombra como consulta, con su registro; y la Comisión confirma varios puntos de una vez, con aviso de a cuántos se aplica (decisión del responsable del 2026-12-05, ADR-0084, P8 y P9) | Terminada | 2/2 | ██████████ 100% |
-| [028 · El sistema resuelve lo que puede leer](#028) | «No aplica» fundado para las cláusulas condicionales que la oferta no activó y clasificación de cada requisito en la matriz; cumplimiento por ausencia propuesto por el modelo y revisado; la página ilegible afecta solo a lo que su documento podía responder; citas ubicadas aunque difieran en la forma; cuentas hechas por código (decisión del responsable del 2026-12-05, ADR-0084, P2, P3, P4, P6 y P7; carril completo) | 4 de 7 · Desarrollo | 15/30 | █████░░░░░ 50% |
+| [028 · El sistema resuelve lo que puede leer](#028) | «No aplica» fundado para las cláusulas condicionales que la oferta no activó y clasificación de cada requisito en la matriz; cumplimiento por ausencia propuesto por el modelo y revisado; la página ilegible afecta solo a lo que su documento podía responder; citas ubicadas aunque difieran en la forma; cuentas hechas por código (decisión del responsable del 2026-12-05, ADR-0084, P2, P3, P4, P6 y P7; carril completo) | 4 de 7 · Desarrollo | 32/35 | █████████░ 91% |
 | 029 · Proponer con dos niveles | El sistema propone en firme o como probable, diciendo qué lo sostiene y qué falta para confirmarlo; cuando la revisión rechaza una cita, recibe la página entera y se busca otra evidencia; y se mide un modelo externo leyendo ofertas públicas, sin datos tributarios del oferente y con aviso de confirmación (decisión del responsable del 2026-12-05, ADR-0084, P12, P5 y P10; carril completo) | No iniciada | — | — |
 
 <a id="001"></a>
@@ -2457,41 +2457,46 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Desarrollar: 15 tareas sin terminar.
+- **Próximo paso:** Desarrollar: 3 tareas sin terminar.
+- ✕ T-399 · Corte vertical: correr el caso inventado de punta a punta con el modelo local (bloqueada)
 - ✕ T-405 · Página ilegible: la lectura completa pasa a ser la de los documentos que pueden responder el requisito (parte b) (bloqueada)
 - ✕ T-406 · Medir el lote B (parte b de REQ-208) (bloqueada)
-- ▶ T-397 · Las pantallas muestran la cuenta, el «No aplica» fundado, la ausencia y el aviso por punto (segunda parte de las pantallas) (en curso)
-- ▶ T-411 · La regla de la condición: la cita que prueba que la condición no se da no cuenta como tema mostrado, y la condición que no se pudo saber lo dice aunque la lectura tenga citas (ajustes del ensayo) (en curso)
-- ▶ T-412 · Cumple con aviso cuando lo único que falta es ver la firma, y esos puntos no entran en la confirmación en bloque (en curso)
-- ◐ T-395 · El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión (en verificación)
-- ◐ T-396 · Página ilegible: aviso por punto y alcance por tipo de documento (parte a, sin enmienda) (en verificación)
-- ◐ T-410 · El caso inventado se alinea con lo decidido en el desarrollo, antes de correr el modelo, y la medición informa situación por situación (en verificación)
-- ○ T-399 · Corte vertical: correr el caso inventado de punta a punta con el modelo local (pendiente)
-- ○ T-400 · Medir el lote A contra las 48 respuestas conocidas del caso-00 (medición base del lote) (pendiente)
-- ○ T-401 · Corregir los hallazgos de T-400 en una sola tarea (ronda 1) (pendiente)
-- ○ T-402 · Medir de nuevo el lote A (ronda 1) (pendiente)
-- ○ T-403 · Solo si T-402 no llegó a un umbral: corregir (ronda 2, la última) (pendiente)
-- ○ T-404 · Solo si hubo T-403: medir de nuevo (ronda 2, la última) (pendiente)
-- ○ T-413 · Las pantallas dicen que la firma hay que mirarla en el original, con el enlace (pendiente)
 
 ### Qué se hizo
 
 - Etapas completas: Spec, Plan, Tareas.
 - ✓ T-384 · La herramienta de medición lee las respuestas conocidas por cláusula y por oferente y dice cuántas no pudo ubicar (`d79b3c8e` 2026-12-06, `d615051e` 2026-12-06, `95e0fcaf` 2026-12-06)
 - ✓ T-385 · Tomar la línea de base: una corrida de la herramienta con el código actual sobre el caso-00 (Coordinador)
-- ✓ T-386 · Esquema y configuración compartida: clase del requisito, motivo «no se pudo evaluar», propósitos y pasada nuevos, versión de reglas y parámetros
-- ✓ T-387 · Las cuatro instrucciones nuevas con su versión, su tabla de decisiones y su huella
-- ✓ T-388 · La propuesta de la matriz clasifica cada requisito y guarda la clase
-- ✓ T-389 · La Comisión ve y corrige la clase en la matriz y la valida con el resto
-- ✓ T-390 · Ubicar las citas con comparación tolerante, largo mínimo y unicidad
-- ✓ T-391 · Las cuentas las hace el código: garantía sobre el total, tope en módulos del pagaré y plazos en días
-- ✓ T-392 · Un pedido que no responde se reintenta y deja solo ese punto sin determinar
-- ✓ T-393 · La evaluación no pide los requisitos posteriores a la adjudicación ni los de la Administración
-- ✓ T-394 · «No aplica» fundado para toda cláusula condicional
-- ✓ T-398 · El caso chico inventado del corte vertical, con el resultado esperado de cada situación escrito antes
-- ✓ T-407 · La herramienta de medición ubica el ancla contenida en la cita y mide la evaluación guardada, punto por punto, sin volver a evaluar (hallazgos de la línea de base)
-- ✓ T-408 · Las pantallas muestran «No se pudo evaluar» con su nombre y su acción, la clase del requisito y su cambio en el historial, y cuentan los mismos puntos en todas (primera parte de las pantallas)
-- ✓ T-409 · Las consultas externas pendientes y las preguntas abiertas cuentan solo los requisitos que se evalúan en la versión vigente de la matriz
+- ✓ T-386 · Esquema y configuración compartida: clase del requisito, motivo «no se pudo evaluar», propósitos y pasada nuevos, versión de reglas y parámetros (`f2479167` 2026-12-06)
+- ✓ T-387 · Las cuatro instrucciones nuevas con su versión, su tabla de decisiones y su huella (`5d062705` 2026-12-06, `8ced1d76` 2026-12-06)
+- ✓ T-388 · La propuesta de la matriz clasifica cada requisito y guarda la clase (`9f7ecad5` 2026-12-06, `46afd8e2` 2026-12-06)
+- ✓ T-389 · La Comisión ve y corrige la clase en la matriz y la valida con el resto (`14204739` 2026-12-06, `6b3961c9` 2026-12-06)
+- ✓ T-390 · Ubicar las citas con comparación tolerante, largo mínimo y unicidad (`73f86c59` 2026-12-06, `513ff231` 2026-12-06, `396a821f` 2026-12-06, `9464a467` 2026-12-06)
+- ✓ T-391 · Las cuentas las hace el código: garantía sobre el total, tope en módulos del pagaré y plazos en días (`c3313ae6` 2026-12-06, `239413be` 2026-12-06, `f4bce5d3` 2026-12-06, `daf9c7cb` 2026-12-06)
+- ✓ T-392 · Un pedido que no responde se reintenta y deja solo ese punto sin determinar (`a6eedfd4` 2026-12-06, `f383d038` 2026-12-06, `7f93a017` 2026-12-06)
+- ✓ T-393 · La evaluación no pide los requisitos posteriores a la adjudicación ni los de la Administración (`95333508` 2026-12-06)
+- ✓ T-394 · «No aplica» fundado para toda cláusula condicional (`8322765c` 2026-12-06, `b66cc2c2` 2026-12-06, `a895337c` 2026-12-06)
+- ✓ T-395 · El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión (`52edbdad` 2026-12-06, `0fe35ae5` 2026-12-06, `50d00e2b` 2026-12-06, `0f1b6efb` 2026-12-06, `5115d89b` 2026-12-06)
+- ✓ T-396 · Página ilegible: aviso por punto y alcance por tipo de documento (parte a, sin enmienda) (`0471c12e` 2026-12-06)
+- ✓ T-397 · Las pantallas muestran la cuenta, el «No aplica» fundado, la ausencia y el aviso por punto (segunda parte de las pantallas) (`17269a38` 2026-12-07, `e5161877` 2026-12-06, `d7f74ab9` 2026-12-06, `7a2239c4` 2026-12-06, `af635376` 2026-12-06, `3fe4a427` 2026-12-06)
+- ✓ T-398 · El caso chico inventado del corte vertical, con el resultado esperado de cada situación escrito antes (`ff75b326` 2026-12-06, `d6430c6b` 2026-12-06, `4bd4ceaf` 2026-12-06, `82e53c48` 2026-12-06)
+- ✓ T-400 · Medir el lote A contra las 48 respuestas conocidas del caso-00 (medición base del lote)
+- ✓ T-401 · Corregir los hallazgos de T-400 en una sola tarea (ronda 1) (`2d32a1bc` 2026-12-06, `8a7cb085` 2026-12-06, `4839e6e1` 2026-12-06, `933b5224` 2026-12-06, `d9393bc5` 2026-12-06, `b9f52ee0` 2026-12-06, `de856d72` 2026-12-06, `907a312a` 2026-12-06, `93a83d19` 2026-12-06, `dc2434dd` 2026-12-06)
+- ✓ T-402 · Medir de nuevo el lote A (ronda 1)
+- ✓ T-403 · Solo si T-402 no llegó a un umbral: corregir (ronda 2, la última)
+- ✓ T-404 · Solo si hubo T-403: medir de nuevo (ronda 2, la última)
+- ✓ T-407 · La herramienta de medición ubica el ancla contenida en la cita y mide la evaluación guardada, punto por punto, sin volver a evaluar (hallazgos de la línea de base) (`d9ed06e6` 2026-12-06, `3436eedd` 2026-12-06)
+- ✓ T-408 · Las pantallas muestran «No se pudo evaluar» con su nombre y su acción, la clase del requisito y su cambio en el historial, y cuentan los mismos puntos en todas (primera parte de las pantallas) (`e4a89658` 2026-12-06, `12853d41` 2026-12-06, `f37aa9fa` 2026-12-06, `b573bbdb` 2026-12-06)
+- ✓ T-409 · Las consultas externas pendientes y las preguntas abiertas cuentan solo los requisitos que se evalúan en la versión vigente de la matriz (`0e4d3927` 2026-12-06, `7e5316d4` 2026-12-06)
+- ✓ T-410 · El caso inventado se alinea con lo decidido en el desarrollo, antes de correr el modelo, y la medición informa situación por situación (`74d3953f` 2026-12-06, `ea765cce` 2026-12-06, `5e903ab7` 2026-12-06)
+- ✓ T-411 · La regla de la condición: la cita que prueba que la condición no se da no cuenta como tema mostrado, y la condición que no se pudo saber lo dice aunque la lectura tenga citas (ajustes del ensayo) (`61b3ead8` 2026-12-06, `b7170c9e` 2026-12-06)
+- ✓ T-412 · Cumple con aviso cuando lo único que falta es ver la firma, y esos puntos no entran en la confirmación en bloque (`b3454e2a` 2026-12-06, `f58a193c` 2026-12-06)
+- ✓ T-413 · Las pantallas dicen que la firma hay que mirarla en el original, con el enlace (`68d4a768` 2026-12-06, `f7616b86` 2026-12-06, `46bdf30f` 2026-12-06)
+- ✓ T-414 · La parte del requisito que el pliego impone y la oferta, leída completa, no contradice se da por cumplida (`1942cd14` 2026-12-06, `c20f758e` 2026-12-06)
+- ✓ T-415 · Segunda vuelta de ajustes tras la medición: partes impuestas con el comentario del modelo, porcentaje en el nombre del apartado, criterio del IVA con formas fuertes cerradas, rescate de la coincidencia del total y del renglón (`12e72b3d` 2026-12-07, `eb6a9bb6` 2026-12-07, `5e09afcb` 2026-12-07, `bbcb0149` 2026-12-07, `f4f27647` 2026-12-07, `74dc71ba` 2026-12-07, `c2df8f05` 2026-12-07, `0f1196a0` 2026-12-07, `a1d00300` 2026-12-07)
+- ✓ T-416 · El comentario libre del modelo deja de ser filtro de las partes impuestas: decide la revisión dirigida, con un veto cerrado (vuelta extra, excepción de ADR-0024 aprobada por el responsable) (`2ebebc1a` 2026-12-07, `d898c46f` 2026-12-07, `e421f8e4` 2026-12-07, `8096ed4e` 2026-12-07, `2cd83f1a` 2026-12-07, `4f746e5d` 2026-12-07)
+- ✓ T-417 · La parte «deberán incluir IVA» llega a la revisión dirigida cuando la oferta se leyó en grupos o el comentario termina en punto (dos defectos hallados con los datos reales) (`65c69765` 2026-12-07, `4ce5786a` 2026-12-07)
+- ✓ T-418 · Cumple con aviso cuando el contraste solo objeta que la firma no se puede comprobar: instrucción `contraste-v6` con campos cerrados (`1288369f` 2026-12-07, `2a3c6d66` 2026-12-07, `795af9db` 2026-12-07, `96c0bbea` 2026-12-07, `374fe923` 2026-12-07)
 
 ### Mapa de tareas
 
@@ -2508,25 +2513,30 @@ flowchart TD
   T392["✓ T-392 · Un pedido que no responde se reintenta y de…"]:::done
   T393["✓ T-393 · La evaluación no pide los requisitos poster…"]:::done
   T394["✓ T-394 · «No aplica» fundado para toda cláusula cond…"]:::done
-  T395["◐ T-395 · El cumplimiento por ausencia lo propone el…"]:::review
-  T396["◐ T-396 · Página ilegible: aviso por punto y alcance…"]:::review
-  T397["▶ T-397 · Las pantallas muestran la cuenta, el «No ap…"]:::active
+  T395["✓ T-395 · El cumplimiento por ausencia lo propone el…"]:::done
+  T396["✓ T-396 · Página ilegible: aviso por punto y alcance…"]:::done
+  T397["✓ T-397 · Las pantallas muestran la cuenta, el «No ap…"]:::done
   T398["✓ T-398 · El caso chico inventado del corte vertical,…"]:::done
-  T399["○ T-399 · Corte vertical: correr el caso inventado de…"]:::todo
-  T400["○ T-400 · Medir el lote A contra las 48 respuestas co…"]:::todo
-  T401["○ T-401 · Corregir los hallazgos de T-400 en una sola…"]:::todo
-  T402["○ T-402 · Medir de nuevo el lote A (ronda 1)"]:::todo
-  T403["○ T-403 · Solo si T-402 no llegó a un umbral: corregi…"]:::todo
-  T404["○ T-404 · Solo si hubo T-403: medir de nuevo (ronda 2…"]:::todo
+  T399["✕ T-399 · Corte vertical: correr el caso inventado de…"]:::blocked
+  T400["✓ T-400 · Medir el lote A contra las 48 respuestas co…"]:::done
+  T401["✓ T-401 · Corregir los hallazgos de T-400 en una sola…"]:::done
+  T402["✓ T-402 · Medir de nuevo el lote A (ronda 1)"]:::done
+  T403["✓ T-403 · Solo si T-402 no llegó a un umbral: corregi…"]:::done
+  T404["✓ T-404 · Solo si hubo T-403: medir de nuevo (ronda 2…"]:::done
   T405["✕ T-405 · Página ilegible: la lectura completa pasa a…"]:::blocked
   T406["✕ T-406 · Medir el lote B (parte b de REQ-208)"]:::blocked
   T407["✓ T-407 · La herramienta de medición ubica el ancla c…"]:::done
   T408["✓ T-408 · Las pantallas muestran «No se pudo evaluar»…"]:::done
   T409["✓ T-409 · Las consultas externas pendientes y las pre…"]:::done
-  T410["◐ T-410 · El caso inventado se alinea con lo decidido…"]:::review
-  T411["▶ T-411 · La regla de la condición: la cita que prueb…"]:::active
-  T412["▶ T-412 · Cumple con aviso cuando lo único que falta…"]:::active
-  T413["○ T-413 · Las pantallas dicen que la firma hay que mi…"]:::todo
+  T410["✓ T-410 · El caso inventado se alinea con lo decidido…"]:::done
+  T411["✓ T-411 · La regla de la condición: la cita que prueb…"]:::done
+  T412["✓ T-412 · Cumple con aviso cuando lo único que falta…"]:::done
+  T413["✓ T-413 · Las pantallas dicen que la firma hay que mi…"]:::done
+  T414["✓ T-414 · La parte del requisito que el pliego impone…"]:::done
+  T415["✓ T-415 · Segunda vuelta de ajustes tras la medición:…"]:::done
+  T416["✓ T-416 · El comentario libre del modelo deja de ser…"]:::done
+  T417["✓ T-417 · La parte «deberán incluir IVA» llega a la r…"]:::done
+  T418["✓ T-418 · Cumple con aviso cuando el contraste solo o…"]:::done
   T384 --> T385
   T386 --> T387
   T386 --> T388
@@ -2579,6 +2589,11 @@ flowchart TD
   T394 --> T412
   T412 --> T413
   T397 --> T413
+  T401 --> T414
+  T414 --> T415
+  T415 --> T416
+  T416 --> T417
+  T412 --> T418
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
