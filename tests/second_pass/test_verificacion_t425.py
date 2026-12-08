@@ -558,7 +558,6 @@ def test_round2_a_good_call_leaves_two_facts_and_the_spend_counts_once(
     assert "(estimado 0.000000 USD)" in text  # solo el rótulo; ningún importe
 
 
-@pytest.mark.xfail(strict=True, reason="H-425-8: el hecho previo queda como «lote en vuelo sin cerrar» para siempre")
 def test_round2_a_closed_point_is_not_reported_as_an_open_lot(
         case, classified, fake_external, monkeypatch):
     """H-425-8: después de un `ok`, `gasto_externo` no tendría que contar el hecho previo como un
