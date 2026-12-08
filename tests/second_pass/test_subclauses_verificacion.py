@@ -41,8 +41,6 @@ def test_subclausulas_en_plural_con_dos_numeros():
     "Según el apartado 7.3 del pliego.",
     "Según el inciso b) de la cláusula 12 del pliego.",
 ])
-@pytest.mark.xfail(strict=True, reason="H-429-1: la remisión a «cláusula», «punto», «numeral» o "
-                   "«apartado» seguidos de un número de tramo no se detecta")
 def test_otras_formas_de_remitir_a_una_parte_del_pliego(text):
     """REQ-219: «otra parte del pliego» incluye cláusula, punto, numeral y apartado."""
     assert subclauses.references(text)[0] != []
@@ -118,16 +116,15 @@ def test_usa_la_ultima_lectura_de_un_documento_no_cargado_en_las_citas(tender):
 
 def test_un_tramo_muy_largo_se_corta_en_el_tope_y_lo_dice(tender):
     """REQ-219: un tramo de 9000 caracteres se corta a 6000 (tope por omisión) y se marca."""
-    big = "7.9. " + "x" * 9000
+    big = "7.9. " + "palabra " * 1200
     make_document(tender.procedure, tender.user, "Anexo E", [("7.9.", big)], kind="anexo")
     [found] = subclauses.for_requirement(requirement(tender, "Ver subcláusula 7.9.")).found
-    assert len(found.text) == 6000 and found.truncated
+    assert 5990 < len(found.text) <= 6000 and found.truncated
+    assert found.text.endswith("palabra")  # no parte una palabra
     assert "[Texto recortado por largo]" in subclauses.for_requirement(
         requirement(tender, "Ver subcláusula 7.9.", number=2)).render()
 
 
-@pytest.mark.xfail(strict=True, reason="H-429-2: el texto original que acompaña a una circular no "
-                   "cuenta para el tope de largo")
 def test_el_texto_original_tambien_respeta_el_tope(tender):
     """REQ-219: con una circular, el original que va al lado también cuenta para el tope."""
     big = "7.9. " + "y" * 20000
@@ -142,3 +139,40 @@ def test_el_texto_original_tambien_respeta_el_tope(tender):
     row = requirement(tender, "Ver subcláusula 7.9.", number=4)
     rendered = subclauses.for_requirement(row).render()
     assert len(rendered) < 7000
+
+
+def test_el_original_cortado_se_marca_y_no_parte_una_palabra(tender):
+    """REQ-219: el tope cuenta el original; lo que se corta termina en una palabra entera."""
+    big = "7.9. " + "texto " * 5000
+    _, [seg] = make_document(tender.procedure, tender.user, "Anexo G", [("7.9.", big)], kind="anexo")
+    _, [new] = make_document(tender.procedure, tender.user, "Circular 2", [("1.", "Texto corto.")],
+                             kind="circular_modificatoria", issued_on="2026-02-01")
+    tm.RequirementSource.objects.create(
+        requirement=requirement(tender, "Otro.", number=5), quote=None, effect="modifica",
+        segment=new, char_start=0, char_end=12, text=new.text, issued_on="2026-02-01",
+        original_segment=seg, original_char_start=0, original_char_end=len(big))
+    [found] = subclauses.for_requirement(requirement(tender, "Ver subcláusula 7.9.", number=6)).found
+    assert found.truncated and found.original.endswith("texto") and len(found.original) <= 6000
+    assert "[Texto recortado por largo]" in subclauses.for_requirement(
+        requirement(tender, "Ver subcláusula 7.9.", number=7)).render()
+
+
+@pytest.mark.parametrize("text", [
+    "Según la cláusula 7.3 del Decreto 1030/2016.",
+    "Según el punto 7.3 de la Disposición N° 2/2023.",
+    "Según el apartado 7.3 del Anexo I de la Resolución 5/2020.",
+    "Según el numeral 7.3, de la Ley 13.064.",
+])
+def test_una_norma_externa_no_es_una_remision_al_pliego(text):
+    """REQ-219: «punto 7.3 de la Disposición…» no es una parte del pliego."""
+    assert subclauses.references(text) == ([], [])
+
+
+def test_un_requisito_no_se_trae_a_si_mismo_y_un_numero_inexistente_se_anota(tender):
+    """REQ-219: «el presente punto 7.2» en un requisito citado en 7.2 no trae nada; «punto 8.8»
+    deja la nota `no_encontrada`."""
+    own = subclauses.for_requirement(requirement(
+        tender, "Lo exigido en el presente punto 7.2.", segment=tender.segments["7.2."]))
+    assert not own and own.notes == []
+    missing = subclauses.for_requirement(requirement(tender, "Ver el punto 8.8.", number=2))
+    assert missing.found == [] and [n.reason for n in missing.notes] == [subclauses.NOT_FOUND]

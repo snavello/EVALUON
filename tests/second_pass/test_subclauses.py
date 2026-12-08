@@ -155,6 +155,6 @@ def test_un_tope_de_largo_recorta_el_texto_agregado(tender):
     row = requirement(tender, "Ver subcláusulas 7.3 y 7.4.")
     result = subclauses.for_requirement(row, max_chars=20)
     assert len(result.found) == 1 and result.found[0].truncated
-    assert len(result.found[0].text) == 20
-    assert [n.reason for n in result.notes] == ["tope"]
+    assert len(result.found[0].text) <= 20 and not result.found[0].text.endswith(" ")
+    assert [n.reason for n in result.notes] == [subclauses.CAP]
     assert "recortado" in result.render()

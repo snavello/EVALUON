@@ -27,13 +27,21 @@ from evaluon.tenders import models as tm
 # texto vigente entra por `RequirementSource`).
 BASE_KINDS = (tm.DocumentKind.PLIEGO, tm.DocumentKind.ANEXO, tm.DocumentKind.ESPECIFICACIONES)
 DEFAULT_MAX_CHARS = 6000
+MIN_ROOM = 50  # con menos lugar que esto, otra subcláusula no entra: se anota y no se manda un pedazo
 
-NOT_FOUND, AMBIGUOUS, NO_NUMBER = "no_encontrada", "ambigua", "sin_numero"
+NOT_FOUND, AMBIGUOUS, NO_NUMBER, CAP = "no_encontrada", "ambigua", "sin_numero", "tope"
 
 _NUM = r"\d+(?:\.\d+)*"
 _KEYWORD = r"sub[\s\-]?cl[aá]usulas?"
+# Otras formas de nombrar una parte del pliego (no «artículo»: el pliego los usa para las normas).
+_PART = rf"(?:{_KEYWORD}|cl[aá]usulas?|puntos?|numeral(?:es)?|apartados?)"
 _REFERENCE = re.compile(
-    rf"\b{_KEYWORD}\s*(?:n[°ºo]\.?\s*)?(?P<nums>{_NUM}(?:\s*(?:,|y|e)\s*{_NUM})*)", re.I)
+    rf"\b{_PART}\s*(?:n[°ºo]\.?\s*)?(?P<nums>{_NUM}(?:\s*(?:,|y|e)\s*{_NUM})*)", re.I)
+# Lo que sigue al número y lo vuelve una remisión a una norma externa y no al pliego:
+# «del Decreto…», «de la Disposición…», «del Anexo I de la Resolución…».
+_NORM = r"(?:Decreto|Disposici[oó]n|Resoluci[oó]n|Ley|Reglamento|Manual)"
+_EXTERNAL = re.compile(
+    rf"\s*,?\s*(?:del?|de\s+la)\s+(?:{_NORM}|Anexo\s+\S+\s+(?:del?|de\s+la)\s+{_NORM})\b", re.I)
 _NUMBERS = re.compile(_NUM)
 # «la sub-cláusula anterior», «la subcláusula precedente»: sin número.
 _RELATIVE = re.compile(rf"\b{_KEYWORD}\s+(?P<word>anterior(?:es)?|precedente|siguiente|posterior|previa)\b", re.I)
@@ -92,6 +100,8 @@ def references(text):
     """(etiquetas con número, remisiones sin número) que nombra el texto, sin repetir y en orden."""
     labels, relative = [], []
     for found in _REFERENCE.finditer(text or ""):
+        if _EXTERNAL.match(text, found.end()):
+            continue
         for number in _NUMBERS.findall(found.group("nums")):
             if number not in labels:
                 labels.append(number)
@@ -136,6 +146,20 @@ def _current(segment, procedure):
     return last.text, segment.text, last, False
 
 
+def _clip(text, room):
+    """`text` recortado a `room` caracteres sin partir una palabra (en el último espacio antes del
+    tope); devuelve (texto, si se recortó)."""
+    if len(text) <= room:
+        return text, False
+    if room <= 0:
+        return "", True
+    if not text[room].isspace():
+        space = max(text.rfind(" ", 0, room), text.rfind("\n", 0, room))
+        if space > 0:
+            return text[:space].rstrip(), True
+    return text[:room].rstrip(), True
+
+
 def for_requirement(requirement, max_chars=None):
     """Los tramos a los que remite el requisito, con su texto vigente; `Subclauses` vacío si no
     remite a ninguno."""
@@ -154,6 +178,7 @@ def for_requirement(requirement, max_chars=None):
         reading__in=_readings(procedure, quotes)).select_related("reading__document")
         .order_by("reading__document_id", "order"))
     remaining = max_chars
+    own = {q.segment_id for q in quotes}
     for number in labels:
         candidates = [s for s in segments if _label_matches(s.label, number)]
         if not candidates:
@@ -165,13 +190,18 @@ def for_requirement(requirement, max_chars=None):
                                      f"{len(candidates)} tramos con esa etiqueta ({where})"))
             continue
         segment = candidates[0]
-        text, original, source, suppressed = _current(segment, procedure)
-        if remaining <= 0:
-            result.notes.append(Note(number, "tope", "se alcanzó el largo máximo del texto agregado"))
+        if segment.pk in own:   # el propio punto del requisito: no se trae a sí mismo
             continue
-        cut = len(text) > remaining
-        text = text[:remaining] if cut else text
-        remaining -= len(text) + len(original if not cut else "")
+        text, original, source, suppressed = _current(segment, procedure)
+        if remaining <= 0 or (result.found and remaining < MIN_ROOM):
+            result.notes.append(Note(number, CAP, "se alcanzó el largo máximo del texto agregado"))
+            continue
+        text, cut = _clip(text, remaining)
+        remaining -= len(text)
+        if original:
+            original, cut_original = _clip(original, remaining)
+            remaining -= len(original)
+            cut = cut or cut_original
         result.found.append(Found(label=segment.label.strip(), segment=segment,
                                   document=segment.reading.document, text=text, original=original,
                                   source=source, suppressed=suppressed, truncated=cut))
