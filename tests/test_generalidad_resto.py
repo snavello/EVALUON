@@ -170,7 +170,7 @@ def bodies_or_skip():
 
 def test_the_remaining_instructions_are_the_ones_that_t248_reviewed():
     """REQ-106: la comprobación cubre las diez instrucciones vigentes que revisó T-248, cada una
-    en su versión nueva."""
+    en su versión nueva, y las dos de la clasificación de documentos (T-426, REQ-217)."""
     versions = set(current())
 
     assert versions == {
@@ -179,7 +179,8 @@ def test_the_remaining_instructions_are_the_ones_that_t248_reviewed():
         "ficha-v4", "ficha-renglon-v6", "informe-tecnico-v3",  # T-282
         "vision-v6",  # T-285
         "consulta-v6",  # T-285
-        "oferente-nombre-v3", "procedimiento-datos-v3"}
+        "oferente-nombre-v3", "procedimiento-datos-v3",
+        "clase-documento-v1", "clase-documento-control-v1"}  # T-426 (spec 030)
     assert all(path.is_file() for path in current().values())
 
 

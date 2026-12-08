@@ -21,15 +21,15 @@ def test_the_new_job_kinds_exist_and_second_pass_is_not_for_the_worker():
     assert max(len(k) for k in m.JobKind.values) <= 20
 
 
-def test_both_handlers_are_registered_by_path_and_fail_only_when_run():
-    """REQ-216: los dos manejadores están en `HANDLERS` por su ruta; resolverlos no falla y
-    ejecutarlos levanta `NotImplementedError` hasta T-426 y T-428."""
+def test_both_handlers_are_registered_by_path_and_the_second_pass_fails_only_when_run():
+    """REQ-216: los dos manejadores están en `HANDLERS` por su ruta y resolverlos no falla;
+    ejecutar el de `second_pass` levanta `NotImplementedError` hasta T-428 (el de la clasificación
+    ya existe: T-426, `tests/second_pass/test_classify.py`)."""
     for kind in (m.JobKind.CLASSIFY_DOCUMENTS, m.JobKind.SECOND_PASS):
         assert isinstance(jobs.HANDLERS[kind], str)
-        handler = jobs._handler(kind)
-        assert callable(handler)
-        with pytest.raises(NotImplementedError):
-            handler(object())
+        assert callable(jobs._handler(kind))
+    with pytest.raises(NotImplementedError):
+        jobs._handler(m.JobKind.SECOND_PASS)(object())
 
 
 def test_the_new_kinds_are_enqueued(procedure, evaluator_user):
@@ -41,7 +41,7 @@ def test_the_new_kinds_are_enqueued(procedure, evaluator_user):
 
 def test_the_worker_does_not_take_second_pass_jobs(procedure, evaluator_user):
     """REQ-221, ADR-0099: `procesar_pedidos` no toma `second_pass`: lo deja en espera; el de
-    clasificación local sí lo toma (y falla sin manejador real, con su motivo)."""
+    clasificación local sí lo toma y, con un procedimiento sin ofertas, lo termina (T-426)."""
     second = jobs.enqueue(m.JobKind.SECOND_PASS, procedure=procedure, requested_by=evaluator_user)
     classify = jobs.enqueue(m.JobKind.CLASSIFY_DOCUMENTS, procedure=procedure,
                             requested_by=evaluator_user)
@@ -49,8 +49,7 @@ def test_the_worker_does_not_take_second_pass_jobs(procedure, evaluator_user):
     second.refresh_from_db()
     classify.refresh_from_db()
     assert second.status == m.JobStatus.QUEUED
-    assert classify.status == m.JobStatus.FAILED
-    assert "NotImplementedError" in classify.error
+    assert classify.status == m.JobStatus.DONE
 
 
 def test_the_worker_does_not_mark_a_running_second_pass_job_as_interrupted(

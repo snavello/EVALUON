@@ -44,6 +44,7 @@ REPORT = ROOT / "specs" / "015-uso-y-eleccion-del-modelo" / "revision-instruccio
 REPORT_016 = ROOT / "specs" / "016-calidad-medible" / "revision-instrucciones.md"
 REPORT_028 = (ROOT / "specs" / "028-el-sistema-resuelve-lo-que-puede-leer"
               / "revision-instrucciones.md")
+REPORT_030 = ROOT / "specs" / "030-segunda-pasada-externa" / "revision-instrucciones.md"
 FROZEN = Path(__file__).resolve().parent / "fixtures" / "instrucciones.sha256"
 PROMPT_DIRS = [
     ROOT / "evaluon" / "tenders" / "prompts",
@@ -193,10 +194,18 @@ def read_report_028():
     return REPORT_028.read_text(encoding="utf-8")
 
 
+def read_report_030():
+    """El informe de la 030 (T-426: las tablas de `clase-documento-v1` y `clase-documento-control-v1`).
+    Se salta si `specs/` no está montada."""
+    if not REPORT_030.is_file():
+        pytest.skip("specs/ no está montada en este entorno: montarla para comprobar el informe")
+    return REPORT_030.read_text(encoding="utf-8")
+
+
 def read_reports():
-    """Los informes de las tablas «oración → decisión»: el de la 016 y el de la 028, juntos (cada
-    versión de `SIMPLIFIED` tiene su sección en uno de los dos)."""
-    return read_report_016() + "\n" + read_report_028()
+    """Los informes de las tablas «oración → decisión»: el de la 016, el de la 028 y el de la 030,
+    juntos (cada versión de `SIMPLIFIED` tiene su sección en uno de los tres)."""
+    return read_report_016() + "\n" + read_report_028() + "\n" + read_report_030()
 
 
 def table_rows(block):
@@ -709,6 +718,17 @@ DERIVED = {
         "Derivada de D-75 y D-83 (ADR-0089: la revisión busca algo que lo contradiga, sin "
         "decir en qué consiste contradecir); origen: T-387, redacción de "
         "`ausencia-revision-v1`; H-4 de la verificación de T-387")),
+    # T-426 (spec 030): las derivadas de las dos instrucciones de la clasificación de documentos; siguen
+    # pendientes de confirmación del responsable (`specs/030-segunda-pasada-externa/
+    # revision-instrucciones.md`). Confirmar una pide cambiar su estado y su fuente acá, en el mismo commit.
+    "D-92": ("pendiente", (
+        "Derivada de D-89 (REQ-217: «cumplimiento tributario, previsional o de sanciones y documentos "
+        "de identidad de personas»); origen: T-426, redacción de `clase-documento-v1` y "
+        "`clase-documento-control-v1`")),
+    "D-93": ("pendiente", (
+        "Derivada de D-89 y D-90 (ADR-0101: el error caro es dejar salir un documento de esas clases, "
+        "no excluir uno de más; constitución P4); origen: T-426, redacción de `clase-documento-v1` y "
+        "`clase-documento-control-v1`")),
 }
 PENDING_MARK = "pendiente de confirmación del responsable"
 CONFIRMED_MARK = re.compile(r"confirmada por el responsable el (\d{4}-\d{2}-\d{2})\b[^«“]*[«“][^»”]+[»”]")
@@ -843,6 +863,74 @@ def test_the_028_report_has_no_case_text():
     prohíbe ni 6 palabras seguidas del caso chico y, si `corpus/casos/` está montado, de los casos 00
     a 06. El fallo cuenta secuencias, nunca muestra texto de un caso."""
     report = read_report_028()
+    for forbidden in ("LPU25", "procedimiento 10", "Administrador Legitimado"):
+        assert forbidden not in report
+
+    assert len(shingles(report, SIZE) & small_case_shingles()) == 0
+    known = corpus_shingles()
+    if not known:
+        pytest.skip("corpus/casos/ no está montado en este entorno: el informe se comprobó solo "
+                    "contra el caso chico; montarlo para comprobar contra los casos 00 a 06")
+    assert len(shingles(report, SIZE) & known) == 0
+
+
+# --- T-426 (spec 030): el informe de las dos instrucciones de la clasificación de documentos ------------
+
+NEW_030 = ("clase-documento-v1", "clase-documento-control-v1")
+
+
+def test_the_030_report_has_its_decisions_and_a_table_for_each_new_instruction():
+    """REQ-217 (ADR-0070, ADR-0101): el informe de la 030 sigue la numeración de la 028 (D-89 en
+    adelante, sin saltos), cada decisión tiene su fuente, y cada instrucción nueva tiene su tabla
+    «oración → decisión» completa con cada oración atada a una decisión."""
+    report = read_report_030()
+    decisions = decisions_of(report)
+
+    assert sorted(decisions) == [f"D-{n:02d}" for n in range(89, 89 + len(decisions))]
+    assert len(decisions) >= 5
+    for row in decisions.values():
+        assert len(row) == 4 and all(row), row
+    complete = read_reports()
+    for version in NEW_030:
+        assert version in SIMPLIFIED
+        assert sentence_problems(complete, version) == []
+        assert uncovered_sentences(complete, version, _raw(SIMPLIFIED[version])) == []
+
+
+def test_the_030_derived_definitions_are_pending_and_in_the_control_table():
+    """REQ-217: las definiciones derivadas del informe de la 030 (D-92 y D-93) están pendientes de
+    confirmación del responsable y en la tabla de control `DERIVED`, con su fuente; las de la 016 y la
+    028 no se mezclan."""
+    report = read_report_030()
+
+    assert derived_problems(report) == []
+    found = [key for key, row in decisions_of(report).items()
+             if row[1].startswith("Definición derivada")]
+    assert found == ["D-92", "D-93"]
+    assert all(DERIVED[key][0] == "pendiente" for key in found)
+    assert not [p for p in derived_problems(read_report_028()) if "D-9" in p]
+    assert not [p for p in derived_problems(read_report_016()) if "D-9" in p]
+
+
+def test_the_030_derived_check_finds_a_lost_mark():
+    """REQ-217 (H-281-4): quitar «pendiente de confirmación del responsable» de D-93 o cambiar su origen
+    hace fallar la comprobación."""
+    report = read_report_030()
+    line = "| " + " | ".join(decisions_of(report)["D-93"]) + " |"
+    assert line in report
+
+    lost = report.replace(line, line.replace("pendiente de confirmación del responsable",
+                                             "propuesta", 1))
+    assert [p for p in derived_problems(lost) if p.startswith("D-93:")]
+    moved = report.replace(line, line.replace("origen: T-426", "origen: T-999", 1))
+    assert [p for p in derived_problems(moved) if p.startswith("D-93:")]
+
+
+def test_the_030_report_has_no_case_text():
+    """P4 (REQ-217): el informe de la 030 no lleva las marcas que el de la 015 prohíbe ni 6 palabras
+    seguidas del caso chico y, si `corpus/casos/` está montado, de los casos 00 a 06. El fallo cuenta
+    secuencias, nunca muestra texto de un caso."""
+    report = read_report_030()
     for forbidden in ("LPU25", "procedimiento 10", "Administrador Legitimado"):
         assert forbidden not in report
 

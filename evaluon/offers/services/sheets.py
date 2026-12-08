@@ -213,12 +213,16 @@ def prompt_record(name):
             "sha256": extraction.text_sha256(load_prompt(name))}
 
 
+# Las instrucciones de `OFFERS_PROMPT_VERSIONS` que usa la ficha. Las otras (la clasificación de
+# documentos de la segunda lectura, T-426) tienen su propio registro y no son de la ficha.
+SHEET_PROMPTS = ("ficha", "ficha_renglon", "reescritura")
+
+
 def prompt_versions():
-    """Lo que la ficha guarda en `prompt_versions` (P6): la versión de cada instrucción y, en
-    `huellas`, la huella de cada archivo."""
-    return {**settings.OFFERS_PROMPT_VERSIONS,
-            "huellas": {name: prompt_record(name)["sha256"]
-                        for name in settings.OFFERS_PROMPT_VERSIONS}}
+    """Lo que la ficha guarda en `prompt_versions` (P6): la versión de cada instrucción que usa y,
+    en `huellas`, la huella de cada archivo."""
+    return {**{name: settings.OFFERS_PROMPT_VERSIONS[name] for name in SHEET_PROMPTS},
+            "huellas": {name: prompt_record(name)["sha256"] for name in SHEET_PROMPTS}}
 
 
 def _models():
