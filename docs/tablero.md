@@ -113,7 +113,7 @@ flowchart LR
 | [025 · Por hacer: un solo nombre y un solo número](#025) | Lo que falta hacer en la evaluación se llama y se cuenta igual en todas las pantallas: «punto» en lugar de «par», una sola lista «Por hacer» con puntos por decidir, informes técnicos por cargar y observaciones por decidir, y una sola ficha por punto, que incluye su pregunta o su subsanación (pedido del responsable del 2026-12-04, carril liviano) | 6 de 7 · Auditoría | 2/2 | ██████████ 100% |
 | [026 · La opinión del sistema, fundada y primero](#026) | Cada punto abre con la opinión del sistema: el resultado en lenguaje llano, por qué y con qué evidencia (la oración completa del pliego, el archivo y la página de la oferta o los archivos leídos sin encontrarlo); después el texto puro del pliego y de la oferta; el aviso de que decide la Comisión una sola vez y el mismo nombre de resultado en el Cuadro y en el detalle (pedido del responsable del 2026-12-05, carril liviano) | Terminada | 3/3 | ██████████ 100% |
 | [027 · Opiniones que orientan y confirmación en bloque](#027) | Toda opinión que no afirma dice qué documento o dato falta, con su nombre, qué punto del pliego lo pide, qué debería contener y en qué archivos se buscó; una consulta externa se nombra como consulta, con su registro; y la Comisión confirma varios puntos de una vez, con aviso de a cuántos se aplica (decisión del responsable del 2026-12-05, ADR-0084, P8 y P9) | Terminada | 2/2 | ██████████ 100% |
-| [028 · El sistema resuelve lo que puede leer](#028) | «No aplica» fundado para las cláusulas condicionales que la oferta no activó y clasificación de cada requisito en la matriz; cumplimiento por ausencia propuesto por el modelo y revisado; la página ilegible afecta solo a lo que su documento podía responder; citas ubicadas aunque difieran en la forma; cuentas hechas por código (decisión del responsable del 2026-12-05, ADR-0084, P2, P3, P4, P6 y P7; carril completo) | 4 de 7 · Desarrollo | 2/23 | █░░░░░░░░░ 9% |
+| [028 · El sistema resuelve lo que puede leer](#028) | «No aplica» fundado para las cláusulas condicionales que la oferta no activó y clasificación de cada requisito en la matriz; cumplimiento por ausencia propuesto por el modelo y revisado; la página ilegible afecta solo a lo que su documento podía responder; citas ubicadas aunque difieran en la forma; cuentas hechas por código (decisión del responsable del 2026-12-05, ADR-0084, P2, P3, P4, P6 y P7; carril completo) | 4 de 7 · Desarrollo | 15/30 | █████░░░░░ 50% |
 | 029 · Proponer con dos niveles | El sistema propone en firme o como probable, diciendo qué lo sostiene y qué falta para confirmarlo; cuando la revisión rechaza una cita, recibe la página entera y se busca otra evidencia; y se mide un modelo externo leyendo ofertas públicas, sin datos tributarios del oferente y con aviso de confirmación (decisión del responsable del 2026-12-05, ADR-0084, P12, P5 y P10; carril completo) | No iniciada | — | — |
 
 <a id="001"></a>
@@ -2457,54 +2457,61 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Desarrollar: 21 tareas sin terminar.
+- **Próximo paso:** Desarrollar: 15 tareas sin terminar.
 - ✕ T-405 · Página ilegible: la lectura completa pasa a ser la de los documentos que pueden responder el requisito (parte b) (bloqueada)
 - ✕ T-406 · Medir el lote B (parte b de REQ-208) (bloqueada)
-- ▶ T-385 · Tomar la línea de base: una corrida de la herramienta con el código actual sobre el caso-00 (Coordinador) (en curso)
-- ◐ T-387 · Las cuatro instrucciones nuevas con su versión, su tabla de decisiones y su huella (en verificación)
-- ◐ T-392 · Un pedido que no responde se reintenta y deja solo ese punto sin determinar (en verificación)
-- ○ T-388 · La propuesta de la matriz clasifica cada requisito y guarda la clase (pendiente)
-- ○ T-389 · La Comisión ve y corrige la clase en la matriz y la valida con el resto (pendiente)
-- ○ T-390 · Ubicar las citas con comparación tolerante, largo mínimo y unicidad (pendiente)
-- ○ T-391 · Las cuentas las hace el código: garantía sobre el total, tope en módulos del pagaré y plazos en días (pendiente)
-- ○ T-393 · La evaluación no pide los requisitos posteriores a la adjudicación ni los de la Administración (pendiente)
-- ○ T-394 · «No aplica» fundado para toda cláusula condicional (pendiente)
-- ○ T-395 · El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión (pendiente)
-- ○ T-396 · Página ilegible: aviso por punto y alcance por tipo de documento (parte a, sin enmienda) (pendiente)
-- ○ T-397 · Las pantallas muestran la cuenta, la clase, el «no se pudo evaluar», el «No aplica» fundado, la ausencia y el aviso por punto (pendiente)
-- ○ T-398 · El caso chico inventado del corte vertical, con el resultado esperado de cada situación escrito antes (pendiente)
+- ▶ T-397 · Las pantallas muestran la cuenta, el «No aplica» fundado, la ausencia y el aviso por punto (segunda parte de las pantallas) (en curso)
+- ▶ T-411 · La regla de la condición: la cita que prueba que la condición no se da no cuenta como tema mostrado, y la condición que no se pudo saber lo dice aunque la lectura tenga citas (ajustes del ensayo) (en curso)
+- ▶ T-412 · Cumple con aviso cuando lo único que falta es ver la firma, y esos puntos no entran en la confirmación en bloque (en curso)
+- ◐ T-395 · El cumplimiento por ausencia lo propone el modelo y lo confirma una revisión (en verificación)
+- ◐ T-396 · Página ilegible: aviso por punto y alcance por tipo de documento (parte a, sin enmienda) (en verificación)
+- ◐ T-410 · El caso inventado se alinea con lo decidido en el desarrollo, antes de correr el modelo, y la medición informa situación por situación (en verificación)
 - ○ T-399 · Corte vertical: correr el caso inventado de punta a punta con el modelo local (pendiente)
 - ○ T-400 · Medir el lote A contra las 48 respuestas conocidas del caso-00 (medición base del lote) (pendiente)
 - ○ T-401 · Corregir los hallazgos de T-400 en una sola tarea (ronda 1) (pendiente)
 - ○ T-402 · Medir de nuevo el lote A (ronda 1) (pendiente)
 - ○ T-403 · Solo si T-402 no llegó a un umbral: corregir (ronda 2, la última) (pendiente)
 - ○ T-404 · Solo si hubo T-403: medir de nuevo (ronda 2, la última) (pendiente)
+- ○ T-413 · Las pantallas dicen que la firma hay que mirarla en el original, con el enlace (pendiente)
 
 ### Qué se hizo
 
 - Etapas completas: Spec, Plan, Tareas.
 - ✓ T-384 · La herramienta de medición lee las respuestas conocidas por cláusula y por oferente y dice cuántas no pudo ubicar (`d79b3c8e` 2026-12-06, `d615051e` 2026-12-06, `95e0fcaf` 2026-12-06)
+- ✓ T-385 · Tomar la línea de base: una corrida de la herramienta con el código actual sobre el caso-00 (Coordinador)
 - ✓ T-386 · Esquema y configuración compartida: clase del requisito, motivo «no se pudo evaluar», propósitos y pasada nuevos, versión de reglas y parámetros
+- ✓ T-387 · Las cuatro instrucciones nuevas con su versión, su tabla de decisiones y su huella
+- ✓ T-388 · La propuesta de la matriz clasifica cada requisito y guarda la clase
+- ✓ T-389 · La Comisión ve y corrige la clase en la matriz y la valida con el resto
+- ✓ T-390 · Ubicar las citas con comparación tolerante, largo mínimo y unicidad
+- ✓ T-391 · Las cuentas las hace el código: garantía sobre el total, tope en módulos del pagaré y plazos en días
+- ✓ T-392 · Un pedido que no responde se reintenta y deja solo ese punto sin determinar
+- ✓ T-393 · La evaluación no pide los requisitos posteriores a la adjudicación ni los de la Administración
+- ✓ T-394 · «No aplica» fundado para toda cláusula condicional
+- ✓ T-398 · El caso chico inventado del corte vertical, con el resultado esperado de cada situación escrito antes
+- ✓ T-407 · La herramienta de medición ubica el ancla contenida en la cita y mide la evaluación guardada, punto por punto, sin volver a evaluar (hallazgos de la línea de base)
+- ✓ T-408 · Las pantallas muestran «No se pudo evaluar» con su nombre y su acción, la clase del requisito y su cambio en el historial, y cuentan los mismos puntos en todas (primera parte de las pantallas)
+- ✓ T-409 · Las consultas externas pendientes y las preguntas abiertas cuentan solo los requisitos que se evalúan en la versión vigente de la matriz
 
 ### Mapa de tareas
 
 ```mermaid
 flowchart TD
   T384["✓ T-384 · La herramienta de medición lee las respuest…"]:::done
-  T385["▶ T-385 · Tomar la línea de base: una corrida de la h…"]:::active
+  T385["✓ T-385 · Tomar la línea de base: una corrida de la h…"]:::done
   T386["✓ T-386 · Esquema y configuración compartida: clase d…"]:::done
-  T387["◐ T-387 · Las cuatro instrucciones nuevas con su vers…"]:::review
-  T388["○ T-388 · La propuesta de la matriz clasifica cada re…"]:::todo
-  T389["○ T-389 · La Comisión ve y corrige la clase en la mat…"]:::todo
-  T390["○ T-390 · Ubicar las citas con comparación tolerante,…"]:::todo
-  T391["○ T-391 · Las cuentas las hace el código: garantía so…"]:::todo
-  T392["◐ T-392 · Un pedido que no responde se reintenta y de…"]:::review
-  T393["○ T-393 · La evaluación no pide los requisitos poster…"]:::todo
-  T394["○ T-394 · «No aplica» fundado para toda cláusula cond…"]:::todo
-  T395["○ T-395 · El cumplimiento por ausencia lo propone el…"]:::todo
-  T396["○ T-396 · Página ilegible: aviso por punto y alcance…"]:::todo
-  T397["○ T-397 · Las pantallas muestran la cuenta, la clase,…"]:::todo
-  T398["○ T-398 · El caso chico inventado del corte vertical,…"]:::todo
+  T387["✓ T-387 · Las cuatro instrucciones nuevas con su vers…"]:::done
+  T388["✓ T-388 · La propuesta de la matriz clasifica cada re…"]:::done
+  T389["✓ T-389 · La Comisión ve y corrige la clase en la mat…"]:::done
+  T390["✓ T-390 · Ubicar las citas con comparación tolerante,…"]:::done
+  T391["✓ T-391 · Las cuentas las hace el código: garantía so…"]:::done
+  T392["✓ T-392 · Un pedido que no responde se reintenta y de…"]:::done
+  T393["✓ T-393 · La evaluación no pide los requisitos poster…"]:::done
+  T394["✓ T-394 · «No aplica» fundado para toda cláusula cond…"]:::done
+  T395["◐ T-395 · El cumplimiento por ausencia lo propone el…"]:::review
+  T396["◐ T-396 · Página ilegible: aviso por punto y alcance…"]:::review
+  T397["▶ T-397 · Las pantallas muestran la cuenta, el «No ap…"]:::active
+  T398["✓ T-398 · El caso chico inventado del corte vertical,…"]:::done
   T399["○ T-399 · Corte vertical: correr el caso inventado de…"]:::todo
   T400["○ T-400 · Medir el lote A contra las 48 respuestas co…"]:::todo
   T401["○ T-401 · Corregir los hallazgos de T-400 en una sola…"]:::todo
@@ -2513,6 +2520,13 @@ flowchart TD
   T404["○ T-404 · Solo si hubo T-403: medir de nuevo (ronda 2…"]:::todo
   T405["✕ T-405 · Página ilegible: la lectura completa pasa a…"]:::blocked
   T406["✕ T-406 · Medir el lote B (parte b de REQ-208)"]:::blocked
+  T407["✓ T-407 · La herramienta de medición ubica el ancla c…"]:::done
+  T408["✓ T-408 · Las pantallas muestran «No se pudo evaluar»…"]:::done
+  T409["✓ T-409 · Las consultas externas pendientes y las pre…"]:::done
+  T410["◐ T-410 · El caso inventado se alinea con lo decidido…"]:::review
+  T411["▶ T-411 · La regla de la condición: la cita que prueb…"]:::active
+  T412["▶ T-412 · Cumple con aviso cuando lo único que falta…"]:::active
+  T413["○ T-413 · Las pantallas dicen que la firma hay que mi…"]:::todo
   T384 --> T385
   T386 --> T387
   T386 --> T388
@@ -2529,9 +2543,8 @@ flowchart TD
   T387 --> T395
   T394 --> T395
   T395 --> T396
-  T389 --> T397
+  T408 --> T397
   T391 --> T397
-  T392 --> T397
   T394 --> T397
   T395 --> T397
   T396 --> T397
@@ -2541,6 +2554,10 @@ flowchart TD
   T390 --> T399
   T397 --> T399
   T398 --> T399
+  T409 --> T399
+  T410 --> T399
+  T411 --> T399
+  T412 --> T399
   T399 --> T400
   T400 --> T401
   T401 --> T402
@@ -2548,6 +2565,20 @@ flowchart TD
   T403 --> T404
   T402 --> T405
   T405 --> T406
+  T384 --> T407
+  T389 --> T408
+  T392 --> T408
+  T393 --> T408
+  T393 --> T409
+  T398 --> T410
+  T391 --> T410
+  T394 --> T410
+  T394 --> T411
+  T410 --> T411
+  T391 --> T412
+  T394 --> T412
+  T412 --> T413
+  T397 --> T413
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff

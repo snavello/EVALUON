@@ -26,3 +26,16 @@ A, conservando las guardas que ya tiene `absence.rule` (exigencia «condición»
 - Más fácil: cubrir requisitos supletorios nuevos sin escribir otra forma.
 - Más difícil: el modelo puede proponer ausencia donde el pliego pide un documento; por eso el veto y la medición (umbral 3: ningún «Cumple» por ausencia donde la respuesta conocida no es «cumple»).
 - Revertir: volver la propuesta a `criteria.by_absence` (el código se conserva hasta cerrar la medición).
+
+## Enmienda del 2026-12-06 · El veto frena toda obligación de hacer o traer algo
+
+Decidió: Coordinador, dentro del plan de la feature 028, al recibir la verificación de T-395. Queda a la vista para que el responsable la pueda objetar: es más estricto que lo que pedía el plan.
+
+La verificación midió el veto que impide proponer «cumple por ausencia» en requisitos que piden algo a la oferta: dejaba pasar 25 de 40 oraciones de ese tipo («El oferente cotizará el valor unitario de cada renglón en moneda nacional»). Si el modelo lo proponía y la revisión no veía nada en contra, salía «Cumple». Lo único que lo frenaba era el criterio del modelo.
+
+- Un requisito se puede cumplir por ausencia solo si prohíbe algo («no podrán incluir», «no se aceptarán») o si es supletorio (dice qué se entiende cuando la oferta calla). Si obliga al oferente a hacer, presentar, cotizar, declarar, acreditar o constituir algo, el código lo excluye aunque el modelo lo proponga. La lista de formas está a la vista en `assessment/criteria.py`.
+- La cita con que el modelo funda su propuesta tiene que ser un tramo literal del requisito de al menos tres palabras.
+- Cuando la revisión encuentra en la oferta un texto que contradice, el punto queda sin determinar con esa cita a la vista y con la pregunta a la Comisión. La revisión nunca concluye «no cumple»: eso solo sale de la lectura del requisito.
+
+Se pierde: algún requisito supletorio escrito con una forma de obligación deja de resolverse solo y queda para la Comisión. Se gana: no se propone un «Cumple» cuyo fundamento no sostiene el requisito (criterio 4 de la spec).
+
