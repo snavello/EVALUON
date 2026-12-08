@@ -121,9 +121,26 @@ _SYSTEM_NOTE = re.compile(
     r"^falta el dato de (?:la|las) condicion|tiene(?:n)? un dato de la lectura sin la oracion"
     r"|^la cita que dio la lectura para|no se encontro letra por letra")
 # Firmar el contrato, el convenio… es un acto posterior a la oferta, no la firma del documento.
-_LATER_ACT = re.compile(r"\bfirma(?:r|rse)? (?:de|del|de la|el|la|los|las) (?:contrato|convenio|orden|acta)")
+_LATER_ACT = re.compile(r"\b(?:firma|suscribi)(?:r|rse)? (?:de|del|de la|el|la|los|las) "
+                        r"(?:contrato|convenio|orden|acta)")
 
 _OPEN = ("no_consta", "no_determinado")
+
+
+# «Suscribir» (T-418, H-418-1): solo es la firma de un documento en la forma cerrada con documento:
+# (a) coordinado con adjuntar, presentar, acompañar o remitir («suscribir y adjuntar»), o (b) con un
+# documento de la oferta de esta lista cerrada como objeto, dentro de las cuatro palabras siguientes.
+# «Suscribir una póliza, un seguro, un convenio, acciones», «suscribirse al registro» no cuentan. Los
+# participios («suscripto», «suscrito») ya están en `SIGNATURE_FORMS`.
+_SUBSCRIBE = r"suscribi(?:r|rse|rla|rlo|rlas|rlos)?"
+_DELIVER = r"(?:adjuntar|presentar|acompanar|remitir)\w*"
+_OFFER_DOCUMENT = (r"(?:anexos?|declaracion(?:es)?|ddjj|formularios?|planillas?|notas?|documentos?|"
+                   r"documentacion|oferta|propuesta|presentacion|constancias?)")
+SUBSCRIBE_FORMS = (
+    re.compile(rf"\b{_SUBSCRIBE}\s*(?:y|e|,)\s+(?:luego |tambien )?{_DELIVER}\b"),
+    re.compile(rf"\b{_DELIVER}\s*(?:y|e|,)\s+{_SUBSCRIBE}\b"),
+    re.compile(rf"\b{_SUBSCRIBE}\b(?:\s+\w+){{0,3}}?\s+{_OFFER_DOCUMENT}\b"),
+)
 
 
 def names_signature(text):
@@ -131,7 +148,8 @@ def names_signature(text):
     folded = fold(text)
     if _LATER_ACT.search(folded):
         return False
-    return any(form.search(folded) for form in SIGNATURE_FORMS)
+    return (any(form.search(folded) for form in SIGNATURE_FORMS)
+            or any(form.search(folded) for form in SUBSCRIBE_FORMS))
 
 
 def says_unsigned(text):
@@ -275,3 +293,67 @@ def rule(pair, ctx):
         facts={**combined.facts, "regla": RULE,
                "firma": {"condiciones": list(missing), "documentos": documents,
                          "lectura": combined.explanation}})
+
+
+CONTRAST_RULE = "cumple_firma_sin_comprobar_contraste"
+
+
+def _signature_conditions(pair):
+    """Las condiciones del requisito (texto del pliego) que nombran la firma del documento, por la
+    lista cerrada de formas. Sin las condiciones de la lectura, el texto del requisito."""
+    found = []
+    for records in (getattr(pair, "conditions", None) or {}).values():
+        for record in records or []:
+            text = record.get("condicion") or ""
+            if names_signature(text) and text not in found:
+                found.append(text)
+    if not (getattr(pair, "conditions", None) or {}):
+        text = getattr(getattr(pair, "text", None), "text", "") or ""
+        if names_signature(text):
+            found.append(text)
+    return found
+
+
+def contrast_rule(pair, combined, answer, reason, detail, instruction=None):
+    """REQ-213 cuando la que no corrobora es la segunda lectura (T-418; ADR-0093). Devuelve el
+    «Cumple» con aviso o `None` (el punto queda como `combine.apply_contrast` lo deja).
+
+    Rige solo si se dan todas: la primera lectura dio «cumple» con una cita de la oferta ubicada, sin
+    otra regla ni pregunta; el requisito tiene una condición de firma (`SIGNATURE_FORMS` sobre el
+    texto de la condición del pliego, una condición mixta «suscribir y adjuntar» cuenta); y el
+    contraste, por sus campos cerrados (`contraste-v6`), dice `documento_presente: si` y su única
+    objeción es `firma_no_verificable`. No depende de ninguna palabra del texto libre del modelo.
+    Una respuesta sin esos campos (`contraste-v5`) o inválida, otra objeción, `no_firmado`, un
+    documento que no está o un «no» del contraste: no rige."""
+    if (combined is None or combined.outcome != combine.OUT_CUMPLE or combined.facts.get("regla")
+            or combined.proposed or not combined.citations or answer not in ("si", "parcial")):
+        return None
+    if getattr(getattr(pair, "requirement", None), "category", "") == "tecnico":
+        return None
+    if (not detail or detail.get("documento_presente") != "si"
+            or detail.get("objecion") != ["firma_no_verificable"]):
+        return None
+    # H-418-2: el pliego mismo tiene que nombrar la firma; lo que escribió la lectura no alcanza.
+    if not names_signature(getattr(getattr(pair, "text", None), "text", "") or ""):
+        return None
+    signed = _signature_conditions(pair)
+    if not signed:
+        return None
+    documents = _documents(combined.citations, [])
+    if not documents:
+        return None
+    names = "; ".join(f"«{c.strip(' .')}»" for c in signed)
+    explanation = (
+        f"El documento está en la oferta ({_where(documents)}), pero la firma no se puede comprobar "
+        f"leyendo el texto: hay que mirarla en el original. Lo que falta ver: {names}. "
+        "Todo lo demás que pide el requisito está en la oferta.")
+    return replace(
+        combined, outcome=combine.OUT_CUMPLE, doubt="", question="", ask=False, proposed="",
+        explanation=explanation,
+        facts={**combined.facts, "regla": RULE,
+               "firma": {"condiciones": signed, "documentos": documents,
+                         "lectura": combined.explanation, "origen": "contraste",
+                         "contraste": {"respuesta": answer, "razonamiento": reason,
+                                       "documento_presente": detail["documento_presente"],
+                                       "objecion": list(detail["objecion"]),
+                                       "instruccion": instruction}}})

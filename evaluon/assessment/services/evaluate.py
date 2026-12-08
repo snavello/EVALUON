@@ -57,7 +57,7 @@ from evaluon.assessment import absence, imposed
 from evaluon.assessment import citations as citing
 from evaluon.assessment import combine, criteria, documents, externals, grounds, portal_block
 from evaluon.assessment import condition as tender_condition
-from evaluon.assessment import not_applicable, prompting, reach, rules, sizing
+from evaluon.assessment import not_applicable, prompting, reach, rules, signature, sizing
 from evaluon.assessment import unreadable, verifier
 from evaluon.assessment.models import (
     Answer,
@@ -1801,6 +1801,7 @@ def _contrast_pair_requests(ctx, pair):
     conclusion = "cumple" if combined.outcome == combine.OUT_CUMPLE else "no cumple"
     instruction = prompting.prompt_record("contraste")
     answer, reason, previous, correction, previous_output = None, "", None, "", ""
+    detail = None
     for attempt in range(2):
         step = StepData(Purpose.CONTRASTE, pair.requirement, retry_of=previous)
         position = ctx.add(step)
@@ -1835,7 +1836,10 @@ def _contrast_pair_requests(ctx, pair):
             previous_output = result.content
             correction = prompting.correction_for(prompting.ANOMALY_INVALID_OUTPUT)
             continue
+        detail = prompting.contrast_detail(result.content)
         step.parsed = {"respuesta": answer, "razonamiento": reason, "motivo": reason,
+                       "documento_presente": (detail or {}).get("documento_presente"),
+                       "objecion": (detail or {}).get("objecion"),
                        "contexto": contexts,
                        "contexto_max_caracteres": citing.CONTEXT_MAX_CHARS,
                        "citas_portal": portal_cites, "portal_oferta": portal_offer,
@@ -1844,7 +1848,10 @@ def _contrast_pair_requests(ctx, pair):
     if answer is None:
         answer, reason = "parcial", reason or "el contraste no devolvió una salida válida"
     pair.contrast = (answer, reason)
-    pair.combined = combine.apply_contrast(combined, answer, reason)
+    # REQ-213 (T-418): si lo único que el contraste no pudo comprobar es la firma, el punto queda
+    # «Cumple» con su aviso; lo decide el campo cerrado del contraste, no su texto libre.
+    pair.combined = (signature.contrast_rule(pair, combined, answer, reason, detail, instruction)
+                     or combine.apply_contrast(combined, answer, reason))
     pair.seconds += ctx.clock() - started
 
 

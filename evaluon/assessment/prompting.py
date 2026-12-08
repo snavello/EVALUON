@@ -487,12 +487,21 @@ def correction_for(problem, unlocated=()):
 
 # --- Contraste ---------------------------------------------------------------------------------
 
-# El contraste razona (una o dos oraciones) antes de responder; `motivo` es ese razonamiento.
+# El contraste razona (una o dos oraciones) antes de responder; `motivo` es ese razonamiento. Desde
+# `contraste-v6` (T-418, REQ-213, ADR-0093) dice también, con listas cerradas, si el documento que
+# pide el requisito está y qué le impide corroborar: el sistema decide con eso, no con el texto libre.
+CONTRAST_PRESENT = ("si", "no", "no_consta")
+CONTRAST_OBJECTIONS = ("ninguna", "firma_no_verificable", "no_firmado", "falta_documento",
+                       "contenido_incompleto", "otra")
 CONTRAST_SCHEMA = {
     "type": "object",
     "properties": {"razonamiento": {"type": "string", "maxLength": CONTRAST_REASONING_MAX_CHARS},
+                   "documento_presente": {"type": "string", "enum": list(CONTRAST_PRESENT)},
+                   "objecion": {"type": "array", "items": {"type": "string",
+                                                           "enum": list(CONTRAST_OBJECTIONS)}},
                    "respuesta": {"type": "string", "enum": list(VERDICTS)}},
-    "required": ["razonamiento", "respuesta"], "additionalProperties": False}
+    "required": ["razonamiento", "documento_presente", "objecion", "respuesta"],
+    "additionalProperties": False}
 
 
 def build_contrast_messages(system, requirement_block, conclusion, cited, supports_text="",
@@ -529,12 +538,33 @@ def parse_contrast(content):
     except ValueError as error:
         raise InvalidOutput("la salida no es JSON") from error
     if (not isinstance(data, dict) or "respuesta" not in data
-            or not set(data) <= {"respuesta", "motivo", "razonamiento"}
+            or not set(data) <= {"respuesta", "motivo", "razonamiento", "documento_presente",
+                                 "objecion"}
             or not ("motivo" in data or "razonamiento" in data)
             or data["respuesta"] not in VERDICTS
             or not all(isinstance(data.get(k, ""), str) for k in ("motivo", "razonamiento"))):
         raise InvalidOutput("la salida no tiene los campos pedidos")
     return data["respuesta"], (data.get("razonamiento") or data.get("motivo") or "").strip()
+
+
+def contrast_detail(content):
+    """`{"documento_presente", "objecion"}` de la salida del contraste (`contraste-v6`), o `None` si
+    la salida no los trae o no tienen la forma cerrada (una respuesta de `contraste-v5`, un valor
+    fuera de la lista, una lista vacía, repetida o con «ninguna» junto a otra objeción)."""
+    try:
+        data = json.loads(content)
+    except (ValueError, TypeError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    present, objections = data.get("documento_presente"), data.get("objecion")
+    if present not in CONTRAST_PRESENT or not isinstance(objections, list) or not objections:
+        return None
+    if (not all(isinstance(o, str) and o in CONTRAST_OBJECTIONS for o in objections)
+            or len(set(objections)) != len(objections)
+            or ("ninguna" in objections and len(objections) > 1)):
+        return None
+    return {"documento_presente": present, "objecion": list(objections)}
 
 
 # --- Contraste por cláusula (T-158) -------------------------------------------------------------

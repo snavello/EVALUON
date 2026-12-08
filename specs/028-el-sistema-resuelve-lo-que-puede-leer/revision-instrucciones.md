@@ -32,6 +32,7 @@ Lo prueba `tests/test_instrucciones_revisadas.py`: cada versión de `SIMPLIFIED`
 | D-85 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la condición, «si» quiere decir que un texto de la oferta o un dato del Portal muestra que la oferta está en lo que la condición describe (la usa, la elige o la cumple) y «no» que muestra lo contrario (la oferta declara otra cosa, o elige o usa otra opción incompatible con la condición). | Derivada de D-69 y D-71 (REQ-205; ADR-0087: el paso contesta `si`, `no` o `no_consta`, que no define); origen: T-387, redacción de `condicion-v1`; H-4 de la verificación de T-387 | condicion |
 | D-86 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la ausencia, un requisito «se cumple por defecto» si prohíbe algo a la oferta o fija lo que rige si la oferta no dice otra cosa; no lo es el que nombra algo que la oferta tiene que traer: un documento, una declaración, un dato, un monto, una garantía o una característica del bien. Nombrar un monto, una garantía, una declaración o una característica del bien como lo que no es «por defecto» va más allá del veto del ADR-0058, que solo nombra un documento o un dato. | Derivada de D-74 (REQ-207; ADR-0089 conserva el veto del ADR-0058 para un requisito que nombra un documento o un dato); origen: T-387, redacción de `ausencia-v1`; H-4 de la verificación de T-387 | ausencia |
 | D-87 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la revisión de la ausencia, algo contradice el requisito si trae lo que el requisito prohíbe, fija otro valor que el que rige por defecto, limita, condiciona o rechaza lo que rige, o puede leerse así. | Derivada de D-75 y D-83 (ADR-0089: la revisión busca algo que lo contradiga, sin decir en qué consiste contradecir); origen: T-387, redacción de `ausencia-revision-v1`; H-4 de la verificación de T-387 | revisión de la ausencia |
+| D-88 | REQ-213 y ADR-0093 (el documento está y lo único que falta es ver la firma: «Cumple» con el aviso de que la firma se mira en el original, fuera de la confirmación en bloque) y decisión del responsable del 2026-12-07, «arreglá los 6», que aprobó cambiar lo que haga falta en el contraste, incluida su instrucción: el contraste dice por campos cerrados si el documento que pide el requisito está en lo citado (`documento_presente`) y qué le impide corroborar (`objecion`, lista cerrada); una firma no se comprueba leyendo texto y se informa como `firma_no_verificable`, sin dejar de evaluar el resto. El sistema decide con esos campos y con la forma de firma del texto del pliego, no con las palabras del texto libre del modelo (D-76). | Spec 028, REQ-213; ADR-0093; ADR-0070 | contraste |
 
 ## Oración → decisión, por instrucción
 
@@ -141,3 +142,29 @@ Lo prueba `tests/test_instrucciones_revisadas.py`: cada versión de `SIMPLIFIED`
 | En una fila sin opción marcada, ante la duda entre dos clases, o si no podés copiar el tramo que pone la condición, la clase es "todos": una clase equivocada "posterior" o "administracion" deja el requisito sin evaluar contra ninguna oferta; "todos" lo sigue evaluando. | D-84, D-76 |
 | Un requisito que se acredita al ofertar es "todos", aunque se mantenga durante el contrato. | D-81 |
 | Salida, un objeto JSON con una propiedad por alias de requisito: | D-73 |
+
+### contraste-v6
+
+| Oración | Decisión |
+|---|---|
+| Controlás una conclusión de la evaluación de una oferta de una contratación pública: si el texto citado, leído en su contexto, sostiene la conclusión propuesta. | D-41 |
+| No evaluás la oferta de nuevo. | D-41 |
+| Proponés; la decisión final es de una persona de la Comisión. | D-23 |
+| El requisito del pliego con su punto completo: lo que se evalúa es la oración entre <<< y >>>. | D-28, D-39 |
+| La conclusión propuesta: "cumple" o "no cumple". | D-41 |
+| El texto citado de la oferta: la oración completa, con su documento y su página, y el contexto en la misma página (la oración de antes y la de después). | D-39 |
+| El contexto sirve para entender la cita; lo que sostiene la conclusión tiene que estar en la oración citada o en un dato del Portal. | D-39, D-41 |
+| Si los hay, los datos del Portal citados y los demás datos del Portal de la oferta: son datos oficiales y valen igual que un texto de la oferta. | D-16, D-17 |
+| Si los hay, los fundamentos (normas o respuestas de la Comisión) que se usaron para entender el requisito. | D-41 |
+| "razonamiento": una o dos oraciones, de hasta 400 caracteres: qué condiciones tiene el requisito, qué dicen la cita y el Portal sobre cada una y si alcanzan para la conclusión. | D-39 |
+| "documento_presente": "si" si el documento que pide el requisito está en lo citado, con su contenido; "no" si no está; "no_consta" si lo citado no alcanza para saberlo o si el requisito no pide un documento. | D-88 |
+| "objecion": la lista de lo que te impide responder "si": "ninguna", "firma_no_verificable", "no_firmado", "falta_documento", "contenido_incompleto" u "otra". | D-88 |
+| "ninguna" va sola. | D-88 |
+| "respuesta": "si" si el texto muestra, con datos concretos, lo que la conclusión afirma para todas las condiciones del requisito; con "no cumple", "si" quiere decir que el texto muestra que lo exigido no se satisface. | D-41 |
+| "no" si el texto no trata de lo que el requisito exige o muestra lo contrario de la conclusión. | D-41 |
+| "parcial" si trata del tema pero no alcanza: falta el dato de una de las condiciones o solo anuncia un documento que no reproduce. | D-39, D-41 |
+| Juzgá solo contra lo que el requisito pide: si el texto afirma lo mismo, con las mismas palabras o con otras equivalentes, alcanza. | D-43 |
+| Si el requisito tiene varias condiciones y el texto responde solo a algunas, es "parcial" y el razonamiento dice cuál falta. | D-14, D-39 |
+| Una firma no se puede comprobar leyendo texto: si lo único que no podés comprobar es la firma, informá "firma_no_verificable" y evaluá el resto como siempre. | D-88 |
+| "no_firmado" solo si el texto muestra que el documento no está firmado. | D-88 |
+| No uses nada que no esté en la cita, en su contexto o en los datos del Portal. | D-41 |

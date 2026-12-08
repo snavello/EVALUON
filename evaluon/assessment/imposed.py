@@ -308,7 +308,8 @@ def datum_veto(item, ctx):
     if not datum:
         return ""
     condition = _clean(item.get("condicion", ""))
-    folded = fold(datum)
+    # Sin el punto final ni los espacios: la cola «salvo … no consta» llega hasta el final del dato (T-417).
+    folded = fold(datum).strip(" .;")
     if criteria._strong_text(datum) or _PRICE_MOVE.search(folded):
         return "a"
     for quoted in _QUOTED.findall(datum):

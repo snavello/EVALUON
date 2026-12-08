@@ -263,6 +263,6 @@ def test_the_catalog_does_not_mark_other_declarations_or_policies(text):
 
 
 def test_the_rules_version_is_v9():
-    """T-285: la versión de las reglas sube a `reglas-v21` (T-386, spec 028; la v17 fue de T-374; la v16 fue de T-370; la v15 fue de T-285, la v14 fue la primera ronda de T-285, T-277 la subió a v13, T-257 a v12, T-240 a v11, T-233 a v9, T-231 a v8, T-175 a v6/v7)."""
+    """T-285: la versión de las reglas sube a `reglas-v23` (T-386, spec 028; la v17 fue de T-374; la v16 fue de T-370; la v15 fue de T-285, la v14 fue la primera ronda de T-285, T-277 la subió a v13, T-257 a v12, T-240 a v11, T-233 a v9, T-231 a v8, T-175 a v6/v7)."""
     from django.conf import settings
-    assert settings.ASSESSMENT_RULES_VERSION == "reglas-v21"
+    assert settings.ASSESSMENT_RULES_VERSION == "reglas-v23"
