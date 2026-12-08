@@ -496,6 +496,10 @@ OFFERS_PROMPT_VERSIONS = {
     # Reescritura del requisito como lo diría una oferta, para buscar (T-146). T-281 (spec 016,
     # REQ-119; ADR-0070): versión corta, sin ejemplos.
     "reescritura": "reescritura-v3",
+    # T-426 (spec 030, REQ-217; ADR-0101): la clase de un documento de la oferta y su segunda
+    # lectura de control, v2 con las definiciones del ADR-0096 (H-426-3; tabla en specs/030-segunda-pasada-externa/revision-instrucciones.md).
+    "clase_documento": "clase-documento-v2",
+    "clase_documento_control": "clase-documento-control-v2",
 }
 
 # --- Evaluación asistida de ofertas (plan 004, "Parámetros"; ADR-0037 a ADR-0040) ---------

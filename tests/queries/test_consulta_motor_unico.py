@@ -59,13 +59,15 @@ ABSTAINED = json.dumps({"status": "undetermined", "statements": []})
 # propuestas de datos) y los que no (leer documentos: OCR en el `worker`; Portal: otro servicio).
 ENGINE_KINDS = {tenders.JobKind.EVALUATE_OFFERS, tenders.JobKind.PROPOSE_MATRIX,
                 tenders.JobKind.BUILD_SHEET, tenders.JobKind.PROPOSE_PROCEDURE,
-                tenders.JobKind.PROPOSE_OFFER}
+                tenders.JobKind.PROPOSE_OFFER,
+                # Feature 030 (T-426): el `worker` clasifica los documentos de las ofertas con el
+                # motor de lotes (dos pedidos por ventana de páginas).
+                tenders.JobKind.CLASSIFY_DOCUMENTS}
 NO_ENGINE_KINDS = {tenders.JobKind.READ_DOCUMENT, tenders.JobKind.READ_OFFER_DOCUMENT,
                    tenders.JobKind.PORTAL_EXPLORE, tenders.JobKind.PORTAL_REVIEW,
-                   # Feature 030 (T-423): la segunda lectura va a un servicio externo; si la
-                   # clasificacion de documentos (T-426) ocupa el motor de lotes, T-426 la pasa a
-                   # `ENGINE_KINDS` y a `BATCH_ENGINE_JOB_KINDS`.
-                   tenders.JobKind.CLASSIFY_DOCUMENTS, tenders.JobKind.SECOND_PASS}
+                   # Feature 030 (T-423): la segunda lectura va a un servicio externo con su propio
+                   # proceso; no usa el motor de lotes local.
+                   tenders.JobKind.SECOND_PASS}
 
 
 # --- Armado -----------------------------------------------------------------------------------

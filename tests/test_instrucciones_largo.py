@@ -93,6 +93,10 @@ SIMPLIFIED = {
     "ausencia-v1": {"path": "evaluon/assessment/prompts/ausencia-v1.md"},
     "ausencia-revision-v1": {"path": "evaluon/assessment/prompts/ausencia-revision-v1.md"},
     "matriz-clasificacion-v1": {"path": "evaluon/tenders/prompts/matriz-clasificacion-v1.md"},
+    # T-426 (spec 030; ADR-0101): la clase de un documento de la oferta y su segunda lectura de control
+    # (no decisoras: 50 líneas y 5.000 caracteres; sin el bloque de definiciones).
+    "clase-documento-v2": {"path": "evaluon/offers/prompts/clase-documento-v2.md"},
+    "clase-documento-control-v2": {"path": "evaluon/offers/prompts/clase-documento-control-v2.md"},
 }
 
 # Los esquemas de salida de las instrucciones simplificadas: `{nombre: "módulo:atributo"}`; el
@@ -121,6 +125,9 @@ SIMPLIFIED_SCHEMAS = {
     "ausencia-v1": "evaluon.assessment.prompting:absence_schema",  # T-395
     "ausencia-revision-v1": "tests.test_instrucciones_largo:absence_review_output_schema",  # T-395
     "matriz-clasificacion-v1": "evaluon.tenders.proposal.classification:example_schema",  # T-388
+    # T-426: los esquemas cerrados de la clasificación de documentos (sin texto libre: sin largos).
+    "clase-documento-v2": "evaluon.second_pass.classify:CLASS_SCHEMA",
+    "clase-documento-control-v2": "evaluon.second_pass.classify:CONTROL_SCHEMA",
 }
 
 
@@ -305,7 +312,7 @@ def test_the_limits_are_the_ones_of_the_plan():
                   "informe-tecnico-v3", "oferente-nombre-v3", "procedimiento-datos-v3",
                   "consulta-v6", "verificador-v3",
                   "condicion-v1", "ausencia-v1", "ausencia-revision-v1",
-                  "matriz-clasificacion-v1"):
+                  "matriz-clasificacion-v1", "clase-documento-v2", "clase-documento-control-v2"):
         assert limits_of(other) == (50, 5000), other
     assert limits_of("matriz-definiciones-v10") == (None, 5000)
     assert DESCRIPTION_CHARS == 80
@@ -712,3 +719,40 @@ def test_a_classification_row_with_an_option_is_always_conditional():
     assert "En una fila sin opción marcada, ante la duda" in text
     assert "deja el requisito sin evaluar contra ninguna oferta" in text
     assert "sin que nadie lo vea" not in text
+
+
+# --- T-426 (spec 030): la clasificación de documentos ------------------------------------------------
+
+NEW_030 = ("clase-documento-v2", "clase-documento-control-v2")
+
+
+@pytest.mark.parametrize("version", NEW_030)
+def test_the_030_instructions_are_listed_and_within_their_limit(settings, version):
+    """REQ-217 (ADR-0070, ADR-0101): las dos instrucciones de la clasificación de documentos están en
+    `SIMPLIFIED` con su esquema cerrado, dentro del tope de 50 líneas y 5.000 caracteres, y son las que
+    fija `OFFERS_PROMPT_VERSIONS`."""
+    assert version in SIMPLIFIED and version in SIMPLIFIED_SCHEMAS
+    assert limits_of(version) == (50, 5000)
+    assert length_problems(version, SIMPLIFIED[version]) == []
+    assert description_problems(version, load_schema(SIMPLIFIED_SCHEMAS[version])) == []
+    assert version in settings.OFFERS_PROMPT_VERSIONS.values()
+
+
+@pytest.mark.parametrize("version", NEW_030)
+def test_the_030_instructions_have_the_skeleton_of_their_schema_and_a_way_out(version):
+    """REQ-217 (ADR-0101, ADR-0095): el esqueleto de cada salida tiene las claves de su esquema, en su
+    orden; los valores son los de la lista cerrada (sin texto libre) y la duda es una salida explícita:
+    la clase más restrictiva en la primera lectura y «si» o «no_se» en la de control."""
+    text = _read(ROOT / SIMPLIFIED[version]["path"])
+    schema = load_schema(SIMPLIFIED_SCHEMAS[version])
+    assert list(_output_skeleton(text)) == list(schema["properties"])
+    assert schema["additionalProperties"] is False
+    assert all("maxLength" not in field for field in schema["properties"].values())
+    if version == "clase-documento-v2":
+        assert 'Si dudás de verdad entre "otro" y una de las cuatro, elegí la clase y no "otro"' in text
+        assert "alguna parte es de una de las cuatro primeras clases" in text
+        assert "aunque mencionen impuestos" in text
+    else:
+        assert 'Si dudás de verdad, respondé "si" o "no_se", nunca "no".' in text
+        assert "aunque mencionen impuestos" in text
+        assert '- "no_se" si dudás de verdad.' in text
