@@ -388,3 +388,63 @@ def test_req229_cada_boton_de_filtro_abre_la_cantidad_que_dice(client, caso):  #
         mostradas = int(re.search(r"Se muestran (\d+) de", abierto).group(1))
         assert mostradas == int(cantidad), valor
     assert int(dict(botones)[""]) == len(caso.tecnicas)
+
+
+# --- 12 · Montos crudos y redacción ------------------------------------------------------------------------
+
+
+def test_req205_los_montos_del_portal_salen_con_formato_local_y_las_citas_no_se_tocan():
+    """REQ-205: «monto 5045030.00» sale «monto $ 5.045.030,00» y «precio 7390.0000», «precio 7.390,00»; lo que
+    va entre «» es una cita literal y queda igual."""
+    from evaluon.journey import opinion
+
+    assert opinion.local_format("Garantía: tipo X, forma Y, monto 5045030.00") == \
+        "Garantía: tipo X, forma Y, monto $ 5.045.030,00"
+    assert opinion.local_format("Renglón 1: precio 7390.0000, cantidad 5.0000") == \
+        "Renglón 1: precio 7.390,00, cantidad 5"
+    assert opinion.local_format("Total de la oferta: 21750.00 ARS") == "Total de la oferta: 21.750,00 ARS"
+    assert opinion.local_format("La oferta dice «monto 5045030.00 pesos» y el Portal monto 100.50") == \
+        "La oferta dice «monto 5045030.00 pesos» y el Portal monto $ 100,50"
+
+
+def test_req205_los_datos_del_portal_de_la_opinion_salen_con_formato_local():
+    """REQ-205: los datos del Portal de «Qué encontró en la oferta» pasan por el formato local."""
+    from types import SimpleNamespace
+
+    from evaluon.journey import opinion
+
+    citas = [SimpleNamespace(portal_item_id=1, label="Acta", portal_item=None,
+                             text="Garantía: tipo mantenimiento, forma póliza, monto 5045030.00"),
+             SimpleNamespace(portal_item_id=1, label="Acta", portal_item=None,
+                             text="Renglón 1: precio 7390.0000, cantidad 5.0000")]
+    grupo = opinion.portal_groups(citas)[0]
+    assert grupo.head == ["Garantía: tipo mantenimiento, forma póliza, monto $ 5.045.030,00",
+                          "Renglón 1: precio 7.390,00, cantidad 5"]
+
+
+def test_req205_las_fechas_iso_de_lo_que_dice_el_sistema_salen_dia_mes_anio():
+    """REQ-205: «Criterio de la Comisión 2026-10-12» se ve «12/10/2026»; una fecha entre «» no se toca."""
+    from evaluon.journey import opinion
+
+    assert opinion.plain_fixed("Criterio de la Comisión (2026-10-12): el precio es final.") == \
+        "Criterio de la Comisión (12/10/2026): el precio es final."
+    assert opinion.plain_fixed("La oferta dice «vence 2026-10-12».") == "La oferta dice «vence 2026-10-12»."
+
+
+def test_req205_una_condicion_con_mayuscula_no_deja_mayuscula_a_mitad_de_frase():
+    """REQ-205: «Este punto rige solo si En caso de…» pasa a «…rige solo si se da la condición «En caso de…»»;
+    una condición en minúscula queda como estaba."""
+    from evaluon.journey import opinion_frases
+
+    assert opinion_frases._inline_condition("En caso de subcontratar, el oferente informa") == \
+        "se da la condición «En caso de subcontratar, el oferente informa»"
+    assert opinion_frases._inline_condition("el oferente subcontrata") == "el oferente subcontrata"
+    assert opinion_frases._inline_condition("IVA incluido en el precio") == "IVA incluido en el precio"
+
+
+def test_req232_los_tramos_a_revisar_se_explican():
+    """REQ-232: «Leído; 5 tramos a revisar» ya no existe: dice qué hacer con esas partes."""
+    from evaluon.journey.temas import s2_documentos
+
+    assert s2_documentos.reading_review_text(5) ==         "Leído; 5 partes del texto para volver a mirar en el original"
+    assert s2_documentos.reading_review_text(1) ==         "Leído; 1 parte del texto para volver a mirar en el original"

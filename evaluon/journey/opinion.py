@@ -401,6 +401,41 @@ def name_files(text, titles):
     return IN_PARENS.sub(lambda match: _alias_text(match, titles, parens=True), text)
 
 
+# T-455: lo que el sistema dice con sus palabras sale con el formato de acá (montos y cantidades con coma
+# decimal y punto de mil, fechas día/mes/año); lo que va entre comillas angulares es una cita literal y no
+# se toca.
+_QUOTED = re.compile(r"(«[^»]*»)")
+_NUMBER_PHRASE = re.compile(r"\b(monto|importe|precio|total de la oferta|total|cantidad)(:?) (\d+\.\d{2,4})\b",
+                            re.IGNORECASE)
+_ISO_DATE = re.compile(r"(?<![\d-])(\d{4})-(\d{2})-(\d{2})(?![\d-])")
+
+
+def local_number(value, money=True):
+    """`5045030.00` como `5.045.030,00` (`7390.1250` como `7.390,125`; una cantidad entera, sin decimales)."""
+    number = Decimal(value)
+    if not money and number == number.to_integral_value():
+        return f"{int(number):,}".replace(",", ".")
+    exponent = -number.normalize().as_tuple().exponent
+    decimals = max(2, exponent) if money else max(0, exponent)
+    return f"{number:,.{decimals}f}".translate(str.maketrans(",.", ".,"))
+
+
+def _local_phrase(found):
+    name, colon, value = found.groups()
+    money = name.lower() != "cantidad"
+    shown = local_number(value, money)
+    return f"{name}{colon} {'$ ' if name.lower() in ('monto', 'importe') else ''}{shown}"
+
+
+def local_format(text):
+    """`text` con los montos, las cantidades y las fechas del Portal en formato local, solo fuera de las
+    citas literales entre «»."""
+    parts = _QUOTED.split(text or "")
+    for i in range(0, len(parts), 2):
+        parts[i] = _ISO_DATE.sub(r"\3/\2/\1", _NUMBER_PHRASE.sub(_local_phrase, parts[i]))
+    return "".join(parts)
+
+
 def plain_fixed(text, files=None):
     """`text` con las frases fijas de `combine.py` dichas con archivos y sin «el modelo». `files`
     es cuántos archivos se leyeron (o `None` si no se sabe)."""
@@ -413,7 +448,7 @@ def plain_fixed(text, files=None):
     text = NOT_SUSTAINED.sub(_sustained, text)
     for original, plain in FIXED:
         text = text.replace(original, plain)
-    return NAMED_LIST.sub(_count_names, text)
+    return local_format(NAMED_LIST.sub(_count_names, text))
 
 
 def why_of(explanation, titles=None, files=None):
@@ -702,7 +737,7 @@ def portal_groups(citations):
         # de apertura): cada dato queda bajo su propia etiqueta (P3).
         group = groups.setdefault((citation.portal_item_id, citation.label), PortalGroup(
             item=citation.portal_item, label=citation.label))
-        (group.head if len(group.head) < SHOWN_PORTAL else group.rest).append(citation.text)
+        (group.head if len(group.head) < SHOWN_PORTAL else group.rest).append(local_format(citation.text))
     return list(groups.values())
 
 

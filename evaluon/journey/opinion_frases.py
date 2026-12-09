@@ -378,9 +378,17 @@ def _condition_text(view):
     return " ".join(op._text(verified.get("condicion")).split()).strip(" .")
 
 
+def _inline_condition(cond):
+    """La condición dentro de una frase: tal cual si empieza en minúscula; si empieza con mayúscula («En caso
+    de…»), citada entre comillas para no dejar una mayúscula a mitad de frase (T-455)."""
+    if cond[:1].isupper() and cond[1:2].islower():
+        return f"se da la condición «{cond}»"
+    return cond
+
+
 def _not_applicable_condition(view, with_cite):
     """Situaciones 7 y 8: el pliego pone una condición y la oferta no la cumple."""
-    cond = _condition_of(view)
+    cond = _inline_condition(_condition_of(view))
     if with_cite:
         return f"Este punto rige solo si {cond}, y esta oferta dice que no."
     return f"Este punto rige solo si {cond}, y nada en la oferta dice que sea así."
