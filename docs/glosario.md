@@ -35,7 +35,7 @@ Qué significa cada prefijo:
 | **P10** |  | Simplicidad |  |
 | **P11** |  | Compuertas humanas |  |
 
-## Features (31)
+## Features (32)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -62,6 +62,7 @@ Qué significa cada prefijo:
 | **029** | 029 | Proponer con dos niveles: El sistema propone en firme o como probable, diciendo qué lo sostiene y qué falta para confirmarlo; cuando la… |  |
 | **030** | 030 | Segunda pasada con un modelo externo: Los puntos que la lectura local deja sin determinar se pueden consultar a un modelo externo, solo con… |  |
 | **031** | 031 | Vista simple del evaluador: Cada sección abre con un resumen simple en vez de mosaicos: qué hay cargado, cómo está cada oferta en cinco… |  |
+| **032** | 032 | El mismo requisito, tratado igual en todas las ofertas: Seis decisiones (ADR-0104): la marca de presentación sale del Portal, «no consta» se decide por la respuesta… |  |
 | **004** | 004 | Evaluación asistida de ofertas: Por cada oferta y cada requisito de la matriz, una propuesta de cumple, no cumple o no determinado con su… |  |
 | **005** | 005 | Hojas de compliance: La carga, por la Comisión, del documento de compliance de cada oferta: lo verificado en sistemas no… |  |
 | **009** | 009 | Validación continua con la Comisión: Un circuito único para que la Comisión responda y valide preguntas y respuestas del sistema, y registre sus… |  |
@@ -541,7 +542,7 @@ Qué significa cada prefijo:
 | **T-458** | 031 | Dejar un solo nombre («Confirmar en conjunto») y ajustar cinco textos y cuentas de exposición | terminada |
 | **T-459** | 031 | Explicar las marcas de las celdas del Cuadro y estrechar el formato de montos sueltos | terminada |
 
-## Requisitos (232)
+## Requisitos (239)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -777,8 +778,15 @@ Qué significa cada prefijo:
 | **REQ-230** | 031 | «Ofertas» simple |  |
 | **REQ-231** | 031 | Todo número lleva a su detalle y coincide con él |  |
 | **REQ-232** | 031 | Nada operativo en la vista simple |  |
+| **REQ-233** | 032 | El sistema debe leer de la página del procedimiento del Portal, por cada requisito que el Portal lista, si requiere… |  |
+| **REQ-234** | 032 | Cuando la lectura responde «no consta» a la condición de un requisito y la oferta se leyó completa, la condición «no se… |  |
+| **REQ-235** | 032 | Si la condición de un requisito no se da, con cita o con dato del Portal, el punto es «No aplica» propuesto aunque la… |  |
+| **REQ-236** | 032 | La tarjeta de un punto «Probablemente cumple, a verificar» o «Probablemente no cumple, a verificar» debe decir en una… |  |
+| **REQ-237** | 032 | Un punto queda como consulta externa (espera la hoja de compliance) solo si el texto del pliego nombra una consulta del… |  |
+| **REQ-238** | 032 | Cuando el texto de un requisito cita un artículo de una norma que está en la base de normativa, el sistema debe asociar… |  |
+| **REQ-239** | 032 | Ninguno de estos cambios puede proponer «Cumple» sin pasar por la segunda lectura cuando ella corresponde, ni apoyar… |  |
 
-## Decisiones (ADR) (103)
+## Decisiones (ADR) (104)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -885,6 +893,7 @@ Qué significa cada prefijo:
 | **ADR-0101** |  | Clasificación local de los documentos de la oferta en una lista cerrada, con una segunda lectura de control | aceptado |
 | **ADR-0102** |  | La segunda pasada usa el modo directo, un envío por oferta, y un estimador de salida propio | aceptado |
 | **ADR-0103** |  | Segunda lectura externa: tope de 5 USD, medición directa con el caso real y primer paso de «probable» | aceptado |
+| **ADR-0104** |  | Seis decisiones para que el mismo requisito se trate igual en todas las ofertas | aceptado |
 
 ## Decisiones y definiciones de las instrucciones (D-NN) (99)
 
