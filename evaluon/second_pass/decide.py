@@ -114,12 +114,12 @@ def _ordinal(proposal):
 def note_for(proposal):
     """La nota de la decisión de la Comisión al aceptar: de dónde salió, el fundamento y cada cita
     con su archivo y su página."""
-    from evaluon.second_pass.proposal_block import day, model_name
+    from evaluon.second_pass.proposal_block import day, model_name, person
 
     authorization = proposal.authorization
     lines = [f"Propuesta externa {_ordinal(proposal)} "
              f"({model_name(proposal.model or authorization.model)}, el {day(proposal.created_at)}, "
-             f"autorizada por {authorization.user.username})."]
+             f"autorizada por {person(authorization.user)})."]
     if (proposal.rationale or "").strip():
         lines.append(f"Por qué: {proposal.rationale.strip()}")
     for item in proposal.citations or []:

@@ -1032,3 +1032,40 @@ def test_every_state_of_the_proposal_block_reads_without_codes(con_nse):
         shown = plain(block_of(page.content.decode()))
         assert shown, (o.pk, r.pk)
         assert_clean(shown, f"{o.pk}-{r.pk}")
+
+
+# =====================================================================================================
+# 10. Cierre del lote (T-433): el nombre de la persona y el orden del runbook
+# =====================================================================================================
+
+
+def test_the_origin_and_the_notices_name_the_person_by_full_name_or_by_user_name(con_nse, monkeypatch):
+    """REQ-218: el origen de la propuesta («autorizada por X»), la nota de la decisión y quién aceptó
+    muestran el nombre completo del usuario si lo tiene y, si no, su nombre de usuario."""
+    from evaluon.accounts.models import User
+    offer, req = con_nse.offers[0], con_nse.formal[0]
+    proposal = propose(con_nse, offer, req, con_nse.ra[req.pk])
+    client = Client()
+    log_in(client, con_nse.user)
+    point = reverse("expedientes:s4_par", args=[con_nse.procedure.pk, offer.pk, req.pk])
+    shown = plain(block_of(client.get(point).content.decode()))
+    assert f"autorizada por {con_nse.user.username}." in shown  # hoy el sistema guarda solo el usuario
+    monkeypatch.setattr(User, "get_full_name", lambda self: " Ana Pérez ", raising=False)
+    shown = plain(block_of(client.get(point).content.decode()))
+    assert "autorizada por Ana Pérez." in shown and f"por {con_nse.user.username}." not in shown
+    post_decision(client, "propuesta_aceptar", proposal)
+    shown = plain(block_of(client.get(point).content.decode()))
+    assert "Aceptada por Ana Pérez," in shown
+    assert "autorizada por Ana Pérez)" in review.current_decision(con_nse.ra[req.pk]).note
+    monkeypatch.setattr(User, "get_full_name", lambda self: "  ", raising=False)
+    assert f"Aceptada por {con_nse.user.username}," in plain(
+        block_of(client.get(point).content.decode()))
+
+
+def test_the_runbook_starts_the_service_before_turning_the_switches_on():
+    """ADR-0099: primero se levanta el servicio y después se encienden los interruptores; el runbook dice
+    que, encendida la función sin el servicio, los pedidos quedan en espera."""
+    text = (ROOT / "docs/runbook-segunda-pasada.md").read_text(encoding="utf-8")
+    assert text.index("up -d segunda_pasada_worker") < text.index("EXTERNAL_ENABLED=true")
+    assert re.search(r"2\. Levantar el servicio.*3\. Recién con el servicio en marcha", text, re.S)
+    assert "queda encendida sin el servicio, los pedidos quedan en espera" in text

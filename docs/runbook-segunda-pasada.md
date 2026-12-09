@@ -10,16 +10,20 @@ existe ni cambia la evaluación local.
 1. Crear el archivo de la clave **fuera del repositorio** (por ejemplo en la carpeta local de configuración del
    equipo), con una sola línea: `ANTHROPIC_API_KEY=<clave>`. La carga el responsable; no se pasa por argumento,
    no se escribe en `.env` ni se muestra. El archivo no lleva otras variables.
-2. En el `.env` del piloto (el mismo que lee `app`), encender los interruptores:
-   `EXTERNAL_ENABLED=true` y `EXTERNAL_STAGE_RELECTURA=externo`. Los topes de gasto (`EXTERNAL_CASE_CAP_USD`,
-   `EXTERNAL_MONTH_CAP_USD`) se revisan antes de la primera corrida.
-3. Levantar el servicio con el complemento. La variable con la ruta del archivo no tiene valor por omisión: sin
-   ella, `docker compose` se detiene con un mensaje claro.
+2. Levantar el servicio con el complemento, **antes** de encender nada. La variable con la ruta del archivo no
+   tiene valor por omisión: sin ella, `docker compose` se detiene con un mensaje claro.
 
 ```
 export SEGUNDA_PASADA_ENV_FILE=<ruta del archivo de la clave, fuera del repositorio>
 docker compose -f docker-compose.yml -f docker-compose.segunda-pasada.yml up -d segunda_pasada_worker
 ```
+
+3. Recién con el servicio en marcha, en el `.env` del piloto (el mismo que lee `app`), encender los interruptores:
+   `EXTERNAL_ENABLED=true` y `EXTERNAL_STAGE_RELECTURA=externo`. Los topes de gasto (`EXTERNAL_CASE_CAP_USD`, hoy 5
+   USD por procedimiento, y `EXTERNAL_MONTH_CAP_USD`, 10 USD por mes) se revisan antes de la primera corrida.
+
+**Si la función queda encendida sin el servicio, los pedidos quedan en espera**: la pestaña deja autorizar, el
+pedido se encola y nadie lo atiende hasta que el servicio arranque (y mientras tanto no se puede autorizar otro).
 
 Cada comando de `docker compose` que use los dos archivos necesita la variable definida; los de operación
 diaria del piloto siguen usando solo `docker-compose.yml`. No correr `docker compose config` con estos archivos:

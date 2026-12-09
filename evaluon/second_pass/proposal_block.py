@@ -60,6 +60,14 @@ def model_name(model):
     return (model or "").strip() or "Un modelo externo"
 
 
+def person(user):
+    """Cómo se nombra a una persona: su nombre completo si el usuario lo tiene y, si no, su nombre de
+    usuario (hoy el sistema guarda solo el segundo)."""
+    full = getattr(user, "get_full_name", None)
+    name = (full() if callable(full) else "") or ""
+    return name.strip() or user.username
+
+
 def day(moment):
     """«8/12»: el día y el mes de la hora local, sin ceros."""
     local = timezone.localtime(moment)
@@ -179,7 +187,7 @@ def build(user, offer_id, requirement_id):
     block = Block(
         proposal=proposal, earlier=earlier,
         origin=(f"{model_name(proposal.model or authorization.model)}, el "
-                f"{day(proposal.created_at)}, autorizada por {authorization.user.username}."))
+                f"{day(proposal.created_at)}, autorizada por {person(authorization.user)}."))
     if proposal.status != ProposalStatus.PROPUESTA:
         block.no_proposal = NO_PROPOSAL.get(proposal.status, NO_PROPOSAL[ProposalStatus.SIN_RESPUESTA])
         return block
@@ -195,7 +203,7 @@ def build(user, offer_id, requirement_id):
     block.decision = proposal.decisions.select_related("user").order_by("-at", "-pk").first()
     if block.decision is not None:
         block.decided_on = day(block.decision.at)
-        block.decided_by = block.decision.user.username
+        block.decided_by = person(block.decision.user)
     block.no_accept = proposal.outcome == ProposalOutcome.NO_APLICA
     if proposal.base_result is not None:
         block.base_decided = review.current_decision(proposal.base_result) is not None
