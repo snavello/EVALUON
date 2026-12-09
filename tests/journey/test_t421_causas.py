@@ -72,13 +72,13 @@ def test_req222_b_sin_dato_suficiente_dice_su_motivo_y_los_archivos_leidos(caso)
 
 
 def test_req222_b_con_pregunta_la_frase_manda_a_responderla(caso):
-    """REQ-222 (b): si el punto tiene pregunta, «Qué hacer: responda la pregunta del punto.»"""
+    """REQ-222 (b): si el punto tiene pregunta, «Qué hacer: responda: {la pregunta}.»"""
     from evaluon.journey.opinion import QuestionView
     result = punto(caso, "constancia de inscripción", Outcome.NO_DETERMINADO, Doubt.SIN_DATO,
                    explanation="Falta el dato.")
     view = opinion.build([result])[result.pk]
     view.questions = [QuestionView(anchor="p", title="¿Qué dato falta?", note="", link="", link_text="")]
-    assert view.summary.todo == "responda la pregunta del punto."
+    assert view.summary.todo == "responda: ¿Qué dato falta?"
     assert view.summary.name == NE
 
 
