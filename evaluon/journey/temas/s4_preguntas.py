@@ -194,6 +194,7 @@ class Ficha:
     state_text: str = ""  # el estado del punto en la matriz, para el pie
     pair_url: str = ""  # la página del punto, con su historial completo
     espera: object = None  # si el punto espera un documento: su `Espera` (T-455)
+    estado: str = ""  # el estado de la cuenta única (`cuenta.ESTADOS`): el color de la tarjeta (T-455)
 
     @property
     def questions(self):
@@ -594,6 +595,10 @@ class Tarjeta:
 # El estado de cada punto en el encabezado de su ficha, con los nombres de la cuenta única.
 _ICONO = {"cumple": "cumple", "no_cumple": "nocumple", "no_aplica": "na", "revisar": "nodet",
           "espera": "pend"}
+# La clase de la caja «Opinión del sistema» de cada estado (T-455): un color por estado, el mismo de la
+# tabla del resumen y del Cuadro (`journey/opinion.css`).
+_CAJA = {"cumple": "r-cumple", "no_cumple": "r-nocumple", "no_aplica": "r-na", "revisar": "r-nodet",
+         "espera": "r-espera"}
 
 
 def fichas_de(user, procedure, page, puntos, *, por_decidir=None, ademas=()):
@@ -628,11 +633,16 @@ def fichas_de(user, procedure, page, puntos, *, por_decidir=None, ademas=()):
             elif punto.confirmado:
                 nombre += ", confirmado por la Comisión"
             ficha.icon, ficha.name = _ICONO[punto.estado], nombre
+            ficha.estado = punto.estado
             ficha.espera = espera_de(punto, cuenta_.oferta(punto.numero_oferta), procedure, is_evaluator)
             con_ficha.append(ficha)
         tarjetas.append(Tarjeta(punto, ficha))
     if con_ficha or ademas:
         _add_context(con_ficha + list(ademas), user, procedure, page)
+    for tarjeta in tarjetas:  # la opinión toma el color del estado de la cuenta, no el de su causa
+        ficha = tarjeta.ficha
+        if ficha is not None and ficha.opinion is not None and ficha.estado:
+            ficha.opinion.icon, ficha.opinion.css = _ICONO[ficha.estado], _CAJA[ficha.estado]
     return tarjetas
 
 

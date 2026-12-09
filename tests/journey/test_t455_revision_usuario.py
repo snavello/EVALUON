@@ -196,3 +196,45 @@ def test_req228_una_propuesta_sigue_pidiendo_su_decision(client, caso):  # noqa:
     tarjetas = tarjetas_de(pagina(client, caso, "evaluacion", "?estado=propuestos"))
     assert tarjetas and all("Falta su decisión: confirmar, corregir o rechazar la propuesta." in t
                             for t in tarjetas)
+
+
+# --- 7 · Colores de estado coherentes ----------------------------------------------------------------------
+
+
+def test_req228_cada_tarjeta_lleva_el_color_de_su_estado(client, caso):  # noqa: F811
+    """REQ-228: el ícono, la caja de opinión y el borde de cada tarjeta son los de su estado de la cuenta:
+    no_aplica gris, espera azul (no el violeta de la consulta externa), revisar ocre."""
+    esperado = {"cumple": ("cumple", "r-cumple"), "no_cumple": ("nocumple", "r-nocumple"),
+                "no_aplica": ("na", "r-na"), "revisar": ("nodet", "r-nodet"), "espera": ("pend", "r-espera")}
+    vistos = set()
+    for estado, (icono, caja) in esperado.items():
+        for t in tarjetas_de(pagina(client, caso, "evaluacion", f"?estado={estado}")):
+            assert f"rv-e-{estado}" in t.split(">")[0]
+            assert f'class="op {caja}"' in t
+            assert t.count(f'class="est {icono}"') >= 2  # el de la cabecera y el de la caja
+            for otro in ("nodet-ext", "nodet-mute"):
+                assert f'class="est {otro}"' not in t
+            vistos.add(estado)
+    assert vistos == set(esperado)
+
+
+def test_req228_el_estilo_de_cada_estado_es_uno_solo():
+    """REQ-228: las hojas de estilo dan un solo color por estado (variables del resumen) a los íconos,
+    la caja de opinión, el borde de la tarjeta y las celdas del Cuadro; «Espera» no lleva «?»."""
+    from pathlib import Path
+    raiz = Path(__file__).resolve().parents[2] / "evaluon" / "static" / "journey"
+    css = lambda n: re.sub(r"/\*.*?\*/", "", (raiz / n).read_text(encoding="utf-8"), flags=re.S)  # noqa: E731
+    assert ".est.na { color: var(--s2); }" in css("secciones.css")
+    assert ".op.r-espera { background: var(--pe-bg); outline-color: var(--pe); }" in css("opinion.css")
+    cuadro = css("cuadro.css")
+    assert re.search(r"\.cu-cel\.esp, \.cu-cel\.cu-k-df \{ color: var\(--pe-ink\)", cuadro)
+    assert r'.cu-cel.cu-k-df::before { content: "\2026"; }' in cuadro
+    assert ".cu-cel.cu-k-ei { color: var(--nd-ink)" in cuadro
+    assert "border-color: var(--rv)" in css("resumen_evaluador.css")
+
+
+def test_req228_el_cuadro_marca_cada_celda_con_su_causa(client, caso):  # noqa: F811
+    """REQ-228: cada celda del Cuadro lleva la clase de su causa (`cu-k-…`) para darle el color de su estado."""
+    html = pagina(client, caso, "cuadro")
+    claves = set(re.findall(r'class="cu-cel [a-z]+ cu-k-([a-z]+)', html))
+    assert {"df", "esp"} <= claves
