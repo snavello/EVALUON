@@ -357,11 +357,10 @@ def test_no_consta_in_a_condition_is_undetermined_with_a_question(offer, operato
     assert not am.Answer.objects.exists()
 
 
-def test_an_external_requirement_is_a_missing_compliance_sheet_without_a_question(
+def test_a_model_external_mark_without_catalog_entry_is_a_note_and_the_point_is_read(
         offer, operator_user, procedure, model):
-    """P9, REQ-063: lo que se verifica fuera de la oferta queda "no determinado" `externo`
-    (falta la hoja de compliance) y sin pregunta (se sube la hoja), aunque la oferta lo
-    declare."""
+    """REQ-237: lo que el modelo marca «externo» y el pliego no nombra en el catálogo no espera la
+    hoja de compliance: el punto sigue su lectura (con contraste) y la marca queda como nota."""
     def function(call):
         if "libre deuda" in call.requirement:
             return says("cumple", call.quote(DECLARATION), external=True)
@@ -370,10 +369,10 @@ def test_an_external_requirement_is_a_missing_compliance_sheet_without_a_questio
     _, runs = run_all(operator_user, procedure)
     number = number_of(procedure, "libre deuda")
     result = results_of(runs[0])[number]
-    assert result.outcome == "no_determinado" and result.doubt == "externo"
-    assert not am.Question.objects.filter(requirement__number=number).exists()
-    assert result.facts["regla"] == "externo_modelo"
-    assert not model.contrast_calls
+    assert result.doubt != "externo"
+    assert result.facts.get("regla") != "externo_modelo"
+    assert result.facts["externo_nota"] == {"marcado_por_el_modelo": True}
+    assert model.contrast_calls
 
 
 def test_an_open_question_is_reused_by_a_new_evaluation_of_the_pair(offer, operator_user,

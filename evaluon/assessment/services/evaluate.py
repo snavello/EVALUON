@@ -1114,6 +1114,13 @@ def _read_pair_groups(ctx, pair):
                        f"{index + 1} de {len(plan.groups)}", ctx.read_done, ctx.total)
         too_long += _read_group(ctx, pair, pieces, note if index == 0 else None, budget)
     pair.external_flagged = any(group.external for group in pair.groups)
+    if pair.external_flagged and not externals.match(
+            getattr(pair.text, "context", None) or pair.text.text):
+        # REQ-237: el catálogo no conoce el requisito: la marca del modelo es solo una nota y el
+        # punto sigue su lectura (con su contraste). `external_flagged` no cambia: la puerta de la
+        # salida externa lo sigue leyendo.
+        for group in pair.groups:
+            group.external = False
     if externals.remedied(ctx.offer, pair.requirement):
         # La Comisión ya subió la hoja: es un documento más y se evalúa por lectura (REQ-063).
         for group in pair.groups:

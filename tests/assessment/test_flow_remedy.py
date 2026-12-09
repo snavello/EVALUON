@@ -15,6 +15,7 @@ from tests.assessment.test_evaluate import number_of
 from tests.assessment.test_remedy import (  # noqa: F401 - fixtures y ayudas del caso
     GUARANTEE,
     POLICY,
+    debt_in_catalog,
     external,
     missing,
     policy,

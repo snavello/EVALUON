@@ -5,11 +5,14 @@ externos de esa oferta se evalúan de nuevo solos, citando la hoja. Caso chico i
 modelo es un guion. Las hojas son PDF inventados que se arman en la prueba.
 """
 
+import re
+
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
 from evaluon.accounts.permissions import RoleRejected
+from evaluon.assessment import externals
 from evaluon.assessment import models as am
 from evaluon.assessment.services import compliance, evaluate
 from evaluon.audit.models import AuditEvent, EventType
@@ -37,6 +40,17 @@ CHECKS = {
     "libre deuda": "deuda",
     "garantía de mantenimiento": "poliza",
 }
+
+
+@pytest.fixture(autouse=True)
+def checks_in_catalog(monkeypatch):
+    """REQ-237 (T-466): un requisito espera la hoja solo si el pliego nombra una consulta del
+    catálogo; los cuatro del caso chico entran al catálogo para esta prueba."""
+    extra = tuple(externals.ExternalCheck(f"caso_{index}", needle, re.compile(re.escape(needle)))
+                  for index, needle in enumerate(
+                      ("registro de proveedores", "declaracion jurada", "libre deuda",
+                       "garantia de mantenimiento")))
+    monkeypatch.setattr(externals, "CATALOG", (*externals.CATALOG, *extra))
 
 
 def sheet_pdf(*lines):
