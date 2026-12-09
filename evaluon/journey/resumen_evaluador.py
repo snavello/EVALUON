@@ -126,8 +126,10 @@ def _cargado(cuenta, procedure):
                    "adjudicación o de la Administración)" if sin else "Todos se evalúan")
     n_ofertas = len(cuenta.ofertas)
     sin_evaluar = n_ofertas - cuenta.ofertas_evaluadas
-    of_detalle = ("Todas evaluadas" if n_ofertas and not sin_evaluar
-                  else f"{_plural(sin_evaluar, 'sin evaluar', 'sin evaluar')}" if n_ofertas
+    # El sistema ya las leyó y opinó; no es lo mismo que «evaluadas»: la Comisión todavía confirma (T-455).
+    of_detalle = ("Todas leídas, con la opinión del sistema" if n_ofertas and not sin_evaluar
+                  else f"{cuenta.ofertas_evaluadas} de {n_ofertas} leídas, con la opinión del "
+                  f"sistema; {sin_evaluar} sin evaluar" if n_ofertas
                   else "Todavía no hay ofertas")
     docs = " · ".join(str(o.docs_cargados) for o in cuenta.ofertas)
     return (
