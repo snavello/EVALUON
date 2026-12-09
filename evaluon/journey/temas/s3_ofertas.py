@@ -258,13 +258,32 @@ class OfferRow:
 
 
 def _external_numbers(user, procedure):
-    """Los números de los requisitos externos del procedimiento: esperan la hoja de compliance
-    de cada oferta (T-228)."""
+    """Los números de los requisitos externos del procedimiento (T-228)."""
     page = memo.matrix_page(user, procedure.pk, channel=Channel.SCREEN)
     return tuple(e.number for e in external.requirements_of_page(page))
 
 
-def _row(user, procedure, offer, externals=()):
+def externals_of(user, procedure, offer):
+    """`(esperan, otros)` de una oferta (T-455, REQ-231): los números de los requisitos que, según la
+    cuenta única, esperan de verdad su hoja de compliance (los puntos «Espera un documento» por la hoja)
+    y cuántos otros requisitos externos ya tienen propuesta por otra vía. Sin esperas si la oferta ya
+    tiene su hoja. Una oferta que todavía no se evaluó no tiene cuenta: sus requisitos externos esperan
+    su hoja (todos) y no hay otros."""
+    from evaluon.journey import cuenta as cuentas
+    from evaluon.journey import por_hacer
+
+    externos = set(_external_numbers(user, procedure))
+    por_oferta = cuentas.of_procedure(user, procedure).oferta(offer.number)
+    if por_oferta is not None and por_oferta.tiene_hoja:
+        return (), 0
+    if por_oferta is None or not por_oferta.evaluada:
+        return tuple(sorted(externos)), 0
+    esperan = tuple(sorted({p.requisito.number for p in por_oferta.puntos
+                            if p.causa == por_hacer.DF and p.requisito.number in externos}))
+    return esperan, len(externos) - len(esperan)
+
+
+def _row(user, procedure, offer):
     origin, detail = _origin(offer)
     data = _portal_data(offer)
     documents = own_current(offer)
@@ -272,7 +291,7 @@ def _row(user, procedure, offer, externals=()):
     return OfferRow(
         offer=offer, origin=origin, origin_detail=detail,
         total=_money(data.total) if data is not None and data.total is not None else "",
-        documents=len(documents), unread=unread, block=s3_anexos.offer_block(user, offer, externals),
+        documents=len(documents), unread=unread, block=s3_anexos.offer_block(user, offer, *externals_of(user, procedure, offer)),
         detail_url=offer_url(procedure.pk, offer.pk),
         card_url=tab_url(procedure.pk, f"ficha={offer.pk}") + "#s3-ficha",
         stale=bool(history_service.runs_with_withdrawn(offer)))
@@ -558,7 +577,7 @@ def _offer_detail(user, procedure, offer, request):
         "cuit": data.cuit if data is not None else "", "guarantees": guarantees,
         "lines": ", ".join(str(n) for n in lines),
         "pending": [r for r in rows if r.icon in ("nodet", "nocumple")],
-        "block": s3_anexos.offer_block(user, offer, _external_numbers(user, procedure)),
+        "block": s3_anexos.offer_block(user, offer, *externals_of(user, procedure, offer)),
         "url": offer_url(procedure.pk, offer.pk),
         "card_url": tab_url(procedure.pk, f"ficha={offer.pk}") + "#s3-ficha",
     }
@@ -585,8 +604,7 @@ def context(user, procedure, request):
             view = draft_view(user, draft)
             return {**common, "mode": "borrador", "v": view,
                     "refresh": REFRESH_SECONDS if view["reading"] else 0}
-    waiting = _external_numbers(user, procedure)
-    rows = [_row(user, procedure, o, waiting) for o in offers_of(procedure)]
+    rows = [_row(user, procedure, o) for o in offers_of(procedure)]
     link = procedure.portal_links.order_by("-pk").first()
     alta = request.GET.get("alta", "")
     return {

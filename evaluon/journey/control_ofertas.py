@@ -85,3 +85,17 @@ def tarjetas_contra_el_resumen(c):
         sin_marcar = [n for n in (falta.ofertas if falta else ()) if getattr(por_numero[n], campo)]
         yield Resultado(PANTALLA, f"Ofertas que el resumen dice sin {campo} y la tarjeta da por «está»",
                         len(sin_marcar), 0)
+
+
+@control
+def requisitos_que_esperan_la_hoja(c):
+    """REQ-231 (T-455): por oferta sin hoja, los puntos que el detalle de la oferta dice que esperan la
+    hoja de compliance son las filas del listado «Esperan la hoja de compliance» de esa oferta."""
+    from evaluon.journey.temas import s3_ofertas
+
+    for o in c.cuenta.ofertas:
+        if not o.evaluada:
+            continue
+        esperan, _otros = s3_ofertas.externals_of(c.user, c.procedure, o.oferta)
+        yield Resultado(PANTALLA, f"Oferta {o.numero}: requisitos que esperan la hoja", len(esperan),
+                        len(cuentas.filas(c.cuenta, o.numero, cuentas.HOJA)))

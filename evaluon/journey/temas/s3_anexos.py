@@ -30,7 +30,7 @@ from django.views.decorators.http import require_POST
 from evaluon.accounts.models import CommissionRole
 from evaluon.assessment.services import compliance
 from evaluon.audit.models import Channel
-from evaluon.journey import external, memo, por_hacer
+from evaluon.journey import memo, por_hacer
 from evaluon.journey.sections.base import Missing, TemaStatus
 from evaluon.journey.tablero.tiles import Tile
 from evaluon.offers.models import DocumentKind, Offer
@@ -150,6 +150,8 @@ class OfferBlock:
     can_upload_sheet: bool = False
     # Números de los requisitos externos que esperan la hoja de la oferta (T-228).
     externals: tuple = ()
+    # Cuántos otros requisitos externos ya tienen propuesta por otra vía (T-455).
+    externals_other: int = 0
 
     # Cómo se llaman, mientras falte la hoja, los requisitos externos de la oferta (REQ-198): el
     # nombre de `por_hacer`, el mismo del Cuadro.
@@ -174,12 +176,13 @@ def _view(document):
                    day=_day(document.loaded_at))
 
 
-def offer_block(user, offer, externals=()):
+def offer_block(user, offer, externals=(), externals_other=0):
     """El bloque de una oferta, para la tabla de ofertas (T-202) y para esta pestaña. `externals`
-    son los números de los requisitos externos que esperan su hoja de compliance."""
+    son los números de los requisitos que esperan su hoja de compliance y `externals_other`, cuántos
+    otros requisitos externos ya tienen propuesta (`s3_ofertas.externals_of`)."""
     role = getattr(user, "commission_role", "")
     return OfferBlock(
-        offer=offer, externals=tuple(externals), annexes=[_view(d) for d in _annexes(offer)],
+        offer=offer, externals=tuple(externals), externals_other=externals_other, annexes=[_view(d) for d in _annexes(offer)],
         sheets=[_view(d) for d in compliance.sheets_of(offer)],
         can_upload_annex=role in (CommissionRole.OPERATOR, CommissionRole.EVALUATOR),
         can_upload_sheet=role == CommissionRole.EVALUATOR)
@@ -237,9 +240,12 @@ def numbers_text(numbers):
 
 
 def _waiting(user, procedure):
-    """Cuántos requisitos externos esperan la hoja (los que la matriz marca como externos)."""
-    page = memo.matrix_page(user, procedure.pk, channel=Channel.SCREEN)
-    return len(external.requirements_of_page(page))
+    """Cuántos puntos esperan la hoja de compliance, según la cuenta única (T-455): los de las ofertas
+    que todavía no la tienen."""
+    from evaluon.journey import cuenta as cuentas
+
+    falta = cuentas.of_procedure(user, procedure).falta(cuentas.F_HOJA)
+    return falta.cantidad if falta else 0
 
 
 def tiles(user, procedure, ctx):
@@ -257,7 +263,7 @@ def tiles(user, procedure, ctx):
         sub = f"Falta la hoja de {numbers_text(lacking)}"
         waiting = _waiting(user, procedure)
         if waiting:
-            sub += (f". {waiting} {'requisito externo espera' if waiting == 1 else 'requisitos externos esperan'}"
+            sub += (f". {waiting} {'punto espera' if waiting == 1 else 'puntos esperan'}"
                     " la hoja")
     return [Tile(key="compliance", title="Hojas de compliance", detail=DETAIL, big=have,
                  unit=f"de {len(rows)}", sub=sub)]
