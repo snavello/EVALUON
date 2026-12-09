@@ -283,23 +283,37 @@ def test_command_refuses_a_procedure_without_results(matrix):
         run_command(matrix.procedure)
 
 
-def test_unit_lengths_finds_the_article_and_its_inciso_in_the_norm_base(evaluator_user, db):
-    """REQ-238: el largo de la unidad más profunda citada (inciso si lo hay), o `None` si la norma no
-    está en la base; sirve para confirmar el tope de `NORM_UNIT_MAX_CHARS`."""
+def test_unit_lengths_searches_body_and_annexes_and_labels_each_result(evaluator_user, db):
+    """REQ-238: la norma se busca por tipo normalizado, número y año; se recorren el cuerpo y los anexos
+    en uso. Resultados rotulados: existe (inciso si existe), artículo sin ese inciso, artículo no
+    hallado, norma no cargada y ambigua (artículo en dos documentos)."""
     from tests.norms.test_schema import make_document, make_norm, make_reading, make_unit
 
     norm = make_norm(evaluator_user, norm_type="decreto", number="555", year=2016,
                      citation="Decreto 555/2016")
-    document = make_document(norm, evaluator_user, in_use=True, version_number=1)
-    reading = make_reading(document, evaluator_user)
-    article = make_unit(reading, number="7", key="art-7", text="x" * 300)
-    make_unit(reading, unit_type="inciso", number="m", key="art-7-m", parent=article,
+    body = make_document(norm, evaluator_user, in_use=True, version_number=1)
+    annex = make_document(norm, evaluator_user, in_use=True, version_number=1, part="anexo",
+                          file_sha256="b" * 64)
+    old = make_document(norm, evaluator_user, in_use=False, file_sha256="c" * 64)
+    body_reading = make_reading(body, evaluator_user)
+    annex_reading = make_reading(annex, evaluator_user)
+    make_unit(make_reading(old, evaluator_user), number="9", key="art-9", text="z" * 50)
+    article = make_unit(annex_reading, number="7", key="art-7", text="x" * 300)
+    make_unit(annex_reading, unit_type="inciso", number="m", key="art-7-m", parent=article,
               text="y" * 120, order=2)
-    cites = {3: [c.ArticleCitation("7", "m", "decreto", "555", 2016),
-                 c.ArticleCitation("7", "", "decreto", "555", 2016),
-                 c.ArticleCitation("2", "", "decreto", "555", 2016),
-                 c.ArticleCitation("1", "", "ley", "11", 2000)]}
-    assert [row[-1] for row in c.unit_lengths(cites)] == [120, 300, None, None]
+    make_unit(body_reading, number="3", key="art-3", text="w" * 80)
+    make_unit(body_reading, number="5", key="art-5", text="a" * 10)
+    make_unit(annex_reading, number="5", key="art-5", text="b" * 20)
+
+    def cite(article, inciso="", kind="Decreto", number="555", year=2016):
+        return c.ArticleCitation(article, inciso, kind.lower(), number, year)
+
+    cites = {1: [cite("7", "m"), cite("7", "z"), cite("7"), cite("3"), cite("99"),
+                 cite("5"), cite("1", kind="ley", number="11", year=2000), cite("9")]}
+    assert [row[5:] for row in c.unit_lengths(cites)] == [
+        ("existe", 120), ("articulo_sin_ese_inciso", 300), ("existe", 300), ("existe", 80),
+        ("articulo_no_hallado", None), ("ambigua", None), ("norma_no_cargada", None),
+        ("articulo_no_hallado", None)]  # el art. 9 está solo en un documento que no está en uso
 
 
 # --- La corrida vigente, la cuenta de la pantalla y la segunda lectura (con base) ---------------
@@ -350,27 +364,50 @@ def test_para_revisar_is_the_same_number_as_the_screen_count(evaluated, evaluato
     assert sum(1 for p in with_result if p.estado == "espera") == 1
 
 
-def test_second_reading_counts_only_what_the_verifier_would_review(rows):
-    """REQ-239 (umbral 3): un «Cumple» con cita de la oferta sin `facts.verificador` debía pasar y no
-    pasó; con el hecho del verificador, pasó."""
-    first, _texts = c.snapshot(rows.request.procedure)
-    assert first[0].second == "debia_y_no_paso"
-    assert c.build_report(first)["cumple_sin_segunda_lectura"] == [(first[0].requirement, first[0].offer)]
+ON = {"externo": {"verificador": {"modo": "directo"}}}
+
+
+def _cumple_run(rows, number, *, parameters, facts):
+    """Una evaluación más del mismo par con un «Cumple» y su cita de la oferta."""
     request = am.Request.objects.create(
         procedure=rows.request.procedure, matrix_version=rows.version, offers=[rows.run.offer_id],
         requirements=None, cause=am.Cause.MATRIZ, requested_by=rows.request.requested_by)
     run = am.Run.objects.create(
-        request=request, offer=rows.run.offer, matrix_version=rows.version, number=2,
-        channel=am.Channel.SCREEN, documents=[], norms={}, models_used={}, parameters={},
+        request=request, offer=rows.run.offer, matrix_version=rows.version, number=number,
+        channel=am.Channel.SCREEN, documents=[], norms={}, models_used={}, parameters=parameters,
         prompt_versions={})
     result = am.Result.objects.create(
-        run=run, offer=rows.run.offer, requirement=rows.requirement, outcome="cumple",
-        facts={"verificador": {"respuesta": "si"}})
+        run=run, offer=rows.run.offer, requirement=rows.requirement, outcome="cumple", facts=facts)
     am.Citation.objects.create(
         result=result, order=1, kind=am.CitationKind.OFERTA, document=rows.document,
         reading=rows.reading, page=1, char_start=0, char_end=10, text=rows.citation.text)
-    second, _texts = c.snapshot(rows.request.procedure)
-    assert second[0].second == "paso"
+
+
+def test_second_reading_counts_only_what_the_verifier_would_review_when_the_stage_ran(rows):
+    """REQ-239 (umbral 3): con la etapa activa, un «Cumple» con cita de la oferta sin
+    `facts.verificador` debía pasar y no pasó; con el hecho del verificador, pasó."""
+    procedure = rows.request.procedure
+    _cumple_run(rows, 2, parameters=ON, facts={})
+    [point], _texts = c.snapshot(procedure)
+    assert (point.second, point.stage) == ("debia_y_no_paso", "activa")
+    report = c.build_report([point])
+    assert report["cumple_sin_segunda_lectura"] == [(point.requirement, point.offer)]
+    assert report["cumple_candidatos_etapa_apagada"] == []
+    _cumple_run(rows, 3, parameters=ON, facts={"verificador": {"respuesta": "si"}})
+    assert c.snapshot(procedure)[0][0].second == "paso"
+
+
+def test_second_reading_with_the_stage_off_is_a_candidate_not_a_threshold_failure(rows):
+    """REQ-239: con la etapa apagada en esa evaluación, el mismo «Cumple» es un candidato a segunda
+    lectura y no cuenta contra el umbral; el informe lo rotula y dice la etapa de cada oferta."""
+    [point], _texts = c.snapshot(rows.request.procedure)
+    assert (point.second, point.stage) == ("candidato_etapa_apagada", "apagada")
+    report = c.build_report([point])
+    assert report["cumple_sin_segunda_lectura"] == []
+    assert report["cumple_candidatos_etapa_apagada"] == [(point.requirement, point.offer)]
+    text = chr(10).join(c.render(report))
+    assert "candidatos a segunda lectura; la etapa estaba apagada en esta corrida" in text
+    assert f"apagada en [{point.offer}]" in text and "activa en []" in text
 
 
 def test_command_rejects_unknown_procedure_and_starting_run_without_results(evaluated):

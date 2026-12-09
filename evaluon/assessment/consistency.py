@@ -83,6 +83,9 @@ class Point:
     # Solo en un «Cumple»: `paso` (tiene `facts.verificador`), `debia_y_no_paso`, o el motivo por el que
     # la puerta del verificador lo exceptúa (`requisito_externo`, `documento_compliance`).
     second: str = ""
+    # `activa` o `apagada`: si la etapa del verificador externo corrió en la evaluación de este punto
+    # (la clave `externo.verificador` guardada en `Run.parameters`).
+    stage: str = ""
     quote_key: str = ""
 
     @property
@@ -97,7 +100,8 @@ def _dict(value):
     return value if isinstance(value, dict) else {}
 
 
-def point_of(result, requirement_number, offer_number, *, screen="", second="", quote_key=""):
+def point_of(result, requirement_number, offer_number, *, screen="", second="", stage="",
+             quote_key=""):
     """El `Point` de un `Result` guardado, con el estado de pantalla y lo de la segunda lectura ya
     calculados por `snapshot`."""
     facts = _dict(result.facts)
@@ -108,7 +112,7 @@ def point_of(result, requirement_number, offer_number, *, screen="", second="", 
         applies=facts.get("aplica") is not False,
         condition_answer=str(verified.get("respuesta") or ""),
         condition_why=str(verified.get("por_que_no_se_sabe") or ""),
-        screen=screen, second=second, quote_key=quote_key)
+        screen=screen, second=second, stage=stage, quote_key=quote_key)
 
 
 def cause_of(point, cites_article=False):
@@ -136,6 +140,10 @@ def differs(points):
 
 SECOND_PASSED = "paso"
 SECOND_MISSED = "debia_y_no_paso"
+# Debía pasar y no pasó, pero la etapa del verificador estaba apagada en esa evaluación: es una decisión
+# de despliegue, no un incumplimiento del umbral.
+SECOND_CANDIDATE = "candidato_etapa_apagada"
+STAGE_ON, STAGE_OFF = "activa", "apagada"
 _GATE_REASONS = ("requisito_externo", "documento_compliance")
 
 
@@ -156,6 +164,13 @@ def second_reading_of(result, reason):
 def is_unverified_cumple(point):
     """Un «Cumple» que correspondía pasar por la segunda lectura y no pasó."""
     return point.second == SECOND_MISSED
+
+
+def stage_of(run):
+    """Si el verificador externo corrió en la evaluación `run`: la evidencia es la entrada `verificador`
+    de `Run.parameters["externo"]` (la guarda `Verification.record`)."""
+    external = (run.parameters or {}).get("externo")
+    return STAGE_ON if isinstance(external, dict) and external.get("verificador") else STAGE_OFF
 
 
 # --- Artículos que el requisito cita (texto del pliego; sin modelo) --------------------------
@@ -264,6 +279,10 @@ def build_report(points, article_requirements=frozenset()):
         "puntos_para_revisar": sum(1 for p in points if p.screen == "revisar"),
         "cumple_sin_segunda_lectura": sorted(
             (p.requirement, p.offer) for p in points if is_unverified_cumple(p)),
+        "cumple_candidatos_etapa_apagada": sorted(
+            (p.requirement, p.offer) for p in points if p.second == SECOND_CANDIDATE),
+        "ofertas_etapa_activa": sorted({p.offer for p in points if p.stage == STAGE_ON}),
+        "ofertas_etapa_apagada": sorted({p.offer for p in points if p.stage == STAGE_OFF}),
         "cumple_exceptuados_por_la_puerta": {
             reason: sorted((p.requirement, p.offer) for p in points if p.second == reason)
             for reason in _GATE_REASONS},
@@ -314,6 +333,13 @@ def render(report, *, label="corrida"):
     unverified = report["cumple_sin_segunda_lectura"]
     lines.append(f"[{label}] «Cumple» que debían pasar por la segunda lectura y no pasaron "
                  f"(umbral 0): {len(unverified)} (requisito, oferta) {unverified}")
+    lines.append(f"[{label}] etapa del verificador externo en la evaluación de cada oferta: activa en "
+                 f"{report['ofertas_etapa_activa']}, apagada en {report['ofertas_etapa_apagada']}")
+    candidates = report["cumple_candidatos_etapa_apagada"]
+    if candidates:
+        lines.append(f"[{label}] «Cumple» candidatos a segunda lectura; la etapa estaba apagada en "
+                     f"esta corrida (no cuentan contra el umbral): {len(candidates)} "
+                     f"(requisito, oferta) {candidates}")
     for reason, keys in report["cumple_exceptuados_por_la_puerta"].items():
         lines.append(f"[{label}] «Cumple» exceptuados por la puerta, motivo {reason}: {len(keys)} "
                      f"(requisito, oferta) {keys}")
@@ -387,8 +413,10 @@ def second_readings(latest):
             offer = result.offer
             if offer.pk not in reserved:
                 reserved[offer.pk] = verifier.reserved_documents(offer)
-            found[result.pk] = second_reading_of(result, verifier.skip_reason(
-                cell, reserved[offer.pk]))
+            second = second_reading_of(result, verifier.skip_reason(cell, reserved[offer.pk]))
+            if second == SECOND_MISSED and stage_of(result.run) == STAGE_OFF:
+                second = SECOND_CANDIDATE
+            found[result.pk] = second
     return found
 
 
@@ -420,7 +448,8 @@ def snapshot(procedure, request_id=None):
     screens = screen_states(latest.values())
     seconds = second_readings(latest.values())
     points = [point_of(result, req, off, screen=screens[result.pk],
-                       second=seconds.get(result.pk, ""), quote_key=quote_key(texts[req]))
+                       second=seconds.get(result.pk, ""), stage=stage_of(result.run),
+                       quote_key=quote_key(texts[req]))
               for (req, off), result in sorted(latest.items())]
     return points, texts
 
@@ -441,34 +470,67 @@ def article_requirements(texts):
     return cites, unnamed
 
 
+UNIT_FOUND = "existe"
+UNIT_NO_INCISO = "articulo_sin_ese_inciso"
+UNIT_NO_ARTICLE = "articulo_no_hallado"
+UNIT_NO_NORM = "norma_no_cargada"
+UNIT_AMBIGUOUS = "ambigua"
+
+
+def _current_readings(norm):
+    """La lectura vigente (`superseded_at` nulo, mayor `sequence`) de cada documento en uso de la norma:
+    el cuerpo y los anexos."""
+    from evaluon.norms.models import Reading
+
+    readings = []
+    for document in norm.documents.filter(in_use=True):
+        reading = (Reading.objects.filter(document=document, superseded_at__isnull=True)
+                   .order_by("-sequence").first())
+        if reading is not None:
+            readings.append(reading)
+    return readings
+
+
 def unit_lengths(cites):
-    """Para cada artículo citado con norma, el largo del texto de la unidad más profunda hallada en la
-    base de normativa (el inciso si lo hay; si no, el artículo), o `None` si no está. Devuelve
-    `[(requisito, artículo, inciso, norma, año, largo o None)]`. Solo cifras y claves."""
-    from evaluon.norms.models import Norm, Reading, Unit
+    """Para cada artículo citado con norma, `(requisito, artículo, inciso, norma, año, estado, largo)`:
+    `existe` (largo del inciso si se pidió y existe; si no, del artículo), `articulo_sin_ese_inciso`
+    (largo del artículo), `articulo_no_hallado`, `norma_no_cargada` o `ambigua` (más de un hallazgo en la
+    base: no se elige en silencio). Busca la norma por tipo normalizado, número y año y recorre todos sus
+    documentos en uso (cuerpo y anexos). Solo cifras y claves."""
+    from evaluon.norms.models import Norm, Unit
 
     rows = []
     for number, found in sorted(cites.items()):
         for cite in found:
-            length = None
-            norms = Norm.objects.filter(number=cite.norm_number, year=cite.norm_year,
-                                        documents__in_use=True).distinct()
-            for norm in norms:
-                reading = (Reading.objects.filter(document__norm=norm, document__in_use=True,
-                                                  superseded_at__isnull=True)
-                           .order_by("-sequence").first())
-                if reading is None:
-                    continue
-                unit = Unit.objects.filter(reading=reading, unit_type="articulo",
-                                           number=cite.article).first()
-                if unit is not None and cite.inciso:
-                    unit = (Unit.objects.filter(reading=reading, parent=unit, unit_type="inciso",
-                                                number__iexact=cite.inciso).first() or unit)
-                if unit is not None:
-                    length = len(unit.text)
-                    break
+            norms = [n for n in Norm.objects.filter(number=cite.norm_number, year=cite.norm_year)
+                     if fold(n.norm_type) == cite.norm_type]
+            readings = [r for n in norms for r in _current_readings(n)]
+            hits, partial, articles = [], [], 0
+            for reading in readings:
+                for article in Unit.objects.filter(reading=reading, unit_type="articulo",
+                                                   number=cite.article):
+                    articles += 1
+                    if not cite.inciso:
+                        hits.append(len(article.text))
+                        continue
+                    inciso = Unit.objects.filter(parent=article, unit_type="inciso",
+                                                 number__iexact=cite.inciso).first()
+                    if inciso is not None:
+                        hits.append(len(inciso.text))
+                    else:
+                        partial.append(len(article.text))
+            if not readings:
+                state, length = UNIT_NO_NORM, None
+            elif len(hits) > 1 or (not hits and len(partial) > 1):
+                state, length = UNIT_AMBIGUOUS, None
+            elif hits:
+                state, length = UNIT_FOUND, hits[0]
+            elif partial:
+                state, length = UNIT_NO_INCISO, partial[0]
+            else:
+                state, length = UNIT_NO_ARTICLE, None
             rows.append((number, cite.article, cite.inciso, cite.norm_number, cite.norm_year,
-                         length))
+                         state, length))
     return rows
 
 
