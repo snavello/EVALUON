@@ -46,12 +46,18 @@ class Command(BaseCommand):
         lines += consistency.render(report, label=label)
 
         lines.append(f"[{label}] nombres de norma sin número junto a un artículo: {unnamed}")
-        for number, article, inciso, norm_number, year, length in consistency.unit_lengths(cites):
+        from evaluon.assessment import verifier
+
+        lines.append(f"[{label}] etapa del verificador externo en el entorno ahora: "
+                     f"{'activa' if verifier.enabled() else 'apagada'}")
+        for number, article, inciso, norm_number, year, state, length in consistency.unit_lengths(
+                cites):
             where = f"artículo {article}" + (f" inciso {inciso}" if inciso else "")
-            size = ("la unidad no está en la base" if length is None else
-                    f"{length} caracteres, "
-                    + ("alcanza" if length <= NORM_UNIT_MAX_CHARS else "NO alcanza")
-                    + f" con el tope de {NORM_UNIT_MAX_CHARS}")
+            size = state
+            if length is not None:
+                size += (f", {length} caracteres, "
+                         + ("alcanza" if length <= NORM_UNIT_MAX_CHARS else "NO alcanza")
+                         + f" con el tope de {NORM_UNIT_MAX_CHARS}")
             lines.append(f"[{label}] requisito {number}: {where} de la norma "
                          f"{norm_number}/{year}: {size}")
         counts = consistency.commission_counts(procedure)
