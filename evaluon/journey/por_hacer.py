@@ -106,7 +106,7 @@ EN_CUENTAS = {NE: ("sin dato suficiente para decidir", "sin dato suficiente para
               NSE: ("no se pudo evaluar", "no se pudieron evaluar")}
 
 # Las tres clases de lo que hay por hacer.
-CLASE_PUNTOS = "Puntos por decidir"
+CLASE_PUNTOS = "Puntos para revisar"
 CLASE_INFORMES = "Informes técnicos por cargar"
 CLASE_OBSERVACIONES = "Observaciones por decidir"
 CLASES = (CLASE_PUNTOS, CLASE_INFORMES, CLASE_OBSERVACIONES)

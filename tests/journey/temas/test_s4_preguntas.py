@@ -23,6 +23,7 @@ from tests.assessment.test_matrix import (  # noqa: F401  (fixtures y ayudas)
     requirement,
     three,
 )
+from tests.journey._lista_t442 import todas_las_listas
 from tests.journey.conftest import simulate  # noqa: F401  (fixture)
 from tests.offers.conftest import DATA
 
@@ -45,7 +46,10 @@ def block(client, procedure):
     html = response.content.decode()
     start = html.index('<div class="inline-detail" id="d-pendientes"')
     end = html.find('<div class="inline-detail"', start + 10)
-    return html[start:] if end < 0 else html[start:end]
+    detail = html[start:] if end < 0 else html[start:end]
+    # Las fichas de los puntos están en la lista de puntos (feature 031): se juntan las de los cinco
+    # estados antes del detalle.
+    return todas_las_listas(client, tab(procedure), ya=html) + detail
 
 
 def notice(client, response):
@@ -97,7 +101,8 @@ def test_an_open_question_is_part_of_its_point_in_the_pending_with_its_access_to
     para responderla."""
     open_, _, _ = asked
     status = s4_propuesta.status(evaluator_user, procedure)
-    items = [i for i in status.pending_items
+    # T-442: un «cumple» propuesto es una sugerencia (no «para revisar»); el punto sigue una sola vez.
+    items = [i for i in (*status.pending_items, *status.suggestion_items)
              if f"Oferta {open_.offer.number} · requisito {open_.requirement.number}:" in i.text]
     assert len(items) == 1 and items[0].action == "Resolver" and items[0].count == 1
     assert items[0].url.startswith(tab(procedure))
@@ -143,7 +148,7 @@ def test_the_list_has_the_approved_titles_and_none_of_the_mockup_samples_or_old_
     log_in(client, evaluator_user)
     html = block(client, procedure)
     # Feature 026: la opinión del sistema (con lo que le pregunta a la Comisión) y la decisión.
-    for text in ("Puntos por decidir", "Qué le pregunta a la Comisión", "El pliego pide",
+    for text in ("Puntos para revisar", "Qué le pregunta a la Comisión", "El pliego pide",
                  "La oferta dice", "Opinión del sistema", "Decisión de la Comisión",
                  "Respondidas y cerradas: 1 pregunta y 0 subsanaciones"):
         assert text in html
@@ -240,7 +245,7 @@ def test_a_remediable_result_is_a_remedy_to_decide_and_only_the_evaluator_has_bu
     log_in(client, operator_user)
     html = block(client, procedure)
     assert "Falta el documento" in html and "¿Se le pide al oferente que subsane?" in html
-    assert "Por decidir" in html
+    assert "Para revisar" in html
     assert f'id="sub-{result.pk}"' in html and "<form" not in html
     assert "Lo decide un evaluador" in html
     client.logout()

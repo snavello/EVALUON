@@ -22,6 +22,7 @@ from evaluon.assessment import models as am
 from evaluon.assessment.services import remedy
 from evaluon.journey import por_hacer
 from tests.assessment.test_matrix import decide
+from tests.journey._lista_t442 import seccion_lista, todas_las_listas
 from tests.journey.proceso.conftest import _pregunta
 from tests.journey.proceso.test_portada import entrar
 from tests.journey.test_por_hacer import (  # noqa: F401  (fixtures y ayudas)
@@ -42,8 +43,17 @@ TABLERO_JS = STATIC / "tablero.js"
 LISTA_CSS = STATIC / "por_hacer_lista.css"
 
 
+def completa(client, url):
+    """La página `url` con las listas de puntos de los cinco estados detrás de `<!--LISTAS-->`
+    (`_pagina` hace lo mismo con la dirección sin parámetros)."""
+    html = client.get(url).content.decode()
+    return html + "<!--LISTAS-->" + todas_las_listas(client, url.split("?", 1)[0], ya=html)
+
+
 def lista_de(html):
-    return _detalle(html, "d-pendientes")
+    """Las fichas de los puntos (en la lista de puntos, feature 031) y el detalle «Por hacer»."""
+    listas = html.split("<!--LISTAS-->", 1)[1] if "<!--LISTAS-->" in html else ""
+    return (listas or seccion_lista(html)) + _detalle(html, "d-pendientes")
 
 
 def fichas_de(html):
@@ -84,7 +94,7 @@ def post_y_aviso(client, caso, respuesta):
     assert respuesta.status_code == 302, respuesta.status_code
     destino = respuesta["Location"]
     assert destino.startswith(tab(caso) + "?aviso=") and destino.endswith("#por-hacer-aviso")
-    html = client.get(destino.split("#", 1)[0]).content.decode()
+    html = completa(client, destino.split("#", 1)[0])
     aviso = re.search(r'<p class="aviso (aviso-ok|aviso-error)" id="por-hacer-aviso"[^>]*>(.*?)</p>',
                       lista_de(html), re.S)
     assert aviso, "el aviso no está en la lista «Por hacer»"
@@ -101,12 +111,12 @@ def test_req191_la_lista_muestra_las_tres_clases_con_la_cuenta_del_modulo(client
     clases = re.findall(r'<section class="ph-grupo"[^>]*>\s*<header><h3>(.*?)</h3>'
                         r'<span class="ph-n[^"]*">(\d+)</span>', lista)
     assert clases == [
-        ("Puntos por decidir", str(cuentas.por_decidir)),
+        ("Puntos para revisar", "4"),  # T-442: sin lo que el sistema propone
         ("Informes técnicos por cargar",
          str(cuentas.n_informes_por_cargar + cuentas.n_informes_sin_ok)),
         ("Observaciones por decidir", str(cuentas.n_observaciones))]
     assert [c[0] for c in clases] == list(por_hacer.CLASES)
-    assert sum(int(n) for _, n in clases) == cuentas.total == 10
+    assert sum(int(n) for _, n in clases) == cuentas.total - cuentas.propuestos == 7
 
 
 def test_req191_una_linea_define_el_punto(client, caso, cuentas):
@@ -131,8 +141,8 @@ def test_req191_los_puntos_por_decidir_se_desglosan_con_las_cuentas_del_modulo(c
 def test_req191_los_puntos_por_decidir_traen_su_explicacion(client, caso):
     """REQ-191: la clase explica qué es un punto por decidir."""
     lista = _texto(lista_de(_pagina(client, caso, "evaluacion")))
-    assert ("El sistema propuso un resultado y la Comisión todavía no lo confirmó, corrigió ni "
-            "rechazó." in lista)
+    assert ("El sistema no pudo decidir estos puntos solo. Aparte, 3 propuestos por el sistema esperan "
+            "la confirmación de la Comisión, y 2 esperan la hoja de compliance." in lista)
 
 
 def test_req191_una_clase_sin_cuenta_se_muestra_con_su_cero_y_su_frase(client, caso_completo):
@@ -177,7 +187,9 @@ def test_req191_hay_una_ficha_por_cada_punto_por_decidir_en_el_orden_de_la_matri
     claves = [donde(f) for f in fichas]
     assert len(fichas) == cuentas.por_decidir == 7
     esperado = [(p.offer.number, p.requirement.number) for p in cuentas.puntos]
-    assert claves == esperado and claves == sorted(claves, key=lambda k: (k[1], k[0]))
+    # T-442: la lista se arma por estado (para revisar, cumple, no cumple, no aplica) y, dentro de cada
+    # uno, por oferta y requisito; las fichas son las mismas, sin repetirse.
+    assert sorted(claves) == sorted(esperado)
     assert len(set(claves)) == 7
     # El punto de la oferta 2 con la pregunta y la subsanación: una ficha con las dos franjas.
     pregunta = caso.preguntas["b_f1"]
@@ -187,11 +199,14 @@ def test_req191_hay_una_ficha_por_cada_punto_por_decidir_en_el_orden_de_la_matri
 
 
 def test_req191_cada_ficha_tiene_encabezado_y_las_tres_cajas_una_vez(client, caso):
-    """REQ-191: encabezado «Punto», «Oferta N · oferente / Requisito M» y el estado «Por decidir»;
+    """REQ-191: encabezado «Punto», «Oferta N · oferente / Requisito M» y el estado (T-442: «Para revisar»
+    o el resultado propuesto por el sistema);
     «El pliego pide», «La oferta dice» y «Opinión del sistema» una vez cada una (feature 026)."""
     for ficha in fichas_de(_pagina(client, caso, "evaluacion")):
         cab = re.search(r'<header class="dec-cab">.*?</header>', ficha, re.S).group(0)
-        assert ">Punto</span>" in cab and "Oferente" in _texto(cab) and "Por decidir" in _texto(cab)
+        assert ">Punto</span>" in cab and "Oferente" in _texto(cab) and (
+            "Para revisar" in _texto(cab) or "propuesto por el sistema" in _texto(cab)
+            or "Espera un documento" in _texto(cab))
         assert 'class="dec-sep"' in cab and "Requisito" in cab
         for clase, texto in (("m-pliego", "El pliego pide"), ("m-oferta", "La oferta dice"),
                              ("m-sistema", "Opinión del sistema")):
@@ -264,7 +279,7 @@ def test_req191_el_operador_ve_la_ficha_sin_botones_y_con_la_nota(client, caso, 
     """REQ-191: un operador ve la ficha completa, sin formularios y con «Lo decide un evaluador.»."""
     client.logout()
     entrar(client, operator_user)
-    html = client.get(tab(caso)).content.decode()
+    html = completa(client, tab(caso))
     lista = lista_de(html)
     assert len(fichas_de(html)) == 7 and "<form" not in lista and "<button" not in lista
     assert lista.count("Lo decide un evaluador.") >= 7
@@ -480,15 +495,14 @@ def test_req191_la_pestana_ya_no_tiene_el_bloque_ni_el_mosaico_de_preguntas(clie
 
 def test_req191_los_mosaicos_de_la_seccion_y_el_numero_de_por_hacer_no_cambian(
         client, caso, cuentas):
-    """REQ-191: el mosaico «Por hacer» sigue con su cuenta y sus nombres (los de T-377); los demás
-    mosaicos siguen."""
-    mosaicos = _mosaicos(_pagina(client, caso, "evaluacion"))
-    assert _texto(mosaicos["pendientes"]).startswith(f"Por hacer {cuentas.total} ")
-    assert "7 puntos por decidir · 1 observación por decidir · 2 informes técnicos por cargar" in (
-        _texto(mosaicos["pendientes"]))
-    for clave in ("resultado", "nocumple", "noencontrado", "evidenciainsuficiente",
-                  "documentofalta", "tipo", "descartes", "informe", "dictamen"):
-        assert clave in mosaicos, clave
+    """REQ-191, T-442: «Evaluación y dictamen» ya no tiene mosaicos: el resumen del evaluador dice la
+    misma cuenta de «Por hacer» (sin lo propuesto) y los accesos llevan a los detalles de siempre."""
+    html = _pagina(client, caso, "evaluacion")
+    assert not _mosaicos(html)
+    assert 'aria-label="4 Para revisar, todas las ofertas"' in html
+    for detalle in ("d-s4-propuesta", "d-s4-descartes", "d-s4-informe", "d-s4-dictamen",
+                    "d-pendientes"):
+        assert f'<div class="inline-detail" id="{detalle}"' in html, detalle
 
 
 def test_req191_las_direcciones_viejas_abren_por_hacer(client, caso):
@@ -496,7 +510,9 @@ def test_req191_las_direcciones_viejas_abren_por_hacer(client, caso):
     lista; los regresos de las acciones de preguntas llevan al aviso de esa lista."""
     entrar(client, caso.user)
     html = client.get(tab(caso) + "?preg=abiertas").content.decode()
-    assert 'data-abre="d-pendientes"' in html and 'id="s4-preguntas"' in lista_de(html)
+    # T-442: el detalle «Por hacer» está en «Más detalle» y llega abierto.
+    assert 'id="x-d-pendientes" open' in html and 'id="mas-detalle" open' in html
+    assert 'id="s4-preguntas"' in lista_de(html)
     pregunta = caso.preguntas["a_f0"]
     respuesta = client.post(reverse("expedientes:s4_responder", args=[caso.procedure.pk, pregunta.pk]),
                             {"text": " "})
@@ -512,7 +528,7 @@ def test_req191_el_enlace_del_punto_responde_en_por_hacer(client, caso):
     html = client.get(url).content.decode()
     assert f'#preg-{pregunta.pk}">Responder en Por hacer</a>' in html
     assert "Responder en Preguntas a la Comisión" not in html
-    assert f'id="preg-{pregunta.pk}"' in lista_de(client.get(tab(caso)).content.decode())
+    assert f'id="preg-{pregunta.pk}"' in lista_de(completa(client, tab(caso)))
 
 
 # --- Los grupos plegados dicen lo que contienen (REQ-190, REQ-191) ------------------------------------
@@ -614,11 +630,14 @@ def test_req190_ninguno_de_esos_casos_suma_en_por_hacer(client, caso_grupos):
         from evaluon.journey import memo
         modulo = por_hacer.de(memo.matrix_page(c.user, c.procedure.pk))
     cifras = [int(n) for n in re.findall(r'<span class="ph-n[^"]*">(\d+)</span>', lista_de(html))]
-    assert cifras[:3] == [modulo.por_decidir, modulo.n_informes_por_cargar, modulo.n_observaciones]
+    from evaluon.journey import cuenta as cuenta_unica  # T-442: «Para revisar» es el de la cuenta única
+    with __import__("evaluon.journey.memo", fromlist=["x"]).scope():
+        revisar = cuenta_unica.of_procedure(c.user, c.procedure).para_revisar
+    assert cifras[:3] == [revisar, modulo.n_informes_por_cargar, modulo.n_observaciones]
     por_decidir = "".join(fichas_de(html))
     for ancla in (f"sub-{c.b3.pk}", f"sub-{c.b2.pk}", f"sub-{c.a1.pk}", f"preg-{c.rechazada.pk}"):
         assert f'id="{ancla}"' not in por_decidir
-    assert _texto(_mosaicos(html)["pendientes"]).startswith(f"Por hacer {modulo.total} ")
+    assert not _mosaicos(html)  # T-442: la pestaña no tiene mosaicos
 
 
 def test_req191_las_acciones_siguen_ofrecidas_en_cada_grupo(client, caso_grupos):
@@ -656,10 +675,10 @@ def test_req188_el_primer_panel_tiene_un_solo_por_hacer_y_nombra_los_puntos_por_
     assert "Preguntas a la Comisión" not in _texto(primero) and 'id="m-preguntas"' not in primero
     assert 'id="m-por-hacer-evaluacion"' not in primero
     general = _texto(_mosaicos(primero)["pendientes"])
-    assert f"{cuentas.por_decidir} puntos por decidir" in general
+    assert "4 puntos para revisar" in general  # T-442 (REQ-226): sin lo que el sistema propone
     detalle = _detalle(primero, "d-pendientes")
-    enlaces = re.findall(rf'href="{re.escape(tab(caso))}#(punto-\d+-\d+)"', detalle)
-    assert len(enlaces) == cuentas.por_decidir  # cada punto por decidir lleva a su ficha en la lista
+    enlaces = re.findall(r'href="[^"]*evaluacion/\?oferta=\d+&amp;estado=\w+#(punto-\d+-\d+)"', detalle)
+    assert len(enlaces) == cuentas.por_decidir - cuentas.propuestos  # cada punto, a su ficha en la lista
 
 
 def test_req188_ninguna_pantalla_repite_el_titulo_de_un_mosaico(client, caso):
@@ -705,7 +724,10 @@ def test_req191_pliego_y_oferta_lado_a_lado_desde_1280_y_una_columna_bajo_900():
 def test_req223_cada_punto_trae_su_numero_grande_y_su_recuadro_propio(client, caso, cuentas):
     """REQ-223: cada punto de la lista va en su recuadro (`article.dec`) con su número de orden (1, 2, 3 ...)
     decorativo (`aria-hidden`), y los estilos traen el espacio entre recuadros, el foco y la impresión."""
-    fichas = fichas_de(_pagina(client, caso, "evaluacion"))
+    entrar(client, caso.user)
+    # La lista de «Espera un documento» (9 puntos): cada tarjeta, numerada desde 1 (feature 031).
+    lista = seccion_lista(client.get(tab(caso) + "?estado=espera").content.decode())
+    fichas = re.findall(r'<article class="dec [^"]*".*?</article>', lista, re.S)
     assert len(fichas) >= 3
     numeros = [re.search(r'<span class="dec-num" aria-hidden="true">(\d+)</span>', f) for f in fichas]
     assert all(numeros) and [int(m.group(1)) for m in numeros] == list(range(1, len(fichas) + 1))

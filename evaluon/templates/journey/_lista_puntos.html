@@ -14,6 +14,7 @@
     <span class="rv-filtro-rot">Estado:</span>
     {% for c in lista.chips_estado %}<a class="rv-chip" href="{{ c.url }}"{% if c.activo %} aria-current="true"{% endif %}>{{ c.nombre }} ({{ c.n }})</a>{% endfor %}
   </nav>
+  <p class="dec-leyenda">En cada punto: {% include "journey/_marca_fuente.html" with fuente="pliego" %}{% include "journey/_marca_fuente.html" with fuente="oferta" %}{% include "journey/_marca_fuente.html" with fuente="opinion" %}<span>Primero, qué opina el sistema, por qué y con qué evidencia; después, el texto literal del pliego y de la oferta.</span></p>
   <div class="rv-puntos">
     {% for tarjeta in lista.tarjetas %}{% with f=tarjeta.ficha %}
     {% if f %}{% include "journey/_ph_ficha.html" %}

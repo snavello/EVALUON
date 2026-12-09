@@ -263,19 +263,19 @@ def _items(page, procedure):
             # Lo que el sistema propone como «Cumple», «No cumple» o «No aplica» no es «para revisar»
             # (feature 031, REQ-226): es una sugerencia, a confirmar en conjunto.
             if found.estado((offer.pk, requirement.pk)) in PROPOSED:
-                proposed.append(dataclasses.replace(item, kind="propuesto", noun=NOUN_PROPOSED,
-                                                    action="Ver"))
+                proposed.append(dataclasses.replace(item, kind="propuesto", noun=NOUN_PROPOSED))
             else:
                 pending.append(item)
     return pending, proposed
 
 
 def _point_text(found, offer, requirement):
-    name = por_hacer.RESULTADOS[found.estado((offer.pk, requirement.pk))]
+    key = (offer.pk, requirement.pk)
+    name = por_hacer.RESULTADOS[found.estado(key)]
+    # Lo que el sistema propone, sin confirmar, se dice como propuesta (REQ-226).
+    proposed = ", propuesto por el sistema, sin confirmar" if found.estado(key) in PROPOSED else ""
     return (f"Oferta {offer.number} · requisito {requirement.number}: "
-            f"{name[:1].lower() + name[1:]} propuesto por el sistema, sin confirmar"
-            if found.estado((offer.pk, requirement.pk)) in PROPOSED
-            else f"{name[:1].lower() + name[1:]}")
+            f"{name[:1].lower() + name[1:]}{proposed}")
 
 
 def _point_item(base, found, offer, requirement, point_map):

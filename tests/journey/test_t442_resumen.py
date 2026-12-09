@@ -132,7 +132,8 @@ def test_req227_la_portada_abre_con_el_resumen_y_deja_el_proceso_en_mas_detalle(
     mas = html[html.index('id="mas-detalle-proceso"'):]
     assert "<details" in html and 'id="mas-detalle-proceso" open' not in html
     assert "Los siete pasos" in mas and "pr-mapa" in html or "mapa" in mas
-    assert "Qué se puede hacer ahora" not in html
+    # «Qué se puede hacer ahora» ya no abre la portada: queda, plegado, en «Más detalle del proceso».
+    assert html.index("Qué se puede hacer ahora") > html.index('id="mas-detalle-proceso"')
     assert "Qué falta para dictaminar" in html
     # Los números llevan a «Evaluación y dictamen» con el filtro puesto.
     assert re.search(r'href="/expedientes/\d+/evaluacion/\?oferta=2&amp;estado=revisar#lista"', html) or \

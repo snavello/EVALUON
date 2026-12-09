@@ -133,7 +133,7 @@ def test_the_header_has_the_kind_the_where_and_the_state_with_its_icon(client, f
                      ficha(block(client, procedure), f"preg-{open_.pk}"), re.S).group(0)
     assert ">Punto</span>" in head and f"Oferta {open_.offer.number}" in head
     assert open_.offer.bidder in head and f"Requisito {open_.requirement.number}" in head
-    assert 'class="est nodet"' in head and "Por decidir" in head
+    assert 'class="est nodet"' in head and "Para revisar" in head
 
 
 def test_the_question_is_the_title_without_the_unions_of_the_stored_text(client, full, procedure):

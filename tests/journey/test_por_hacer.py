@@ -38,6 +38,7 @@ from evaluon.journey.sections import sections_for
 from evaluon.journey.stages import matriz_evaluacion
 from evaluon.tenders import models as m
 from tests.assessment.test_matrix import decide, open_matrix
+from tests.journey._lista_t442 import seccion_lista, todas_las_listas
 from tests.journey.proceso.conftest import (
     DUDA,
     PENDIENTE_INFORME,
@@ -49,6 +50,8 @@ from tests.journey.proceso.conftest import (
 from tests.journey.proceso.test_portada import entrar
 
 pytestmark = pytest.mark.django_db
+
+LISTAS = "<!--LISTAS-->"
 
 EXTERNO = (am.Outcome.NO_DETERMINADO, am.Doubt.EXTERNO)
 NO_APLICA = "no_aplica"  # no es un resultado del esquema: es «cumple» con `facts.aplica = false`
@@ -214,10 +217,17 @@ def _detalle(html, ident):
 
 
 def _pagina(client, caso, nombre, *args):
+    """La página de la sección. En «Evaluación y dictamen» (feature 031) las fichas de los puntos están
+    en la lista de puntos, que solo dibuja el filtro activo: se agregan, tras `LISTAS`, las listas de
+    los cinco estados (la de «Para revisar» ya está en la página)."""
     entrar(client, caso.user)
-    respuesta = client.get(reverse(f"expedientes:{nombre}", args=[caso.procedure.pk, *args]))
+    url = reverse(f"expedientes:{nombre}", args=[caso.procedure.pk, *args])
+    respuesta = client.get(url)
     assert respuesta.status_code == 200
-    return respuesta.content.decode()
+    html = respuesta.content.decode()
+    if nombre == "evaluacion" and not args:
+        html += LISTAS + todas_las_listas(client, url, ya=html)
+    return html
 
 
 def _contador_del_menu(html, clave):
@@ -435,7 +445,7 @@ def test_req188_los_once_resultados_tienen_un_solo_nombre():
         "Se resuelve con una consulta externa", "No se pudo evaluar", "No aplica",
         "Espera el informe técnico", "Sin resultado"]
     assert por_hacer.POR_HACER == "Por hacer"
-    assert por_hacer.CLASES == ("Puntos por decidir", "Informes técnicos por cargar",
+    assert por_hacer.CLASES == ("Puntos para revisar", "Informes técnicos por cargar",
                                 "Observaciones por decidir")
     assert por_hacer.puntos(1) == "1 punto" and por_hacer.puntos(2) == "2 puntos"
 
