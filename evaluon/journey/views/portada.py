@@ -17,15 +17,14 @@ from django.views.decorators.http import require_GET
 from evaluon.accounts.models import CommissionRole
 from evaluon.accounts.permissions import require_commission_role, viewing
 from evaluon.audit.models import Channel
-from evaluon.journey import cuenta, memo, pliego_simple, por_hacer, resumen_evaluador
-from evaluon.journey.proceso import acciones, calculo, lote, mapa, pasos, vencimientos
+from evaluon.journey import cuenta, memo, pliego_simple, resumen_evaluador
+from evaluon.journey.proceso import acciones, calculo, frases, lote, mapa, pasos, vencimientos
 from evaluon.journey.sections import sections_for
 from evaluon.journey.stages import base as stage_base
 from evaluon.journey.stages import is_viewer
 from evaluon.journey.tablero import ingreso
 from evaluon.journey.tablero.ingreso import KEY as INGRESO_KEY
 from evaluon.journey.tablero.tiles import build_board
-from evaluon.journey.temas import s4_propuesta
 from evaluon.journey.window import window_for
 from evaluon.offers.models import Document as OfferDocument
 from evaluon.offers.models import DocumentKind as OfferDocumentKind
@@ -251,62 +250,19 @@ class _Fila:
 _CLASE_DE_ESTADO = {estado: estado.value.replace("_", "-") for estado in pasos.Estado}
 
 
-def _enumerar(partes):
-    """«a», «a y b», «a, b y c»."""
-    return partes[0] if len(partes) == 1 else ", ".join(partes[:-1]) + " y " + partes[-1]
+def nota_de_puntos(cuenta_):
+    """La nota del paso 4: de cuántos puntos habla el renglón y dónde cae cada uno, con los cinco estados
+    de la cuenta única (`proceso/frases.py`). Vacía sin evaluación."""
+    return frases.nota_paso4(cuenta_)
 
 
-def _cifras_de_la_nota(page):
-    """Las cuentas de la nota del paso 4 y del paso 6: las de `por_hacer`, las mismas que el dato
-    del paso, el pie del cuadro y los mosaicos. `None` si no hay evaluación (T-361)."""
-    if s4_propuesta.figures_of(page) is None:
-        return None
-    return por_hacer.de(page)
-
-
-def nota_de_puntos(cuentas):
-    """La nota del paso 4: de cuántos puntos habla el dato (requisitos × ofertas evaluadas) y
-    dónde cae cada uno. Sale de la misma cuenta que el dato del paso y el pie del cuadro
-    (`por_hacer`), sin cálculo paralelo: los números de la frase suman el total que la encabeza.
-    Cada parte aparece solo si no es cero, salvo «cumplen». Vacía sin evaluación."""
-    if cuentas is None or not cuentas.evaluada:
-        return ""
-    hallados = cuentas.por_resultado
-    reparto = ((por_hacer.OK, "cumple", "cumplen"), (por_hacer.NO, "no cumple", "no cumplen"),
-               *((clave, *por_hacer.EN_CUENTAS[clave]) for clave in por_hacer.SIN_DETERMINAR),
-               (por_hacer.NA, "no aplica", "no aplican"),
-               (por_hacer.ESP, "espera el informe técnico", "esperan el informe técnico"),
-               (por_hacer.PE, "sin resultado", "sin resultado"))
-    partes = [f"{hallados[clave]} {uno if hallados[clave] == 1 else varios}"
-              for clave, uno, varios in reparto if hallados[clave] or clave == por_hacer.OK]
-    return (f"De {por_hacer.puntos(cuentas.total_puntos)} ({cuentas.requisitos} "
-            f"requisito{'' if cuentas.requisitos == 1 else 's'} × {cuentas.ofertas} "
-            f"oferta{'' if cuentas.ofertas == 1 else 's'} evaluada{'' if cuentas.ofertas == 1 else 's'}): "
-            f"{_enumerar(partes)}.")
-
-
-def _nota_del_paso(paso, cuentas):
-    """El desglose que explica el dato de un paso (avisos de T-345/T-346). El «D de T puntos
-    decididos» del paso 6 se completa con qué hay para revisar y qué propuso el sistema; el dato del paso 4 es
-    de otra cuenta, los puntos por resultado."""
+def _nota_del_paso(paso, cuenta_):
+    """El desglose que explica el dato de un paso. Del paso 4, de dónde cae cada punto y de qué se
+    componen los que hay que revisar (una sola vez); del paso 6, de qué se componen los propuestos."""
+    if paso.numero == 4:
+        return frases.nota_paso4(cuenta_)
     if paso.numero == 6:
-        if cuentas is None or not cuentas.por_decidir:
-            return ""
-        revisar = [por_hacer.cuenta(clave, n)
-                   for clave, n in cuentas.sin_determinar(sin_decidir=True).items() if n]
-        propuestos = [f"{n} {texto}" for n, texto in (
-            (cuentas.no_cumple_sin_confirmar, "«no cumple»"),
-            (cuentas.cumple_sin_confirmar, "«cumple»"),
-            (cuentas.no_aplica_sin_confirmar, "«no aplica»")) if n]
-        # REQ-226: lo que pide revisión y lo que el sistema propone se dicen por separado.
-        frases = []
-        if revisar:
-            frases.append(f"Para revisar: {_enumerar(revisar)}")
-        if propuestos:
-            frases.append(f"Propuestos por el sistema, sin confirmar: {_enumerar(propuestos)}")
-        return ". ".join(frases) + "." if frases else ""
-    if paso.numero == 4 and "cumplen" in paso.dato:
-        return nota_de_puntos(cuentas)
+        return frases.nota_paso6(cuenta_)
     return ""
 
 
@@ -358,16 +314,17 @@ def _fila(paso, proceso, nombres, cifras, overview):
 
 
 def _resumen(proceso, cantidad_ofertas):
-    """«N ofertas · X pasos hechos, Y en curso, Z sin empezar» (y los que tienen error)."""
+    """«N ofertas · 7 pasos: X hechos, Y en curso» (y los sin empezar o con error, si hay)."""
     cuentas = {estado: sum(1 for p in proceso.pasos if p.estado is estado)
                for estado in pasos.Estado}
     hechos = cuentas[pasos.Estado.HECHO]
-    partes = [f"{hechos} hecho" + ("" if hechos == 1 else "s"), f"{cuentas[pasos.Estado.EN_CURSO]} en curso",
-              f"{cuentas[pasos.Estado.TODAVIA_NO]} sin empezar"]
+    partes = [f"{hechos} hecho" + ("" if hechos == 1 else "s"), f"{cuentas[pasos.Estado.EN_CURSO]} en curso"]
+    if cuentas[pasos.Estado.TODAVIA_NO]:
+        partes.append(f"{cuentas[pasos.Estado.TODAVIA_NO]} sin empezar")
     if cuentas[pasos.Estado.CON_ERROR]:
         partes.append(f"{cuentas[pasos.Estado.CON_ERROR]} con error")
     ofertas = f"{cantidad_ofertas} oferta" + ("" if cantidad_ofertas == 1 else "s")
-    return f"{ofertas} · {', '.join(partes)}"
+    return f"{ofertas} · {len(proceso.pasos)} pasos: {', '.join(partes)}"
 
 
 TARJETA_TAREAS = 3  # tareas que muestra una tarjeta del mapa; el resto es «+ N más»
@@ -484,9 +441,7 @@ def portada(request, procedure_id):
     nombres = {p.numero: p.nombre for p in proceso.pasos}
     visibles, restantes = acciones.cortar(proceso.acciones)
     vencimiento = proceso.vencimiento
-    with viewing(request.user):
-        cifras = _cifras_de_la_nota(memo.matrix_page(request.user, procedure.pk,
-                                                      channel=Channel.SCREEN))
+    cifras = cuenta.of_procedure(request.user, procedure)
     filas = [_fila(p, proceso, nombres, cifras, overview) for p in proceso.pasos]
     context = shell(request, overview)
     context.update({

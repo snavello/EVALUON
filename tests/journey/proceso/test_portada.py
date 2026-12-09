@@ -90,11 +90,10 @@ def test_req144_cada_paso_en_curso_lista_lo_que_falta_con_su_boton(client, caso_
     las preguntas son parte de su punto y ya no son una línea aparte)."""
     html = html_de(client, caso_varios_en_curso)
     fila = html[html.index('data-paso="6"'):html.index('data-paso="7"')]
-    assert "0 de 12 puntos decididos" in fila
-    assert ("Para revisar: 6 sin dato suficiente para decidir. Propuestos por el sistema, sin "
-            "confirmar: 1 «no cumple» y 5 «cumple».") in fila
-    assert fila.count('<li class="pr-accion') == 2 and "Lo que falta" in fila
-    assert fila.count('class="btn primario chico"') == 2
+    assert "6 para revisar · 6 propuestos sin confirmar · 6 esperan un documento" in fila
+    assert "Propuestos por el sistema, sin confirmar: 1 «no cumple» y 5 «cumple»." in fila
+    assert fila.count('<li class="pr-accion') == 3 and "Lo que falta" in fila
+    assert fila.count('class="btn primario chico"') == 3
     cuatro = html[html.index('data-paso="4"'):html.index('data-paso="5"')]
     assert "De 18 puntos (9 requisitos × 2 ofertas evaluadas)" in cuatro
 

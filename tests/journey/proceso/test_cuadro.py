@@ -223,9 +223,9 @@ def test_filas_tecnicas_sin_ok_esperan_informe_en_todas_las_cuentas(
             vistos[c["number"]][k] for k in ("ok", "no", "ne", "esp", "pe"))
     total = sum(vistos.values(), Counter())
     paso4 = next(p for p in proceso.pasos if p.numero == 4)
-    assert paso4.dato == (f"{total['ok']} cumplen · {total['no']} no cumple · "
-                          f"{total['ne']} sin dato suficiente para decidir · {total['esp']} esperan el informe "
-                          f"técnico · {total['pe']} sin resultado")
+    # T-450: los cinco estados de la cuenta; «Para revisar» suma lo sin dato y lo sin resultado.
+    assert paso4.dato == (f"{total['ok']} cumplen · {total['no']} no cumplen · 0 no aplican · "
+                          f"{total['ne'] + total['pe']} para revisar · {total['esp']} esperan un documento")
     portada = client.get(reverse("expedientes:portada", args=[procedure.pk])).content.decode()
     nota = re.search(r'<p class="pr-nota">(De \d+ puntos[^<]*)</p>', portada).group(1)
     pie = Counter()
@@ -233,8 +233,10 @@ def test_filas_tecnicas_sin_ok_esperan_informe_en_todas_las_cuentas(
         pie.update({"ok": c["ok"], "no": c["no"], "ne": c["ne"], "esp": c["waiting"],
                     "pe": c["without"]})
     assert nota == (f"De {sum(pie.values())} puntos (30 requisitos × 3 ofertas evaluadas): "
-                    f"{pie['ok']} cumplen, {pie['no']} no cumplen, {pie['ne']} sin dato suficiente para decidir, "
-                    f"{pie['esp']} esperan el informe técnico y {pie['pe']} sin resultado.")
+                    f"{pie['ok']} cumplen, {pie['no']} no cumplen, {pie['ne'] + pie['pe']} para revisar y "
+                    f"{pie['esp']} esperan un documento ({pie['esp']} el informe técnico, 0 la hoja de "
+                    f"compliance). Los {pie['ne'] + pie['pe']} para revisar son {pie['ne']} sin dato "
+                    f"suficiente para decidir y {pie['pe']} sin resultado.")
     assert sum(pie.values()) == 30 * 3
     assert (pie["ok"], pie["no"], pie["ne"], pie["esp"], pie["pe"]) == (
         total["ok"], total["no"], total["ne"], total["esp"], total["pe"])

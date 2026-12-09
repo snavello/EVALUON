@@ -54,20 +54,19 @@ def test_req144_el_paso_4_dice_que_falta_el_informe_tecnico(proceso):
     las dos con la matriz vigente (hay cifras)."""
     cuatro = proceso.pasos[3]
     assert "Falta el informe técnico del área en 2 ofertas." in cuatro.resumen
-    assert cuatro.dato == ("5 cumplen · 1 no cumple · 6 sin dato suficiente para decidir · "
-                           "6 esperan el informe técnico")
+    assert cuatro.dato == ("5 cumplen · 1 no cumple · 0 no aplican · 6 para revisar · "
+                           "6 esperan un documento")
     assert "4-pendiente-informe_falta" in [t.id for t in cuatro.tareas]
 
 
 def test_req144_el_paso_6_cuenta_los_puntos_decididos(proceso):
-    """REQ-144 (paso 6): «D de T puntos decididos» desde las celdas no técnicas: ninguno decidido
-    de 12 (6 no determinados, 1 «no cumple», 5 «cumple» propuestos); el resumen dice los 12 puntos
-    por decidir y el descarte. Las 4 preguntas abiertas son de puntos por decidir: son parte de su
+    """REQ-144, REQ-226 (paso 6, T-450): el renglón dice los números de la cuenta (6 para revisar, 6 propuestos
+    sin confirmar, 6 que esperan un documento); el resumen dice qué sigue y la observación. Las 4 preguntas abiertas son de puntos por decidir: son parte de su
     punto y no se cuentan aparte (REQ-190)."""
     seis = proceso.pasos[5]
-    assert seis.dato == "0 de 12 puntos decididos"
-    assert ("6 para revisar" in seis.resumen and "6 propuestos por el sistema, sin confirmar" in seis.resumen
-            and "1 observación por decidir" in seis.resumen)
+    assert seis.dato == "6 para revisar · 6 propuestos sin confirmar · 6 esperan un documento"
+    assert "revise y confirme" in seis.resumen and "1 observación por decidir" in seis.resumen
+    assert not any(c.isdigit() for c in seis.resumen.replace("1 observación", ""))
     assert "pregunta" not in seis.resumen
 
 

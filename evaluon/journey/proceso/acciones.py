@@ -30,9 +30,10 @@ from dataclasses import dataclass, field
 from django.urls import reverse
 
 from evaluon.accounts import permissions
+from evaluon.accounts.models import CommissionRole
 from evaluon.assessment.models import Run
 from evaluon.audit.models import Channel
-from evaluon.journey import memo, por_hacer
+from evaluon.journey import cuenta, memo, por_hacer, resumen_evaluador
 from evaluon.journey.proceso import pasos, vencimientos
 from evaluon.journey.stages import base as stage_base
 from evaluon.journey.tablero import ingreso
@@ -402,6 +403,64 @@ def _faltantes(procedure, overview):
     return acciones
 
 
+# --- Lo que falta, dicho con las palabras de la cuenta (feature 031, T-450) --------------------------
+
+# Qué línea de «Qué falta para dictaminar» (`cuenta.F_*`) es cada acción: `(paso, kind, tipo)`.
+_DE_LA_CUENTA = {
+    cuenta.F_INFORME: (4, K_INFORME_FALTA, pasos.PENDIENTE),
+    cuenta.F_OK_INFORME: (4, K_INFORME_OK, pasos.PENDIENTE),
+    cuenta.F_HOJA: (3, K_COMPLIANCE, pasos.FALTANTE),
+    cuenta.F_REVISAR: (6, K_DECIDIR, pasos.PENDIENTE),
+    cuenta.F_PROPUESTOS: (6, "propuestos", pasos.PENDIENTE),
+}
+
+
+def _con_la_cuenta(user, procedure, todas):
+    """Las acciones que son lo mismo que una línea de «Qué falta para dictaminar» (el informe técnico, su
+    ok, la hoja de compliance, los puntos para revisar y los propuestos sin confirmar) se arman con los
+    datos de esa línea: el mismo número, las mismas palabras y el mismo enlace, todo de `journey/cuenta.py`
+    (REQ-225, REQ-231). Cada una conserva su `cuenta` (lo que suma al contador del menú); las que la
+    cuenta ya no ve se quitan. Lo propio de otros pasos queda como estaba, salvo el número de lo que el
+    Portal lista y falta, que también sale de la cuenta."""
+    cuenta_ = cuenta.of_procedure(user, procedure)
+    evaluador = getattr(user, "commission_role", "") == CommissionRole.EVALUATOR
+    lineas = {l.clave: l for l in resumen_evaluador.lineas(cuenta_, procedure, evaluador)}
+    claves = {(paso, kind): clave for clave, (paso, kind, _) in _DE_LA_CUENTA.items()}
+    viejas = {(a.paso, a.kind): a for a in todas}
+    resultado = []
+    for accion in todas:
+        clave = claves.get((accion.paso, accion.kind))
+        if clave is None:
+            resultado.append(accion)
+        elif clave not in lineas and clave == cuenta.F_HOJA:
+            resultado.append(accion)  # sin puntos que la esperen: queda el faltante de la oferta
+        elif clave in lineas:
+            resultado.append(_de_la_linea(lineas[clave], viejas.get((accion.paso, accion.kind))))
+    ya = {(a.paso, a.kind) for a in resultado}
+    for clave, linea in lineas.items():
+        paso, kind, _ = _DE_LA_CUENTA[clave]
+        if (paso, kind) not in ya:
+            resultado.append(_de_la_linea(linea, None))
+    faltan = cuenta_.docs_pliego.faltan
+    for accion in resultado:
+        if accion.paso == 1 and accion.kind == K_SIN_BAJAR and faltan:
+            accion.texto = (f"{faltan} · Subir {'el documento' if faltan == 1 else 'los documentos'} del "
+                            "pliego que el Portal lista y faltan")
+    return resultado
+
+
+def _de_la_linea(linea, vieja):
+    paso, kind, tipo = _DE_LA_CUENTA[linea.clave]
+    texto, boton = f"{linea.n} · {linea.titulo}", linea.boton
+    if linea.clave == cuenta.F_REVISAR:
+        # La acción de siempre del paso 6, con el número y el enlace de la cuenta.
+        texto, boton = _texto_decidir(linea.n), "Revisar"
+    return pasos.Accion(
+        paso, vieja.tipo if vieja else tipo, kind, texto,
+        vieja.cuenta if vieja else 0, boton, linea.url, vieja.post if vieja else None,
+        detalle=linea.detalle)
+
+
 # --- Orden y corte --------------------------------------------------------------------------------
 
 _GRUPO_MARCA = {pasos.MARCA_VENCIDO: 0, pasos.MARCA_HOY: 1}
@@ -442,6 +501,8 @@ def armar(user, procedure, overview, *, pasos_4_y_6_hechos=False, plazos=None, h
              + _faltantes(procedure, overview))
     if latest_validated(procedure) is None:
         todas = [a for a in todas if not _depende_de_la_matriz(a)]
+    else:
+        todas = _con_la_cuenta(user, procedure, todas)
     for accion in todas:
         accion.marca = vencimientos.marca_de(accion, plazos, hoy, dictamen_cargado=dictamen_cargado)
     return ordenar(todas)

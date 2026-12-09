@@ -290,20 +290,17 @@ def test_req189_la_portada_y_el_mapa_dan_los_numeros_del_modulo(client, caso, cu
     """REQ-189: pasos 4 y 6 y «Qué se puede hacer ahora», con los nombres de la tabla de la spec."""
     html = _pagina(client, caso, "portada")
     texto = _texto(html)
-    r = cuentas.por_resultado
-    assert (f"{r['ok']} cumplen · {r['no']} no cumple · {r['ne']} sin dato suficiente para decidir · "
-            f"{r['fd']} sin el documento exigido · {r['df']} se resuelven con una consulta externa · "
-            f"{r['na']} no aplican · {r['esp']} esperan el informe técnico") in texto
-    assert (f"{cuentas.decididos} de {cuentas.de_los_que_no_esperan} puntos decididos") in texto
+    # T-450: los cinco estados de la cuenta única, en el paso 4; en el paso 6, lo que falta.
+    assert "3 cumplen · 1 no cumple · 1 no aplica · 4 para revisar · 9 esperan un documento" in texto
+    assert "4 para revisar · 3 propuestos sin confirmar · 9 esperan un documento" in texto
+    assert "puntos decididos" not in texto
     assert "Decidir" not in texto.replace("Decidir qué", "")
     assert "Contestar" not in texto and "puntos no determinados" not in texto
     assert "propuestas «cumple»" not in texto and not re.search(r"(?<!\w)a decidir", texto)
-    assert ("Para revisar: 1 sin dato suficiente para decidir, 1 sin el documento exigido y 2 se "
-            "resuelven con una consulta externa. Propuestos por el sistema, sin confirmar: 1 «no "
-            "cumple», 1 «cumple» y 1 «no aplica».") in texto
-    assert ("De 18 puntos (9 requisitos × 2 ofertas evaluadas): 3 cumplen, 1 no cumple, 3 sin dato "
-            "suficiente para decidir, 1 sin el documento exigido, 3 se resuelven con una "
-            "consulta externa, ") in texto
+    assert "Propuestos por el sistema, sin confirmar: 1 «no cumple», 1 «cumple» y 1 «no aplica»." in texto
+    assert ("De 18 puntos (9 requisitos × 2 ofertas evaluadas): 3 cumplen, 1 no cumple, 1 no aplica, "
+            "4 para revisar y 9 esperan un documento (6 el informe técnico, 3 la hoja de compliance). "
+            "Los 4 para revisar son ") in texto
     assert _contador_del_menu(html, "evaluacion") == cuentas.total - cuentas.propuestos
 
 
@@ -312,7 +309,7 @@ def test_req189_la_lista_de_procedimientos_dice_lo_mismo(client, caso, cuentas):
     puntos», con los que el sistema no pudo decidir solo (sin lo que propone)."""
     entrar(client, caso.user)
     html = client.get(reverse("expedientes:fila", args=[caso.procedure.pk])).content.decode()
-    assert f"Revisar {cuentas.para_revisar + cuentas.esperan_hoja} puntos" in _texto(html)
+    assert f"Revisar {cuentas.para_revisar + cuentas.esperan_hoja} puntos" in _texto(html)  # T-450: la cuenta (4)
     assert "Contestar" not in _texto(html)
 
 
@@ -451,8 +448,8 @@ def test_req188_la_accion_de_decidir_en_singular_y_plural():
 
 
 def test_req189_la_accion_lleva_al_cuadro_con_la_primera_celda_por_decidir(client, caso, cuentas):
-    """REQ-189: una sola acción para los puntos por decidir, que abre el cuadro filtrado y parado en
-    la primera celda por decidir; ya no hay tres acciones ni «Contestar N preguntas»."""
+    """REQ-189, REQ-231 (T-450): una sola acción para los puntos por revisar, que abre la lista filtrada
+    «Para revisar» (la misma de «Qué falta para dictaminar»); ya no hay tres acciones ni «Contestar N preguntas»."""
     with memo.scope():
         resumen = sections_for(caso.user, caso.procedure)
         todas = acciones.armar(caso.user, caso.procedure, resumen)
@@ -460,9 +457,7 @@ def test_req189_la_accion_lleva_al_cuadro_con_la_primera_celda_por_decidir(clien
     decidir = [a for a in del_paso_6 if a.kind == acciones.K_DECIDIR]
     assert [(a.texto, a.cuenta) for a in decidir] == [("Revisar 4 puntos", 4)]
     assert not [a for a in todas if a.kind in ("pregunta", "no_cumple", "cumple")]
-    primera = caso.offers[0].pk, caso.formal[0].pk
-    assert decidir[0].url.endswith(f"?filtro=pendiente&celda={primera[0]}-{primera[1]}"
-                                      f"#c-{primera[0]}-{primera[1]}")
+    assert decidir[0].url.endswith("/evaluacion/?estado=revisar#lista")
 
 
 # --- Ajustes de la revisión del Coordinador (T-377, segundo commit) ---------------------------------
@@ -472,17 +467,12 @@ def test_req189_el_dato_del_paso_4_se_ve_entero_en_el_mapa_y_en_la_lista(client,
     """REQ-189, REQ-198: el dato del paso 4 no se corta con «…» en la tarjeta del mapa ni en la
     vista Lista, ni siquiera con el reparto más largo (once partes y cifras de tres dígitos)."""
     from evaluon.journey.proceso import mapa
-    largo = ("100 cumplen · 100 no cumple · 100 sin dato suficiente para decidir · 100 faltan por saber "
-             "si aplican · 100 sin el documento exigido · 100 probablemente cumplen · "
-             "100 probablemente no cumplen · 100 con evidencia insuficiente · "
-             "100 se resuelven con una consulta externa · 100 no se pudieron evaluar · "
-             "100 no aplican · 100 esperan el informe técnico · 100 sin resultado")
+    largo = ("100 cumplen · 100 no cumplen · 100 no aplican · 100 para revisar · "
+             "100 esperan un documento")
     assert mapa.acortar(largo, mapa.LIMITE_DATO) == largo
     entrar(client, caso.user)
     base = reverse("expedientes:portada", args=[caso.procedure.pk])
-    dato = ("3 cumplen · 1 no cumple · 3 sin dato suficiente para decidir · 1 sin el documento exigido · "
-            "3 se resuelven con una "
-            "consulta externa · 1 no aplican · 6 esperan el informe técnico")
+    dato = "3 cumplen · 1 no cumple · 1 no aplica · 4 para revisar · 9 esperan un documento"
     for vista in ("mapa", "lista"):
         html = client.get(base + f"?vista={vista}").content.decode()
         assert dato in _texto(html), vista
@@ -663,5 +653,4 @@ def test_req189_las_pantallas_dan_lo_mismo_que_el_modulo_con_esas_clases(client,
                                  cuenta["esp"], cuenta["pe"], c.por_decidir_de.get(numero, 0),
                                  c.decididos_de.get(numero, 0)]
     portada = _texto(_pagina(client, caso_completo, "portada"))
-    assert f"{c.decididos} de {c.de_los_que_no_esperan} puntos decididos" in portada
-    assert "6 de 8 puntos decididos" in portada
+    assert "puntos decididos" not in portada  # T-450: el paso 6 dice lo que falta (la cuenta), no «D de T»

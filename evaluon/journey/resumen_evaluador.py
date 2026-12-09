@@ -163,7 +163,9 @@ def _filas(cuenta, procedure):
     return tuple(filas)
 
 
-def _lineas(cuenta, procedure, evaluador):
+def lineas(cuenta, procedure, evaluador):
+    """Las líneas de «Qué falta para dictaminar»: las usa también «Qué se puede hacer ahora» de la portada
+    (T-450), así dicen lo mismo con las mismas palabras y los mismos enlaces."""
     evaluacion = reverse("expedientes:evaluacion", args=[procedure.pk])
     ofertas = reverse("expedientes:ofertas", args=[procedure.pk])
     lineas = []
@@ -236,14 +238,14 @@ def _menu(user, procedure):
 def build(user, procedure, cuenta):
     """El `Resumen` que dibuja la plantilla."""
     evaluador = getattr(user, "commission_role", "") == CommissionRole.EVALUATOR
-    lineas = _lineas(cuenta, procedure, evaluador)
+    falta = lineas(cuenta, procedure, evaluador)
     confirmar = tuple(
         (numero, n, reverse("expedientes:cuadro_bloque", args=[procedure.pk, cuenta.oferta(numero).oferta.pk]))
         for numero, n in sorted(cuenta.confirmables.items()))
     return Resumen(
         cargado=_cargado(cuenta, procedure), filas=_filas(cuenta, procedure),
         totales=tuple(_celda(procedure, e, cuenta.totales[e]) for e in cuentas.ESTADOS),
-        requisitos=cuenta.requisitos.se_evaluan, faltan=lineas,
+        requisitos=cuenta.requisitos.se_evaluan, faltan=falta,
         leyenda=tuple((e, cuentas.NOMBRES[e]) for e in cuentas.ESTADOS),
         puede_confirmar=evaluador and bool(confirmar), confirmar=confirmar,
         menu=_menu(user, procedure))

@@ -151,21 +151,23 @@ def test_req144_sin_ofertas_el_paso_5_todavia_no(caso_recien_cargado):
 
 
 def test_req144_puntos_decididos_sube_al_confirmar(caso_varios_en_curso):
-    """REQ-144: confirmar un par «cumple» propuesto pasa el conteo de «0 de 12» a «1 de 12»."""
+    """REQ-144, REQ-226 (T-450): confirmar un «cumple» propuesto baja los «propuestos sin confirmar» de 6 a 5."""
     caso = caso_varios_en_curso
-    assert _paso(_proceso(caso), 6).dato == "0 de 12 puntos decididos"
+    assert _paso(_proceso(caso), 6).dato == (
+        "6 para revisar · 6 propuestos sin confirmar · 6 esperan un documento")
     resultado = next(r for r in caso.resultados[caso.offers[0].pk].values()
                      if r.outcome == am.Outcome.CUMPLE)
     decide(caso.user, resultado, am.Action.CONFIRMAR)
     seis = _paso(_proceso(caso), 6)
-    assert seis.dato == "1 de 12 puntos decididos" and seis.estado is EN_CURSO
+    assert seis.dato == "6 para revisar · 5 propuestos sin confirmar · 6 esperan un documento"
+    assert seis.estado is EN_CURSO
 
 
 def test_req144_todo_hecho_tiene_todos_los_puntos_decididos(caso_todo_hecho):
     """REQ-144, REQ-189: «todo hecho»: 18 de 18 puntos decididos (12 confirmados y 6 filas técnicas
     decididas por el ok del informe) y paso 6 «Hecho»."""
     seis = _paso(_proceso(caso_todo_hecho), 6)
-    assert seis.dato == "18 de 18 puntos decididos" and seis.estado is HECHO
+    assert seis.dato == "Nada para revisar ni para confirmar" and seis.estado is HECHO
 
 
 def test_req144_una_pregunta_de_un_punto_decidido_no_reabre_el_paso_6(caso_todo_hecho):
@@ -178,7 +180,7 @@ def test_req144_una_pregunta_de_un_punto_decidido_no_reabre_el_paso_6(caso_todo_
         procedure=caso.procedure, requirement=resultado.requirement, offer=caso.offers[0],
         result=resultado, text="¿El documento presentado está vigente?", reason="externo")
     seis = _paso(_proceso(caso), 6)
-    assert seis.estado is HECHO and seis.dato == "18 de 18 puntos decididos"
+    assert seis.estado is HECHO and seis.dato == "Nada para revisar ni para confirmar"
 
 
 def test_req144_sin_evaluacion_el_paso_6_todavia_no(caso_recien_cargado):
@@ -276,14 +278,15 @@ def test_r1_dictamen_del_portal_fallido_es_con_error(caso_varios_en_curso):
 def test_req144_las_filas_tecnicas_con_ok_cuentan_como_decididas(caso_todo_hecho):
     """REQ-144, REQ-189: los puntos de las filas técnicas con el ok del informe ya dado (paso 4) son
     decididos (los decidió ese ok) y entran en T; los que todavía esperan el informe no (ver
-    `caso_varios_en_curso`: «0 de 12 puntos decididos»)."""
+    `caso_varios_en_curso`: «6 para revisar · 6 propuestos…»)."""
     caso = caso_todo_hecho
     pagina = memo.matrix_page(caso.user, caso.procedure.pk, channel=Channel.SCREEN)
     tecnicas = s4_propuesta._technical_cells(pagina)
     assert tecnicas, "el caso debe tener filas técnicas para que la prueba diga algo"
     todos = len(pagina.cells)
     assert 0 < len(tecnicas) < todos
-    assert _paso(_proceso(caso), 6).dato == f"{todos} de {todos} puntos decididos"
+    assert _paso(_proceso(caso), 6).dato == "Nada para revisar ni para confirmar"
+    assert todos == 18
 
 
 def test_req144_dictamen_subido_con_el_del_portal_sin_aprobar_es_en_curso_y_terminado(

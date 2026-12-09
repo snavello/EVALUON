@@ -364,14 +364,16 @@ def test_evaluacion_mosaicos_tabla_por_hacer_y_propuesta(client, procedure, caus
 
 
 def test_mapa_y_portada_dan_los_tres_numeros(client, procedure, causas):
-    """REQ-198: la línea del paso 4 y la nota de la portada dan los tres números, en plural."""
+    """REQ-198, T-450: la nota de la portada dice las causas de «Para revisar» una sola vez, con sus números;
+    la consulta externa ya no es una causa de «Para revisar»: espera un documento (la hoja de compliance)."""
     response = client.get(reverse("expedientes:portada", args=[procedure.pk]))
     assert response.status_code == 200
     text = visible(response.content.decode())
     assert not OLD.search(text), OLD.search(text)
-    for name, n in EXPECTED.items():
+    for name in (NE, FD, EI):
         found = _numbers_in(text, name)
-        assert found and set(found) == {n}, (name, found)
+        assert found and set(found) == {EXPECTED[name]}, (name, found)
+    assert "1 la hoja de compliance" in text and not _numbers_in(text, DF)
 
 
 @pytest.mark.parametrize("name", ["no_encontrado", "insuficiente", "documento", "falta"])

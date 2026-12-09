@@ -81,9 +81,10 @@ def test_req147_varios_en_curso_lista_literal(caso_varios_en_curso):
     assert overview.pending == 9 and overview.suggestions == 6
     assert sum(a.cuenta for a in _pendientes(lista)) == _pendientes_de_hoy(overview) == 9
     assert [(a.paso, a.tipo, a.texto, a.cuenta) for a in lista] == [
-        (4, "pendiente", "Cargar el informe técnico del área (falta en 2 ofertas)", 2),
+        (4, "pendiente", "6 · Subir el informe técnico del área", 2),
         (6, "pendiente", "Resolver 1 observación propuesta", 1),
         (6, "pendiente", "Revisar 6 puntos", 6),
+        (6, "pendiente", "6 · Confirmar lo que el sistema propone: 5 «Cumple», 1 «No cumple»", 0),
         (4, "cierre", "Evaluar las ofertas", 0),
         (1, "faltante", "Tomar del Portal lo que falta de los datos (2)", 0),
         (3, "faltante", "Subir la hoja de compliance (2 ofertas)", 0)]
@@ -448,7 +449,8 @@ def test_h2_textos_y_paso_de_las_lineas_de_pendientes(caso_varios_en_curso):
     assert _linea(lista, "2-pendiente-circular_abrir").url == "/c"
     assert visto["3-pendiente-borradores"] == (3, "Revisar 2 ofertas subidas por archivos", 2)
     assert visto["3-pendiente-ficha"] == (3, "Confirmar 4 filas de la ficha", 4)
-    assert visto["4-pendiente-informe_ok"] == (4, "Dar el ok al informe técnico (1 oferta)", 1)
+    # T-450: el informe técnico (falta y ok) sale de la cuenta, no del renglón: sin ellos en la cuenta no hay línea.
+    assert "4-pendiente-informe_ok" not in visto
 
 
 def _corrida_registrada(caso, oferta, documentos):

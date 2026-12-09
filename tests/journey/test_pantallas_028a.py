@@ -185,11 +185,11 @@ def test_req211_la_portada_y_el_mapa_lo_cuentan_una_vez(client, con_nse, cuentas
     """REQ-211: el paso 4, su nota y el paso 6 de la portada (el mapa del proceso)."""
     texto = _texto(pagina(client, con_nse, "portada"))
     assert "3 no se pudieron evaluar" in texto
-    assert texto.count("3 no se pudieron evaluar") >= 2  # el dato del paso 4 y su nota
     assert "con evidencia insuficiente" not in texto
-    assert "De 18 puntos (9 requisitos × 2 ofertas evaluadas): 7 cumplen, 1 no cumple, " in texto
-    assert ("1 sin dato suficiente para decidir, 3 no se pudieron evaluar y 6 esperan el informe "
-            "técnico.") in texto
+    # T-450: los cinco estados de la cuenta; los 3 que no se pudieron evaluar son parte de «Para revisar».
+    assert ("De 18 puntos (9 requisitos × 2 ofertas evaluadas): 7 cumplen, 1 no cumple, 4 para revisar y "
+            "6 esperan un documento (6 el informe técnico, 0 la hoja de compliance). Los 4 para revisar "
+            "son 1 sin dato suficiente para decidir y 3 no se pudieron evaluar.") in texto
 
 
 @pytest.mark.parametrize("pantalla", ["evaluacion", "portada", "cuadro"])
