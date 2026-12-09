@@ -72,5 +72,7 @@ def cuadro_celdas_por_filtro(c):
 @control
 def cuadro_grupos(c):
     """REQ-225, REQ-231: la suma de los requisitos de los grupos es la de los que se evalúan."""
+    if not c.cuenta.ofertas:
+        return  # sin ofertas el cuadro no dibuja la tabla: no hay grupos que controlar (T-449)
     grupos = [int(n) for n in _GRUPO.findall(_html(c))]
     yield Resultado(PANTALLA, "Requisitos de los grupos", sum(grupos), c.cuenta.requisitos.se_evaluan)
