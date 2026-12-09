@@ -12,7 +12,7 @@ from django.urls import reverse
 
 from evaluon.assessment import models as am
 from evaluon.assessment import not_applicable
-from evaluon.journey import memo
+from evaluon.journey import memo, por_hacer
 from evaluon.journey.proceso import pasos
 from evaluon.journey.temas import s4_propuesta
 from evaluon.journey.temas import s4_propuesta_acciones as acciones
@@ -98,9 +98,9 @@ def test_la_ruta_es_la_que_arma_cuadro_url(caso_varios_en_curso):
 
 def test_el_cuadro_del_caso_en_curso(client, caso_varios_en_curso):
     """REQ-152: una fila por requisito en tres grupos, una columna por oferta, el estado de cada
-    celda en texto; «sin confirmar» debajo de «Cumple» y «No cumple» que nadie confirmó y «por
-    decidir» debajo de un sin determinar («Sin dato suficiente para decidir», la duda sin cita) que nadie
-    decidió (feature 025, REQ-188, REQ-189; REQ-198)."""
+    celda con el nombre de su estado (los cinco de la cuenta, REQ-225); debajo, «propuesto por el sistema,
+    sin confirmar» en «Cumple» y «No cumple» que nadie confirmó, y la causa en «Para revisar» («Sin dato
+    suficiente para decidir», la duda sin cita) y en «Espera un documento» (REQ-198, REQ-226)."""
     caso = caso_varios_en_curso
     entrar(client, caso.user)
     response = client.get(url_de(caso.procedure))
@@ -111,18 +111,20 @@ def test_el_cuadro_del_caso_en_curso(client, caso_varios_en_curso):
     assert [len(g["rows"]) for g in response.context["groups"]] == [4, 2, 3]
     assert len(response.context["columns"]) == 2
     textos = {c["text"] for g in response.context["groups"] for r in g["rows"] for c in r["cells"]}
-    assert textos == {"Cumple", "No cumple", "Sin dato suficiente para decidir",
-                      "Espera el informe técnico"}
+    assert textos == {"Cumple", "No cumple", "Para revisar", "Espera un documento"}
     for g in response.context["groups"]:
         for r in g["rows"]:
             for c in r["cells"]:
-                assert c["unconfirmed"] == (c["key"] in ("ok", "no", "ne"))  # nadie confirmó nada
-                assert c["nota"] == {"ok": "sin confirmar", "no": "sin confirmar",
-                                     "ne": "por decidir"}.get(c["key"], "")
+                assert c["nota"] == {"ok": "propuesto por el sistema, sin confirmar",
+                                     "no": "propuesto por el sistema, sin confirmar",
+                                     "ne": "Sin dato suficiente para decidir",
+                                     "esp": "Espera el informe técnico"}[c["key"]]
+                assert c["unconfirmed"] == (c["key"] in ("ok", "no"))
+                assert c["estado"] in ("cumple", "no_cumple", "revisar", "espera")
     a, b = caso.offers
     tecnico = caso.procedure.matrix_versions.get(number=1).requirements.get(category="tecnico", items=[1])
-    assert texto_de(html, a.pk, tecnico.pk) == "Espera el informe técnico"
-    assert "sin confirmar" in html
+    assert texto_de(html, a.pk, tecnico.pk) == "Espera un documento Espera el informe técnico"
+    assert "sin confirmar" in html and "por decidir" not in html.lower()
 
 
 def _figuras(user, procedure):
@@ -171,7 +173,8 @@ def test_con_filas_tecnicas_en_espera_el_pie_es_igual_a_figures_of(
             oferta.ok, oferta.no, oferta.ne, oferta.ei, oferta.df)
         assert columna["waiting"] + columna["without"] == oferta.pe
         assert columna["count"] == oferta.ok + oferta.no + oferta.ne + oferta.ei + oferta.df + oferta.pe
-        assert f"<b>{columna['ok']} de {columna['count']}</b>" in html
+        assert f"<b>Cumple {columna['cumple']} de {columna['puntos']}</b>" in html
+        assert columna["puntos"] == requisitos  # los cinco estados suman los requisitos que se evalúan
     grupos = response.context["groups"]
     tecnicas = [c for g in grupos if g["kind"] == "tecnico" for r in g["rows"] for c in r["cells"]]
     assert len(tecnicas) == 18 and Counter(c["key"] for c in tecnicas) == {"esp": 15, "pe": 3}
@@ -199,14 +202,16 @@ def test_filas_tecnicas_sin_ok_esperan_informe_en_todas_las_cuentas(
     grupos = response.context["groups"]
     tecnicas = [r for g in grupos if g["kind"] == "tecnico" for r in g["rows"]]
     assert len(tecnicas) == 6
-    con_resultado = [c for r in tecnicas for c in r["cells"] if c["text"] != "Sin resultado"]
+    con_resultado = [c for r in tecnicas for c in r["cells"] if c["key"] != "pe"]
     assert con_resultado and all(c["key"] == "esp" and not c["unconfirmed"] for c in con_resultado)
-    filtros = {f["clave"]: f["n"] for f in response.context["filtros"]}
+    # «Para revisar» (la clave vieja `a-decidir` va a él) no cuenta lo que espera el informe.
     a_decidir = client.get(url_de(procedure, "?filtro=a-decidir")).context["groups"]
-    assert not [g for g in a_decidir if g["kind"] == "tecnico"]
-    espera = client.get(url_de(procedure, "?filtro=espera-informe")).context["groups"]
+    assert not [c for g in a_decidir for r in g["rows"] for c in r["cells"]
+                if c["coincide"] and c["key"] not in ("pe", *por_hacer.SIN_DETERMINAR)]
+    vista = client.get(url_de(procedure, "?estado=espera&causa=espera-informe"))
+    espera = vista.context["groups"]
     # El número del filtro cuenta puntos: las celdas que esperan el informe, no las filas.
-    assert filtros["espera-informe"] == sum(
+    assert {f["clave"]: f["n"] for f in vista.context["causas"]}["espera-informe"] == sum(
         1 for g in espera for r in g["rows"] for c in r["cells"] if c["key"] == "esp")
     assert {r["number"] for r in tecnicas} <= {r["number"] for g in espera for r in g["rows"]}
     columnas = response.context["columns"]
@@ -259,20 +264,21 @@ def test_los_nueve_textos_y_su_clave():
     assert vista.estado_de(espera) == "esp"
 
 
-def test_cada_estado_lleva_el_texto_y_el_nombre_de_los_siete_pasos(client, caso_varios_en_curso):
-    """REQ-143, REQ-156: los siete nombres de `pasos.py`, en su orden, y ninguna celda sin texto."""
+def test_cada_celda_lleva_uno_de_los_cinco_nombres_y_los_siete_pasos_quedan_en_mas_detalle(client, caso_varios_en_curso):
+    """REQ-143, REQ-156, REQ-225, REQ-232: los siete nombres de `pasos.py`, en su orden y dentro de «Más
+    detalle» (cerrado); cada celda dice uno de los cinco estados."""
     caso = caso_varios_en_curso
     entrar(client, caso.user)
     html = client.get(url_de(caso.procedure)).content.decode()
     posiciones = [html.index(f"Paso {p.numero} · {p.nombre}") for p in pasos.PASOS]
     assert posiciones == sorted(posiciones)
+    assert re.search(r'<details class="cu-mas">\s*<summary>Más detalle</summary>\s*<ol class="cu-hilo"', html)
     celdas = re.findall(r'<(?:a|span) class="cu-cel [^"]*"[^>]*>(.*?)</(?:a|span)>\s*</td>', html, re.S)
     assert len(celdas) == 18
     for celda in celdas:
         limpio = " ".join(re.sub(r"<[^>]+>", " ", re.sub(r'<span class="cu-sr">.*?</span>', "", celda)).split())
-        assert limpio.split(" sin confirmar")[0].split(" por decidir")[0] in {
-            "Cumple", "No cumple", "Sin dato suficiente para decidir", "Espera el informe técnico",
-            "Sin resultado", "No aplica"}
+        assert any(limpio == n or limpio.startswith(n + " ") for n in (
+            "Cumple", "No cumple", "No aplica", "Para revisar", "Espera un documento")), limpio
 
 
 def test_el_cuadro_tarda_menos_de_dos_segundos_con_60_requisitos_y_10_ofertas(
@@ -325,30 +331,23 @@ def test_la_hoja_y_la_plantilla_no_traen_colores_sueltos_ni_estilos_en_linea():
 
 
 def test_la_linea_secundaria_del_pie_dice_cada_cifra_en_su_lugar(client, caso_varios_en_curso):
-    """REQ-152, REQ-198: «No cumple N · Sin dato suficiente para decidir N · Evidencia insuficiente en la
-    oferta N · Se resuelve con una consulta externa N · No se pudo evaluar N · Espera el informe técnico N» de cada
-    oferta, con cada cifra en su lugar (Oferta 1: 1, 2, 0, 0, 3; Oferta 2: 0, 4, 0, 0, 3); si se
-    cruzan dos, falla."""
+    """REQ-152, REQ-225: «Cumple N de M» y «No cumple N · No aplica N · Para revisar N · Espera un
+    documento N» de cada oferta, los cinco estados de la cuenta, con cada cifra en su lugar (Oferta 1: 3
+    de 9, 1, 0, 2, 3; Oferta 2: 2 de 9, 0, 0, 4, 3); si se cruzan dos, falla."""
     caso = caso_varios_en_curso
     entrar(client, caso.user)
     html = client.get(url_de(caso.procedure)).content.decode()
-    assert ("No cumple 1 · Sin dato suficiente para decidir 2 · Falta saber si este punto aplica 0 · "
-            "Falta el documento 0 · Probablemente cumple, a verificar 0 · "
-            "Probablemente no cumple, a verificar 0 · Evidencia insuficiente en la oferta 0 · "
-            "Se resuelve con una consulta externa 0 · No se pudo evaluar 0 · "
-            "Espera el informe técnico 3") in html
-    assert ("No cumple 0 · Sin dato suficiente para decidir 4 · Falta saber si este punto aplica 0 · "
-            "Falta el documento 0 · Probablemente cumple, a verificar 0 · "
-            "Probablemente no cumple, a verificar 0 · Evidencia insuficiente en la oferta 0 · "
-            "Se resuelve con una consulta externa 0 · No se pudo evaluar 0 · "
-            "Espera el informe técnico 3") in html
+    assert ("<b>Cumple 3 de 9</b><small>No cumple 1 · No aplica 0 · Para revisar 2 · "
+            "Espera un documento 3</small>") in html
+    assert ("<b>Cumple 2 de 9</b><small>No cumple 0 · No aplica 0 · Para revisar 4 · "
+            "Espera un documento 3</small>") in html
     assert "Sin resultado" not in html[html.index("<tfoot>"):]  # ninguna oferta tiene puntos sin resultado
 
 
 def test_las_celdas_no_aplica_se_muestran_y_no_entran_en_los_totales(
         client, procedure, evaluator_user, fake_ai):
-    """REQ-152, decisión P5: «No aplica» está escrito en la celda y no suma ni en «N de M» ni en el
-    resto del pie; el pie sigue siendo el de `figures_of`."""
+    """REQ-152, REQ-225: «No aplica» está escrito en la celda y es uno de los cinco estados del pie
+    (la cuenta única); las columnas de `figures_of` siguen sin contarlo."""
     na = {(0, 0), (1, 0), (6, 0)}  # filas 0, 1 y 6 de la oferta 1 (todas «cumple» en el ciclo)
     sintetico(procedure, evaluator_user, 12, 1, na=na)
     entrar(client, evaluator_user)
@@ -361,11 +360,11 @@ def test_las_celdas_no_aplica_se_muestran_y_no_entran_en_los_totales(
         figuras = s4_propuesta.figures_of(memo.matrix_page(evaluator_user, procedure.pk))
     oferta = figuras.offers[0]
     assert oferta.na == 3
-    assert f"<b>{oferta.ok} de {oferta.ok + oferta.no + oferta.ne + oferta.ei + oferta.df + oferta.pe}</b>" in html
+    assert f"<b>Cumple {oferta.ok} de 12</b>" in html  # los cinco estados suman los 12 requisitos
     assert oferta.ok + oferta.no + oferta.ne + oferta.ei + oferta.df + oferta.pe == 12 - 3
     assert response.context["columns"][0]["count"] == 9
     assert "No aplica" in html[html.index("<tbody>"):html.index("<tfoot>")]
-    assert "No aplica" not in html[html.index("<tfoot>"):html.index("</tfoot>")]
+    assert "No aplica 3" in html[html.index("<tfoot>"):html.index("</tfoot>")]  # cuenta como uno de los cinco
 
 
 def test_un_tecnico_con_cita_no_repite_el_renglon(client, caso_varios_en_curso):

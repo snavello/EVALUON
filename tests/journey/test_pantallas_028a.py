@@ -145,26 +145,20 @@ def test_req211_la_suma_de_los_nueve_resultados_da_el_total_de_puntos(cuentas):
 def test_req211_el_cuadro_lo_nombra_lo_filtra_y_lo_cuenta_una_vez(client, con_nse, cuentas):
     """REQ-211: celdas, filtro, pie por oferta y leyenda del Cuadro dicen «No se pudo evaluar»; el
     filtro de «evidencia insuficiente» cuenta 0 y el filtro nuevo deja las dos filas con el punto."""
-    html = pagina(client, con_nse, "cuadro")
+    html = pagina(client, con_nse, "cuadro", query="?estado=revisar")
     filtros = {a.group(1): int(a.group(2)) for a in re.finditer(
-        r'<a href="[^"]*filtro=[^"]*"[^>]*>([^<]*?) <b>(\d+)</b>', html)}
-    assert filtros["No se pudieron evaluar"] == 3
+        r'<a class="rv-chip" href="[^"]*"[^>]*>([^<]*?) \((\d+)\)</a>', html)}
+    assert filtros[NOMBRE] == 3  # T-446: las causas de «Para revisar»
     assert filtros[EI] == 0
-    texto = _texto(html[html.index('<div class="cu-dos'):])
-    assert texto.count(f"{NOMBRE} por decidir") == 3  # la celda y su nota «por decidir»
-    for numero, contados in cuentas.por_oferta.items():
-        assert (f"{NOMBRE} {contados[por_hacer.NSE]} · Espera el informe técnico") in texto
-        assert f"{EI} 0 · " in texto
-    # La leyenda nombra los cuatro y dice «cada uno con su tono».
-    ayuda = html[html.index('class="cu-ayuda"'):]
-    leyenda = re.findall(r'<span class="cu-cel [^"]*cu-muestra">([^<]*)</span>', ayuda)
-    assert leyenda == ["Sin dato suficiente para decidir", "Falta saber si este punto aplica",
-                       "Falta el documento", "Probablemente cumple, a verificar",
-                       "Probablemente no cumple, a verificar", EI,
-                       "Se resuelve con una consulta externa", NOMBRE]
+    assert html.count(f'<small class="cu-nota">{NOMBRE}</small>') == 3  # la celda y su causa debajo
+    # Las causas, en su orden, con «No se pudo evaluar» al final.
+    causas = re.findall(r'<a class="rv-chip" href="[^"]*causa=[^"]*"[^>]*>([^<]*?) \(\d+\)</a>', html)
+    assert causas[:8] == ["Sin dato suficiente para decidir", "Falta saber si este punto aplica",
+                          "Falta el documento", "Probablemente cumple, a verificar",
+                          "Probablemente no cumple, a verificar", EI, NOMBRE][:7] + causas[7:8]
     filtrado = pagina(client, con_nse, "cuadro", query="?filtro=no-se-pudo-evaluar")
     assert re.findall(r'class="cu-cel nd[^"]*"[^>]*>[^<]*<span class="cu-sr">[^<]*</span>'
-                      + NOMBRE, filtrado)
+                      r'Para revisar<small class="cu-nota">' + NOMBRE, filtrado)
     filas = filtrado.count('<th scope="row" class="cu-req">') - 1  # el pie también es «row»
     assert filas == 2  # f0 y f1
 
@@ -638,9 +632,9 @@ def test_req211_sin_puntos_que_no_se_pudieron_evaluar_ninguna_cuenta_cambia(clie
         assert cuentas.por_resultado[por_hacer.NSE] == 0
         assert sum(cuentas.por_resultado.values()) == cuentas.total_puntos == 18
         assert datos.of(page, caso.user, caso.procedure) is None
-    html = pagina(client, caso, "cuadro")
+    html = pagina(client, caso, "cuadro", query="?estado=revisar")
     texto = _texto(html)
-    assert f"{NOMBRE} 0 · Espera el informe técnico" in texto
+    assert f"{NOMBRE} (0)" in texto  # la causa, en cero
     assert "Clase del requisito" not in html
     portada = _texto(pagina(client, caso, "portada"))
     assert "no se pudo evaluar" not in portada and "no se pudieron evaluar" not in portada

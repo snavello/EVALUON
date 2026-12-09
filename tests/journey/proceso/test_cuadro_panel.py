@@ -68,7 +68,7 @@ def test_el_panel_lleva_desde_cuadro_y_el_filtro_en_los_tres_formularios(client,
     assert html.count('name="desde" value="cuadro"') == 3
     assert html.count('name="filtro" value="a-decidir"') == 3
     assert html.count("← Volver a Evaluación") == 1  # el del cuadro; el panel no trae el suyo
-    assert 'celda=' in html and "&amp;filtro=a-decidir#c-" in html  # las celdas conservan el filtro
+    assert 'celda=' in html and "&amp;estado=revisar#c-" in html  # las celdas conservan el filtro
     _, otro, _, _ = abrir(client, caso, 1, "declaración jurada", "&filtro=inventado")
     assert 'name="filtro"' not in otro
 
@@ -82,7 +82,7 @@ def test_decidir_desde_el_cuadro_deja_el_hecho_de_siempre_y_la_celda_cambia(
     a, req_a = celda(caso, 0, "garantía de mantenimiento")
     b, req_b = celda(caso, 1, "sesenta días")
     antes = client.get(url_de(caso.procedure)).content.decode()
-    assert texto_de(antes, a.pk, req_a.pk) == "Cumple sin confirmar"
+    assert texto_de(antes, a.pk, req_a.pk) == "Cumple propuesto por el sistema, sin confirmar"
     cuadro = client.post(decision_url(caso.procedure, a, req_a),
                          {"action": "confirmar", "desde": "cuadro", "filtro": "a-decidir"})
     par = client.post(decision_url(caso.procedure, b, req_b),
@@ -103,7 +103,7 @@ def test_decidir_desde_el_cuadro_deja_el_hecho_de_siempre_y_la_celda_cambia(
     html = vuelta.content.decode()
     assert vuelta.status_code == 200 and 'id="s4-aviso"' in html and 'role="status"' in html
     assert 'id="cu-panel"' in html
-    assert texto_de(html, a.pk, req_a.pk) == "Cumple"
+    assert texto_de(html, a.pk, req_a.pk) == "Cumple confirmado por la Comisión"
 
 
 def test_decidir_sin_rol_de_evaluador_se_rechaza_igual(client, caso_varios_en_curso, operator_user):
@@ -182,14 +182,14 @@ def test_los_enlaces_de_las_celdas_no_arrastran_un_filtro_desconocido(client, ca
     mala = client.get(url_de(caso.procedure, base + "&filtro=inventado")).content.decode()
     enlaces = re.findall(r'<a class="cu-cel [^"]*"[^>]*href="([^"]+)"', mala)
     assert len(enlaces) == 18 and not any("filtro" in e for e in enlaces)
-    buena = client.get(url_de(caso.procedure, base + "&filtro=todos")).content.decode()
+    buena = client.get(url_de(caso.procedure, base + "&estado=cumple")).content.decode()
     enlaces = re.findall(r'<a class="cu-cel [^"]*"[^>]*href="([^"]+)"', buena)
-    assert len(enlaces) == 18 and all("&amp;filtro=todos#c-" in e for e in enlaces)
-    # Con «Con puntos por decidir» la tabla deja solo las filas que tienen alguno (las 6 filas
-    # técnicas esperan el informe y no son puntos por decidir): 12 celdas, todas con el filtro.
-    pendiente = client.get(url_de(caso.procedure, base + "&filtro=pendiente")).content.decode()
-    enlaces = re.findall(r'<a class="cu-cel [^"]*"[^>]*href="([^"]+)"', pendiente)
-    assert len(enlaces) == 12 and all("&amp;filtro=pendiente#c-" in e for e in enlaces)
+    assert enlaces and all("&amp;estado=cumple#c-" in e for e in enlaces)
+    # Con «Para revisar» la tabla deja solo las filas que tienen alguno; todas sus celdas llevan el filtro.
+    revisar = client.get(url_de(caso.procedure, base + "&estado=revisar"))
+    enlaces = re.findall(r'<a class="cu-cel [^"]*"[^>]*href="([^"]+)"', revisar.content.decode())
+    filas = [r for g in revisar.context["groups"] for r in g["rows"]]
+    assert len(enlaces) == 2 * len(filas) < 18 and all("&amp;estado=revisar#c-" in e for e in enlaces)
 
 
 def test_el_lector_no_recibe_el_enlace_al_archivo_original(client, caso_varios_en_curso, lector,
@@ -231,7 +231,7 @@ def test_una_celda_que_ya_no_existe_muestra_el_cuadro_sin_panel(
     response = client.get(url_de(procedure, f"?celda={ofertas[0].pk}-{sin.pk}"))
     assert response.status_code == 200
     html = response.content.decode()
-    assert 'id="cu-panel"' not in html and texto_de(html, ofertas[0].pk, sin.pk) == "Sin resultado"
+    assert 'id="cu-panel"' not in html and texto_de(html, ofertas[0].pk, sin.pk) == "Para revisar Sin resultado"
     con = next(f for i, f in enumerate(filas) if i % 6 == 0)
     assert 'id="cu-panel"' in client.get(
         url_de(procedure, f"?celda={ofertas[0].pk}-{con.pk}")).content.decode()

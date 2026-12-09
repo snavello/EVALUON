@@ -86,11 +86,6 @@ a.cu-cel:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .cu-ayuda { margin: .6rem 0 0; font-size: .8125rem; color: var(--ink-2); }
 
 /* Filtros, grupo resumido, «Siguiente» y columna fija (T-355). */
-.cu-filtros { display: flex; flex-wrap: wrap; gap: .375rem; margin: 0 0 .75rem; }
-.cu-filtros a { padding: .3rem .75rem; border-radius: 999px; background: var(--tile); color: var(--ink-2); text-decoration: none; font-size: .875rem; }
-.cu-filtros a b { color: var(--ink); }
-.cu-filtros a.act { background: var(--bg); color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 2px var(--ink); }
-.cu-filtros a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .cu-pista { margin: 0 0 .5rem; font-size: .8125rem; color: var(--ink-2); }
 .cu-cuadro tr.cu-resumen td { background: var(--tile); text-align: left; padding: .5rem .6rem; }
 .cu-resumen summary { cursor: pointer; font-weight: 600; font-size: .8125rem; color: var(--ink); }
@@ -132,3 +127,13 @@ body.app .cu-bloque form .btn.secundario { background: var(--bg); border: 1px so
 .bl-pie .btn { text-decoration: none; }
 .bl-pie .ayuda { margin: 0; flex: 1 1 14rem; }
 body.app .cu-bloque a.btn.secundario { background: var(--bg); border: 1px solid var(--line); }
+
+/* T-446: los filtros en dos renglones (chips de la vista simple), «Más detalle» y la línea al pie. */
+.cu-filtros, .cu-causas { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+.cu-mas { margin: 0 0 1rem; }
+.cu-mas > summary { cursor: pointer; font-size: var(--ev-t-sm); color: var(--ink-2); }
+.cu-mas > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.cu-mas .cu-hilo { margin: .5rem 0 0; }
+.cu-causas { margin-top: -.25rem; }
+.cu-no-evalua { margin: .6rem 0 0; font-size: var(--ev-t-sm); color: var(--ink-2); }
+.cu-cuadro .cu-cel.coincide { outline: 2px solid var(--ink); outline-offset: -2px; }

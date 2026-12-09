@@ -13,17 +13,19 @@ página del punto (`journey/_par.html`, `desde="cuadro"`), con el texto del plie
 motivo y los mismos formularios. Esos formularios envían a la ruta de siempre (`review.decide`);
 esta vista no decide ni escribe nada (P3, P6). El rol de lectura ve el panel sin botones.
 
-El filtro (`?filtro=`, T-355) deja las filas que tienen al menos una celda de ese tipo y se conserva
-para el regreso de una decisión. Los números de los filtros cuentan puntos (no filas): «Con puntos
-por decidir» son los de la acción «Decidir N puntos» y los tres de los sin determinar, los de cada
-causa, decididos o no (T-377, REQ-198); la clave vieja `a-decidir` los muestra juntos (los enlaces
-que ya circulan siguen andando). Un grupo donde todas las ofertas
-cumplen todo (y está confirmado) sale resumido en una línea. «Siguiente a decidir» sigue el orden del
-cuadro (tipo, fila, oferta). Sin JavaScript (ADR-0076).
+El filtro (T-355, T-446) son los de la cuenta única (`journey/cuenta.py`; feature 031, REQ-225, REQ-226):
+primero los cinco estados con su cantidad (más «Propuestos por el sistema, sin confirmar»), por la dirección
+`?estado=`; y, dentro de «Para revisar» y «Espera un documento», sus causas (`?causa=`). Los números cuentan
+puntos (no filas) y son los del resumen del evaluador: salen de `cuenta.filas`. La clave vieja `?filtro=`
+sigue andando: se traduce al filtro nuevo. Un grupo donde todas las ofertas cumplen todo (y está
+confirmado) sale resumido en una línea. «Siguiente a decidir» sigue el orden del cuadro (tipo, fila,
+oferta). Sin JavaScript (ADR-0076).
 """
 
 import re
 from collections import Counter
+from dataclasses import dataclass
+from decimal import Decimal
 
 from django.http import Http404
 from django.shortcuts import render
@@ -32,10 +34,10 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET
 
 from evaluon.journey import bloque, memo, opinion, points, por_hacer, reevaluar
+from evaluon.journey import cuenta as cuentas
 from evaluon.journey.proceso import pasos
 from evaluon.journey.temas import s4_propuesta
 from evaluon.journey.temas import s4_propuesta_acciones as acciones
-from evaluon.journey.temas.s4_descartes import _money
 from evaluon.journey.views import portada
 from evaluon.portal.models import PortalOfferData
 from evaluon.tenders.models import MatrixVersion, RequirementClass
@@ -72,41 +74,84 @@ def estado_de(cell, waiting=False, quoted=frozenset()):
     return por_hacer.visible_state(cell, waiting, quoted)
 
 
-# Un filtro por cada causa de un punto sin determinar (REQ-198, REQ-211), con el nombre en plural.
-POR_CAUSA = {"no-encontrado": por_hacer.NE, "falta-saber-si-aplica": por_hacer.CS,
-             "documento-exigido": por_hacer.FD,
-             "probablemente-cumple": por_hacer.PC, "probablemente-no-cumple": por_hacer.PN,
-             "evidencia-insuficiente": por_hacer.EI,
-             "falta-documento": por_hacer.DF, "no-se-pudo-evaluar": por_hacer.NSE}
-# La clave de antes de REQ-198: los tres juntos. No tiene botón, pero sus enlaces siguen andando.
+# Las causas de cada estado que se desdobla (REQ-198, REQ-211): la clave de la dirección (`?causa=`) y la
+# clave de `por_hacer` del punto. La suma de las causas de un estado es el número del estado.
+CAUSAS = {
+    cuentas.REVISAR: (("no-encontrado", por_hacer.NE), ("falta-saber-si-aplica", por_hacer.CS),
+                      ("documento-exigido", por_hacer.FD), ("probablemente-cumple", por_hacer.PC),
+                      ("probablemente-no-cumple", por_hacer.PN),
+                      ("evidencia-insuficiente", por_hacer.EI),
+                      ("no-se-pudo-evaluar", por_hacer.NSE), ("sin-resultado", por_hacer.PE)),
+    cuentas.ESPERA: (("falta-documento", por_hacer.DF), ("espera-informe", por_hacer.ESP)),
+}
+# «Sin resultado» solo se ofrece cuando hay puntos (no es una causa que se busque).
+CAUSA_SOLO_CON_PUNTOS = ("sin-resultado",)
+# Los filtros de la primera fila, en su orden: «Todos», los cinco estados y los propuestos.
+TODOS = "todos"
+FILTROS = ((TODOS, "Todos"), *((e, cuentas.NOMBRES[e]) for e in cuentas.ESTADOS),
+           (cuentas.PROPUESTOS, cuentas.NOMBRES_EXTRA[cuentas.PROPUESTOS]))
+# La clave de antes (`?filtro=`) y su filtro nuevo `(estado, causa)`: los enlaces que ya circulan siguen
+# andando. «Con puntos por decidir» mezclaba lo que espera revisión con lo propuesto (REQ-226): ya no
+# existe y su dirección muestra todos los puntos.
 SIN_DETERMINAR = "a-decidir"
-FILTROS = (("todos", "Todos"), ("pendiente", "Con puntos por decidir"),
-           ("no-encontrado", "Sin dato suficiente para decidir"),
-           ("falta-saber-si-aplica", "Falta saber si este punto aplica"),
-           ("documento-exigido", "Falta el documento"),
-           ("probablemente-cumple", "Probablemente cumple, a verificar"),
-           ("probablemente-no-cumple", "Probablemente no cumple, a verificar"),
-           ("evidencia-insuficiente", "Evidencia insuficiente en la oferta"),
-           ("falta-documento", "Se resuelven con una consulta externa"),
-           ("no-se-pudo-evaluar", "No se pudieron evaluar"),
-           ("no-cumple", "No cumple"), ("espera-informe", "Esperan el informe técnico"))
+DE_FILTRO_VIEJO = {
+    "todos": ("", ""), "pendiente": ("", ""), SIN_DETERMINAR: (cuentas.REVISAR, ""),
+    "no-cumple": (cuentas.NO_CUMPLE, ""), "espera-informe": (cuentas.ESPERA, "espera-informe"),
+    "falta-documento": (cuentas.ESPERA, "falta-documento"),
+    **{clave: (cuentas.REVISAR, clave) for clave, _ in CAUSAS[cuentas.REVISAR]}}
 
 
-def _coincide(filtro, celda):
-    """Si una celda (`key`, `pendiente`) cuenta para ese filtro. «Con puntos por decidir» son los
-    de `por_hacer` (con resultado, sin decidir por la Comisión y sin esperar el informe); los de una
-    causa, los sin determinar de esa causa, estén decididos o no; `a-decidir`, las tres causas."""
-    if filtro == "pendiente":
-        return celda["pendiente"]
-    if filtro == SIN_DETERMINAR:
-        return celda["key"] in por_hacer.SIN_DETERMINAR
-    if filtro in POR_CAUSA:
-        return celda["key"] == POR_CAUSA[filtro]
-    if filtro == "no-cumple":
-        return celda["key"] == "no"
-    if filtro == "espera-informe":
-        return celda["key"] == "esp"
-    return True
+@dataclass(frozen=True)
+class Filtro:
+    """El filtro del cuadro: un estado (o `""`: todos, o `propuestos`) y, a veces, una causa."""
+
+    estado: str = ""
+    causa: str = ""
+
+    @property
+    def activo(self):
+        return bool(self.estado)
+
+    @property
+    def query(self):
+        return "&".join(f"{k}={v}" for k, v in (("estado", self.estado), ("causa", self.causa)) if v)
+
+    @property
+    def viejo(self):
+        """La clave de `?filtro=` más cercana (la que entiende el regreso de una decisión), o `None`."""
+        if self.causa:
+            return self.causa if self.causa != "sin-resultado" else SIN_DETERMINAR
+        return {cuentas.REVISAR: SIN_DETERMINAR, cuentas.NO_CUMPLE: "no-cumple"}.get(self.estado)
+
+
+def filtro_pedido(request):
+    """El `Filtro` de `?estado=` y `?causa=`, o el de la clave vieja `?filtro=`. Lo desconocido se ignora."""
+    estado = request.GET.get("estado", "")
+    if estado not in (*cuentas.ESTADOS, cuentas.PROPUESTOS):
+        estado = ""
+    causa = request.GET.get("causa", "")
+    if estado:
+        return Filtro(estado, causa if causa in dict(CAUSAS.get(estado, ())) else "")
+    viejo = request.GET.get("filtro", "")
+    return Filtro(*DE_FILTRO_VIEJO.get(viejo, ("", "")))
+
+
+def puntos_de(cuenta, filtro):
+    """Los puntos de un filtro, de la cuenta (`cuenta.filas`): el detalle de su número."""
+    puntos = cuentas.filas(cuenta, None, filtro.estado or None)
+    if filtro.causa:
+        clave = dict(CAUSAS[filtro.estado])[filtro.causa]
+        puntos = [p for p in puntos if p.causa == clave]
+    return puntos
+
+
+def monto(value, currency=""):
+    """Un monto en formato argentino: punto de miles, coma decimal y dos decimales cuando hay centavos
+    («$ 96.387.689,50»; sin centavos, «$ 96.387.689»)."""
+    value = Decimal(value)
+    symbol = "$" if (currency or "").strip().upper() in ("", "ARS", "$") else currency.strip()
+    texto = f"{value:,.2f}" if value != value.to_integral_value() else f"{int(value):,}"
+    return f"{symbol} " + texto.replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 def _resumen(text):
@@ -135,9 +180,10 @@ def _celda_pedida(request, procedure, page):
     return offer_id, requirement_id
 
 
-def _columnas(page, figures):
+def _columnas(page, figures, cuenta):
     """Las ofertas en columnas: número, oferente, total del acta y lo cumplido hasta ahora, de las
-    cuentas de `por_hacer` (las mismas del paso 4 y del mosaico «Resultado por oferta»)."""
+    cuentas de `por_hacer` (las mismas del paso 4 y del mosaico «Resultado por oferta»); el pie dice los
+    cinco estados de la cuenta única (`estados`)."""
     data = {d.offer_id: d for d in PortalOfferData.objects.filter(offer__in=page.offers)}
     by_number = {o.number: o for o in figures.offers} if figures else {}
     found = por_hacer.de(page).por_oferta
@@ -148,9 +194,12 @@ def _columnas(page, figures):
         seen = found.get(offer.number, Counter())
         sin_determinar = [(por_hacer.RESULTADOS[clave], seen[clave])
                           for clave in por_hacer.SIN_DETERMINAR]
+        mia = cuenta.oferta(offer.number)
         columns.append({
             "number": offer.number, "bidder": offer.bidder, "figures": mine,
-            "total": _money(info.total, info.currency) if info and info.total is not None else "",
+            "evaluada": mia.evaluada, "cumple": mia.n(cuentas.CUMPLE), "puntos": mia.total,
+            "estados": [(cuentas.NOMBRES[e], mia.n(e)) for e in cuentas.ESTADOS[1:]],
+            "total": monto(info.total, info.currency) if info and info.total is not None else "",
             "count": (seen["ok"] + seen["no"] + sum(n for _, n in sin_determinar) + seen["esp"]
                       + seen["pe"]),
             "ok": seen["ok"], "no": seen["no"], "sin_determinar": sin_determinar,
@@ -162,12 +211,32 @@ def _columnas(page, figures):
     return columns
 
 
-def _grupos(page, base_url, selected, filtro):
-    """Las filas por tipo de requisito, cada celda con su texto, su clase y su enlace."""
+def _nota(punto, cell, key):
+    """`(nota, registro, falta)` de una celda: debajo del estado, la causa si es «Para revisar» o «Espera
+    un documento», o «propuesto por el sistema, sin confirmar», o «confirmado por la Comisión»."""
+    missing = opinion.cell_note(cell) if key == por_hacer.NE else ""
+    registry = (opinion.registry_note(cell.result)
+                if key == por_hacer.DF and cell.result is not None else "")
+    if punto.estado in (cuentas.REVISAR, cuentas.ESPERA):
+        nota = punto.causa_nombre
+    elif punto.propuesto:
+        nota = "propuesto por el sistema, sin confirmar"
+    elif punto.confirmado:
+        nota = "confirmado por la Comisión"
+    else:
+        nota = ""
+    if registry:
+        nota = f"{registry} · {nota}" if nota else registry
+    return nota, bool(registry), missing
+
+
+def _grupos(page, cuenta, base_url, selected, filtro):
+    """Las filas por tipo de requisito, cada celda con el nombre de su estado (los cinco de la cuenta), su
+    clase y su enlace. `coincide`: la celda es de las que cuenta el filtro (`puntos_de`)."""
     texts = points.texts_of_page(page)
     sentences = points.sentences_of_page(page)
-    found = por_hacer.de(page)
-    shown = {status.offer.pk for status in page.statuses if status.evaluated}
+    por_punto = {p.key: p for p in cuenta.puntos}
+    cuentan = {p.key for p in puntos_de(cuenta, filtro)} if filtro.activo else set()
     groups = []
     for kind in TIPOS:
         rows = []
@@ -183,36 +252,28 @@ def _grupos(page, base_url, selected, filtro):
             cells = []
             for offer in page.offers:
                 cell = page.cells[(offer.pk, requirement.pk)]
-                key = found.estado((offer.pk, requirement.pk))
-                text, css = TEXTO_CELDA[key]
+                punto = por_punto.get((offer.pk, requirement.pk))
                 anchor = f"c-{offer.pk}-{requirement.pk}"
-                query = f"celda={offer.pk}-{requirement.pk}" + (f"&filtro={filtro}" if filtro else "")
-                undecided = (offer.pk, requirement.pk) in found.claves_por_decidir
-                # «No encontrado en la oferta» por un documento que no se encontró lo dice debajo,
-                # como el detalle (REQ-197; ADR-0083, punto 4): «falta el documento», y debajo
-                # «por decidir» si no se decidió.
-                missing = opinion.cell_note(cell) if key == por_hacer.NE else ""
-                note = ("" if not undecided
-                        else "por decidir" if key in por_hacer.SIN_DETERMINAR else "sin confirmar")
-                # «Se resuelve con una consulta externa» dice qué registro se consulta, antes del
-                # estado: «Registro de Proveedores · por decidir» (REQ-203).
-                registry = (opinion.registry_note(cell.result)
-                            if key == por_hacer.DF and cell.result is not None else "")
-                if registry:
-                    note = f"{registry} · {note}" if note else registry
+                query = f"celda={offer.pk}-{requirement.pk}" + (f"&{filtro.query}" if filtro.activo else "")
+                if punto is None:  # la oferta no tiene ninguna evaluación: no aporta puntos
+                    cells.append({
+                        "key": "pe", "estado": "", "text": "Sin evaluar", "css": "sin", "id": anchor,
+                        "unconfirmed": False, "falta": "", "nota": "", "registro": False,
+                        "evaluada": False, "coincide": False, "revisar": False,
+                        "label": f"Oferta {offer.number}, requisito {requirement.number}",
+                        "url": "", "selected": selected == (offer.pk, requirement.pk)})
+                    continue
+                key = punto.causa
+                nota, registro, falta = _nota(punto, cell, key)
                 cells.append({
-                    "key": key, "text": text, "css": css, "id": anchor,
-                    # Un punto por decidir lleva su nota debajo: «por decidir» si es uno de los
-                    # tres sin determinar y «sin confirmar» si el sistema propone un resultado
-                    # (T-377, REQ-198).
-                    "unconfirmed": undecided,
-                    # Dos renglones fijos: «falta el documento» y debajo la nota.
-                    "falta": missing, "nota": note, "registro": bool(registry),
-                    "evaluada": offer.pk in shown,
+                    "key": key, "estado": punto.estado, "text": punto.estado_nombre,
+                    "css": TEXTO_CELDA[key][1], "id": anchor,
+                    "unconfirmed": punto.propuesto, "falta": falta, "nota": nota, "registro": registro,
+                    "evaluada": True, "coincide": punto.key in cuentan,
+                    "revisar": punto.estado == cuentas.REVISAR and key != por_hacer.PE,
                     "label": f"Oferta {offer.number}, requisito {requirement.number}",
                     "url": f"{base_url}?{query}#{anchor}" if cell.result is not None else "",
-                    "selected": selected == (offer.pk, requirement.pk),
-                    "pendiente": undecided})
+                    "selected": selected == (offer.pk, requirement.pk)})
             # La oración del pliego con su punto (REQ-192); `title` queda para quien no tiene punto
             # guardado: la cita (o «Sin cita») y, en una fila técnica, su renglón.
             mine = sentences.get(requirement.pk, [])
@@ -226,40 +287,38 @@ def _grupos(page, base_url, selected, filtro):
 
 
 def _filtrar(groups, filtro):
-    """`(grupos, cantidades)`: las filas que dejan los filtros y cuántos puntos cuenta cada uno (los
-    de las ofertas evaluadas, como `por_hacer`). Con filtro,
-    los grupos sin filas desaparecen; sin filtro, el que cumple todo se marca `resumido`."""
-    counts = {clave: sum(1 for g in groups for r in g["rows"] for c in r["cells"]
-                         if c["evaluada"] and _coincide(clave, c)) for clave, _ in FILTROS}
+    """Los grupos con las filas que deja el filtro. Cada grupo dice `total` (sus requisitos, de los que
+    la suma de los grupos es `cuenta.requisitos.se_evaluan`) y `mostradas`. Con filtro, los grupos sin
+    filas desaparecen; sin filtro, el que cumple todo se marca `resumido`."""
     shown = []
     for group in groups:
         rows = group["rows"]
-        if filtro not in ("", "todos"):
-            rows = [r for r in rows if any(_coincide(filtro, c) for c in r["cells"])]
+        if filtro.activo:
+            rows = [r for r in rows if any(c["coincide"] for c in r["cells"])]
         if not rows:
             continue
         cells = [c for r in rows for c in r["cells"]]
-        resumido = (filtro in ("", "todos") and all(c["key"] == "ok" and not c["unconfirmed"]
-                                                    and not c["selected"] for c in cells))
-        shown.append({**group, "rows": rows, "resumido": resumido})
-    return shown, counts
+        resumido = (not filtro.activo and all(c["estado"] == cuentas.CUMPLE and not c["unconfirmed"]
+                                              and c["nota"] == "confirmado por la Comisión"
+                                              and not c["selected"] for c in cells))
+        shown.append({**group, "rows": rows, "total": len(group["rows"]), "mostradas": len(rows),
+                      "resumido": resumido})
+    return shown
 
 
-def _siguiente(groups, filtro, selected, base_url):
+def _siguiente(groups, filtro, selected):
     """El enlace a la próxima celda a decidir después de la abierta, en el orden del cuadro y con el
-    mismo filtro; si ya no queda ninguna de ese filtro, la próxima con algo pendiente. `""` si no
-    hay panel abierto o no queda ninguna con resultado para abrir."""
+    mismo filtro; sin filtro, la próxima «Para revisar» y después la próxima propuesta. `""` si no hay
+    panel abierto o no queda ninguna con resultado para abrir."""
     if selected is None:
         return ""
     orden = [c for g in groups for r in g["rows"] for c in r["cells"]]
     posicion = next((i for i, c in enumerate(orden) if c["selected"]), -1)
-    # Con un filtro puesto solo se sigue dentro de ese filtro: la tabla no muestra otras celdas. Sin
-    # filtro (todas las filas a la vista) se prefieren las de decidir y después las pendientes.
-    claves = ((filtro,) if filtro in (*dict(FILTROS), SIN_DETERMINAR) and filtro != "todos"
-              else (SIN_DETERMINAR, "pendiente"))
-    for clave in claves:
+    reglas = ((lambda c: c["coincide"]),) if filtro.activo else (
+        lambda c: c["revisar"], lambda c: c["unconfirmed"])
+    for regla in reglas:
         for c in orden[posicion + 1:]:
-            if c["url"] and _coincide(clave, c) and (clave != "pendiente" or filtro == "pendiente" or c["key"] != "esp"):
+            if c["url"] and regla(c):
                 return c["url"]
     return ""
 
@@ -292,6 +351,31 @@ def _panel(request, procedure, selected, filtro):
     return render_to_string("journey/_par.html", context, request=request), con_acciones
 
 
+def _filtros(cuenta, filtro, base):
+    """`(estados, causas)`: la primera fila de chips (todos, los cinco estados y los propuestos) y, con
+    «Para revisar» o «Espera un documento», la segunda (sus causas). Todos los números son de la cuenta."""
+    primera = []
+    for clave, texto in FILTROS:
+        estado = "" if clave == TODOS else clave
+        n = len(cuentas.filas(cuenta, None, estado or None))
+        primera.append({"clave": clave, "texto": texto, "n": n,
+                        "url": f"{base}?estado={clave}" if estado else base,
+                        "act": filtro.estado == estado and not filtro.causa})
+    segunda = []
+    if filtro.estado in CAUSAS:
+        de_estado = cuentas.filas(cuenta, None, filtro.estado)
+        segunda.append({"clave": "", "texto": f"Todas las causas de «{cuentas.NOMBRES[filtro.estado]}»",
+                        "n": len(de_estado), "url": f"{base}?estado={filtro.estado}",
+                        "act": not filtro.causa})
+        for clave, por_clave in CAUSAS[filtro.estado]:
+            n = sum(1 for p in de_estado if p.causa == por_clave)
+            if n or clave not in CAUSA_SOLO_CON_PUNTOS:
+                segunda.append({"clave": clave, "texto": por_hacer.RESULTADOS[por_clave], "n": n,
+                                "url": f"{base}?estado={filtro.estado}&causa={clave}",
+                                "act": filtro.causa == clave})
+    return primera, segunda
+
+
 @require_GET
 @memo.scoped
 @portada.reading
@@ -299,29 +383,27 @@ def cuadro(request, procedure_id):
     overview = portada.overview_of(request, procedure_id)
     procedure = overview.procedure
     page = memo.matrix_page(request.user, procedure.pk)
+    cuenta = cuentas.of_procedure(request.user, procedure)
     selected = _celda_pedida(request, procedure, page)
-    filtro = request.GET.get("filtro", "")
-    filtro = filtro if filtro in acciones.FILTROS_CUADRO else ""
+    filtro = filtro_pedido(request)
     figures = s4_propuesta.figures_of(page)
-    groups = _grupos(page, reverse("expedientes:cuadro", args=[procedure.pk]), selected, filtro)
-    panel, con_acciones = _panel(request, procedure, selected, filtro)
     base = reverse("expedientes:cuadro", args=[procedure.pk])
-    siguiente = _siguiente(groups, filtro, selected, base)
-    groups, counts = _filtrar(groups, filtro)
+    todos = _grupos(page, cuenta, base, selected, filtro)
+    panel, con_acciones = _panel(request, procedure, selected, filtro.viejo)
+    siguiente = _siguiente(todos, filtro, selected)
+    groups = _filtrar(todos, filtro)
     context = portada.shell(request, overview, active=SECTION)
-    columns = _columnas(page, figures)
+    columns = _columnas(page, figures, cuenta)
+    estados, causas = _filtros(cuenta, filtro, base)
     context.update({
         "section": overview.get(SECTION), "columns": columns, "groups": groups,
         "bloque": _bloque(request, procedure, page, columns),
         # El mensaje de lo que se confirmó en bloque; con una celda abierta lo dibuja su panel.
         "aviso": acciones.unpack(request.GET.get("aviso")) if selected is None else None,
         "total_rows": len(page.requirements), "evaluated": figures is not None,
-        "filtro": filtro, "panel": panel, "con_acciones": con_acciones, "siguiente": siguiente,
-        # Con la clave vieja `a-decidir` se marcan los tres filtros de los sin determinar.
-        "filtros": [{"clave": c, "texto": t, "n": counts[c], "url": f"{base}?filtro={c}",
-                     "act": c == filtro or (not filtro and c == "todos")
-                     or (filtro == SIN_DETERMINAR and c in POR_CAUSA)}
-                    for c, t in FILTROS], "pasos": pasos.PASOS, "pasos_aqui": (4, 6),
+        "filtro": filtro.query, "panel": panel, "con_acciones": con_acciones, "siguiente": siguiente,
+        "filtros": estados, "causas": causas,
+        "no_se_evaluan": cuenta.requisitos.no_se_evaluan, "pasos": pasos.PASOS, "pasos_aqui": (4, 6),
         "tab_url": acciones.tab_url(procedure), "leyenda": LEYENDA,
         "reevaluar": reevaluar.of(page, request.user, procedure),
     })

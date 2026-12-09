@@ -317,42 +317,36 @@ def test_req189_la_lista_de_procedimientos_dice_lo_mismo(client, caso, cuentas):
 
 
 def test_req189_el_cuadro_da_los_numeros_del_modulo(client, caso, cuentas):
-    """REQ-189 (criterio 1), REQ-198: los números de los filtros y del pie del cuadro son los del
-    módulo; la celda sin determinar dice el nombre de su causa y «por decidir» debajo si nadie lo
-    decidió."""
+    """REQ-189 (criterio 1), REQ-198, REQ-225: los números de los filtros (los cinco estados) y del pie del
+    cuadro son los del módulo; la celda dice el nombre de su estado y, debajo, su causa."""
     html = _pagina(client, caso, "cuadro")
     filtros = {a.group(1): int(a.group(2)) for a in re.finditer(
-        r'<a href="[^"]*filtro=[^"]*"[^>]*>([^<]*?) <b>(\d+)</b>', html)}
+        r'<a class="rv-chip" href="[^"]*"[^>]*>([^<]*?) \((\d+)\)</a>', html)}
     r = cuentas.por_resultado
-    assert filtros == {"Todos": cuentas.total_puntos, "Con puntos por decidir": cuentas.por_decidir,
-                       "Sin dato suficiente para decidir": r["ne"],
-                       "Falta saber si este punto aplica": r["cs"], "Falta el documento": r["fd"],
-                       "Probablemente cumple, a verificar": r["pc"],
-                       "Probablemente no cumple, a verificar": r["pn"],
-                       "Evidencia insuficiente en la oferta": r["ei"],
-                       "Se resuelven con una consulta externa": r["df"],
-                       "No se pudieron evaluar": r["nse"], "No cumple": r["no"],
-                       "Esperan el informe técnico": r["esp"]}
+    revisar = sum(r.get(k, 0) for k in ("ne", "cs", "fd", "pc", "pn", "ei", "nse", "pe"))
+    assert filtros == {"Todos": cuentas.total_puntos, "Cumple": r["ok"], "No cumple": r["no"],
+                       "No aplica": r.get("na", 0), "Para revisar": revisar,
+                       "Espera un documento": r["esp"] + r["df"],
+                       "Propuestos por el sistema, sin confirmar": (
+                           cuentas.cumple_sin_confirmar + cuentas.no_cumple_sin_confirmar
+                           + cuentas.no_aplica_sin_confirmar)}
+    assert sum(n for k, n in filtros.items() if k not in ("Todos", "Propuestos por el sistema, sin confirmar")
+               ) == cuentas.total_puntos
     texto = _texto(html[html.index('<div class="cu-dos'):])
     assert "Con algo pendiente" not in texto and "A decidir" not in texto
-    # El pie, por oferta.
+    # El pie, por oferta: los cinco estados.
     for numero, contados in cuentas.por_oferta.items():
-        assert (f"No cumple {contados['no']} · Sin dato suficiente para decidir {contados['ne']} · "
-                f"Falta saber si este punto aplica {contados['cs']} · "
-                f"Falta el documento {contados['fd']} · "
-                f"Probablemente cumple, a verificar {contados['pc']} · "
-                f"Probablemente no cumple, a verificar {contados['pn']} · "
-                f"Evidencia insuficiente en la oferta {contados['ei']} · Se resuelve con una "
-                f"consulta externa {contados['df']} · No se pudo evaluar {contados['nse']} · "
-                f"Espera el informe técnico {contados['esp']}") in texto
-    # La celda: el nombre de la causa y debajo «por decidir» para los cuatro por decidir.
-    assert (html.count('<small class="cu-nota">por decidir</small>')
-            == cuentas.sin_determinar_por_decidir)
-    assert html.count('<small class="cu-nota">sin confirmar</small>') == (
+        pr = sum(contados.get(k, 0) for k in ("ne", "cs", "fd", "pc", "pn", "ei", "nse", "pe"))
+        total = sum(contados.get(k, 0) for k in contados if k != "esp") + contados["esp"]
+        assert (f"<b>Cumple {contados['ok']} de {total}</b><small>No cumple {contados['no']} · "
+                f"No aplica {contados.get('na', 0)} · Para revisar {pr} · "
+                f"Espera un documento {contados['esp'] + contados['df']}</small>") in html
+    # La celda: el nombre de su estado y, debajo, su causa o «propuesto por el sistema, sin confirmar».
+    assert "por decidir" not in html.lower()
+    assert html.count('<small class="cu-nota">propuesto por el sistema, sin confirmar</small>') == (
         cuentas.cumple_sin_confirmar + cuentas.no_cumple_sin_confirmar
         + cuentas.no_aplica_sin_confirmar)
-    assert html.count("Espera el informe técnico</a>") + html.count(
-        "Espera el informe técnico</span>") == r["esp"]
+    assert html.count('<small class="cu-nota">Espera el informe técnico</small>') == r["esp"]
 
 
 @pytest.mark.parametrize("filtro, esperado", [
