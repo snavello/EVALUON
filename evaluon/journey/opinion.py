@@ -407,6 +407,10 @@ def name_files(text, titles):
 _QUOTED = re.compile(r"(«[^»]*»)")
 _NUMBER_PHRASE = re.compile(r"\b(monto|importe|precio|total de la oferta|total|cantidad)(:?) (\d+\.\d{2,4})\b",
                             re.IGNORECASE)
+# T-458: un número suelto con punto decimal (2 a 4 decimales) y al menos 4 dígitos enteros, como lo manda el
+# Portal («5045030.00»). No toca números de punto o artículo del pliego (7.5.1), códigos con letras o
+# guiones, fechas ni cantidades que ya llevan coma o punto de mil.
+_BARE_AMOUNT = re.compile(r"(?<![\w.,/-])(\d{4,}\.\d{2,4})(?![\d%]|[.,]\d|\w|-)")
 _ISO_DATE = re.compile(r"(?<![\d-])(\d{4})-(\d{2})-(\d{2})(?![\d-])")
 
 
@@ -432,7 +436,9 @@ def local_format(text):
     citas literales entre «»."""
     parts = _QUOTED.split(text or "")
     for i in range(0, len(parts), 2):
-        parts[i] = _ISO_DATE.sub(r"\3/\2/\1", _NUMBER_PHRASE.sub(_local_phrase, parts[i]))
+        done = _NUMBER_PHRASE.sub(_local_phrase, parts[i])
+        done = _BARE_AMOUNT.sub(lambda found: local_number(found.group(1)), done)
+        parts[i] = _ISO_DATE.sub(r"\3/\2/\1", done)
     return "".join(parts)
 
 

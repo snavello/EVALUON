@@ -760,7 +760,7 @@ def test_la_descarga_del_excel_trae_las_causas_y_no_dice_no_determinado(client, 
         assert not any(t.startswith("No determinado") for t in celdas), documento
 
 
-# --- El Cuadro: los botones de «Confirmar en bloque» juntos -------------------------------------------
+# --- El Cuadro: los botones de «Confirmar en conjunto» juntos -------------------------------------------
 
 
 def test_los_botones_de_confirmar_en_bloque_van_juntos_en_un_contenedor(client, nueve):
@@ -772,7 +772,7 @@ def test_los_botones_de_confirmar_en_bloque_van_juntos_en_un_contenedor(client, 
     contenedor = re.search(r'<div class="cu-botones">(.*?)</div>', franja, re.S)
     assert contenedor, franja
     assert contenedor.group(1).count('class="btn secundario"') >= 2
-    assert franja.index("Confirmar en bloque") < franja.index('class="cu-botones"')
+    assert franja.index("Confirmar en conjunto") < franja.index('class="cu-botones"')
     css = (ROOT / "static" / "journey" / "cuadro.css").read_text(encoding="utf-8")
     assert ".cu-bloque .cu-botones { display: flex; flex-wrap: wrap;" in css
 
@@ -1294,7 +1294,7 @@ def test_t413_s03_el_documento_esta_pero_el_pliego_lo_pide_firmado(caso):
         "Cumple, falta mirar la firma. Lo que pide este punto está en la oferta. La firma no se puede "
         "comprobar leyendo el texto.", texto,
         "Qué hacer: abra el original y mire si está firmada. Este punto no entra en la confirmación en "
-        "bloque.", enlaces=[enlace])
+        "conjunto.", enlaces=[enlace])
 
 
 def test_t413_s04_el_pliego_prohibe_algo_y_la_oferta_no_trae_ninguna_condicion(caso):

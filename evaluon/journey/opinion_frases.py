@@ -60,7 +60,7 @@ from evaluon.journey import por_hacer
 # --- Los textos fijos de la página aprobada ----------------------------------------------------------
 
 TODO_SIGNATURE = ("abra el original y mire si está firmada. Este punto no entra en la confirmación en "
-                  "bloque.")
+                  "conjunto.")
 TODO_NOT_FOUND = "si la tiene por otra vía, cárguela; si no, decida si se intima a presentarla."
 TODO_UNKNOWN_CONDITION = "indique si se da; si no se da, el punto no aplica."
 TODO_ANSWER = "responda la pregunta del punto."

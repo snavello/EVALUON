@@ -1,4 +1,4 @@
-"""Confirmar en bloque, por oferta, los puntos que el sistema propone «Cumple» o «No aplica» con
+"""Confirmar en conjunto, por oferta, los puntos que el sistema propone «Cumple» o «No aplica» con
 fundamento y todavía no tienen su decisión (feature 027, T-383; REQ-204; P3, P6).
 
 Servicio (`review.confirm_many`) y pantalla (la franja del Cuadro y la lista de cada oferta). Los
@@ -293,7 +293,7 @@ def test_sin_puntos_confirmables_no_hay_franja(client, caso):
     review.confirm_many(caso.user, _ids(*caso.b_con_cita, caso.na, caso.ausencia, caso.portal),
                         offer_id=caso.b.pk)
     html = client.get(url_de(caso.procedure)).content.decode()
-    assert "cu-bloque" not in html and "Confirmar en bloque" not in html
+    assert "cu-bloque" not in html and "Confirmar en conjunto" not in html
 
 
 def test_quien_no_puede_confirmar_no_ve_la_franja_ni_la_lista(client, caso, operator_user,
@@ -319,7 +319,7 @@ def test_la_lista_dice_a_cuantos_puntos_se_aplica_y_get_no_confirma(client, caso
     assert response.status_code == 200
     html = response.content.decode()
     texto = _texto(html)
-    assert f"Confirmar en bloque · Oferta {caso.b.number} ({caso.b.bidder})" in texto
+    assert f"Confirmar en conjunto · Oferta {caso.b.number} ({caso.b.bidder})" in texto
     assert "Se aplica a 5 puntos." in texto
     assert ("Son los que el sistema propone «Cumple» o «No aplica» con fundamento y todavía no "
             "tienen su decisión. Cada punto queda registrado a su nombre, con fecha y hora, igual "
@@ -413,7 +413,7 @@ def test_una_oferta_sin_puntos_muestra_que_no_queda_nada(client, caso):
     review.confirm_many(caso.user, _ids(*caso.a_cumple), offer_id=caso.a.pk)
     entrar(client, caso.user)
     html = client.get(_bloque_url(caso, caso.a)).content.decode()
-    assert "No quedan puntos para confirmar en bloque" in html
+    assert "No quedan puntos para confirmar en conjunto" in html
     assert 'name="resultado"' not in html and "Confirmar los" not in html
 
 

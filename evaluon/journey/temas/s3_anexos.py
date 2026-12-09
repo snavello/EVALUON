@@ -152,10 +152,17 @@ class OfferBlock:
     externals: tuple = ()
     # Cuántos otros requisitos externos ya tienen propuesta por otra vía (T-455).
     externals_other: int = 0
+    # Qué tienen esos otros: `(con propuesta del sistema, para revisar, esperan otro documento)` (T-458).
+    externals_split: tuple = ()
 
     # Cómo se llaman, mientras falte la hoja, los requisitos externos de la oferta (REQ-198): el
     # nombre de `por_hacer`, el mismo del Cuadro.
     waiting_name = por_hacer.RESULTADOS[por_hacer.DF]
+
+    @property
+    def externals_other_text(self):
+        """La frase de los otros requisitos externos, según lo que tienen de verdad (T-458, REQ-231)."""
+        return others_text(self.externals_other, self.externals_split)
 
     @property
     def has_sheet(self):
@@ -176,13 +183,52 @@ def _view(document):
                    day=_day(document.loaded_at))
 
 
+def others_text(total, split=()):
+    """«Otros 3 requisitos externos no esperan la hoja: 2 ya tienen propuesta del sistema y 1 está para
+    revisar.» Cada parte en cero se omite; sin desglose, solo lo que se sabe (T-458, REQ-231)."""
+    if not total:
+        return ""
+    cabeza = ("Otro requisito externo no espera la hoja" if total == 1
+              else f"Otros {total} requisitos externos no esperan la hoja")
+    con, revisar, otro = (tuple(split) + (0, 0, 0))[:3]
+    partes = []
+    if con:
+        partes.append(f"{con} ya tiene propuesta del sistema" if con == 1
+                      else f"{con} ya tienen propuesta del sistema")
+    if revisar:
+        partes.append(f"{revisar} está para revisar" if revisar == 1 else f"{revisar} están para revisar")
+    if otro:
+        partes.append(f"{otro} espera otro documento" if otro == 1 else f"{otro} esperan otro documento")
+    if not partes:
+        return f"{cabeza}."
+    return f"{cabeza}: {', '.join(partes[:-1])}{' y ' if len(partes) > 1 else ''}{partes[-1]}."
+
+
+def _others_split(user, offer):
+    """`(con propuesta, para revisar, esperan otro documento)` de los requisitos externos de la oferta
+    que no esperan la hoja, según la cuenta única (`journey/cuenta.py`)."""
+    from evaluon.journey import cuenta as cuentas
+    from evaluon.journey.temas import s3_ofertas
+
+    externos = set(s3_ofertas._external_numbers(user, offer.procedure))
+    por_oferta = cuentas.of_procedure(user, offer.procedure).oferta(offer.number)
+    if por_oferta is None:
+        return ()
+    otros = [p for p in por_oferta.puntos
+             if p.requisito.number in externos and p.causa != por_hacer.DF]
+    revisar = sum(1 for p in otros if p.estado == cuentas.REVISAR)
+    otro = sum(1 for p in otros if p.estado == cuentas.ESPERA)
+    return (len(otros) - revisar - otro, revisar, otro)
+
+
 def offer_block(user, offer, externals=(), externals_other=0):
     """El bloque de una oferta, para la tabla de ofertas (T-202) y para esta pestaña. `externals`
     son los números de los requisitos que esperan su hoja de compliance y `externals_other`, cuántos
     otros requisitos externos ya tienen propuesta (`s3_ofertas.externals_of`)."""
     role = getattr(user, "commission_role", "")
     return OfferBlock(
-        offer=offer, externals=tuple(externals), externals_other=externals_other, annexes=[_view(d) for d in _annexes(offer)],
+        offer=offer, externals=tuple(externals), externals_other=externals_other,
+        externals_split=_others_split(user, offer) if externals_other else (), annexes=[_view(d) for d in _annexes(offer)],
         sheets=[_view(d) for d in compliance.sheets_of(offer)],
         can_upload_annex=role in (CommissionRole.OPERATOR, CommissionRole.EVALUATOR),
         can_upload_sheet=role == CommissionRole.EVALUATOR)

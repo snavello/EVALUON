@@ -13,11 +13,13 @@ body.app .rv-caja > h2 { font: 600 var(--ev-t-xs)/1.2 var(--f); letter-spacing: 
 .rv-c-no_aplica, .rv-e-no_aplica { --rv: var(--ink-2); }
 .rv-c-revisar, .rv-e-revisar { --rv: var(--nd-ink); }
 .rv-c-espera, .rv-e-espera { --rv: var(--pe-ink); }
-.rv-b-cumple { background: var(--ok); }
-.rv-b-no_cumple { background: var(--no); }
-.rv-b-no_aplica { background: var(--s2); }
-.rv-b-revisar { background: var(--nd); }
-.rv-b-espera { background: var(--pe); }
+/* El color pleno de cada estado, uno solo: lo usan el tramo de la barra y el cuadradito de la leyenda (T-458). */
+.rv, .rv-caja { --rv-f-cumple: var(--ok); --rv-f-no_cumple: var(--no); --rv-f-no_aplica: var(--s2); --rv-f-revisar: var(--nd); --rv-f-espera: var(--pe); }
+.rv-b-cumple, .rv-ley .rv-e-cumple::before { background: var(--rv-f-cumple); }
+.rv-b-no_cumple, .rv-ley .rv-e-no_cumple::before { background: var(--rv-f-no_cumple); }
+.rv-b-no_aplica, .rv-ley .rv-e-no_aplica::before { background: var(--rv-f-no_aplica); }
+.rv-b-revisar, .rv-ley .rv-e-revisar::before { background: var(--rv-f-revisar); }
+.rv-b-espera, .rv-ley .rv-e-espera::before { background: var(--rv-f-espera); }
 
 /* 1 · Qué hay cargado: cuatro números. */
 .rv-datos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
