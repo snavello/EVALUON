@@ -25,15 +25,6 @@ SIN_TOTAL = "Sin total cargado"
 
 
 @dataclass(frozen=True)
-class Numero:
-    """Un número de una tarjeta y su listado (un cero no enlaza)."""
-
-    n: int
-    url: str
-    texto: str  # lo que se lee: «cumple 11 de 32»
-
-
-@dataclass(frozen=True)
 class Tarjeta:
     numero: int
     oferente: str
@@ -44,9 +35,8 @@ class Tarjeta:
     hoja: bool
     informe: bool
     evaluada: bool
-    cumple: Numero | None
-    revisar: Numero | None
-    espera: Numero | None
+    total_puntos: int
+    estados: tuple  # (estado, nombre, Celda) de los cinco, en el orden del resumen; vacío si no se evaluó
     acciones: tuple = ()  # (texto, url, es_principal)
 
 
@@ -94,18 +84,8 @@ def _precios(procedure):
 
 def _tarjeta(procedure, o, montos, puede_hoja, puede_cargar):
     n = o.numero
-    cumple = revisar = espera = None
-    if o.evaluada:
-        c, r, e = o.n(cuentas.CUMPLE), o.n(cuentas.REVISAR), o.n(cuentas.ESPERA)
-
-        def uno(cantidad, estado, texto):
-            return Numero(cantidad, resumen_evaluador.lista_url(procedure, n, estado) if cantidad else "",
-                          texto)
-
-        cumple = uno(c, cuentas.CUMPLE, f"cumple {c} de {o.total}")
-        revisar = uno(r, cuentas.REVISAR, f"{r} para revisar")
-        espera = uno(e, cuentas.ESPERA,
-                     f"{e} {'espera' if e == 1 else 'esperan'} un documento")
+    estados = tuple((e, cuentas.NOMBRES[e], resumen_evaluador._celda(procedure, e, o.n(e), n))
+                    for e in cuentas.ESTADOS) if o.evaluada else ()
     acciones = [("Ver documentos", _hash_of(procedure, o.oferta, "s3-documentos"), False)]
     if puede_hoja and not o.tiene_hoja:
         acciones.append(("Subir la hoja", _hash_of(procedure, o.oferta, "s3-anexos-detalle"), True))
@@ -116,7 +96,7 @@ def _tarjeta(procedure, o, montos, puede_hoja, puede_cargar):
         numero=n, oferente=o.oferta.bidder or "Oferente sin nombre", total=montos.get(n, SIN_TOTAL),
         docs_leidos=o.docs_leidos, docs_cargados=o.docs_cargados,
         docs_url=_hash_of(procedure, o.oferta, "s3-documentos"), hoja=o.tiene_hoja,
-        informe=o.tiene_informe, evaluada=o.evaluada, cumple=cumple, revisar=revisar, espera=espera,
+        informe=o.tiene_informe, evaluada=o.evaluada, total_puntos=o.total, estados=estados,
         acciones=tuple(acciones))
 
 

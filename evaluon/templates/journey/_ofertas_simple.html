@@ -18,11 +18,9 @@
           <dd class="{% if t.hoja %}os-esta{% else %}os-falta{% endif %}">{% if t.hoja %}está{% else %}falta{% endif %}</dd>
           <dt>Informe técnico</dt>
           <dd class="{% if t.informe %}os-esta{% else %}os-falta{% endif %}">{% if t.informe %}está{% else %}falta{% endif %}</dd>
-          <dt>Puntos</dt>
-          <dd class="os-puntos">{% if t.evaluada %}<span>{% if t.cumple.url %}<a class="rv-c-cumple" href="{{ t.cumple.url }}">{{ t.cumple.texto }}</a>{% else %}{{ t.cumple.texto }}{% endif %}</span>
-            <span>{% if t.revisar.url %}<a class="rv-c-revisar" href="{{ t.revisar.url }}">{{ t.revisar.texto }}</a>{% else %}{{ t.revisar.texto }}{% endif %}</span>
-            <span>{% if t.espera.url %}<a class="rv-c-espera" href="{{ t.espera.url }}">{{ t.espera.texto }}</a>{% else %}{{ t.espera.texto }}{% endif %}</span>{% else %}<span class="os-sin">Todavía sin evaluar</span>{% endif %}</dd>
         </dl>
+        <div class="os-puntos"><p class="os-puntos-t">Puntos · {{ t.total_puntos }}</p>{% if t.evaluada %}
+          <ul class="os-estados">{% for estado, nombre, c in t.estados %}<li class="os-e">{% if c.url %}<a class="rv-num rv-c-{{ estado }}" href="{{ c.url }}" aria-label="{{ c.nombre_accesible }}">{{ c.n }}</a>{% else %}<span class="rv-num rv-cero" aria-label="{{ c.nombre_accesible }}">{{ c.n }}</span>{% endif %}<span class="os-rotulo">{{ nombre }}</span></li>{% endfor %}</ul>{% else %}<p class="os-sin">Todavía sin evaluar</p>{% endif %}</div>
         <div class="os-acciones">{% for texto, url, principal in t.acciones %}<a class="btn {% if principal %}primario{% else %}secundario{% endif %} chico" href="{{ url }}">{{ texto }}</a>{% endfor %}</div>
       </article>{% endfor %}
     </div>
