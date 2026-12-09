@@ -146,11 +146,11 @@ def puntos_de(cuenta, filtro):
 
 
 def monto(value, currency=""):
-    """Un monto en formato argentino: punto de miles, coma decimal y dos decimales cuando hay centavos
-    («$ 96.387.689,50»; sin centavos, «$ 96.387.689»)."""
+    """Un monto en formato argentino, siempre con dos decimales, como en «Ofertas» y en el orden
+    económico («$ 96.387.689,50», «$ 100.900.600,00»): el mismo monto se lee igual en todas las pantallas."""
     value = Decimal(value)
     symbol = "$" if (currency or "").strip().upper() in ("", "ARS", "$") else currency.strip()
-    texto = f"{value:,.2f}" if value != value.to_integral_value() else f"{int(value):,}"
+    texto = f"{value:,.2f}"
     return f"{symbol} " + texto.replace(",", "X").replace(".", ",").replace("X", ".")
 
 

@@ -156,10 +156,10 @@ def test_req225_el_regreso_de_una_decision_conserva_el_filtro(client, caso_vario
 
 
 def test_req225_el_monto_va_en_formato_argentino_con_dos_decimales(client, caso):  # noqa: F811
-    """REQ-225: «$ 96.387.689,50» (no «,5»); sin centavos, sin decimales."""
+    """REQ-225: «$ 96.387.689,50» (no «,5»); sin centavos, también con dos decimales (T-448)."""
     assert vista.monto(Decimal("96387689.50")) == "$ 96.387.689,50"
     assert vista.monto(Decimal("96387689.05"), "ARS") == "$ 96.387.689,05"
-    assert vista.monto(Decimal("1000"), "$") == "$ 1.000"
+    assert vista.monto(Decimal("1000"), "$") == "$ 1.000,00"
     assert vista.monto(Decimal("12.5"), "USD") == "USD 12,50"
     entrar(client, caso.user)
     oferta = caso.offers[0]
