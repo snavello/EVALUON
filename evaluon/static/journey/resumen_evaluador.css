@@ -107,7 +107,12 @@ body.app .rv-caja a.btn.secundario, body.procedimientos .rv-caja a.btn.secundari
 
 /* T-455: la tarjeta que se mira se resalta con el color de su estado (el de la tabla), no con uno aparte que
    se confunda con «Cumple». */
-.ph .dec.rv-tarjeta:hover, .ph .dec.rv-tarjeta:focus-within, .ph .dec.rv-tarjeta:target, .ph .dec.rv-tarjeta.rv-actual {
+.ph .dec[data-estado="cumple"] { --rv: var(--ok-ink); }
+.ph .dec[data-estado="no_cumple"] { --rv: var(--no-ink); }
+.ph .dec[data-estado="no_aplica"] { --rv: var(--ink-2); }
+.ph .dec[data-estado="revisar"] { --rv: var(--nd-ink); }
+.ph .dec[data-estado="espera"] { --rv: var(--pe-ink); }
+.ph .dec[data-estado]:hover, .ph .dec[data-estado]:focus-within, .ph .dec[data-estado]:target, .ph .dec[data-estado].rv-actual {
   border-color: var(--rv); box-shadow: 0 0 0 1px var(--rv), 0 6px 18px color-mix(in srgb, var(--rv) 30%, transparent); }
-.ph .dec.rv-tarjeta:has(details[open]) {
+.ph .dec[data-estado]:has(details[open]) {
   border-color: var(--rv); box-shadow: 0 0 0 1px var(--rv), 0 6px 18px color-mix(in srgb, var(--rv) 30%, transparent); }

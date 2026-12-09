@@ -79,10 +79,10 @@ a.cu-cel:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .cu-cel.na { color: var(--ink-2); background: var(--bg); border-style: dotted; }
 /* T-455: un color por estado, el mismo de la tabla del resumen y de las tarjetas: «Para revisar» ocre (también
    «Evidencia insuficiente»), «Espera un documento» azul y con «…» (no «?»), el informe técnico y la hoja. */
-.cu-cel.cu-k-ei { color: var(--nd-ink); background: var(--nd-bg); border-color: currentColor; }
-.cu-cel.cu-k-ei::before { content: "?"; }
-.cu-cel.esp, .cu-cel.cu-k-df { color: var(--pe-ink); background: var(--pe-bg); border-style: solid; }
-.cu-cel.cu-k-df::before { content: "\2026"; }
+.cu-cel[data-causa="ei"] { color: var(--nd-ink); background: var(--nd-bg); border-color: currentColor; }
+.cu-cel[data-causa="ei"]::before { content: "?"; }
+.cu-cel.esp, .cu-cel[data-causa="df"] { color: var(--pe-ink); background: var(--pe-bg); border-style: solid; }
+.cu-cel[data-causa="df"]::before { content: "\2026"; }
 .cu-nota { display: block; font-size: .75rem; font-weight: 500; font-style: italic; }
 
 .cu-cuadro tfoot th, .cu-cuadro tfoot td { border-top: 2px solid var(--ink); border-bottom: 0; }

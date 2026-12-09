@@ -209,7 +209,7 @@ def test_req228_cada_tarjeta_lleva_el_color_de_su_estado(client, caso):  # noqa:
     vistos = set()
     for estado, (icono, caja) in esperado.items():
         for t in tarjetas_de(pagina(client, caso, "evaluacion", f"?estado={estado}")):
-            assert f"rv-e-{estado}" in t.split(">")[0]
+            assert f'data-estado="{estado}"' in t.split(">")[0]
             assert f'class="op {caja}"' in t
             assert t.count(f'class="est {icono}"') >= 2  # el de la cabecera y el de la caja
             for otro in ("nodet-ext", "nodet-mute"):
@@ -227,14 +227,43 @@ def test_req228_el_estilo_de_cada_estado_es_uno_solo():
     assert ".est.na { color: var(--s2); }" in css("secciones.css")
     assert ".op.r-espera { background: var(--pe-bg); outline-color: var(--pe); }" in css("opinion.css")
     cuadro = css("cuadro.css")
-    assert re.search(r"\.cu-cel\.esp, \.cu-cel\.cu-k-df \{ color: var\(--pe-ink\)", cuadro)
-    assert r'.cu-cel.cu-k-df::before { content: "\2026"; }' in cuadro
-    assert ".cu-cel.cu-k-ei { color: var(--nd-ink)" in cuadro
+    assert re.search(r'\.cu-cel\.esp, \.cu-cel\[data-causa="df"\] \{ color: var\(--pe-ink\)', cuadro)
+    assert r'.cu-cel[data-causa="df"]::before { content: "\2026"; }' in cuadro
+    assert '.cu-cel[data-causa="ei"] { color: var(--nd-ink)' in cuadro
     assert "border-color: var(--rv)" in css("resumen_evaluador.css")
 
 
 def test_req228_el_cuadro_marca_cada_celda_con_su_causa(client, caso):  # noqa: F811
-    """REQ-228: cada celda del Cuadro lleva la clase de su causa (`cu-k-…`) para darle el color de su estado."""
+    """REQ-228: cada celda del Cuadro lleva su causa (`data-causa`) para darle el color de su estado."""
     html = pagina(client, caso, "cuadro")
-    claves = set(re.findall(r'class="cu-cel [a-z]+ cu-k-([a-z]+)', html))
+    claves = set(re.findall(r'class="cu-cel [^"]*"[^>]* data-causa="([a-z]+)"', html))
     assert {"df", "esp"} <= claves
+
+
+# --- 8 · Frases cortadas ---------------------------------------------------------------------------------
+
+
+def test_req205_el_corte_cae_en_fin_de_oracion_o_de_clausula():
+    """REQ-205: un texto largo se corta donde termina una oración; sin fin de oración, en una cláusula;
+    nunca a mitad de una."""
+    from evaluon.journey.opinion_frases import cut_text
+
+    dos = "El pliego exige presentar la constancia vigente. La oferta trae una constancia vencida desde hace meses."
+    assert cut_text(dos, 70) == "El pliego exige presentar la constancia vigente."
+    uno = "La oferta trae una constancia vencida desde hace meses, y además el domicilio no coincide con el del pliego"
+    corte = cut_text(uno, 70)
+    assert corte == "La oferta trae una constancia vencida desde hace meses…"
+    assert cut_text("corto.", 70) == "corto."
+
+
+def test_req205_la_pregunta_de_que_hacer_va_entera():
+    """REQ-205: «Qué hacer» muestra la pregunta completa aunque pase de 200 caracteres."""
+    from types import SimpleNamespace
+
+    from evaluon.journey import opinion_frases
+
+    pregunta = ("¿" + "La oferta presentó la constancia de inscripción vigente a la fecha de apertura de las ofertas "
+                "y la firmó quien tiene el poder para obligar a la empresa según el estatuto presentado" * 2 + "?")
+    assert len(pregunta) > 200
+    view = SimpleNamespace(questions=[SimpleNamespace(title=pregunta + " Nota aparte.", done=False)])
+    assert opinion_frases._todo_answer(view) == f"responda: {pregunta}"
