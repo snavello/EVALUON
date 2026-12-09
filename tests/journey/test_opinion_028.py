@@ -1294,7 +1294,7 @@ def test_t413_s03_el_documento_esta_pero_el_pliego_lo_pide_firmado(caso):
         "Cumple, falta mirar la firma. Lo que pide este punto está en la oferta. La firma no se puede "
         "comprobar leyendo el texto.", texto,
         "Qué hacer: abra el original y mire si está firmada. Este punto no entra en la confirmación en "
-        "bloque.", enlaces=[enlace])
+        "conjunto.", enlaces=[enlace])
 
 
 def test_t413_s04_el_pliego_prohibe_algo_y_la_oferta_no_trae_ninguna_condicion(caso):
