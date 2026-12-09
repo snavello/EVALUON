@@ -120,7 +120,7 @@ flowchart LR
 | [028 · El sistema resuelve lo que puede leer](#028) | «No aplica» fundado para las cláusulas condicionales que la oferta no activó y clasificación de cada requisito en la matriz; cumplimiento por ausencia propuesto por el modelo y revisado; la página ilegible afecta solo a lo que su documento podía responder; citas ubicadas aunque difieran en la forma; cuentas hechas por código (decisión del responsable del 2026-12-05, ADR-0084, P2, P3, P4, P6 y P7; carril completo) | 4 de 7 · Desarrollo | 36/39 | █████████░ 92% |
 | 029 · Proponer con dos niveles | El sistema propone en firme o como probable, diciendo qué lo sostiene y qué falta para confirmarlo; cuando la revisión rechaza una cita, recibe la página entera y se busca otra evidencia; y se mide un modelo externo leyendo ofertas públicas, sin datos tributarios del oferente y con aviso de confirmación (decisión del responsable del 2026-12-05, ADR-0084, P12, P5 y P10; carril completo) | No iniciada | — | — |
 | [030 · Segunda pasada con un modelo externo](#030) | Los puntos que la lectura local deja sin determinar se pueden consultar a un modelo externo, solo con documentos publicados de la oferta y solo si un evaluador lo autoriza en pantalla viendo qué sale; la respuesta vuelve como propuesta con su cita y queda registrado quién autorizó, qué salió y cuánto costó (ADR-0096; adelanta la medición de modelo externo prevista en la 029) | 4 de 7 · Desarrollo | 14/17 | ████████░░ 82% |
-| [031 · Vista simple del evaluador](#031) | Cada sección abre con un resumen simple en vez de mosaicos: qué hay cargado, cómo está cada oferta en cinco estados con una sola cuenta para todas las pantallas, qué falta para dictaminar y la lista de puntos a la vista; todo número lleva a su detalle y coincide con él | 2 de 7 · Plan | 8/8 | ██████████ 100% |
+| [031 · Vista simple del evaluador](#031) | Cada sección abre con un resumen simple en vez de mosaicos: qué hay cargado, cómo está cada oferta en cinco estados con una sola cuenta para todas las pantallas, qué falta para dictaminar y la lista de puntos a la vista; todo número lleva a su detalle y coincide con él | 2 de 7 · Plan | 18/18 | ██████████ 100% |
 
 <a id="001"></a>
 
@@ -2764,6 +2764,16 @@ flowchart LR
 - ✓ T-447 · Hacer que los accesos directos de las vistas simples se vean como botones (`ca0db5b4` 2026-12-09)
 - ✓ T-448 · Escribir el mismo monto igual en el Cuadro, en «Ofertas» y en las observaciones (`f41b1051` 2026-12-09)
 - ✓ T-449 · Evitar que el control de grupos del cuadro marque una diferencia cuando no hay ofertas (`94731b4c` 2026-12-09)
+- ✓ T-450 · Hacer que el detalle de la portada salga de la cuenta única, igual que el resumen (`b3fa6c82` 2026-12-09)
+- ✓ T-451 · Mostrar los cinco estados en las tarjetas de «Ofertas» (`b56d5e5f` 2026-12-09)
+- ✓ T-452 · Evitar que el rótulo «Espera un documento» se parta en las tarjetas (`3f0011c4` 2026-12-09)
+- ✓ T-453 · Hacer que el detalle de «Evaluación y dictamen» diga lo mismo que el resumen y controlarlo (`887db2b0` 2026-12-09)
+- ✓ T-454 · Decir en llano la regla de la confirmación en conjunto, sin su nombre interno (`ef6f2bd3` 2026-12-09)
+- ✓ T-455 · Corregir doce puntos de pantalla que salieron de la revisión como usuario con el caso real (`3a68573a` 2026-12-09, `92d2b235` 2026-12-09, `74a49498` 2026-12-09, `90fcb5a0` 2026-12-09, `49873ce5` 2026-12-09, `dce48d8e` 2026-12-09, `8892d270` 2026-12-09, `f1d4c384` 2026-12-09, `a45c667d` 2026-12-09, `2c493a56` 2026-12-09, `f9eeaaf7` 2026-12-09, `ec089c12` 2026-12-09, `902220eb` 2026-12-09, `73a7a5c8` 2026-12-09)
+- ✓ T-456 · Hacer que el control de grupos del Cuadro lea el rótulo nuevo del grupo (`9118d638` 2026-12-09)
+- ✓ T-457 · Aclarar tres textos de pantalla: tarjeta sin propuesta, páginas leídas con dudas y partes para volver a mirar (`bf7cfc23` 2026-12-09)
+- ✓ T-458 · Dejar un solo nombre («Confirmar en conjunto») y ajustar cinco textos y cuentas de exposición (`f7db0c3b` 2026-12-09, `80577693` 2026-12-09, `625950b0` 2026-12-09, `db04f8aa` 2026-12-09, `e0dac166` 2026-12-09, `d3aaec4b` 2026-12-09, `9c8645f8` 2026-12-09, `1f479a3d` 2026-12-09)
+- ✓ T-459 · Explicar las marcas de las celdas del Cuadro y estrechar el formato de montos sueltos (`42c0975d` 2026-12-09, `6b09b949` 2026-12-09)
 
 ### Mapa de tareas
 
@@ -2777,6 +2787,16 @@ flowchart TD
   T447["✓ T-447 · Hacer que los accesos directos de las vista…"]:::done
   T448["✓ T-448 · Escribir el mismo monto igual en el Cuadro,…"]:::done
   T449["✓ T-449 · Evitar que el control de grupos del cuadro…"]:::done
+  T450["✓ T-450 · Hacer que el detalle de la portada salga de…"]:::done
+  T451["✓ T-451 · Mostrar los cinco estados en las tarjetas d…"]:::done
+  T452["✓ T-452 · Evitar que el rótulo «Espera un documento»…"]:::done
+  T453["✓ T-453 · Hacer que el detalle de «Evaluación y dicta…"]:::done
+  T454["✓ T-454 · Decir en llano la regla de la confirmación…"]:::done
+  T455["✓ T-455 · Corregir doce puntos de pantalla que salier…"]:::done
+  T456["✓ T-456 · Hacer que el control de grupos del Cuadro l…"]:::done
+  T457["✓ T-457 · Aclarar tres textos de pantalla: tarjeta si…"]:::done
+  T458["✓ T-458 · Dejar un solo nombre («Confirmar en conjunt…"]:::done
+  T459["✓ T-459 · Explicar las marcas de las celdas del Cuadr…"]:::done
   T442 --> T443
   T442 --> T444
   T442 --> T445
@@ -2785,6 +2805,16 @@ flowchart TD
   T444 --> T447
   T446 --> T448
   T446 --> T449
+  T442 --> T450
+  T444 --> T451
+  T451 --> T452
+  T450 --> T453
+  T446 --> T454
+  T453 --> T455
+  T455 --> T456
+  T455 --> T457
+  T455 --> T458
+  T458 --> T459
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
