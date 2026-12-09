@@ -43,6 +43,7 @@ from functools import cached_property
 from django.utils import timezone
 
 from evaluon.assessment import calculations, combine, condition as condition_rule, not_applicable
+from evaluon.assessment import presentation
 from evaluon.assessment.absence import CONTRADICTED as ABSENCE_CONTRADICTED
 from evaluon.assessment.absence import RULE as ABSENCE_RULE
 from evaluon.assessment.models import Doubt, Outcome, Result, Run
@@ -758,6 +759,12 @@ class Opinion:
     unread: str = ""  # «Quedó sin leer: …»
     questions: list = field(default_factory=list)  # `QuestionView`
     external_line: str = ""  # «Etapas fuera del equipo: …»
+
+    @property
+    def nothing_found(self):
+        """Lo que dice «Qué encontró en la oferta» cuando no hay nada (T-441)."""
+        rule = (getattr(self.result, "facts", None) or {}).get("regla")
+        return NO_PRESENTATION if rule in PRESENTATION_RULES else NO_TEXT
     version: object = None  # la versión de la matriz con que se evaluó
     titles: dict = field(default_factory=dict)  # los alias de documento resueltos (`alias_titles`)
     absence: bool = False  # «cumple por ausencia»: la evidencia nombra los archivos leídos (P3)
@@ -874,6 +881,8 @@ NOT_ON_OFFER = "· no consta en la oferta."
 NOT_ENOUGH = "· lo que encontró no alcanza para afirmarlo."
 ILLEGIBLE_TAIL = "La respuesta puede estar en la página que no se pudo leer."
 NO_TEXT = "Ningún texto que responda a este punto del pliego."
+NO_PRESENTATION = "Ninguna constancia de presentación física entre los archivos leídos."
+PRESENTATION_RULES = (presentation.RULE_MARK, presentation.RULE_CIRCULAR)
 EXTERNAL_SEARCH = ("No sale de los archivos de la oferta: es una consulta que la Comisión hace fuera "
                    "del sistema. Cuando la hoja se sube en «Ofertas», este punto se evalúa con ella, "
                    "aunque informe que no cumple.")
@@ -941,12 +950,23 @@ def contrast_of(explanation):
 
 def _generic_line(view):
     """La línea de «Qué falta» de un punto sin condiciones guardadas (lo decidió una regla)."""
+    rule = (view.result.facts or {}).get("regla")
+    if rule == presentation.RULE_MARK:
+        return MissingLine([("Saber si el Portal marca algún documento de esta oferta como "
+                             "«Requiere presentar en Mesa de Entrada» ", False),
+                            ("· el sistema no trae esa marca del Portal.", True)])
+    if rule == presentation.RULE_CIRCULAR:
+        return MissingLine([("Saber si, con la circular, la presentación física sigue haciendo "
+                             "falta ", False), ("· lo decide la Comisión.", True)])
     part = view.where.part
     illegible = (view.result.facts or {}).get("ilegible") or view.result.doubt == Doubt.NO_SE_PUDO_LEER
     if illegible:
         lead = (f"Comprobar lo que pide el pliego: «{part}». " if part
                 else "Comprobar lo que pide este punto del pliego. ")
         return MissingLine([(lead, False), (ILLEGIBLE_TAIL, True)])
+    saved = " ".join(view.say(view.result.explanation).split())
+    if saved and not is_fixed_explanation(view.result.explanation):
+        return MissingLine([(saved, False)])  # T-441: la explicación guardada, sin «no consta»
     subject = f"«{part}» " if part else "Lo que pide este punto del pliego "
     return MissingLine([(subject, False), (NOT_ON_OFFER, True)])
 
@@ -1379,6 +1399,12 @@ def causal_phrase(result):
     if result.outcome not in (Outcome.NO_DETERMINADO, Outcome.SIN_DOCUMENTO):
         return ""
     facts = _dict(result.facts)
+    if facts.get("regla") == presentation.RULE_MARK:
+        return ("falta saber si el Portal marca algún documento de esta oferta como "
+                "«Requiere presentar en Mesa de Entrada»: el sistema no trae esa marca")
+    if facts.get("regla") == presentation.RULE_CIRCULAR:
+        return ("una circular alcanza a este punto y falta saber si la presentación física "
+                "sigue haciendo falta")
     if facts.get("regla") == condition_rule.RULE_UNSURE:
         why = _text(_dict(facts.get("condicion_verificada")).get("por_que_no_se_sabe"))
         short = UNKNOWN_SHORT.get(why, UNKNOWN_SHORT["no_se_comprobo"])

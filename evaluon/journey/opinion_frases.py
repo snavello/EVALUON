@@ -477,7 +477,24 @@ def _no_data(view):
     count = _complete_count(view)
     note = ("" if not count else "Se leyó completo el archivo." if count == 1
             else f"Se leyeron completos los {count} archivos.")
-    return sentence, note, (TODO_ANSWER if view.questions else TODO_ENOUGH)
+    return sentence, note, (_todo_answer(view) if view.questions else TODO_ENOUGH)
+
+
+def _todo_answer(view):
+    """«responda: {la pregunta}»: la primera oración del título de la primera pregunta pendiente (hasta
+    el primer «?»); sin título, `TODO_ANSWER` (T-441)."""
+    pending = [q for q in view.questions if not getattr(q, "done", False)] or list(view.questions)
+    title = " ".join(str(getattr(pending[0], "title", "") or "").split()) if pending else ""
+    if not title:
+        return TODO_ANSWER
+    if "?" in title:
+        title = title[:title.index("?") + 1]
+    else:
+        title = re.split(r"(?<=\.)\s", title, 1)[0]
+    if len(title) > 200:
+        cut = title.rfind(" ", 0, 200)
+        title = title[:cut if cut > 100 else 200].rstrip(" ,;:.¿?") + "…"
+    return f"responda: {title}"
 
 
 def _clip(text, sentences=2, limit=SENTENCE_MAX):
