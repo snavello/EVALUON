@@ -53,7 +53,7 @@ Por requisito:
 - **REQ-238.** Dado un requisito que cita «artículo 7, inciso m» de una norma cargada, cuando se arma la matriz, entonces ese artículo figura asociado al requisito y, al evaluar, forma parte de lo que recibe el modelo. Dado que cita una norma que no está en la base, entonces la matriz lo avisa y no asocia nada.
 - **REQ-239.** Dado cualquier punto que estos cambios lleven a «Cumple», entonces tiene registrada su segunda lectura cuando la regla la exige.
 
-Corte vertical previo (ADR-0025): un caso inventado y chico, con dos ofertas y cinco requisitos que reproducen una situación de cada requisito de esta spec, antes de tocar el caso real.
+Sin caso inventado, por decisión del responsable del 2026-12-09 (ADR-0104, punto 7): antes de evaluar, un ensayo de solo lectura aplica las reglas nuevas a las salidas guardadas del caso real; después, la evaluación y la medición.
 
 ## Requisitos no funcionales
 
