@@ -17,6 +17,8 @@ Las opciones se presentaron al responsable de a una, con el ejemplo real y la re
 5. **Un punto es de consulta externa solo por el texto del pliego** («uno»). Espera la hoja de compliance únicamente si el pliego nombra una consulta del catálogo, igual para todas las ofertas. La opinión del modelo de que algo «se verifica afuera» queda como nota en la ficha y el punto sigue su lectura.
 6. **El artículo que el requisito cita se asocia solo** («uno sin dudas»). Cuando el texto del requisito cita un artículo de una norma que está en la base de normativa, el sistema lo asocia al armar la matriz, lo muestra para que la Comisión lo confirme y se lo da al modelo antes que los artículos genéricos.
 
+7. **Sin caso inventado para esta feature** («por que un caso inventado, hagamoslo sobre el real, el invento puede no ser adecuado, este ya sabemos que lo es», al revisar el plan). La prueba y la medición van directo sobre el caso real; antes de evaluar, un ensayo de solo lectura aplica las reglas nuevas a las salidas guardadas. Excepción al corte vertical del ADR-0025; los tests siguen con datos inventados (P4).
+
 ## Alternativas
 
 En cada decisión se ofrecieron «dejarlo como está» y una variante intermedia (solo cambiar la pregunta; frenar siempre; solo con dato del Portal; destrabar con el Portal; marcar para todas; solo avisar). Se descartaron porque dejaban el trabajo manual o la inconsistencia a medias; la variante que destrababa «probablemente cumple» con un dato del Portal se descartó porque debilita la barrera del ADR-0103.

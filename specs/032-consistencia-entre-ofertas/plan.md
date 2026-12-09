@@ -179,6 +179,13 @@ Principio: **nada se borra**. Las corridas y los resultados anteriores quedan; l
 
 ## Corte vertical previo (ADR-0025)
 
+> **Cambio pedido por el responsable (2026-12-09): no hay caso inventado.** «por que un caso inventado, hagamoslo sobre el real, el invento puede no ser adecuado, este ya sabemos que lo es». Es una excepción al corte vertical del ADR-0025 para esta feature, como la del ADR-0103 para la 030. Lo que sigue en esta sección queda reemplazado por esto:
+>
+> - **No se arma `caso-032`** ni se corre un corte vertical con el modelo local (piezas K y M, abajo).
+> - **Los tests de cada pieza** siguen usando datos inventados mínimos, escritos en el propio test (P4: el texto del caso real no va al repositorio).
+> - **La prueba de forma se hace con el caso real, sin placa:** antes de evaluar, un guion de solo lectura (pieza M) aplica las reglas nuevas a las salidas ya guardadas del piloto y cuenta, por causa, qué puntos cambiarían. Sirve de pronóstico con conteo (ADR-0095) y detecta un error de forma sin gastar una evaluación. Lo que depende de que el modelo vea el artículo citado (REQ-238) solo se conoce con la evaluación.
+> - Después, la evaluación completa del piloto y la única medición (pieza N).
+
 Un caso inventado y chico, `tests/assessment/data/caso-032/`: dos ofertas y cinco requisitos con contenido inventado, copiado de la forma y la variedad de los documentos reales (nunca su texto). El resultado esperado de cada punto se escribe **antes** de correr nada.
 
 | Requisito inventado | Reproduce | Esperado (resumen) |
@@ -214,7 +221,7 @@ REQ-236 se prueba con resultados guardados (un `facts.verificador` simulado `par
 
 ## Orden, dependencias y paralelismo
 
-Lo primero que permite probar de punta a punta, aunque sea mínimo, es la pieza A (la medición de partida) más la pieza K (el caso inventado con su resultado esperado). Las piezas son la base de `tasks.md`; las tareas se numeran después.
+Lo primero que permite probar de punta a punta es la pieza A (la medición de partida sobre el caso real). Las piezas son la base de `tasks.md`; las tareas se numeran después.
 
 | Pieza | Qué | Archivos que toca (solo ella) | Depende de | Verificación |
 |---|---|---|---|---|
@@ -228,13 +235,13 @@ Lo primero que permite probar de punta a punta, aunque sea mínimo, es la pieza 
 | H | REQ-238: ver, confirmar y quitar en la matriz | `evaluon/tenders/services/review.py`, `evaluon/tenders/services/matrix_page.py`, `evaluon/journey/temas/s2_matriz.py`, `evaluon/journey/temas/s2_matriz_acciones.py`, `evaluon/templates/journey/temas/s2_matriz.html`, tests | G | Plena |
 | I | REQ-238: dárselo al modelo primero | `evaluon/assessment/grounds.py`, `evaluon/assessment/services/evaluate.py` (registro de las normas dadas), tests | G | Plena |
 | J | REQ-236 y lo que la ficha muestra de las demás | `evaluon/journey/opinion_frases.py`, `evaluon/journey/opinion.py`, `evaluon/templates/journey/_ph_ficha.html`, tests de la ficha | D, E, F y las frases aprobadas | Liviana |
-| K | Caso inventado `caso-032` y sus resultados esperados | `tests/assessment/data/caso-032/**` (nuevo) | — | Liviana |
+| K | (Retirada a pedido del responsable: no hay caso inventado) | — | — | — |
 | L | REQ-239: pruebas transversales | `tests/assessment/test_req239_barrera.py` (nuevo) | D, E, F | Plena |
-| M | Corrida del corte vertical con el modelo local | Ninguno (informe en `specs/032-.../verificacion/`) | C a L | Plena |
+| M | Ensayo sin placa sobre el caso real: aplicar las reglas nuevas a las salidas guardadas del piloto y contar por causa (solo lectura) | Guion e informe fuera del repositorio; registro corto en `specs/032-.../verificacion/` | C a L | Plena |
 | N | Piloto: completar, versión nueva, evaluar y medir (una vez) | Ninguno de código; informe fuera del repositorio y registro en `verificacion/` | M, A | Plena |
 | O | Cierre: suite completa, control de números, tablero | Los del Coordinador | N | — |
 
-**Se puede hacer a la vez** (no se pisan archivos ni dependen entre sí): A, B, E, F (sin tocar `verifier.py`) y K. Después de B: C y G. Después de C: D. Después de G: H e I a la vez. Cuando D, E y F terminaron: J y L a la vez.
+**Se puede hacer a la vez** (no se pisan archivos ni dependen entre sí): A, B, E y F (sin tocar `verifier.py`). Después de B: C y G. Después de C: D. Después de G: H e I a la vez. Cuando D, E y F terminaron: J y L a la vez.
 
 **No se puede a la vez:**
 - B es la única que toca esquema y `settings.py`; ninguna otra pieza hace migraciones.
@@ -249,7 +256,7 @@ Lo primero que permite probar de punta a punta, aunque sea mínimo, es la pieza 
 |---|---|---|
 | A, B, C, D, E, F, G, H, I, L, M, N | Plena | Lógica de evaluación, datos, esquema y seguridad. Test que falla antes y pasa después, por requisito. |
 | J | Liviana | Solo exposición: texto de la ficha a partir de datos ya guardados. Diff, tests del área, registro corto. Excepción: lo que muestra de REQ-235 (las dos conclusiones) lo guarda E, que es plena. |
-| K | Liviana | Datos inventados de prueba, sin lógica. |
+| K | (Retirada a pedido del responsable: no hay caso inventado) | — | — | — |
 | Suite completa | Una vez al cierre del lote, sobre la rama combinada con `main` (ADR-0012); una vez más sobre `main` antes de la auditoría | Los desarrolladores corren solo los tests de su área. |
 
 ## Cobertura de requisitos
