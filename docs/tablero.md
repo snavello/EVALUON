@@ -39,6 +39,7 @@ flowchart LR
   F029["○ 029 · Proponer con dos niveles"]:::todo
   F030["▶ 030 · Segunda pasada con un modelo…"]:::active
   F031["▶ 031 · Vista simple del evaluador"]:::active
+  F032["▶ 032 · El mismo requisito, tratado i…"]:::active
   F001 --> F002
   F003 --> F002
   F001 --> F003
@@ -81,6 +82,7 @@ flowchart LR
   F028 --> F029
   F028 --> F030
   F030 --> F031
+  F031 --> F032
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -121,6 +123,7 @@ flowchart LR
 | 029 · Proponer con dos niveles | El sistema propone en firme o como probable, diciendo qué lo sostiene y qué falta para confirmarlo; cuando la revisión rechaza una cita, recibe la página entera y se busca otra evidencia; y se mide un modelo externo leyendo ofertas públicas, sin datos tributarios del oferente y con aviso de confirmación (decisión del responsable del 2026-12-05, ADR-0084, P12, P5 y P10; carril completo) | No iniciada | — | — |
 | [030 · Segunda pasada con un modelo externo](#030) | Los puntos que la lectura local deja sin determinar se pueden consultar a un modelo externo, solo con documentos publicados de la oferta y solo si un evaluador lo autoriza en pantalla viendo qué sale; la respuesta vuelve como propuesta con su cita y queda registrado quién autorizó, qué salió y cuánto costó (ADR-0096; adelanta la medición de modelo externo prevista en la 029) | 4 de 7 · Desarrollo | 14/17 | ████████░░ 82% |
 | [031 · Vista simple del evaluador](#031) | Cada sección abre con un resumen simple en vez de mosaicos: qué hay cargado, cómo está cada oferta en cinco estados con una sola cuenta para todas las pantallas, qué falta para dictaminar y la lista de puntos a la vista; todo número lleva a su detalle y coincide con él | 2 de 7 · Plan | 18/18 | ██████████ 100% |
+| [032 · El mismo requisito, tratado igual en todas las ofertas](#032) | Seis decisiones (ADR-0104): la marca de presentación sale del Portal, «no consta» se decide por la respuesta cerrada, manda la condición, consulta externa solo por el texto del pliego, el artículo citado se asocia solo, y «probablemente cumple» dice qué se confirmó | 1 de 7 · Spec | — | — |
 
 <a id="001"></a>
 
@@ -2821,3 +2824,39 @@ flowchart TD
   classDef blocked fill:#cf222e,stroke:#a40e26,color:#ffffff
   classDef todo fill:#eaeef2,stroke:#8c959f,color:#24292f
 ```
+
+<a id="032"></a>
+
+## 032 · El mismo requisito, tratado igual en todas las ofertas
+
+**Etapa actual:** 1 de 7 · Spec (spec en borrador) · [carpeta](../specs/032-consistencia-entre-ofertas)
+
+```mermaid
+flowchart LR
+  E0["▶ 1. Spec"]:::active --> E1["○ 2. Plan"]:::todo --> E2["○ 3. Tareas"]:::todo --> E3["○ 4. Desarrollo"]:::todo --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
+  classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
+  classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
+  classDef blocked fill:#cf222e,stroke:#a40e26,color:#ffffff
+  classDef todo fill:#eaeef2,stroke:#8c959f,color:#24292f
+```
+
+### Qué falta
+
+- **Próximo paso:** Aprobar la spec (compuerta del responsable).
+
+### Qué se hizo
+
+- Nada terminado todavía.
+
+### Requisitos
+
+| Requisito | Descripción | Tareas | Estado |
+|---|---|---|---|
+| REQ-233 | El sistema debe leer de la página del procedimiento del Portal, por cada requisito que el Portal lista, si requiere documentación electrónica o presentación en Mesa de Entrada, y decidir con ese dato el requisito del pliego que exige presentar en papel solo cuando el Portal lo indica: si ninguno la pide, «Cumple» propuesto con el dato del Portal como evidencia; si alguno la pide, «Para revisar» con la pregunta concreta. El resultado es el mismo para todas las ofertas. | — | — |
+| REQ-234 | Cuando la lectura responde «no consta» a la condición de un requisito y la oferta se leyó completa, la condición «no se da», haya o no un párrafo copiado junto a la respuesta. El párrafo se muestra en la ficha como lo que el sistema miró. | — | — |
+| REQ-235 | Si la condición de un requisito no se da, con cita o con dato del Portal, el punto es «No aplica» propuesto aunque la lectura del requisito haya concluido «cumple». Si la lectura concluyó «no cumple», el punto va a «Para revisar» y la ficha muestra las dos conclusiones. | — | — |
+| REQ-236 | La tarjeta de un punto «Probablemente cumple, a verificar» o «Probablemente no cumple, a verificar» debe decir en una frase qué confirmó la segunda lectura y qué parte no. El resultado y su cuenta no cambian (REQ-224). | — | — |
+| REQ-237 | Un punto queda como consulta externa (espera la hoja de compliance) solo si el texto del pliego nombra una consulta del catálogo, y entonces rige para todas las ofertas. Si el modelo opina que algo se verifica afuera, eso se muestra como nota en la ficha y el punto sigue su lectura. Todo punto que espera la hoja dice qué consulta espera. | — | — |
+| REQ-238 | Cuando el texto de un requisito cita un artículo de una norma que está en la base de normativa, el sistema debe asociar ese artículo al requisito al armar la matriz, mostrarlo en la matriz para que la Comisión lo confirme o lo quite, y dárselo al modelo al evaluar antes que los artículos genéricos. Si la norma citada no está en la base, la matriz lo avisa. | — | — |
+| REQ-239 | Ninguno de estos cambios puede proponer «Cumple» sin pasar por la segunda lectura cuando ella corresponde, ni apoyar una regla en palabras del texto libre que escribe el modelo (ADR-0095). | — | — |
