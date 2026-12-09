@@ -16,7 +16,9 @@ from evaluon.tenders.models import Procedure
 from tests.accounts.test_session import TEST_PASSWORD
 from tests.journey.test_tablero_secciones import Pagina, tema_con_mosaicos
 
-pytestmark = pytest.mark.django_db
+from tests.journey._tablero_ofertas_t444 import tablero_de_ofertas  # noqa: E402,F401
+
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("tablero_de_ofertas")]
 
 # Mosaicos cuyo dato es de la instalación y no del procedimiento (por ejemplo, las normas
 # cargadas en toda la base). Cada uno entra con su razón escrita; por omisión no hay ninguno.

@@ -14,7 +14,9 @@ from evaluon.journey.sections.base import Item, Missing
 from evaluon.journey.tablero import resumen
 from tests.accounts.test_session import TEST_PASSWORD
 
-pytestmark = pytest.mark.django_db
+from tests.journey._tablero_ofertas_t444 import tablero_de_ofertas  # noqa: E402,F401
+
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("tablero_de_ofertas")]
 
 KEYS = ["procedimiento", "pliego", "ofertas", "evaluacion", "normativas"]
 RAIZ = Path(__file__).resolve().parents[2]

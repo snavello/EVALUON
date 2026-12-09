@@ -16,7 +16,9 @@ from tests.accounts.test_session import TEST_PASSWORD
 from tests.journey.conftest import two_offers  # noqa: F401  (fixture)
 from tests.journey.test_tablero_secciones import Pagina, revisar
 
-pytestmark = pytest.mark.django_db
+from tests.journey._tablero_ofertas_t444 import tablero_de_ofertas  # noqa: E402,F401
+
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("tablero_de_ofertas")]
 
 ORDEN_ESPERADO = ["m-acta", "m-baja", "m-alta", "m-docs", "m-orden", "m-fichas", "m-compliance",
                   "m-circulares"]

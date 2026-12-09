@@ -735,6 +735,13 @@ class Notice:
     version_id: int | None
 
 
+# Los pedidos con su propio texto en `tenders/_finished_notice.html`; el resto se anuncia por el nombre del
+# documento que leyó.
+_AVISO_PROPIO = frozenset({JobKind.PORTAL_EXPLORE, JobKind.PORTAL_REVIEW, JobKind.BUILD_SHEET,
+                           JobKind.READ_OFFER_DOCUMENT, JobKind.PROPOSE_PROCEDURE,
+                           JobKind.EVALUATE_OFFERS, JobKind.PROPOSE_MATRIX})
+
+
 def finished_notice(user):
     """Los avisos de los pedidos de `user` que terminaron y todavía no vio, del más
     reciente al más antiguo; los marca como vistos. Sin sesión, no hay avisos."""
@@ -745,6 +752,10 @@ def finished_notice(user):
         return []
     notices = []
     for job in unseen:
+        if job.kind not in _AVISO_PROPIO and not (job.document_id and job.document.title):
+            # Un pedido que no es de un documento con nombre no se anuncia «La lectura de «» terminó»
+            # (feature 031, REQ-232); queda visto igual.
+            continue
         version_id = None
         if job.kind == JobKind.PROPOSE_MATRIX and job.status == JobStatus.DONE:
             run = job.matrix_runs.order_by("-id").first()
