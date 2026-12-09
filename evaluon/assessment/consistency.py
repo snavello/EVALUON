@@ -31,11 +31,15 @@ mismo que los puntos con causa):
    cita un artículo de una norma con número y año (`article_citations`), y el punto no tiene
    otra causa de las anteriores.
 
-Aparte de las causas se cuenta: los puntos «Para revisar» (`outcome == no_determinado`), los «Cumple»
-sin segunda lectura cuando correspondía (`cumple` con cita de la oferta, sin `facts.verificador`,
-sin regla o con una regla de `verifier.CITED_RULES`, sin criterios), las decisiones de la Comisión
-sobre el procedimiento, los requisitos que citan un artículo (con el largo de cada unidad, si está
-en la base), los nombres de norma sin número y si el procedimiento tiene la página del Portal.
+Aparte de las causas se cuenta:
+- los puntos «Para revisar» con la MISMA cuenta que la pantalla (`journey.cuenta`: los cinco estados,
+  «Espera un documento» aparte y la decisión de la Comisión aplicada);
+- los «Cumple» que el verificador debía revisar y no pasaron por la segunda lectura (`verifier.skip_reason`
+  es `None` y no hay `facts.verificador`; cuenta solo citas de la oferta y el dato del Portal), aparte de
+  los exceptuados por la puerta (`requisito_externo`, `documento_compliance`), cada uno con su motivo;
+- las decisiones de la Comisión sobre el procedimiento, los requisitos que citan un artículo (con el
+  largo de cada unidad, si está en la base), los nombres de norma sin número y si el procedimiento tiene
+  la página del Portal.
 """
 
 import hashlib
@@ -74,9 +78,11 @@ class Point:
     applies: bool = True
     condition_answer: str = ""
     condition_why: str = ""
-    verified: bool = False
-    cited: bool = False
-    criteria: bool = False
+    # El estado que ve la pantalla (`journey.cuenta`: cumple, no_cumple, no_aplica, revisar, espera).
+    screen: str = ""
+    # Solo en un «Cumple»: `paso` (tiene `facts.verificador`), `debia_y_no_paso`, o el motivo por el que
+    # la puerta del verificador lo exceptúa (`requisito_externo`, `documento_compliance`).
+    second: str = ""
     quote_key: str = ""
 
     @property
@@ -91,8 +97,9 @@ def _dict(value):
     return value if isinstance(value, dict) else {}
 
 
-def point_of(result, requirement_number, offer_number, *, cited=False, quote_key=""):
-    """El `Point` de un `Result` guardado. `cited` dice si tiene una cita de la oferta."""
+def point_of(result, requirement_number, offer_number, *, screen="", second="", quote_key=""):
+    """El `Point` de un `Result` guardado, con el estado de pantalla y lo de la segunda lectura ya
+    calculados por `snapshot`."""
     facts = _dict(result.facts)
     verified = _dict(facts.get("condicion_verificada"))
     return Point(
@@ -101,8 +108,7 @@ def point_of(result, requirement_number, offer_number, *, cited=False, quote_key
         applies=facts.get("aplica") is not False,
         condition_answer=str(verified.get("respuesta") or ""),
         condition_why=str(verified.get("por_que_no_se_sabe") or ""),
-        verified=bool(facts.get("verificador")), cited=cited,
-        criteria=bool(facts.get("criterios")), quote_key=quote_key)
+        screen=screen, second=second, quote_key=quote_key)
 
 
 def cause_of(point, cites_article=False):
@@ -128,14 +134,28 @@ def differs(points):
     return len({p.state for p in points}) > 1
 
 
-def is_unverified_cumple(point):
-    """Un «Cumple» que correspondía pasar por la segunda lectura y no pasó: «cumple» con cita de la
-    oferta, que no es «No aplica», sin criterios, sin `facts.verificador` y sin regla o con una regla
-    que la segunda lectura revisa (`verifier.CITED_RULES`)."""
-    from evaluon.assessment import verifier
+SECOND_PASSED = "paso"
+SECOND_MISSED = "debia_y_no_paso"
+_GATE_REASONS = ("requisito_externo", "documento_compliance")
 
-    return (point.outcome == "cumple" and point.applies and point.cited and not point.criteria
-            and not point.verified and (not point.rule or point.rule in verifier.CITED_RULES))
+
+def second_reading_of(result, reason):
+    """Lo de la segunda lectura de un «Cumple» guardado (vacío en cualquier otro resultado). `reason` es
+    lo que devuelve `verifier.skip_reason` de su celda: `None` si el verificador lo revisa. Con `None`,
+    pasó si trae `facts.verificador` y si no, debía pasar y no pasó; `requisito_externo` y
+    `documento_compliance` son las excepciones de la puerta y se informan aparte; cualquier otro motivo
+    (regla que decide sola, «No aplica», criterio de la Comisión, sin cita de la oferta ni del Portal) no
+    es un «Cumple» que correspondía revisar."""
+    if result.outcome != "cumple":
+        return ""
+    if reason is None:
+        return SECOND_PASSED if _dict(result.facts).get("verificador") else SECOND_MISSED
+    return reason if reason in _GATE_REASONS else ""
+
+
+def is_unverified_cumple(point):
+    """Un «Cumple» que correspondía pasar por la segunda lectura y no pasó."""
+    return point.second == SECOND_MISSED
 
 
 # --- Artículos que el requisito cita (texto del pliego; sin modelo) --------------------------
@@ -241,9 +261,12 @@ def build_report(points, article_requirements=frozenset()):
         "requisitos_que_citan_articulo": sorted(cites & set(by_requirement)),
         "puntos_de_requisitos_que_citan_articulo": sum(
             1 for p in points if p.requirement in cites),
-        "puntos_para_revisar": sum(1 for p in points if p.outcome == "no_determinado"),
+        "puntos_para_revisar": sum(1 for p in points if p.screen == "revisar"),
         "cumple_sin_segunda_lectura": sorted(
             (p.requirement, p.offer) for p in points if is_unverified_cumple(p)),
+        "cumple_exceptuados_por_la_puerta": {
+            reason: sorted((p.requirement, p.offer) for p in points if p.second == reason)
+            for reason in _GATE_REASONS},
     }
 
 
@@ -271,12 +294,13 @@ def render(report, *, label="corrida"):
     """El informe como líneas de texto: cifras y claves, nunca texto de documentos."""
     lines = [
         f"[{label}] requisitos {report['requisitos_totales']}, puntos {report['puntos_totales']}",
-        f"[{label}] requisitos que difieren por la forma de decidir: "
-        f"{len(report['requisitos_difieren_por_forma'])} "
-        f"{report['requisitos_difieren_por_forma']}, puntos {report['puntos_en_esos_requisitos']}",
-        f"[{label}] difieren sin contar el artículo citado: "
+        f"[{label}] requisitos que difieren por la forma de decidir (sin contar el artículo citado; "
+        f"la cifra que se compara con los 8 de partida): "
         f"{len(report['requisitos_difieren_sin_articulo'])} "
         f"{report['requisitos_difieren_sin_articulo']}",
+        f"[{label}] aparte, contando también el artículo citado: "
+        f"{len(report['requisitos_difieren_por_forma'])} "
+        f"{report['requisitos_difieren_por_forma']}, puntos {report['puntos_en_esos_requisitos']}",
     ]
     for cause in (*CAUSES, NO_CAUSE):
         line = f"[{label}] causa {cause}: {report['puntos_por_causa'][cause]} puntos"
@@ -286,10 +310,13 @@ def render(report, *, label="corrida"):
     lines.append(f"[{label}] requisitos que citan un artículo con norma: "
                  f"{report['requisitos_que_citan_articulo']}, "
                  f"puntos {report['puntos_de_requisitos_que_citan_articulo']}")
-    lines.append(f"[{label}] puntos «Para revisar»: {report['puntos_para_revisar']}")
+    lines.append(f"[{label}] puntos «Para revisar» (la cuenta de la pantalla): {report['puntos_para_revisar']}")
     unverified = report["cumple_sin_segunda_lectura"]
-    lines.append(f"[{label}] «Cumple» sin segunda lectura cuando correspondía: {len(unverified)} "
-                 f"(requisito, oferta) {unverified}")
+    lines.append(f"[{label}] «Cumple» que debían pasar por la segunda lectura y no pasaron "
+                 f"(umbral 0): {len(unverified)} (requisito, oferta) {unverified}")
+    for reason, keys in report["cumple_exceptuados_por_la_puerta"].items():
+        lines.append(f"[{label}] «Cumple» exceptuados por la puerta, motivo {reason}: {len(keys)} "
+                     f"(requisito, oferta) {keys}")
     return lines
 
 
@@ -308,14 +335,69 @@ def render_compare(comparison):
 # --- Lo que se lee de la base (solo lectura) -------------------------------------------------
 
 
+def _waiting_for_report(offer, requirement):
+    """Si el punto es de una fila técnica de la oferta sin el ok del informe (como `waiting_cells`)."""
+    from evaluon.assessment.services import technical
+    from evaluon.offers.services import sheets
+
+    try:
+        return sheets.is_item_row(requirement) and not technical.has_ok(
+            offer, int(requirement.items[0]))
+    except (TypeError, ValueError, IndexError):
+        return False
+
+
+def screen_states(latest):
+    """`{id del resultado: estado de pantalla}` de los resultados vigentes `latest` (`Result`), con la
+    misma cuenta de `journey.cuenta` (los cinco estados) y la decisión de la Comisión ya aplicada: arma la
+    celda de la matriz y le pide el estado a `por_hacer.visible_state` y a `cuenta.state_of_key`."""
+    from evaluon.assessment.services import matrix, review
+    from evaluon.journey import basis, cuenta, por_hacer
+
+    results = list(latest)
+    decisions = review.current_decisions(results)
+    quoted = basis.offer_quoted([r.pk for r in results if r.outcome == "no_determinado"])
+    states = {}
+    for result in results:
+        outcome = review.outcome_from(result, decisions.get(result.pk))
+        cell = matrix.Cell(result.offer, result.requirement, result, effective_outcome=outcome)
+        waiting = _waiting_for_report(result.offer, result.requirement)
+        states[result.pk] = cuenta.state_of_key(por_hacer.visible_state(cell, waiting, quoted))
+    return states
+
+
+def second_readings(latest):
+    """`{id del resultado: lo de la segunda lectura}` de los «Cumple» vigentes, con el criterio del
+    verificador (`verifier.skip_reason`, citas de la oferta y datos del Portal)."""
+    from evaluon.assessment import verifier
+    from evaluon.assessment.models import Citation
+
+    found = {}
+    by_run = defaultdict(list)
+    for result in latest:
+        if result.outcome == "cumple":
+            by_run[result.run_id].append(result)
+    for results in by_run.values():
+        citations = defaultdict(list)
+        for citation in Citation.objects.filter(result__in=results):
+            citations[citation.result_id].append(citation)
+        cells = verifier._saved_cells(results[0].run, results, citations)
+        reserved = {}
+        for result, cell in zip(results, cells):
+            offer = result.offer
+            if offer.pk not in reserved:
+                reserved[offer.pk] = verifier.reserved_documents(offer)
+            found[result.pk] = second_reading_of(result, verifier.skip_reason(
+                cell, reserved[offer.pk]))
+    return found
+
+
 def snapshot(procedure, request_id=None):
     """`(puntos, textos)` de una corrida del procedimiento. Con `request_id`, los resultados de ese
     pedido de evaluación; sin él, la corrida vigente: la versión de la matriz más nueva con resultados
     y, de cada par, el resultado de la evaluación más reciente (la definición de `current_result`).
     `textos` es `{número de requisito: texto citado del pliego}`; no sale de este módulo hacia la
     pantalla, solo se usa para reconocer artículos y la huella."""
-    from django.db.models import Count
-
     from evaluon.assessment.models import Result
 
     results = Result.objects.filter(run__request__procedure=procedure)
@@ -326,7 +408,6 @@ def snapshot(procedure, request_id=None):
                .values_list("run__matrix_version__number", flat=True).first())
         results = results.filter(run__matrix_version__number=top) if top is not None else results.none()
     results = (results.select_related("run", "offer", "requirement")
-               .annotate(cited_count=Count("citations"))
                .order_by("run__number", "pk"))
     latest = {}
     for result in results:
@@ -336,8 +417,10 @@ def snapshot(procedure, request_id=None):
         number = result.requirement.number
         if number not in texts:
             texts[number] = [q.text for q in result.requirement.quotes.order_by("order")]
-    points = [point_of(result, req, off, cited=result.cited_count > 0,
-                       quote_key=quote_key(texts[req]))
+    screens = screen_states(latest.values())
+    seconds = second_readings(latest.values())
+    points = [point_of(result, req, off, screen=screens[result.pk],
+                       second=seconds.get(result.pk, ""), quote_key=quote_key(texts[req]))
               for (req, off), result in sorted(latest.items())]
     return points, texts
 

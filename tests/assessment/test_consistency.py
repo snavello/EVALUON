@@ -64,25 +64,28 @@ def test_a_cited_article_is_a_cause_only_when_nothing_else_applies():
 POINTS = [
     # R1: difiere por la causa «no consta».
     pt(1, 1, "no_determinado", doubt="sin_dato", rule="condicion_sin_determinar",
-       condition_why="cita_sin_respuesta"),
+       condition_why="cita_sin_respuesta", screen="revisar"),
     pt(1, 2, applies=False, rule="condicion_no_se_da", condition_answer="no_se_da"),
     pt(1, 3, applies=False, rule="condicion_no_se_da", condition_answer="no_se_da"),
     # R2: difiere solo porque las ofertas traen documentos distintos: no cuenta.
-    pt(2, 1, "cumple", cited=True, verified=True),
+    pt(2, 1, "cumple", second="paso"),
     pt(2, 2, "sin_documento"),
-    pt(2, 3, "cumple", cited=True, verified=True),
+    pt(2, 3, "cumple", second="paso"),
     # R3: una causa, pero el resultado es igual en las tres ofertas: no cuenta.
-    pt(3, 1, "no_determinado", doubt="sin_corroborar"),
-    pt(3, 2, "no_determinado", doubt="sin_corroborar"),
-    pt(3, 3, "no_determinado", doubt="sin_corroborar"),
+    pt(3, 1, "no_determinado", doubt="sin_corroborar", screen="revisar"),
+    pt(3, 2, "no_determinado", doubt="sin_corroborar", screen="revisar"),
+    pt(3, 3, "no_determinado", doubt="sin_corroborar", screen="revisar"),
     # R4: difiere y una oferta salió por la marca de presentación.
-    pt(4, 1, "no_determinado", doubt="sin_dato", rule="presentacion_fisica_sin_marca"),
-    pt(4, 2, "cumple", cited=True, verified=True),
-    pt(4, 3, "cumple", cited=True),
+    pt(4, 1, "no_determinado", doubt="sin_dato", rule="presentacion_fisica_sin_marca",
+       screen="revisar"),
+    pt(4, 2, "cumple", second="paso"),
+    pt(4, 3, "cumple", second="debia_y_no_paso"),
     # R5: cita un artículo y difiere.
-    pt(5, 1, "cumple", cited=True, verified=True),
-    pt(5, 2, "no_cumple", cited=True),
-    pt(5, 3, "cumple", cited=True, verified=True),
+    pt(5, 1, "cumple", second="paso"),
+    pt(5, 2, "no_cumple"),
+    pt(5, 3, "cumple", second="requisito_externo"),
+    # R6: un punto que espera la hoja de compliance: no es «Para revisar» en la pantalla.
+    pt(6, 1, "no_determinado", doubt="externo", screen="espera"),
 ]
 
 
@@ -106,20 +109,46 @@ def test_counts_by_cause_add_up_to_the_points():
 
 
 def test_para_revisar_and_cumple_without_second_reading_are_counted():
-    """REQ-239: «Para revisar» y «Cumple» con cita sin segunda lectura (un «No aplica» no cuenta)."""
+    """REQ-239: «Para revisar» como la pantalla (lo que espera un documento no cuenta) y los «Cumple»
+    que debían pasar por la segunda lectura y no pasaron, aparte de los exceptuados por la puerta."""
     report = c.build_report(POINTS)
     assert report["puntos_para_revisar"] == 5
-    assert report["cumple_sin_segunda_lectura"] == [(4, 3), (5, 2 + 0)] or \
-        report["cumple_sin_segunda_lectura"] == [(4, 3)]
-    assert (1, 2) not in report["cumple_sin_segunda_lectura"]
+    assert report["cumple_sin_segunda_lectura"] == [(4, 3)]
+    assert report["cumple_exceptuados_por_la_puerta"] == {
+        "requisito_externo": [(5, 3)], "documento_compliance": []}
+
+
+def test_the_main_figure_is_the_one_without_the_cited_article_and_the_other_is_labelled():
+    """REQ-238: la línea principal es la que se compara con los 8 de partida (sin el artículo citado);
+    la que cuenta el artículo va aparte y rotulada."""
+    lines = c.render(c.build_report(POINTS, article_requirements={5}), label="x")
+    assert lines[1].startswith("[x] requisitos que difieren por la forma de decidir (sin contar el "
+                               "artículo citado")
+    assert lines[1].endswith("2 [1, 4]")
+    assert lines[2].startswith("[x] aparte, contando también el artículo citado: 3 [1, 4, 5]")
+
+
+def test_condition_blocked_needs_the_point_to_not_be_not_applicable_by_another_rule():
+    """REQ-235: un punto «No aplica» (`facts.aplica` falso) por una regla distinta de
+    `condicion_no_se_da` no es una condición frenada aunque la respuesta sea `no_se_da`."""
+    point = pt(1, 1, applies=False, rule="otra_regla", condition_answer="no_se_da")
+    assert c.cause_of(point) == c.NO_CAUSE
+    assert c.cause_of(pt(1, 1, condition_answer="no_se_da")) == c.CONDICION_FRENADA
+
+
+def test_a_single_point_requirement_never_differs():
+    """REQ-239: con una sola oferta no hay diferencia entre ofertas."""
+    report = c.build_report([pt(1, 1, "no_determinado", doubt="sin_corroborar", screen="revisar")])
+    assert report["requisitos_difieren_por_forma"] == []
+    assert report["puntos_para_revisar"] == 1
 
 
 def test_cumple_by_a_rule_the_second_reading_skips_is_not_counted():
     """REQ-239: un «Cumple» de una regla que la segunda lectura no revisa no «correspondía»."""
-    assert c.is_unverified_cumple(pt(1, 1, cited=True))
-    assert not c.is_unverified_cumple(pt(1, 1, cited=True, rule="firma_presente"))
-    assert not c.is_unverified_cumple(pt(1, 1, cited=True, verified=True))
-    assert not c.is_unverified_cumple(pt(1, 1, cited=False))
+    assert c.is_unverified_cumple(pt(1, 1, second="debia_y_no_paso"))
+    assert not c.is_unverified_cumple(pt(1, 1, second="paso"))
+    assert not c.is_unverified_cumple(pt(1, 1, second="documento_compliance"))
+    assert not c.is_unverified_cumple(pt(1, 1))
 
 
 # --- Artículos citados -------------------------------------------------------------------------
@@ -217,7 +246,7 @@ def test_command_counts_the_causes_and_the_commission_decisions(evaluated):
     """REQ-233: el comando informa el requisito que difiere y su causa, las decisiones de la Comisión
     y que el procedimiento no tiene página del Portal."""
     text = run_command(evaluated.procedure)
-    assert "requisitos que difieren por la forma de decidir: 1 [" in text
+    assert "la cifra que se compara con los 8 de partida): 1 [" in text
     assert "causa presentacion_sin_marca: 1 puntos" in text
     assert "decisiones de la Comisión sobre el procedimiento: 1" in text
     assert "página del Portal guardada: no" in text
@@ -271,3 +300,85 @@ def test_unit_lengths_finds_the_article_and_its_inciso_in_the_norm_base(evaluato
                  c.ArticleCitation("2", "", "decreto", "555", 2016),
                  c.ArticleCitation("1", "", "ley", "11", 2000)]}
     assert [row[-1] for row in c.unit_lengths(cites)] == [120, 300, None, None]
+
+
+# --- La corrida vigente, la cuenta de la pantalla y la segunda lectura (con base) ---------------
+
+
+def _later_run(base, offer, number, **fields):
+    """Una evaluación más reciente de la oferta, en un pedido nuevo, con un resultado del requisito."""
+    request = am.Request.objects.create(
+        procedure=base.procedure, matrix_version=base.request.matrix_version, offers=[offer.pk],
+        requirements=None, cause=am.Cause.MATRIZ, requested_by=base.request.requested_by)
+    run = am.Run.objects.create(
+        request=request, offer=offer, matrix_version=base.request.matrix_version, number=number,
+        channel=am.Channel.SCREEN, documents=[], norms={}, models_used={}, parameters={},
+        prompt_versions={})
+    result = am.Result.objects.create(run=run, offer=offer, requirement=base.first, **fields)
+    return request, result
+
+
+def test_snapshot_takes_the_latest_evaluation_of_each_pair_unless_a_request_is_given(evaluated):
+    """REQ-239: la corrida vigente es la evaluación más reciente del par; con `request_id`, la de ese
+    pedido. La comparación entre las dos ve el cambio."""
+    offer = evaluated.first.assessment_results.first().offer
+    request, _ = _later_run(evaluated, offer, 2, outcome="cumple")
+    now, _texts = c.snapshot(evaluated.procedure)
+    then, _texts = c.snapshot(evaluated.procedure, evaluated.request.pk)
+    assert {(p.requirement, p.offer): p.outcome for p in now}[(1, offer.number)] == "cumple"
+    assert {(p.requirement, p.offer): p.outcome for p in then}[(1, offer.number)] == "no_determinado"
+    assert len(now) == len(then) == 4
+    assert len(c.snapshot(evaluated.procedure, request.pk)[0]) == 1
+    assert [x[1:] for x in c.compare(then, now)["cambiaron"]
+            if x[0] == (1, offer.number)] == [("no_determinado/sin_dato", "cumple")]
+
+
+def test_para_revisar_is_the_same_number_as_the_screen_count(evaluated, evaluator_user):
+    """REQ-239 (umbral 2): «Para revisar» sale de la cuenta única de la pantalla: un punto que espera la
+    hoja de compliance no cuenta y la decisión de la Comisión sí se aplica."""
+    from evaluon.journey import cuenta
+
+    offers = list(evaluated.procedure.offers.order_by("number"))
+    _later_run(evaluated, offers[1], 2, outcome="no_determinado", doubt="externo")
+    points, _texts = c.snapshot(evaluated.procedure)
+    shown = cuenta.of_procedure(evaluator_user, evaluated.procedure)
+    # La pantalla cuenta como «Para revisar» también los requisitos sin resultado (la matriz entera);
+    # en una corrida completa no hay; acá se comparan los puntos que tienen resultado.
+    with_result = [p for p in shown.puntos if p.celda.result is not None]
+    assert (c.build_report(points)["puntos_para_revisar"]
+            == sum(1 for p in with_result if p.estado == "revisar") == 1)
+    assert sum(1 for p in with_result if p.estado == "espera") == 1
+
+
+def test_second_reading_counts_only_what_the_verifier_would_review(rows):
+    """REQ-239 (umbral 3): un «Cumple» con cita de la oferta sin `facts.verificador` debía pasar y no
+    pasó; con el hecho del verificador, pasó."""
+    first, _texts = c.snapshot(rows.request.procedure)
+    assert first[0].second == "debia_y_no_paso"
+    assert c.build_report(first)["cumple_sin_segunda_lectura"] == [(first[0].requirement, first[0].offer)]
+    request = am.Request.objects.create(
+        procedure=rows.request.procedure, matrix_version=rows.version, offers=[rows.run.offer_id],
+        requirements=None, cause=am.Cause.MATRIZ, requested_by=rows.request.requested_by)
+    run = am.Run.objects.create(
+        request=request, offer=rows.run.offer, matrix_version=rows.version, number=2,
+        channel=am.Channel.SCREEN, documents=[], norms={}, models_used={}, parameters={},
+        prompt_versions={})
+    result = am.Result.objects.create(
+        run=run, offer=rows.run.offer, requirement=rows.requirement, outcome="cumple",
+        facts={"verificador": {"respuesta": "si"}})
+    am.Citation.objects.create(
+        result=result, order=1, kind=am.CitationKind.OFERTA, document=rows.document,
+        reading=rows.reading, page=1, char_start=0, char_end=10, text=rows.citation.text)
+    second, _texts = c.snapshot(rows.request.procedure)
+    assert second[0].second == "paso"
+
+
+def test_command_rejects_unknown_procedure_and_starting_run_without_results(evaluated):
+    """REQ-239: un procedimiento o una corrida de partida que no existen se rechazan con un mensaje fijo."""
+    from django.core.management.base import CommandError
+
+    with pytest.raises(CommandError):
+        call_command("medir_consistencia", procedimiento="NO-EXISTE", stdout=io.StringIO())
+    with pytest.raises(CommandError):
+        call_command("medir_consistencia", procedimiento=evaluated.procedure.number,
+                     partida=999999, stdout=io.StringIO())
