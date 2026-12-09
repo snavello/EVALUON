@@ -358,12 +358,20 @@ def _paso6(c):
 # --- Paso 7 · Dictamen ----------------------------------------------------------------------------
 
 
+def _quedan_puntos_sin_resolver(cuenta):
+    """T-455: con el dictamen cargado, el sistema todavía tiene puntos para revisar, propuestos sin
+    confirmar o que esperan un documento. Solo cambia el texto del paso, no su estado."""
+    return bool(cuenta.para_revisar or cuenta.propuestos or cuenta.totales[cuenta_unica.ESPERA])
+
+
 def _paso7(c, cuatro, seis, cargado):
     paso = pasos.Paso.vacio(pasos.POR_NUMERO[7], c.procedure)
     evento = next((e for e in c.plazos.events if e.key == "dictamen"), None)
     dia = evento.day if evento is not None else None
     paso.dato = ((f"Dictamen cargado el {dia:%d/%m/%Y}" if dia else "Dictamen cargado")
                  if cargado else "Sin dictamen")
+    if cargado and _quedan_puntos_sin_resolver(c.cuenta):
+        paso.dato += " · en el sistema quedan puntos sin resolver"
     abiertas = c.abiertas(7)
     if cargado and not abiertas:
         paso.estado = E.HECHO
