@@ -99,3 +99,16 @@ def renglon_text(number, tables, lines, fallback):
     quantity = quantity.lower() if quantity.isupper() else quantity
     text = f"Renglón {number} · {_readable(what)}"
     return f"{text} · {quantity}" if quantity else text
+
+
+def titulo(requirement, texts, procedure_id):
+    """El título de una fila técnica de un solo renglón, el mismo de la matriz del pliego («Renglón 1 · Alimento
+    … · 2700 kilos»): de su fila en la tabla de renglones citada (`texts`: los textos de las citas del requisito)
+    o, si no está, del renglón del procedimiento. `None` si no es de un solo renglón o no se sabe qué se compra
+    (T-455): no se inventa."""
+    items = getattr(requirement, "items", None) or []
+    if len(items) != 1:
+        return None
+    tables = [text for text in texts if table_rows(text)]
+    return (renglon_text(items[0], tables, {}, None)
+            or renglon_text(items[0], tables, lines_of(procedure_id), None))

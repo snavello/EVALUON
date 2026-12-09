@@ -40,12 +40,13 @@ from evaluon.assessment.models import (
 from evaluon.assessment.services import questions as questions_service
 from evaluon.assessment.services import remedy as remedy_service
 from evaluon.audit.models import Channel
-from evaluon.journey import memo, opinion, points, por_hacer
+from evaluon.journey import memo, opinion, points, por_hacer, renglones
 from evaluon.journey.sections.base import TemaStatus
 from evaluon.journey.tablero import resumen
 from evaluon.journey.temas import s4_preguntas_acciones as acciones
 from evaluon.journey.temas import s4_propuesta_acciones as propuesta
 from evaluon.offers.services import offers as offers_service
+from evaluon.tenders.models import RequirementClass
 
 KEY = "s4_preguntas"
 SECTION = "evaluacion"
@@ -137,6 +138,34 @@ class Line:
 
 
 @dataclass
+class Espera:
+    """Lo que espera un punto que espera un documento (T-455): el rótulo del pie de la tarjeta y el botón
+    para cargarlo (el mismo destino de «Qué falta para dictaminar»); sin botón si quien mira no puede."""
+
+    rotulo: str
+    boton: str = ""
+    url: str = ""
+
+
+ROTULO_INFORME = "Espera el informe técnico del área"
+ROTULO_HOJA = "Espera la hoja de compliance: haga la consulta y cargue el resultado"
+
+
+def espera_de(punto, por_oferta, procedure, is_evaluator):
+    """La `Espera` de un punto de la cuenta (`journey/cuenta.py`) que espera un documento, o `None`. Solo
+    texto y enlace: no cambia qué se puede hacer con el punto."""
+    from evaluon.journey import ofertas_simple, resumen_evaluador
+
+    if punto.causa == por_hacer.ESP:
+        return Espera(ROTULO_INFORME, "Subir el informe técnico" if is_evaluator else "Ver el informe",
+                      resumen_evaluador.informe_url(procedure))
+    if punto.causa == por_hacer.DF:
+        return Espera(ROTULO_HOJA, "Subir la hoja de compliance" if is_evaluator else "",
+                      ofertas_simple.hoja_url(procedure, por_oferta.oferta) if is_evaluator else "")
+    return None
+
+
+@dataclass
 class Ficha:
     """La ficha de un punto: el punto (oferta × requisito), lo que el pliego pide, lo que la oferta
     dice, lo que el sistema propone, lo que pregunta o necesita y lo que decide la Comisión. Un punto
@@ -165,6 +194,9 @@ class Ficha:
     opinion: object = None
     state_text: str = ""  # el estado del punto en la matriz, para el pie
     pair_url: str = ""  # la página del punto, con su historial completo
+    espera: object = None  # si el punto espera un documento: su `Espera` (T-455)
+    titulo: str = ""  # una fila técnica de un renglón: su título, el mismo de la matriz (T-455)
+    estado: str = ""  # el estado de la cuenta única (`cuenta.ESTADOS`): el color de la tarjeta (T-455)
 
     @property
     def questions(self):
@@ -179,12 +211,12 @@ class Ficha:
         """El pie «Decisión de la Comisión» se dibuja si hay algo que decidir o hacer, o si espera una
         decisión que este usuario no puede tomar («Lo decide un evaluador.»)."""
         return (self.can_decide or any(line.has_actions or line.waits for line in self.lines)
-                or self.por_decidir)
+                or self.por_decidir or self.espera is not None)
 
     @property
     def only_note(self):
         """Quien no puede decidir ve la nota en lugar de los botones."""
-        return self.footer and not self.can_decide and not any(
+        return self.footer and self.espera is None and not self.can_decide and not any(
             line.has_actions for line in self.lines)
 
 
@@ -446,6 +478,10 @@ def _add_context(fichas, user, procedure, page):
     for ficha in fichas:
         result = ficha.result
         ficha.points = point_map.get(ficha.requirement.pk, [])
+        text = texts.get(ficha.requirement.pk)
+        if text is not None and ficha.requirement.category == RequirementClass.TECNICO:
+            ficha.titulo = renglones.titulo(ficha.requirement, [q.text for q in text.quotes],
+                                            procedure.pk) or ""
         ficha.sentences = points.limit(sentences.get(ficha.requirement.pk, []))
         # Una copia por ficha: dos fichas del mismo resultado (el punto y su pregunta ya respondida)
         # tienen cada una sus propias preguntas.
@@ -565,6 +601,10 @@ class Tarjeta:
 # El estado de cada punto en el encabezado de su ficha, con los nombres de la cuenta única.
 _ICONO = {"cumple": "cumple", "no_cumple": "nocumple", "no_aplica": "na", "revisar": "nodet",
           "espera": "pend"}
+# La clase de la caja «Opinión del sistema» de cada estado (T-455): un color por estado, el mismo de la
+# tabla del resumen y del Cuadro (`journey/opinion.css`).
+_CAJA = {"cumple": "r-cumple", "no_cumple": "r-nocumple", "no_aplica": "r-na", "revisar": "r-nodet",
+         "espera": "r-espera"}
 
 
 def fichas_de(user, procedure, page, puntos, *, por_decidir=None, ademas=()):
@@ -584,6 +624,7 @@ def fichas_de(user, procedure, page, puntos, *, por_decidir=None, ademas=()):
         fichas = por_decidir
     por_decidir = {(f.offer.pk, f.requirement.pk): f for f in fichas}
     tarjetas, con_ficha = [], []
+    cuenta_ = cuenta.of_procedure(user, procedure)
     for punto in puntos:
         result = punto.celda.result
         ficha = por_decidir.get(punto.key)
@@ -598,10 +639,16 @@ def fichas_de(user, procedure, page, puntos, *, por_decidir=None, ademas=()):
             elif punto.confirmado:
                 nombre += ", confirmado por la Comisión"
             ficha.icon, ficha.name = _ICONO[punto.estado], nombre
+            ficha.estado = punto.estado
+            ficha.espera = espera_de(punto, cuenta_.oferta(punto.numero_oferta), procedure, is_evaluator)
             con_ficha.append(ficha)
         tarjetas.append(Tarjeta(punto, ficha))
     if con_ficha or ademas:
         _add_context(con_ficha + list(ademas), user, procedure, page)
+    for tarjeta in tarjetas:  # la opinión toma el color del estado de la cuenta, no el de su causa
+        ficha = tarjeta.ficha
+        if ficha is not None and ficha.opinion is not None and ficha.estado:
+            ficha.opinion.icon, ficha.opinion.css = _ICONO[ficha.estado], _CAJA[ficha.estado]
     return tarjetas
 
 

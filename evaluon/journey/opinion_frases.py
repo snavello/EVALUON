@@ -106,15 +106,30 @@ class Summary:
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑ¿¡«\"(])")
 
 
+def cut_text(text, limit):
+    """`text` cortado a `limit` caracteres como máximo, sin dejar una oración a medias (T-455): en el último
+    fin de oración que entre; si no hay, en la última cláusula (coma, punto y coma o dos puntos) con «…»; solo
+    si tampoco hay, en una palabra con «…». El texto entero queda en el detalle."""
+    if len(text) <= limit:
+        return text
+    window = text[:limit + 1]
+    ends = [m.start() for m in re.finditer(r"[.!?](?=\s)", window) if m.start() > limit // 3]
+    if ends:
+        return text[:ends[-1] + 1]
+    clauses = [m.start() for m in re.finditer(r"[,;:](?=\s)", window) if m.start() > limit // 2]
+    if clauses:
+        return text[:clauses[-1]].rstrip(" ,;:.") + "…"
+    stop = text.rfind(" ", 0, limit)
+    return text[:stop if stop > limit // 2 else limit].rstrip(" ,;:.") + "…"
+
+
 def first_sentence(text, limit=SENTENCE_MAX):
     """La primera oración de `text`, con su punto final; si es muy larga, cortada en una palabra."""
     text = " ".join((text or "").split())
     if not text:
         return ""
     first = _SENTENCE_END.split(text, 1)[0]
-    if len(first) > limit:
-        cut = first.rfind(" ", 0, limit)
-        first = first[:cut if cut > limit // 2 else limit].rstrip(" ,;:") + "…"
+    first = cut_text(first, limit)
     return first if first.endswith((".", "!", "?", "…")) else first + "."
 
 
@@ -363,9 +378,17 @@ def _condition_text(view):
     return " ".join(op._text(verified.get("condicion")).split()).strip(" .")
 
 
+def _inline_condition(cond):
+    """La condición dentro de una frase: tal cual si empieza en minúscula; si empieza con mayúscula («En caso
+    de…»), citada entre comillas para no dejar una mayúscula a mitad de frase (T-455)."""
+    if cond[:1].isupper() and cond[1:2].islower():
+        return f"se da la condición «{cond}»"
+    return cond
+
+
 def _not_applicable_condition(view, with_cite):
     """Situaciones 7 y 8: el pliego pone una condición y la oferta no la cumple."""
-    cond = _condition_of(view)
+    cond = _inline_condition(_condition_of(view))
     if with_cite:
         return f"Este punto rige solo si {cond}, y esta oferta dice que no."
     return f"Este punto rige solo si {cond}, y nada en la oferta dice que sea así."
@@ -463,9 +486,7 @@ def _motive(view):
     text = " ".join(view.say(view.result.explanation).split())
     if not text:
         text = " ".join(op._text(view.phrase).split())
-    if len(text) > MOTIVE_MAX:
-        cut = text.rfind(" ", 0, MOTIVE_MAX)
-        text = text[:cut if cut > MOTIVE_MAX // 2 else MOTIVE_MAX].rstrip(" ,;:.") + "…"
+    text = cut_text(text, MOTIVE_MAX)
     return text if not text or text.endswith((".", "!", "?", "…")) else text + "."
 
 
@@ -491,9 +512,7 @@ def _todo_answer(view):
         title = title[:title.index("?") + 1]
     else:
         title = re.split(r"(?<=\.)\s", title, 1)[0]
-    if len(title) > 200:
-        cut = title.rfind(" ", 0, 200)
-        title = title[:cut if cut > 100 else 200].rstrip(" ,;:.¿?") + "…"
+    # La pregunta va entera: es lo que la Comisión tiene que responder (T-455).
     return f"responda: {title}"
 
 
@@ -504,8 +523,7 @@ def _clip(text, sentences=2, limit=SENTENCE_MAX):
     parts = _SENTENCE_END.split(text)
     short = " ".join(parts[:sentences])
     if len(short) > limit:
-        cut = short.rfind(" ", 0, limit)
-        short = short[:cut if cut > limit // 2 else limit].rstrip(" ,;:.") + "…"
+        short = cut_text(short, limit)
     elif len(parts) > sentences:
         short = short.rstrip(" ,;:.") + "…"
     return short

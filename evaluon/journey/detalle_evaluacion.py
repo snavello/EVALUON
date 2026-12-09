@@ -60,4 +60,5 @@ def resultado_por_oferta(cuenta, procedure):
     `requisitos` y las `aclaraciones` por causa."""
     filas, totales, leyenda = resumen_evaluador.tabla(cuenta, procedure)
     return {"filas": filas, "totales": totales, "leyenda": leyenda,
-            "requisitos": cuenta.requisitos.se_evaluan, "aclaraciones": aclaraciones(cuenta)}
+            "requisitos": cuenta.requisitos.se_evaluan, "aclaraciones": aclaraciones(cuenta),
+            "confirmacion": resumen_evaluador.confirmacion(cuenta, procedure)}

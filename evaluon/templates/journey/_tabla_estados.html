@@ -23,6 +23,6 @@
   {% if r.aclaraciones %}<ul class="rv-aclara">
     {% for o in r.aclaraciones %}<li data-oferta="{{ o.numero }}"><b>Oferta {{ o.numero }}</b>{% for a in o.aclaraciones %} · {{ a.nombre }} {{ a.n }}{% if a.causas %}: {{ a.causas|join:", " }}{% endif %}{% endfor %}</li>{% endfor %}
   </ul>{% endif %}
-  <p class="rv-nota">«Cumple», «No cumple» y «No aplica» incluyen lo que el sistema propone y la Comisión todavía no confirmó: esos van aparte, como «propuestos, sin confirmar».</p>
+  {% include "journey/_confirmacion.html" with c=r.confirmacion %}
   {% else %}<p class="rv-vacio">Todavía no hay ofertas.</p>{% endif %}
 </div>

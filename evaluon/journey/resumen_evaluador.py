@@ -63,6 +63,17 @@ class Linea:
 
 
 @dataclass(frozen=True)
+class Confirmacion:
+    """«De esos N «Cumple», «No cumple» y «No aplica», la Comisión confirmó C; P son propuestas del
+    sistema sin confirmar» (T-455): los tres estados incluyen las propuestas, y esta línea las separa."""
+
+    total: int
+    confirmados: int
+    propuestos: int
+    url: str  # el listado de los propuestos
+
+
+@dataclass(frozen=True)
 class Resumen:
     cargado: tuple
     filas: tuple
@@ -73,6 +84,7 @@ class Resumen:
     puede_confirmar: bool = False
     confirmar: tuple = ()  # (oferta, n, url) de la confirmación en conjunto de `journey/bloque.py`
     menu: str = ""  # de qué se compone el número de la pestaña en el menú (T-445)
+    confirmacion: Confirmacion | None = None
 
 
 @dataclass(frozen=True)
@@ -112,6 +124,11 @@ def lista_url(procedure, oferta=None, estado=None):
     return f"{base}?{query}#{LISTA}" if query else f"{base}#{LISTA}"
 
 
+def informe_url(procedure):
+    """Dónde se sube el informe técnico del área: el de «Qué falta para dictaminar» y el de las tarjetas."""
+    return reverse("expedientes:evaluacion", args=[procedure.pk]) + "#d-s4-informe"
+
+
 def _cargado(cuenta, procedure):
     from evaluon.journey import pliego_simple  # importa este módulo: se carga al usarlo
 
@@ -126,8 +143,10 @@ def _cargado(cuenta, procedure):
                    "adjudicación o de la Administración)" if sin else "Todos se evalúan")
     n_ofertas = len(cuenta.ofertas)
     sin_evaluar = n_ofertas - cuenta.ofertas_evaluadas
-    of_detalle = ("Todas evaluadas" if n_ofertas and not sin_evaluar
-                  else f"{_plural(sin_evaluar, 'sin evaluar', 'sin evaluar')}" if n_ofertas
+    # El sistema ya las leyó y opinó; no es lo mismo que «evaluadas»: la Comisión todavía confirma (T-455).
+    of_detalle = ("Todas leídas, con la opinión del sistema" if n_ofertas and not sin_evaluar
+                  else f"{cuenta.ofertas_evaluadas} de {n_ofertas} leídas, con la opinión del "
+                  f"sistema; {sin_evaluar} sin evaluar" if n_ofertas
                   else "Todavía no hay ofertas")
     docs = " · ".join(str(o.docs_cargados) for o in cuenta.ofertas)
     return (
@@ -171,6 +190,17 @@ def tabla(cuenta, procedure):
             tuple((e, cuentas.NOMBRES[e]) for e in cuentas.ESTADOS))
 
 
+def confirmacion(cuenta, procedure):
+    """La línea que separa lo confirmado de lo propuesto dentro de «Cumple», «No cumple» y «No aplica»;
+    `None` si no hay ningún punto en esos tres estados. Confirmados = el total de esos tres estados menos
+    los propuestos (REQ-226, REQ-231)."""
+    total = sum(cuenta.totales[e] for e in (cuentas.CUMPLE, cuentas.NO_CUMPLE, cuentas.NO_APLICA))
+    if not total:
+        return None
+    return Confirmacion(total, total - cuenta.propuestos, cuenta.propuestos,
+                        lista_url(procedure, None, cuentas.PROPUESTOS) if cuenta.propuestos else "")
+
+
 def lineas(cuenta, procedure, evaluador):
     """Las líneas de «Qué falta para dictaminar»: las usa también «Qué se puede hacer ahora» de la portada
     (T-450), así dicen lo mismo con las mismas palabras y los mismos enlaces."""
@@ -184,8 +214,7 @@ def lineas(cuenta, procedure, evaluador):
             lineas.append(Linea(
                 f.clave, f.cantidad, cuentas.ESPERA, "Subir el informe técnico del área",
                 f"{_plural(f.cantidad, 'punto espera', 'puntos esperan')} ese informe ({de})",
-                "Subir informe" if evaluador else "Ver el informe",
-                evaluacion + "#d-s4-informe"))
+                "Subir informe" if evaluador else "Ver el informe", informe_url(procedure)))
         elif f.clave == cuentas.F_OK_INFORME:
             lineas.append(Linea(
                 f.clave, f.cantidad, cuentas.ESPERA,
@@ -256,4 +285,4 @@ def build(user, procedure, cuenta):
         requisitos=cuenta.requisitos.se_evaluan, faltan=falta,
         leyenda=tuple((e, cuentas.NOMBRES[e]) for e in cuentas.ESTADOS),
         puede_confirmar=evaluador and bool(confirmar), confirmar=confirmar,
-        menu=_menu(user, procedure))
+        menu=_menu(user, procedure), confirmacion=confirmacion(cuenta, procedure))

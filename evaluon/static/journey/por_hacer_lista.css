@@ -86,8 +86,7 @@ body.app .ph .ph-grupo > header h3 { margin: 0; font: 600 var(--ev-t-h3)/1.2 var
 
 /* T-422 (REQ-223): cada punto en su propio recuadro, con su número de orden grande a la derecha y foco en el
    que se mira (mouse encima, foco de teclado adentro, detalle abierto o destino del ancla). Sin JavaScript. */
-.ph .dec-num { order: 3; margin-left: 4px; font: 800 calc(var(--ev-t-sm) * 4)/1 var(--f); color: var(--focus); user-select: none; pointer-events: none; }
-@media (max-width: 600px) { .ph .dec-num { font-size: calc(var(--ev-t-sm) * 3); } }
+.ph .dec-num { order: 3; margin-left: 4px; font: 600 var(--ev-t-xs)/1 var(--f); color: var(--ink-2); white-space: nowrap; user-select: none; pointer-events: none; }  /* T-455: «3 de 8», chico: es el lugar en la lista */
 .ph .dec:hover, .ph .dec:focus-within, .ph .dec:target {
   border-color: var(--focus);
   box-shadow: 0 0 0 1px var(--focus), 0 6px 18px color-mix(in srgb, var(--focus) 30%, transparent);

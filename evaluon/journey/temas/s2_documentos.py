@@ -131,6 +131,13 @@ def _portal_origin(procedure, documents):
     return {item.loaded_id: item for item in items}
 
 
+def reading_review_text(review):
+    """«Leído; 5 partes del texto para volver a mirar en el original» (T-455): qué quiere decir que hay tramos
+    por revisar y qué hacer con ellos."""
+    parte = "parte del texto" if review == 1 else "partes del texto"
+    return f"Leído; {review} {parte} para volver a mirar en el original"
+
+
 def _reading(document):
     job = (document.jobs.filter(kind=JobKind.READ_DOCUMENT)
            .order_by("-requested_at", "-id").first())
@@ -145,7 +152,7 @@ def _reading(document):
         review = reading.segments.exclude(review_reason="").count()
         if review:
             icon, name = "nodet", "Leído, con tramos a revisar"
-            text = f"Leído; {review} {'tramo' if review == 1 else 'tramos'} a revisar"
+            text = reading_review_text(review)
     return icon, name, text, pages
 
 

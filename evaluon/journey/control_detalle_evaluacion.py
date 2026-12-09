@@ -98,3 +98,38 @@ def por_hacer(c):
         causas = _texto(nota.group(1)).split(" son ", 1)[-1] if nota else ""
         yield Resultado(PANTALLA, "Por hacer: causas de los para revisar", _suma_de_causas(causas),
                         c.cuenta.para_revisar)
+
+
+@control
+def confirmados_y_propuestos(c):
+    """REQ-226, REQ-231 (T-455): la línea «De esos N… la Comisión confirmó C; P son propuestas» del resumen
+    y de «Resultado por oferta»: N es el total de los tres estados, P las filas del listado de propuestos
+    y C los puntos de esos tres estados que la Comisión confirmó (contados aparte)."""
+    from evaluon.journey import resumen_evaluador
+    from evaluon.journey.temas import s4_descartes
+
+    if not c.cuenta.ofertas_evaluadas:
+        return
+    tres = (cuentas.CUMPLE, cuentas.NO_CUMPLE, cuentas.NO_APLICA)
+    esperado_n = sum(len(cuentas.filas(c.cuenta, estado=e)) for e in tres)
+    esperado_c = sum(1 for p in c.cuenta.puntos if p.estado in tres and p.confirmado)
+    esperado_p = len(cuentas.filas(c.cuenta, estado=cuentas.PROPUESTOS))
+    vistas = {"el resumen": c.resumen.confirmacion,
+              "Resultado por oferta": s4_descartes.context(c.user, c.procedure, None)["estados"]["confirmacion"]}
+    for donde, conf in vistas.items():
+        html = render_to_string("journey/_confirmacion.html", {"c": conf})
+        texto = _texto(html)
+        n = re.search(r"De esos (\d+) ", texto)
+        conf_ = re.search(r"confirmó (\d+)", texto)
+        prop = re.search(r"(\d+) (?:es una|son) propuestas?", texto)
+        yield Resultado(PANTALLA, f"Confirmados y propuestos ({donde}): total", int(n.group(1)) if n else 0,
+                        esperado_n)
+        yield Resultado(PANTALLA, f"Confirmados y propuestos ({donde}): confirmados",
+                        int(conf_.group(1)) if conf_ else 0, esperado_c)
+        yield Resultado(PANTALLA, f"Confirmados y propuestos ({donde}): propuestos (la lista abre)",
+                        int(prop.group(1)) if prop else 0,
+                        _filas_de_url(unescape(re.search(r'href="([^"]+)"', html).group(1)), c.cuenta)
+                        if prop else 0)
+        if prop:
+            yield Resultado(PANTALLA, f"Confirmados y propuestos ({donde}): propuestos", int(prop.group(1)),
+                            esperado_p)

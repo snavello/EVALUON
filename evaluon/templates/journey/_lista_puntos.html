@@ -15,12 +15,12 @@
     <span class="rv-filtro-rot">Estado:</span>
     {% for c in lista.chips_estado %}<a class="rv-chip" href="{{ c.url }}"{% if c.activo %} aria-current="true"{% endif %}>{{ c.nombre }} ({{ c.n }})</a>{% endfor %}
   </nav>
-  <p class="dec-leyenda">En cada punto: {% include "journey/_marca_fuente.html" with fuente="pliego" %}{% include "journey/_marca_fuente.html" with fuente="oferta" %}{% include "journey/_marca_fuente.html" with fuente="opinion" %}<span>Primero, qué opina el sistema, por qué y con qué evidencia; después, el texto literal del pliego y de la oferta.</span></p>
+  <p class="dec-leyenda">En cada punto: {% include "journey/_marca_fuente.html" with fuente="pliego" %}{% include "journey/_marca_fuente.html" with fuente="oferta" %}{% include "journey/_marca_fuente.html" with fuente="opinion" %}<span>Primero, qué opina el sistema, por qué y con qué evidencia; después, el texto literal del pliego y de la oferta. El punto, la caja y el borde de la tarjeta que mira llevan el color de su estado, el mismo de la tabla de arriba.</span></p>
   <div class="rv-puntos">
     {% for tarjeta in lista.tarjetas %}{% with f=tarjeta.ficha %}
     {% if f %}{% include "journey/_ph_ficha.html" %}
     {% else %}<article class="dec ph-item" id="punto-{{ tarjeta.punto.oferta.pk }}-{{ tarjeta.punto.requisito.pk }}" tabindex="0">
-      <header class="dec-cab"><span class="dec-tipo">Punto</span><span class="dec-donde"><b>Oferta {{ tarjeta.punto.numero_oferta }}</b> / <b>Requisito {{ tarjeta.punto.requisito.number }}</b></span><span class="dec-estado">{{ tarjeta.punto.estado_nombre }}</span><span class="dec-num" aria-hidden="true">{{ forloop.counter }}</span></header>
+      <header class="dec-cab"><span class="dec-tipo">Punto</span><span class="dec-donde"><b>Oferta {{ tarjeta.punto.numero_oferta }}</b> / <b>Requisito {{ tarjeta.punto.requisito.number }}</b></span><span class="dec-estado">{{ tarjeta.punto.estado_nombre }}</span><span class="dec-num" title="Lugar de este punto en la lista" aria-hidden="true">{{ forloop.counter }} de {{ forloop.counter|add:forloop.revcounter0 }}</span></header>
       <p class="ph-que">{{ tarjeta.punto.causa_nombre }}. Este punto todavía no tiene un resultado.</p>
     </article>{% endif %}
     {% endwith %}{% empty %}<p class="ayuda">No hay puntos con ese filtro.</p>{% endfor %}

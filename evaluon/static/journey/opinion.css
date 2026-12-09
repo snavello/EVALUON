@@ -14,6 +14,9 @@
    insuficiente» con la serie neutra (--s2 solo en el contorno: el texto sigue en --ink) y «Se resuelve
    con una consulta externa» con el tono de lo externo. */
 .op.r-mute { background: var(--tile-h); outline-color: var(--s2); }
+/* T-455: «No aplica» gris y «Espera un documento» azul, como en la tabla del resumen. */
+.op.r-na { background: var(--tile-h); outline-color: var(--s2); }
+.op.r-espera { background: var(--pe-bg); outline-color: var(--pe); }
 .op.r-ext { background: var(--ext-bg); outline-color: var(--ext); }
 .op p { margin: 0; }
 .op .op-rot { margin: 0 0 10px; }

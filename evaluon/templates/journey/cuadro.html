@@ -64,14 +64,14 @@
           {% for group in groups %}
           <tbody>
             {% if group.resumido %}
-            <tr class="cu-resumen"><td colspan="{{ columns|length|add:1 }}"><details><summary class="cu-gl">{{ group.label }} · {{ group.total }} requisito{{ group.total|pluralize }} · todas las ofertas cumplen todo</summary><ol class="cu-lista">{% for row in group.rows %}<li value="{{ row.number }}">{% include "journey/_requisito.html" with sentences=row.sentences fallback=row.title %}</li>{% endfor %}</ol></details></td></tr>
+            <tr class="cu-resumen"><td colspan="{{ columns|length|add:1 }}"><details><summary class="cu-gl">{{ group.label }} · {{ group.cuantos }} · todas las ofertas cumplen todo</summary><ol class="cu-lista">{% for row in group.rows %}<li value="{{ row.number }}">{% include "journey/_requisito.html" with sentences=row.sentences fallback=row.title %}</li>{% endfor %}</ol></details></td></tr>
             {% else %}
-            <tr class="cu-grupo"><th scope="colgroup" colspan="{{ columns|length|add:1 }}"><span class="cu-gl">{{ group.label }} · {% if group.mostradas != group.total %}{{ group.mostradas }} de {% endif %}{{ group.total }} requisito{{ group.total|pluralize }}</span></th></tr>
+            <tr class="cu-grupo"><th scope="colgroup" colspan="{{ columns|length|add:1 }}"><span class="cu-gl">{{ group.label }} · {{ group.cuantos }}</span></th></tr>
             {% for row in group.rows %}
             <tr>
               <th scope="row" class="cu-req"><span class="cu-num">{{ row.number }}.</span> {% include "journey/_requisito.html" with sentences=row.sentences fallback=row.title %}</th>
               {% for cell in row.cells %}
-              <td class="cu-c">{% if cell.url %}<a class="cu-cel {{ cell.css }}{% if cell.selected %} sel{% endif %}{% if cell.coincide %} coincide{% endif %}"{% if cell.coincide %} data-coincide="1"{% endif %} id="{{ cell.id }}" href="{{ cell.url }}"{% if cell.selected %} aria-current="true"{% endif %}><span class="cu-sr">{{ cell.label }}: </span>{{ cell.text }}{% if cell.nota %}<small class="cu-nota{% if cell.registro %} cu-nota-reg{% endif %}">{{ cell.nota }}</small>{% endif %}{% if cell.falta %}<small class="cu-nota">{{ cell.falta }}</small>{% endif %}</a>{% else %}<span class="cu-cel {{ cell.css }}{% if cell.coincide %} coincide{% endif %}"{% if cell.coincide %} data-coincide="1"{% endif %} id="{{ cell.id }}"><span class="cu-sr">{{ cell.label }}: </span>{{ cell.text }}{% if cell.nota %}<small class="cu-nota">{{ cell.nota }}</small>{% endif %}</span>{% endif %}</td>
+              <td class="cu-c">{% if cell.url %}<a class="cu-cel {{ cell.css }}{% if cell.selected %} sel{% endif %}{% if cell.coincide %} coincide{% endif %}"{% if cell.coincide %} data-coincide="1"{% endif %} id="{{ cell.id }}" data-causa="{{ cell.key }}" href="{{ cell.url }}"{% if cell.selected %} aria-current="true"{% endif %}><span class="cu-sr">{{ cell.label }}: </span>{{ cell.text }}{% if cell.nota %}<small class="cu-nota{% if cell.registro %} cu-nota-reg{% endif %}">{{ cell.nota }}</small>{% endif %}{% if cell.falta %}<small class="cu-nota">{{ cell.falta }}</small>{% endif %}</a>{% else %}<span class="cu-cel {{ cell.css }}{% if cell.coincide %} coincide{% endif %}"{% if cell.coincide %} data-coincide="1"{% endif %} id="{{ cell.id }}" data-causa="{{ cell.key }}"><span class="cu-sr">{{ cell.label }}: </span>{{ cell.text }}{% if cell.nota %}<small class="cu-nota">{{ cell.nota }}</small>{% endif %}</span>{% endif %}</td>
               {% endfor %}
             </tr>
             {% endfor %}

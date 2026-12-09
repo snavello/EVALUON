@@ -33,7 +33,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
-from evaluon.journey import bloque, memo, opinion, points, por_hacer, reevaluar
+from evaluon.journey import bloque, memo, opinion, points, por_hacer, reevaluar, renglones
 from evaluon.journey import cuenta as cuentas
 from evaluon.journey.proceso import pasos
 from evaluon.journey.temas import s4_propuesta
@@ -245,7 +245,11 @@ def _grupos(page, cuenta, base_url, selected, filtro):
                 continue
             quotes = texts[requirement.pk].quotes if requirement.pk in texts else []
             title = _resumen(quotes[0].text if quotes else "Sin cita")
-            if kind == RequirementClass.TECNICO and not quotes:
+            renglon = (renglones.titulo(requirement, [q.text for q in quotes], page.procedure.pk)
+                       if kind == RequirementClass.TECNICO else None)
+            if renglon:  # el mismo título de la matriz del pliego (T-455)
+                title = renglon
+            elif kind == RequirementClass.TECNICO and not quotes:
                 # La cita del pliego ya dice «1. RENGLÓN N° 1 - …»: solo sin cita se escribe el renglón.
                 items = ", ".join(str(i) for i in requirement.items)
                 title = f"Renglón {items or '—'} · {title}"
@@ -279,11 +283,29 @@ def _grupos(page, cuenta, base_url, selected, filtro):
             mine = sentences.get(requirement.pk, [])
             if kind == RequirementClass.TECNICO:
                 mine = points.technical_lead(mine, requirement.items)
+                if renglon:
+                    mine = [points.Sentence(label="", parts=((renglon, False),))] + list(mine[1:])
             rows.append({"number": requirement.number, "title": title, "cells": cells,
                          "sentences": points.limit(mine)})
         if rows:
-            groups.append({"kind": kind, "label": TIPO_TEXTO[kind], "rows": rows})
+            groups.append({"kind": kind, "label": TIPO_TEXTO[kind], "rows": rows,
+                           "en_matriz": cuenta.requisitos.por_tipo_total.get(
+                               RequirementClass(kind).label, 0)})
     return groups
+
+
+def cuantos(total, mostradas, en_matriz):
+    """«14 requisitos», «5 de 14 requisitos» o, si el grupo tiene requisitos que no se evalúan contra las
+    ofertas, «14 de 15 (1 no se evalúa contra las ofertas)»: el mismo número que «Pliego y matriz» (T-455).
+    `total` son los que se evalúan, `mostradas` las filas que deja el filtro y `en_matriz` los de la matriz."""
+    fuera = max(0, en_matriz - total)
+    if not fuera:
+        return (f"{mostradas} de {total} requisitos" if mostradas != total
+                else f"{total} requisito{'' if total == 1 else 's'}")
+    nota = f"{fuera} no se evalúa" if fuera == 1 else f"{fuera} no se evalúan"
+    if mostradas != total:
+        return f"{mostradas} de {total} que se evalúan ({nota} contra las ofertas)"
+    return f"{total} de {en_matriz} ({nota} contra las ofertas)"
 
 
 def _filtrar(groups, filtro):
@@ -302,7 +324,8 @@ def _filtrar(groups, filtro):
                                               and c["nota"] == "confirmado por la Comisión"
                                               and not c["selected"] for c in cells))
         shown.append({**group, "rows": rows, "total": len(group["rows"]), "mostradas": len(rows),
-                      "resumido": resumido})
+                      "resumido": resumido,
+                      "cuantos": cuantos(len(group["rows"]), len(rows), group["en_matriz"])})
     return shown
 
 

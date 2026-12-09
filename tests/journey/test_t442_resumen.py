@@ -98,7 +98,7 @@ def test_req228_filtro_desconocido_se_ignora(client, caso):  # noqa: F811
 def test_req228_cada_tarjeta_tiene_su_numero_de_orden(client, caso):  # noqa: F811
     html = evaluacion(client, caso)
     lista = html[html.index('id="lista"'):html.index('id="rv-accesos"')]
-    assert re.findall(r'class="dec-num" aria-hidden="true">(\d+)<', lista) == ["1", "2", "3", "4"]
+    assert re.findall(r'class="dec-num"[^>]*>(\d+) de 4<', lista) == ["1", "2", "3", "4"]
 
 
 def test_req228_solo_se_dibujan_las_tarjetas_del_filtro(client, caso):  # noqa: F811

@@ -522,8 +522,10 @@ def context(user, procedure, request):
     chosen, kind, state, text, klass = _select(rows, request.GET)
     unconfirmed = sum(r.unconfirmed for r in rows)
     changed = sum(r.changed for r in rows)
-    counters = {"": len(rows), "falta": unconfirmed, "conf": len(rows) - unconfirmed,
-                "circ": changed}
+    # Cada botón dice cuántos abre con los demás filtros que ya están puestos (tipo, clase, texto): «Todos»
+    # con un filtro activo es lo que ese filtro deja, no el total de la matriz (T-455).
+    counters = {value: len(_select(rows, {**request.GET.dict(), "filtro": value})[0])
+                for value, _ in FILTERS}
     counts = acciones.blockers(version) if version.status == VersionStatus.DRAFT else None
     segments = _tramos(page)
     by_class = {value: sum(1 for r in rows if r.page_row.applicability == value)

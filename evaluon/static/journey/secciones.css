@@ -173,7 +173,7 @@ body.app a.btn.secundario, .btn.secundario { background: var(--tile); color: var
 .est.nodet-mute { color: var(--s2); }
 .est.nodet-ext { color: var(--ext); }
 .est.pend { color: var(--ev-icono-pendiente); }
-.est.na { color: var(--ev-icono-pendiente); }
+.est.na { color: var(--s2); }  /* T-455: «No aplica» es gris; el azul es de «Espera un documento» */
 .est::after {
   content: attr(data-nombre); position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%);
   z-index: 30; background: var(--ev-tooltip-fondo); color: var(--ev-tooltip-texto);
