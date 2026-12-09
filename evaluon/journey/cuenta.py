@@ -209,18 +209,25 @@ class Cuenta:
 
 
 def _docs_de_ofertas(ofertas):
-    """Los documentos de cada oferta: `{id de la oferta: (cargados, leídos)}`. Los propios: sin el
-    informe técnico del área, que no es de la oferta."""
-    from evaluon.offers.models import Document, DocumentKind
-    from evaluon.offers.services import offers as offers_service
+    """`{id de la oferta: [cargados, leídos]}`. Los documentos propios: sin el informe técnico del área,
+    que no es de la oferta. Un documento está leído con la regla de `offers_service` (su último pedido de
+    lectura terminó, o no hay pedido, y tiene una lectura), en una sola consulta para todos."""
+    from django.db.models import Exists, OuterRef, Subquery
+
+    from evaluon.offers.models import Document, DocumentKind, Reading
+    from evaluon.tenders.models import Job, JobKind, JobStatus
 
     found = {o.pk: [0, 0] for o in ofertas}
+    ultimo = (Job.objects.filter(kind=JobKind.READ_OFFER_DOCUMENT, target_id=OuterRef("pk"))
+              .order_by("-requested_at", "-id").values("status")[:1])
     docs = (Document.objects.filter(offer__in=ofertas).exclude(kind=DocumentKind.INFORME_TECNICO)
-            .order_by("loaded_at", "id"))
-    for document in docs:
-        found[document.offer_id][0] += 1
-        if offers_service.document_row(document).state == offers_service.STATE_READ:
-            found[document.offer_id][1] += 1
+            .annotate(leido=Exists(Reading.objects.filter(document=OuterRef("pk"))),
+                      pedido=Subquery(ultimo))
+            .values_list("offer_id", "leido", "pedido"))
+    for offer_id, leido, pedido in docs:
+        found[offer_id][0] += 1
+        if leido and pedido in (None, JobStatus.DONE):
+            found[offer_id][1] += 1
     return found
 
 

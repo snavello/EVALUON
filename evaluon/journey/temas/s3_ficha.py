@@ -56,7 +56,6 @@ from evaluon.offers.models import (
 from evaluon.offers.models import Outcome as EntryOutcome
 from evaluon.offers.services import review
 from evaluon.offers.services import sheets as sheets_service
-from evaluon.offers.services.offers import offer_ids_with_documents
 from evaluon.tenders.models import Procedure
 from evaluon.tenders.services.validation import latest_validated
 
@@ -146,7 +145,7 @@ def status(user, procedure):
     faltante (la ficha es opcional). Las cuentas las suma la etapa de ofertas de la 013; acá se
     reemplazan sus renglones genéricos por uno por oferta, con su enlace dentro de la pestaña."""
     offers = memo.offers(procedure)
-    having = offer_ids_with_documents(offers)
+    having = memo.offer_ids_with_documents(offers)
     with_documents = [o for o in offers if o.pk in having]
     latest = _latest_sheets(offers)
     pending = [Item(f"Oferta {offer.number} ({offer.bidder}): {count} "

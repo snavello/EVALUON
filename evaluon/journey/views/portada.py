@@ -528,6 +528,7 @@ def seccion(request, procedure_id, key):
         "pending_rows": [(section, item) for item in section.pending_items],
         "suggestion_rows": [(section, item) for item in section.suggestion_items],
     })
+    previa = _lista_previa(request, overview, contexts) if key == "evaluacion" else None
     board = build_board(section, request.user, overview.procedure, contexts, request)
     # Cada detalle se dibuja acá, con el contexto completo de la página (los parciales usan
     # `procedure`, `section` y el pedido), y llega a la plantilla como HTML.
@@ -539,7 +540,7 @@ def seccion(request, procedure_id, key):
                    for tema in board.leftover],
     })
     if key == "evaluacion":
-        context.update(_evaluacion_simple(request, overview, context, contexts))
+        context.update(_evaluacion_simple(request, overview, context, contexts, previa))
     return render(request, "journey/seccion.html", context)
 
 
@@ -564,10 +565,10 @@ def _chips(filtro, cuenta_, procedure):
     return por_oferta, por_estado
 
 
-def _evaluacion_simple(request, overview, context, contexts):
-    """«Evaluación y dictamen» en la vista simple (feature 031, REQ-227, REQ-228): el resumen, la lista
-    de puntos del filtro activo (solo sus tarjetas) y los accesos a los detalles de siempre. Todo sale de
-    `journey/cuenta.py`."""
+def _lista_previa(request, overview, contexts):
+    """Lo que se arma antes de dibujar los detalles (feature 031, REQ-228): la cuenta, el filtro de la
+    lista, sus puntos y sus tarjetas. Las fichas de los grupos del detalle «Por hacer» reciben su contexto
+    en la misma pasada (`fichas_de(..., ademas=...)`), así que esto va primero."""
     from evaluon.journey.temas import s4_preguntas
 
     procedure = overview.procedure
@@ -575,7 +576,20 @@ def _evaluacion_simple(request, overview, context, contexts):
     filtro = resumen_evaluador.filtro_de(request, cuenta_)
     puntos = cuenta.filas(cuenta_, filtro.oferta, filtro.estado)
     page = memo.matrix_page(request.user, procedure.pk, channel=Channel.SCREEN)
-    tarjetas = s4_preguntas.fichas_de(request.user, procedure, page, puntos)
+    listado = contexts["s4_preguntas"]
+    tarjetas = s4_preguntas.fichas_de(request.user, procedure, page, puntos,
+                                      por_decidir=listado["fichas"], ademas=listado["sin_contexto"])
+    return cuenta_, filtro, puntos, tarjetas
+
+
+def _evaluacion_simple(request, overview, context, contexts, previa):
+    """«Evaluación y dictamen» en la vista simple (feature 031, REQ-227, REQ-228): el resumen, la lista
+    de puntos del filtro activo (solo sus tarjetas) y los accesos a los detalles de siempre. Todo sale de
+    `journey/cuenta.py`."""
+    from evaluon.journey.temas import s4_preguntas
+
+    procedure = overview.procedure
+    cuenta_, filtro, puntos, tarjetas = previa
     por_oferta, por_estado = _chips(filtro, cuenta_, procedure)
     listado = contexts["s4_preguntas"]
     ids = {d["id"] for d in context["details"]}

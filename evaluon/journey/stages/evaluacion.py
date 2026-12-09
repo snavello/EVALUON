@@ -17,7 +17,6 @@ from evaluon.assessment.models import Run
 from evaluon.journey import memo
 from evaluon.journey.progress import progress_of
 from evaluon.journey.stages import base
-from evaluon.offers.services.offers import offer_ids_with_documents
 from evaluon.tenders.models import JobKind, JobStatus
 from evaluon.tenders.services.validation import latest_validated
 
@@ -52,7 +51,7 @@ def compute(user, procedure):
     if version is None:
         return base.Stage(state=base.PENDIENTE, detail="Falta una matriz validada.", **common)
     every = memo.offers(procedure)
-    having = offer_ids_with_documents(every)
+    having = memo.offer_ids_with_documents(every)
     offers = [o for o in every if o.pk in having]
     if not offers:
         return base.Stage(state=base.PENDIENTE,

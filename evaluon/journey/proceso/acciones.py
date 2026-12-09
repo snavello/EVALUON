@@ -41,7 +41,6 @@ from evaluon.journey.temas import s4_dictamen, s4_informe, s4_propuesta
 from evaluon.journey.window import plain_reason
 from evaluon.offers.models import DocumentKind as OfferDocumentKind
 from evaluon.offers.services import document_history
-from evaluon.offers.services.offers import offer_ids_with_documents
 from evaluon.portal.models import ItemState
 from evaluon.tenders.models import RequirementClass
 from evaluon.tenders.services.validation import latest_validated
@@ -268,7 +267,7 @@ def _sin_usar(documento, corrida):
 def _hay_que_evaluar(procedure, version, ofertas):
     """Alguna oferta con documentos sin evaluación de la versión validada, o con un documento
     vigente que su última evaluación no tuvo en cuenta (`stages/evaluacion.py`, plan punto 3)."""
-    con = offer_ids_with_documents(ofertas)
+    con = memo.offer_ids_with_documents(ofertas)
     for oferta in (o for o in ofertas if o.pk in con):
         corrida = (Run.objects.filter(offer=oferta, matrix_version=version)
                    .order_by("-built_at", "-pk").first())

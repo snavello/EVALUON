@@ -539,8 +539,9 @@ def context(user, procedure, request):
     remedy_lines = _remedy_lines(user, procedure, is_evaluator)
     fichas, groups = _group(page, found, question_lines, remedy_lines, is_evaluator)
     # Las fichas de los puntos por decidir no se dibujan en este detalle: están en la lista de puntos de
-    # «Evaluación y dictamen» (feature 031, REQ-228; `fichas_de`). Acá solo sus grupos aparte.
-    _add_context(groups.decided + groups.closed + groups.other, user, procedure, page)
+    # «Evaluación y dictamen» (feature 031, REQ-228; `fichas_de`). Sus grupos aparte (`sin_contexto`)
+    # reciben su contexto (opinión, pliego, cita) junto con las tarjetas, en una sola vez: lo hace
+    # `fichas_de(..., ademas=...)`, antes de dibujar el detalle.
     # T-231 (E-3): los puntos respondidos que se pueden evaluar de nuevo, de una vez.
     answered = questions_service.answered_pairs(procedure)
     blocked = questions_service.blocked_notice(procedure, answered) if len(answered) else ""
@@ -561,6 +562,7 @@ def context(user, procedure, request):
         "n_reports": found.n_informes_por_cargar + found.n_informes_sin_ok,
         "waiting": found.por_resultado.get(por_hacer.ESP, 0),
         "decided": groups.decided, "closed": groups.closed, "other": groups.other,
+        "sin_contexto": groups.decided + groups.closed + groups.other,
         # Cada resumen cuenta las fichas que su grupo muestra, por clase.
         "decided_count": _count(groups.decided), "closed_count": _count(groups.closed),
         "other_count": _count(groups.other),
@@ -582,17 +584,21 @@ _ICONO = {"cumple": "cumple", "no_cumple": "nocumple", "no_aplica": "na", "revis
           "espera": "pend"}
 
 
-def fichas_de(user, procedure, page, puntos):
+def fichas_de(user, procedure, page, puntos, *, por_decidir=None, ademas=()):
     """Las `Tarjeta` de `puntos` (los `cuenta.Punto` de un filtro), en ese orden. La ficha de un punto
     por decidir es la de «Por hacer» (con sus preguntas y su subsanación); la de uno ya decidido o que
     espera un documento, la misma sin ellas. Solo arma el contexto (opinión, pliego, cita) de los puntos
-    pedidos: la página pesa lo de su filtro. Solo lee (P3)."""
+    pedidos: la página pesa lo de su filtro. `por_decidir` son las fichas que ya armó `context()` (las
+    mismas, sin repetir las consultas); `ademas` son las fichas de los grupos del detalle «Por hacer»
+    (`context()["sin_contexto"]`), que reciben su contexto en la misma pasada. Solo lee (P3)."""
     from evaluon.journey import cuenta  # importa este módulo: se carga al usarlo
 
     is_evaluator = getattr(user, "commission_role", "") == CommissionRole.EVALUATOR
-    found = por_hacer.de(page)
-    fichas, _ = _group(page, found, _question_lines(user, procedure, is_evaluator),
-                       _remedy_lines(user, procedure, is_evaluator), is_evaluator)
+    if por_decidir is None:  # sin las de `context()`, las arma
+        fichas, _ = _group(page, por_hacer.de(page), _question_lines(user, procedure, is_evaluator),
+                           _remedy_lines(user, procedure, is_evaluator), is_evaluator)
+    else:
+        fichas = por_decidir
     por_decidir = {(f.offer.pk, f.requirement.pk): f for f in fichas}
     tarjetas, con_ficha = [], []
     for punto in puntos:
@@ -611,8 +617,8 @@ def fichas_de(user, procedure, page, puntos):
             ficha.icon, ficha.name = _ICONO[punto.estado], nombre
             con_ficha.append(ficha)
         tarjetas.append(Tarjeta(punto, ficha))
-    if con_ficha:
-        _add_context(con_ficha, user, procedure, page)
+    if con_ficha or ademas:
+        _add_context(con_ficha + list(ademas), user, procedure, page)
     return tarjetas
 
 

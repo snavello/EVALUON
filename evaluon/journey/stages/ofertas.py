@@ -26,7 +26,6 @@ from evaluon.journey.progress import progress_of
 from evaluon.journey.stages import base
 from evaluon.offers.models import (
     Document, DocumentKind, EntryState, Reading, Sheet, SheetChannel)
-from evaluon.offers.services.offers import offer_ids_with_documents
 from evaluon.tenders.models import Job, JobKind, JobStatus
 from evaluon.tenders.services.validation import latest_validated
 
@@ -102,7 +101,7 @@ def compute(user, procedure):
     common = {"key": KEY, "label": LABEL, "view_url": view_url}
 
     offers = memo.offers(procedure)
-    having = offer_ids_with_documents(offers)
+    having = memo.offer_ids_with_documents(offers)
     with_documents = [o for o in offers if o.pk in having]
     documents = list(Document.objects.filter(offer__in=with_documents)
                      .exclude(kind=DocumentKind.INFORME_TECNICO)
