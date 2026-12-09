@@ -260,6 +260,9 @@ class PortalProcedureData(models.Model):
     legal_framework = models.CharField("encuadre legal", max_length=500, blank=True)
     schedule = models.JSONField("cronograma", default=list)
     guarantees = models.JSONField("garantías", default=list)
+    # Requisitos de participación leídos de la página del Portal (spec 032, REQ-233): `{}` significa
+    # «no se leyó»; si se leyó, `{"leida": bool, "items": [...]}`.
+    requirements = models.JSONField("requisitos de participación", default=dict)
     # Origen: el ítem del Portal o el documento del pliego subido, exactamente uno
     # (feature 014, ADR-0049; restricción `portal_procedure_data_exactly_one_origin`).
     item = models.ForeignKey(

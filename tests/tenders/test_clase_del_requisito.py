@@ -105,7 +105,8 @@ def test_the_migration_keeps_a_validated_version(draft, segments, read_write_use
                            [version_id])
             assert cursor.fetchone()[0] == "validated"
         migrate(latest)
-        saved = m.Requirement.objects.get(pk=requirement_id)
+        # Solo los campos que mira: la columna `norm_citations` (0014) aún no existe aquí.
+        saved = m.Requirement.objects.only("applicability", "depends_on").get(pk=requirement_id)
         assert (saved.applicability, saved.depends_on) == ("todos", "")
         assert m.MatrixVersion.objects.get(pk=version_id).status == "validated"
         with pytest.raises(DatabaseError), transaction.atomic():
