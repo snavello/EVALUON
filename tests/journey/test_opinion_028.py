@@ -760,7 +760,7 @@ def test_la_descarga_del_excel_trae_las_causas_y_no_dice_no_determinado(client, 
         assert not any(t.startswith("No determinado") for t in celdas), documento
 
 
-# --- El Cuadro: los botones de «Confirmar en bloque» juntos -------------------------------------------
+# --- El Cuadro: los botones de «Confirmar en conjunto» juntos -------------------------------------------
 
 
 def test_los_botones_de_confirmar_en_bloque_van_juntos_en_un_contenedor(client, nueve):
@@ -772,7 +772,7 @@ def test_los_botones_de_confirmar_en_bloque_van_juntos_en_un_contenedor(client, 
     contenedor = re.search(r'<div class="cu-botones">(.*?)</div>', franja, re.S)
     assert contenedor, franja
     assert contenedor.group(1).count('class="btn secundario"') >= 2
-    assert franja.index("Confirmar en bloque") < franja.index('class="cu-botones"')
+    assert franja.index("Confirmar en conjunto") < franja.index('class="cu-botones"')
     css = (ROOT / "static" / "journey" / "cuadro.css").read_text(encoding="utf-8")
     assert ".cu-bloque .cu-botones { display: flex; flex-wrap: wrap;" in css
 

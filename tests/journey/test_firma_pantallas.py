@@ -6,7 +6,7 @@ en el original (`facts.regla = cumple_firma_sin_comprobar`), se dice igual en to
 - en la ficha del punto, con la frase 3 de la página que aprobó el responsable (el documento está, la
   firma no se puede comprobar leyendo el texto), la cita con su archivo, su página y su enlace, y qué
   hacer;
-- en «Confirmar en bloque», que lo deja afuera y dice cuántos puntos quedan fuera porque hay que mirar
+- en «Confirmar en conjunto», que lo deja afuera y dice cuántos puntos quedan fuera porque hay que mirar
   la firma en el original;
 - en la exportación, donde el punto dice «Cumple, falta mirar la firma».
 
@@ -42,7 +42,7 @@ FIRMA = {"condiciones": ["firmada por el oferente"], "documentos": [
 NOMBRE = "Cumple, falta mirar la firma"
 FRASE = ("La firma no se puede comprobar leyendo el texto.")
 TODO = ("Qué hacer: abra el original y mire si está firmada. Este punto no entra en la confirmación "
-        "en bloque.")
+        "en conjunto.")
 
 
 def firma(procedure, user, offer, needle=DECLARATION):
@@ -72,7 +72,7 @@ def test_req213_la_ficha_dice_la_frase_3_con_el_enlace_al_archivo_y_la_pagina(
 
 def test_req213_confirmar_en_bloque_dice_cuantos_puntos_quedan_fuera_por_la_firma(
         client, three, procedure, evaluator):  # noqa: F811
-    """REQ-213: la pantalla de «Confirmar en bloque» no lista el punto con aviso de firma y dice cuántos
+    """REQ-213: la pantalla de «Confirmar en conjunto» no lista el punto con aviso de firma y dice cuántos
     puntos quedan fuera «porque hay que mirar la firma en el original»; sin esos puntos no lo dice."""
     open_matrix()
     a = three[0]
@@ -102,7 +102,7 @@ def test_req213_sin_otro_punto_confirmable_la_pantalla_igual_dice_lo_de_la_firma
     firma(procedure, evaluator, a)
     visto = visible(client.get(reverse("expedientes:cuadro_bloque",
                                        args=[procedure.pk, a.pk])).content.decode())
-    assert "No quedan puntos para confirmar en bloque en esta oferta." in visto
+    assert "No quedan puntos para confirmar en conjunto en esta oferta." in visto
     assert "1 punto queda fuera porque hay que mirar la firma en el original" in visto
 
 

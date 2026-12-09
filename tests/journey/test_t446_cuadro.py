@@ -181,11 +181,11 @@ def test_req232_los_siete_pasos_no_se_ven_arriba(client, caso):  # noqa: F811
 
 
 def test_la_confirmacion_en_conjunto_sigue(client, caso_varios_en_curso):  # noqa: F811
-    """P3: la franja «Confirmar en bloque» se conserva tal cual, con un botón por oferta."""
+    """P3: la franja «Confirmar en conjunto» se conserva tal cual, con un botón por oferta."""
     caso = caso_varios_en_curso
     entrar(client, caso.user)
     html = client.get(url_de(caso.procedure)).content.decode()
-    assert "Confirmar en bloque." in html
+    assert "Confirmar en conjunto." in html
     assert re.findall(r'<a class="btn secundario" href="([^"]+/confirmar-en-bloque/\d+/)">', html)
 
 

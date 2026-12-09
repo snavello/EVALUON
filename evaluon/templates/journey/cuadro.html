@@ -38,7 +38,7 @@
       {% endif %}
       {% if bloque %}
       <div class="cu-bloque">
-        <p><b>Confirmar en bloque.</b> Los puntos que el sistema propone «Cumple» o «No aplica» con fundamento y todavía no tienen su decisión:</p>
+        <p><b>Confirmar en conjunto.</b> Los puntos que el sistema propone «Cumple» o «No aplica» con fundamento y todavía no tienen su decisión:</p>
         <div class="cu-botones">{% for b in bloque %}<a class="btn secundario" href="{{ b.url }}">{{ b.text }}</a>{% endfor %}</div>
       </div>
       {% endif %}
