@@ -123,6 +123,15 @@ def test_cada_seccion_abre_con_los_tres_cuadros_antes_que_el_resto(client, proce
         for detalle in ("d-hay-falta", "d-pendientes", "d-sugerencias"):
             assert f'id="{detalle}"' in html
         return
+    if key == "pliego":
+        # T-443 (feature 031): «Pliego y matriz» abre con la vista simple, sin mosaicos; los tres detalles
+        # siguen existiendo (en «Más detalle») con los mismos ids y las anclas de la 014.
+        assert 'class="board"' not in html and html.index('id="seccion-titulo"') < html.index('id="pl-cargado"')
+        for detalle in ("d-hay-falta", "d-pendientes", "d-sugerencias"):
+            assert f'id="{detalle}"' in html
+        for marca in ('id="seccion-resumen"', 'id="pendientes"', 'id="sugerencias"'):
+            assert marca in html
+        return
     tablero = html[html.index('class="board"'):html.index('class="detalles"')]
     mosaicos = re.findall(r'<a class="tile[^"]*" id="m-([\w-]+)"', tablero)
     assert mosaicos[:3] == ["hay-falta", "pendientes", "sugerencias"]
@@ -143,8 +152,8 @@ def test_cada_seccion_abre_con_los_tres_cuadros_antes_que_el_resto(client, proce
 def test_la_cifra_del_cuadro_es_la_de_la_barra(client, procedure, matrix, operator_user):
     """REQ-129: la cifra del cuadro de pendientes es la cuenta de la sección."""
     from evaluon.journey import sections
-    section = sections.sections_for(operator_user, procedure).get("pliego")
-    html = pedir(client, procedure, operator_user, "pliego")
+    section = sections.sections_for(operator_user, procedure).get("normativas")
+    html = pedir(client, procedure, operator_user, "normativas")
     cuadro = re.search(r'<a class="tile[^"]*" id="m-pendientes".*?</a>', html, re.S).group(0)
     assert f'<span class="big">{section.pending}' in cuadro
 

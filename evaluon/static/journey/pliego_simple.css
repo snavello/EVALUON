@@ -1,0 +1,8 @@
+/* «Pliego y matriz» en la vista simple (feature 031, T-443; REQ-229). Se apoya en `resumen_evaluador.css`:
+   solo suma lo propio de esta pestaña. Solo tokens de `diseno/tokens.css`. */
+.pl-datos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .pl-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pl-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 10px 0 0; }
+.pl-sub { font: 600 var(--ev-t-sm)/1.3 var(--f); color: var(--ink-2); margin: 18px 0 10px; }
+.pl-version { margin: 14px 0 0; color: var(--ink-2); }
+.pl-version b { color: var(--ink); }

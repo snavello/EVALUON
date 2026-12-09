@@ -17,7 +17,7 @@ from django.views.decorators.http import require_GET
 from evaluon.accounts.models import CommissionRole
 from evaluon.accounts.permissions import require_commission_role, viewing
 from evaluon.audit.models import Channel
-from evaluon.journey import cuenta, memo, por_hacer, resumen_evaluador
+from evaluon.journey import cuenta, memo, pliego_simple, por_hacer, resumen_evaluador
 from evaluon.journey.proceso import acciones, calculo, lote, mapa, pasos, vencimientos
 from evaluon.journey.sections import sections_for
 from evaluon.journey.stages import base as stage_base
@@ -541,6 +541,8 @@ def seccion(request, procedure_id, key):
     })
     if key == "evaluacion":
         context.update(_evaluacion_simple(request, overview, context, contexts, previa))
+    if key == "pliego":
+        context.update(pliego_simple.context(request, overview, context, contexts))
     return render(request, "journey/seccion.html", context)
 
 

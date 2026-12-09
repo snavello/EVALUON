@@ -112,16 +112,12 @@ def lista_url(procedure, oferta=None, estado=None):
 
 
 def _cargado(cuenta, procedure):
+    from evaluon.journey import pliego_simple  # importa este módulo: se carga al usarlo
+
     pliego = reverse("expedientes:pliego", args=[procedure.pk])
     ofertas = reverse("expedientes:ofertas", args=[procedure.pk])
     d, r = cuenta.docs_pliego, cuenta.requisitos
-    if d.anexos or d.circulares:
-        doc_detalle = ", ".join(x for x in (
-            "pliego" if d.pliego else "", _plural(d.anexos, "anexo", "anexos") if d.anexos else "",
-            _plural(d.circulares, "circular", "circulares") if d.circulares else "") if x)
-        doc_detalle = doc_detalle[:1].upper() + doc_detalle[1:]
-    else:
-        doc_detalle = "Sin anexos ni circulares"
+    doc_detalle = pliego_simple.frase_documentos(d)
     sin = r.no_se_evaluan
     req_detalle = (f"de {r.total}; {sin} no se evalúa contra las ofertas (posterior a la "
                    "adjudicación o de la Administración)" if sin == 1 else

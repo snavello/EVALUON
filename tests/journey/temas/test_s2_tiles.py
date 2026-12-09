@@ -208,42 +208,39 @@ def test_opens_de_la_matriz(rf, query, abre):
 # --- La página ---------------------------------------------------------------------------------
 
 
-def test_la_pagina_abre_con_su_tablero_y_conserva_las_anclas_de_la_014(
+def test_la_pagina_abre_con_la_vista_simple_y_conserva_las_anclas_de_la_014(
         client, procedure, matrix, operator_user):
-    """REQ-126, REQ-129: cuatro mosaicos; los detalles traen las anclas de la 014 (subir archivo,
-    tabla de la matriz, filtros) y las acciones a mano."""
+    """REQ-229 (T-443): sin mosaicos; los detalles de siempre (documentos y matriz) traen las anclas de la
+    014 (subir archivo, tabla de la matriz, filtros) y las acciones a mano, y el cuadro de cumplimiento
+    es un acceso directo a su pantalla."""
     log_in(client, operator_user)
     response = client.get(tab(procedure))
     assert response.status_code == 200
-    pagina = revisar(response.content.decode())
-    assert [t.get("id") for t in pagina.tiles] == [
-        "m-documentos", "m-requisitos", "m-versiones", "m-cumplimiento"]
-    assert pagina.tiles[3].get("href").endswith("/cuadro/")
-    assert "data-detail" not in pagina.tiles[3]
-    assert {"d-s2-documentos", "d-s2-matriz"} == set(pagina.details)
-    assert {"s2-documentos", "s2-subir"} <= set(pagina.details["d-s2-documentos"]["ids"])
-    assert {"s2-matriz", "t-matriz"} <= set(pagina.details["d-s2-matriz"]["ids"])
+    html = response.content.decode()
+    assert 'class="board"' not in html and 'class="tile ' not in html
+    assert html.index('id="pl-cargado"') < html.index('id="pl-requisitos"') < html.index('id="detalles"')
+    assert f'href="{tab(procedure).replace("pliego", "cuadro")}">Cuadro de cumplimiento</a>' in html
+    for ident in ("d-s2-documentos", "d-s2-matriz", "s2-documentos", "s2-subir", "s2-matriz", "t-matriz"):
+        assert f'id="{ident}"' in html, ident
 
 
-def test_la_pagina_sin_pliego_dice_falta_y_no_muestra_cifras(client, bare, operator_user):
-    """REQ-141: sin pliego, de punta a punta, ningún mosaico dibuja cifra."""
+def test_la_pagina_sin_pliego_dice_falta_y_no_muestra_cifras(client, bare, operator_user, rf):
+    """REQ-141: sin pliego, de punta a punta, ningún mosaico dibuja cifra; la pestaña lo dice con un cero."""
+    found = tiles_of(operator_user, bare, rf)
+    assert len(found) == 4
+    for tile in found.values():
+        assert not tile.has_data and tile.chart is None, tile.key
     log_in(client, operator_user)
     html = client.get(tab(bare)).content.decode()
-    # Los tres primeros son los cuadros de indicadores (T-337): «Por hacer: 0» es un dato.
-    mosaicos = html.split('<a class="tile')[1:][3:]
-    assert len(mosaicos) == 4
-    for mosaico in mosaicos:
-        mosaico = mosaico.split("</a>")[0]
-        assert 'class="big' not in mosaico and 'class="ch"' not in mosaico
-        assert 'class="missing"' in mosaico
-    assert "Falta el pliego" in html and "Pendiente" in html
+    assert "Sin pliego cargado" in html and "Todavía no hay una matriz de requisitos" in html
+    assert 'id="pl-r-1"' not in html
 
 
 def test_un_filtro_de_la_matriz_abre_su_detalle(client, procedure, matrix, operator_user):
     """REQ-127: `?filtro=falta` llega con el detalle de la matriz ya desplegado."""
     log_in(client, operator_user)
     html = client.get(tab(procedure) + "?filtro=falta").content.decode()
-    assert Pagina(html).root["data-abre"] == "d-s2-matriz"
+    assert 'id="x-d-s2-matriz" open' in html and 'id="x-d-s2-documentos" open' not in html
 
 
 def test_la_seccion_carga_en_menos_de_dos_segundos_con_el_caso_chico(
