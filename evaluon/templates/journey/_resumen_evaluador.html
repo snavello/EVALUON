@@ -1,0 +1,62 @@
+{% load static %}{% comment %}El resumen del evaluador (feature 031, T-442; REQ-227, REQ-231, REQ-232): «Qué hay cargado», la tabla de una fila por oferta y una columna por estado, con su barra, y «Qué falta para dictaminar». Es el mismo en la portada del procedimiento y en «Evaluación y dictamen». Variables: `evaluador` (`journey/resumen_evaluador.py`, `Resumen`). Cada número es un enlace al listado que lo explica (un cero no enlaza); el color nunca va solo: cada estado lleva su nombre. Sin JavaScript se lee y se navega entero. Sin estilos ni scripts en línea.{% endcomment %}
+<link rel="stylesheet" href="{% static 'journey/resumen_evaluador.css' %}">
+{% with r=evaluador %}
+<div class="rv" data-pieza="resumen">
+  <section class="rv-caja" id="rv-cargado" aria-labelledby="rv-cargado-t">
+    <h2 id="rv-cargado-t">Qué hay cargado</h2>
+    <div class="rv-datos">
+      {% for d in r.cargado %}<div class="rv-dato">
+        <a class="rv-n" href="{{ d.url }}" aria-label="{{ d.n }} {{ d.titulo }}">{{ d.n }}</a>
+        <div class="rv-t">{{ d.titulo }}</div>
+        <div class="rv-d">{{ d.detalle }}</div>
+      </div>{% endfor %}
+    </div>
+  </section>
+
+  <section class="rv-caja" id="rv-ofertas" aria-labelledby="rv-ofertas-t">
+    <h2 id="rv-ofertas-t">Cómo está cada oferta{% if r.requisitos %} · {{ r.requisitos }} requisito{{ r.requisitos|pluralize }} cada una{% endif %}</h2>
+    {% if r.filas %}
+    <table class="rv-tabla">
+      <thead><tr>
+        <th scope="col">Oferta</th>
+        {% for estado, nombre in r.leyenda %}<th scope="col" class="rv-e-{{ estado }}">{{ nombre }}</th>{% endfor %}
+        <th scope="col" class="rv-izq">De {{ r.requisitos }}</th>
+      </tr></thead>
+      <tbody>
+        {% for f in r.filas %}<tr>
+          <th scope="row"><span class="rv-of">Oferta {{ f.numero }}</span><br><span class="rv-tot">{{ f.oferente }} · {{ f.docs }}</span></th>
+          {% if f.evaluada %}{% for c in f.celdas %}<td>{% if c.url %}<a class="rv-num rv-c-{{ c.estado }}" href="{{ c.url }}" aria-label="{{ c.nombre_accesible }}">{{ c.n }}</a>{% else %}<span class="rv-num rv-cero" aria-label="{{ c.nombre_accesible }}">{{ c.n }}</span>{% endif %}</td>{% endfor %}
+          <td><div class="rv-barra" role="img" aria-label="{% for e, n, w in f.barra %}{{ n }} {% for est, nom in r.leyenda %}{% if est == e %}{{ nom }}{% endif %}{% endfor %}{% if not forloop.last %}, {% endif %}{% endfor %}">{% for e, n, w in f.barra %}<i class="rv-b-{{ e }}" style="flex: {{ n }}"></i>{% endfor %}</div></td>
+          {% else %}<td colspan="6" class="rv-sin">Todavía sin evaluar</td>{% endif %}
+        </tr>{% endfor %}
+      </tbody>
+      {% if r.filas|length > 1 %}<tfoot><tr>
+        <th scope="row">Todas las ofertas</th>
+        {% for c in r.totales %}<td>{% if c.url %}<a class="rv-num rv-c-{{ c.estado }}" href="{{ c.url }}" aria-label="{{ c.nombre_accesible }}">{{ c.n }}</a>{% else %}<span class="rv-num rv-cero" aria-label="{{ c.nombre_accesible }}">{{ c.n }}</span>{% endif %}</td>{% endfor %}
+        <td></td>
+      </tr></tfoot>{% endif %}
+    </table>
+    <ul class="rv-ley">
+      <li class="rv-e-cumple">Cumple</li>
+      <li class="rv-e-no_cumple">No cumple</li>
+      <li class="rv-e-no_aplica">No aplica</li>
+      <li class="rv-e-revisar">Para revisar: el sistema no pudo decidir solo</li>
+      <li class="rv-e-espera">Espera un documento: informe técnico u hoja de compliance</li>
+    </ul>
+    <p class="rv-nota">«Cumple», «No cumple» y «No aplica» incluyen lo que el sistema propone y la Comisión todavía no confirmó: esos van aparte, en «Qué falta para dictaminar».</p>
+    {% else %}<p class="rv-vacio">Todavía no hay ofertas.</p>{% endif %}
+  </section>
+
+  <section class="rv-caja" id="rv-falta" aria-labelledby="rv-falta-t">
+    <h2 id="rv-falta-t">Qué falta para dictaminar</h2>
+    {% if r.faltan %}<ul class="rv-falta">
+      {% for l in r.faltan %}<li data-falta="{{ l.clave }}">
+        <span class="rv-n rv-c-{{ l.clase }}">{{ l.n }}</span>
+        <span class="rv-q">{{ l.titulo }}<small>{{ l.detalle }}</small></span>
+        <a class="btn {% if forloop.first %}primario{% else %}secundario{% endif %} chico" href="{{ l.url }}">{{ l.boton }}</a>
+        {% if l.clave == "propuestos" and r.puede_confirmar %}{% for numero, n, url in r.confirmar %}<a class="btn secundario chico" href="{{ url }}">Confirmar en conjunto · oferta {{ numero }} ({{ n }})</a>{% endfor %}{% endif %}
+      </li>{% endfor %}
+    </ul>{% else %}<p class="rv-vacio">No falta nada para dictaminar.</p>{% endif %}
+  </section>
+</div>
+{% endwith %}

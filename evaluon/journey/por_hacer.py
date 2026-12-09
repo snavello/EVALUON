@@ -515,6 +515,24 @@ class PorHacer:
         return self.cuantos(NA, sin_decidir=True)
 
     @property
+    def propuestos(self):
+        """Lo que el sistema propone como «Cumple», «No cumple» o «No aplica» y la Comisión todavía no
+        confirmó (feature 031, REQ-226): se cuenta aparte de lo que pide revisión."""
+        return (self.cumple_sin_confirmar + self.no_cumple_sin_confirmar
+                + self.no_aplica_sin_confirmar)
+
+    @property
+    def esperan_hoja(self):
+        """Los puntos por decidir que se resuelven con una consulta externa (la hoja de compliance)."""
+        return self.cuantos(DF, sin_decidir=True)
+
+    @property
+    def para_revisar(self):
+        """Los puntos por decidir que el sistema no pudo decidir solo (REQ-226): los por decidir sin
+        lo propuesto ni lo que espera la hoja de compliance."""
+        return self.por_decidir - self.propuestos - self.esperan_hoja
+
+    @property
     def preguntas(self):
         """Las preguntas abiertas de los puntos por decidir."""
         return sum(len(p.preguntas) for p in self.puntos)

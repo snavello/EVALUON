@@ -17,14 +17,19 @@
     <div class="pr-titulo-texto">
       <h1 id="portada-titulo">{{ procedure.subject }}</h1>
       <p class="pr-sub">{{ procedure.procedure_type }} · N.º <span class="num">{{ procedure.number }}</span> · {{ resumen }}</p>
-      {% if vencimiento %}<p class="pr-sub">Próximo vencimiento: {% if vencimiento.marca == "hoy" %}<span class="pr-hoy">Vence hoy</span>{% elif vencimiento.marca == "vencido" %}<span class="pr-vencido">Vencido</span> {{ vencimiento.texto|cut:"Vencido " }}{% else %}{{ vencimiento.texto }}{% endif %} · paso {{ vencimiento.paso }}, {{ vencimiento_paso }}</p>{% endif %}
+
     </div>
     <a class="btn secundario" href="{{ indicadores_url }}">Abrir indicadores</a>
   </section>
 
-  {% include "journey/_mapa.html" %}
+  {% include "journey/_resumen_evaluador.html" %}
 
-  {% include "journey/_acciones.html" %}
+  <details class="pr-mas" id="mas-detalle-proceso">
+    <summary>Más detalle del proceso</summary>
+    <div class="pr-mas-cuerpo">
+      {% if vencimiento %}<p class="pr-sub">Próximo vencimiento: {% if vencimiento.marca == "hoy" %}<span class="pr-hoy">Vence hoy</span>{% elif vencimiento.marca == "vencido" %}<span class="pr-vencido">Vencido</span> {{ vencimiento.texto|cut:"Vencido " }}{% else %}{{ vencimiento.texto }}{% endif %} · paso {{ vencimiento.paso }}, {{ vencimiento_paso }}</p>{% endif %}
+
+  {% include "journey/_mapa.html" %}
 
   <section class="pr-lista" id="pasos" aria-labelledby="pasos-titulo">
     <h2 id="pasos-titulo">Los siete pasos</h2>
@@ -50,5 +55,7 @@
       </li>{% endwith %}{% endfor %}
     </ol>
   </section>
+    </div>
+  </details>
 </div>
 {% endblock %}

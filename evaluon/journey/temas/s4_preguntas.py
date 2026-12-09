@@ -538,13 +538,19 @@ def context(user, procedure, request):
     question_lines = _question_lines(user, procedure, is_evaluator)
     remedy_lines = _remedy_lines(user, procedure, is_evaluator)
     fichas, groups = _group(page, found, question_lines, remedy_lines, is_evaluator)
-    _add_context(fichas + groups.decided + groups.closed + groups.other, user, procedure, page)
+    # Las fichas de los puntos por decidir no se dibujan en este detalle: están en la lista de puntos de
+    # «Evaluación y dictamen» (feature 031, REQ-228; `fichas_de`). Acá solo sus grupos aparte.
+    _add_context(groups.decided + groups.closed + groups.other, user, procedure, page)
     # T-231 (E-3): los puntos respondidos que se pueden evaluar de nuevo, de una vez.
     answered = questions_service.answered_pairs(procedure)
     blocked = questions_service.blocked_notice(procedure, answered) if len(answered) else ""
     first = len(answered.groups[0]) if len(answered) else 0
     aviso = propuesta.unpack(request.GET.get("aviso")) if request is not None else None
+    from evaluon.journey import cuenta, resumen_evaluador  # se cargan al usarlos
+    counted = cuenta.of_procedure(user, procedure)
     return {
+        "para_revisar": counted.para_revisar, "propuestos": counted.propuestos,
+        "lista_url": resumen_evaluador.lista_url(procedure, None, cuenta.REVISAR),
         "aviso": aviso, "aviso_id": acciones.AVISO, "evaluated": evaluated,
         "por_hacer": found, "pid": procedure.pk, "is_evaluator": is_evaluator,
         # El botón solo si el pedido no se va a rechazar; si no, el aviso dice qué hacer (D-2).
@@ -560,6 +566,60 @@ def context(user, procedure, request):
         "other_count": _count(groups.other),
         "scopes": AnswerScope.choices, "default_scope": AnswerScope.REQUISITO,
     }
+
+
+@dataclass
+class Tarjeta:
+    """Un punto de la lista de «Evaluación y dictamen» (feature 031, REQ-228): el punto de la cuenta y
+    su ficha (la de siempre, `_ph_ficha.html`); sin ficha si el punto no tiene resultado."""
+
+    punto: object
+    ficha: Ficha | None
+
+
+# El estado de cada punto en el encabezado de su ficha, con los nombres de la cuenta única.
+_ICONO = {"cumple": "cumple", "no_cumple": "nocumple", "no_aplica": "na", "revisar": "nodet",
+          "espera": "pend"}
+
+
+def fichas_de(user, procedure, page, puntos):
+    """Las `Tarjeta` de `puntos` (los `cuenta.Punto` de un filtro), en ese orden. La ficha de un punto
+    por decidir es la de «Por hacer» (con sus preguntas y su subsanación); la de uno ya decidido o que
+    espera un documento, la misma sin ellas. Solo arma el contexto (opinión, pliego, cita) de los puntos
+    pedidos: la página pesa lo de su filtro. Solo lee (P3)."""
+    from evaluon.journey import cuenta  # importa este módulo: se carga al usarlo
+
+    is_evaluator = getattr(user, "commission_role", "") == CommissionRole.EVALUATOR
+    found = por_hacer.de(page)
+    fichas, _ = _group(page, found, _question_lines(user, procedure, is_evaluator),
+                       _remedy_lines(user, procedure, is_evaluator), is_evaluator)
+    por_decidir = {(f.offer.pk, f.requirement.pk): f for f in fichas}
+    tarjetas, con_ficha = [], []
+    for punto in puntos:
+        result = punto.celda.result
+        ficha = por_decidir.get(punto.key)
+        if ficha is None and result is not None:
+            ficha = _ficha(f"punto-{punto.oferta.pk}-{punto.requisito.pk}", punto.oferta,
+                           punto.requisito, result, POINT_DECIDED, [], por_decidir=False,
+                           is_evaluator=is_evaluator)
+        if ficha is not None:
+            nombre = cuenta.NOMBRES[punto.estado]
+            if punto.propuesto:
+                nombre += ", propuesto por el sistema"
+            elif punto.confirmado:
+                nombre += ", confirmado por la Comisión"
+            ficha.icon, ficha.name = _ICONO[punto.estado], nombre
+            con_ficha.append(ficha)
+        tarjetas.append(Tarjeta(punto, ficha))
+    if con_ficha:
+        _add_context(con_ficha, user, procedure, page)
+    return tarjetas
+
+
+def lista_context(procedure):
+    """Lo que el parcial de la ficha usa del contexto de la lista (`t`)."""
+    return {"pid": procedure.pk, "scopes": AnswerScope.choices,
+            "default_scope": AnswerScope.REQUISITO}
 
 
 def opens(request):

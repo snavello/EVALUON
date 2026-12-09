@@ -145,7 +145,7 @@ PASOS = {
                "pudo evaluar».",
                "Revise los «no cumple» que propuso el sistema.",
                "Confirme los «cumple».",
-               "Decida los puntos por decidir y resuelva las observaciones."),
+               "Revise los puntos para revisar, confirme lo que propone el sistema y resuelva las observaciones."),
         terminos=(Termino("Qué es una subsanación",
                           "Si el pliego pide un documento y la oferta no lo trae, el resultado es «Falta "
                           "el documento», no «No cumple». La Comisión puede "

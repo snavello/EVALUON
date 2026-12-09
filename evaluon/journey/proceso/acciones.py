@@ -6,8 +6,8 @@ escriben y no deciden estados (P3). Tres familias, todas con un `Accion` (`pasos
 
 - **Pendientes** (`tipo = pendiente`): los renglones de `pending_items`, repartidos en un paso por
   su `origen` (`PASO_DE_ORIGEN`) y agrupados por `(paso, kind)` con la cuenta sumada. La suma de
-  sus cuentas es `Overview.pending` menos las de Normativas. Los puntos por decidir de la
-  evaluación (paso 6; `kind = par`) son una sola acción, «Decidir N puntos», con la cuenta de
+  sus cuentas es `Overview.pending` menos las de Normativas. Los puntos para revisar de la
+  evaluación (paso 6; `kind = par`; feature 031, REQ-226: sin lo que el sistema propone) son una sola acción, «Revisar N puntos», con la cuenta de
   `journey/por_hacer.py` (feature 025, T-377: antes se partía en tres según el resultado y las
   preguntas se contaban aparte); lleva al cuadro de cumplimiento con el filtro «Con puntos por
   decidir» y la primera celda por decidir (T-353).
@@ -68,7 +68,7 @@ PASO_DE_ETAPA = {"portal": 1, "pliego": 1, "matriz": 2, "ofertas": 3, "evaluacio
 
 # Sustantivo (lo que sigue a la cuenta en el texto de un renglón agrupado) -> `kind`.
 NOMBRES_DE_TIPO = {
-    "puntos por decidir": "par",
+    "puntos para revisar": "par",
     "ofertas sin el ok del informe técnico": "informe_ok",
     "informes técnicos por cargar": "informe_falta",
     "observaciones por decidir": "descarte",
@@ -162,7 +162,7 @@ def _primer_punto(user, procedure):
 
 
 def _texto_decidir(n):
-    return f"Decidir {por_hacer.puntos(n)}"
+    return f"Revisar {por_hacer.puntos(n)}"
 
 
 def _agrupar(overview):
@@ -243,7 +243,7 @@ def _pendientes(user, procedure, overview):
         n = grupos[(6, "par")]["cuenta"]
         if n:
             acciones.append(pasos.Accion(6, pasos.PENDIENTE, K_DECIDIR, _texto_decidir(n), n,
-                                         "Decidir", _primer_punto(user, procedure)
+                                         "Revisar", _primer_punto(user, procedure)
                                          or base.group_url or base.url or ""))
     return acciones
 

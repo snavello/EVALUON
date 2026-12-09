@@ -6,16 +6,20 @@ No tiene pedidos propios: las decisiones son de personas. Todo sale de
 que hay por hacer (REQ-189); la etapa no las redefine:
 
 - Pendiente: no hay ninguna evaluación.
-- A decidir: puntos por decidir, ofertas con filas técnicas sin el ok del informe técnico y
-  observaciones propuestas sin decidir (REQ-091: el descarte lo decide la Comisión). `pending` es
-  la suma de las tres y el detalle las nombra por separado. Las preguntas del sistema y las
+- A decidir: puntos para revisar (los que el sistema no pudo decidir solo y los que esperan la hoja
+  de compliance), ofertas con filas técnicas sin el ok del informe técnico y observaciones propuestas
+  sin decidir (REQ-091: el descarte lo decide la Comisión). `pending` es la suma de las tres y el
+  detalle las nombra por separado. Lo que el sistema propone como «Cumple», «No cumple» o «No aplica»
+  y la Comisión no confirmó no se suma a `pending`: son `suggestions` («propuestos por el sistema,
+  sin confirmar», feature 031, REQ-226), y mientras haya alguno la etapa sigue «a decidir» (P3). Las preguntas del sistema y las
   subsanaciones por decidir son parte de su punto y no se cuentan aparte (REQ-190). Los puntos de
   las filas técnicas (con el ok pendiente o ya dado) no se cuentan también como puntos por
   decidir: la decisión de esas filas es el ok, no confirmar el punto.
-- Lista: ningún punto por decidir, ningún ok técnico pendiente y ninguna observación sin decidir.
+- Lista: ningún punto por decidir (ni para revisar ni propuesto), ningún ok técnico pendiente y
+  ninguna observación sin decidir.
 
-Sin sugerencias propias: el descarte propuesto es una decisión pendiente, no una sugerencia
-(T-210; antes REQ-072 lo contaba aparte).
+El descarte propuesto es una decisión pendiente, no una sugerencia (T-210; antes REQ-072 lo contaba
+aparte).
 
 La etapa solo lee. Los enlaces son la matriz (`assessment:matrix`); solo el evaluador recibe el de
 decidir.
@@ -45,9 +49,10 @@ def _technical_pending_offers(page):
 class Counts(NamedTuple):
     """Lo que espera una decisión en la matriz, por clase de «Por hacer» (T-342, REQ-145; T-377)."""
 
-    points: int
+    points: int  # para revisar y los que esperan la hoja de compliance (sin los propuestos)
     reports: int
     discards: int
+    proposed: int = 0  # propuestos por el sistema, sin confirmar: no suman a `pending`
 
     @property
     def pending(self):
@@ -58,20 +63,19 @@ def counts(page):
     """Puntos por decidir, ofertas con el informe técnico por cargar o su ok pendiente y
     observaciones propuestas: las cuentas de `compute`, tomadas de `por_hacer`."""
     found = por_hacer.de(page)
-    return Counts(points=found.por_decidir,
+    return Counts(points=found.para_revisar + found.esperan_hoja,
                   reports=found.n_informes_por_cargar + found.n_informes_sin_ok,
-                  discards=found.n_observaciones)
+                  discards=found.n_observaciones, proposed=found.propuestos)
 
 
 def compute(user, procedure):
     page = memo.matrix_page(user, procedure.pk)
     view_url = reverse("expedientes:evaluacion", args=[procedure.pk])
     common = {"key": KEY, "label": LABEL, "view_url": view_url}
-    suggestions = 0
     hint = ""
 
     if not any(status.evaluated for status in page.statuses):
-        return base.Stage(state=base.PENDIENTE, suggestions=suggestions,
+        return base.Stage(state=base.PENDIENTE, suggestions=0,
                           detail="Todavía no hay ninguna evaluación." + hint, **common,
                           decide_url=view_url if base.is_evaluator(user) else None)
 
@@ -79,14 +83,17 @@ def compute(user, procedure):
     pending = found.pending
     decide_url = view_url if base.is_evaluator(user) else None
 
-    if pending == 0:
-        return base.Stage(state=base.LISTA, suggestions=suggestions, decide_url=decide_url,
+    suggestions = found.proposed
+    if pending == 0 and not suggestions:
+        return base.Stage(state=base.LISTA, suggestions=0, decide_url=decide_url,
                           detail="No queda nada por hacer." + hint, **common)
 
     todo = por_hacer.de(page)
     parts = []
-    if todo.por_decidir:
-        parts.append(por_hacer.plural(todo.por_decidir, "punto por decidir", "puntos por decidir"))
+    if todo.para_revisar:
+        parts.append(f"{todo.para_revisar} para revisar")
+    if todo.esperan_hoja:
+        parts.append(f"{por_hacer.plural(todo.esperan_hoja, 'espera', 'esperan')} la hoja de compliance")
     if todo.n_informes_por_cargar:
         parts.append(por_hacer.plural(todo.n_informes_por_cargar, "informe técnico por cargar",
                                       "informes técnicos por cargar"))
@@ -96,6 +103,9 @@ def compute(user, procedure):
     if todo.n_observaciones:
         parts.append(por_hacer.plural(todo.n_observaciones, "observación por decidir",
                                       "observaciones por decidir"))
+    if suggestions:
+        parts.append(f"{por_hacer.plural(suggestions, 'propuesto', 'propuestos')} por el sistema, "
+                     "sin confirmar")
     return base.Stage(state=base.A_DECIDIR, pending=pending, suggestions=suggestions,
                       decide_url=decide_url, detail=f"{por_hacer.POR_HACER}: " + "; ".join(parts)
                       + "." + hint, **common)
