@@ -35,11 +35,25 @@ from dataclasses import replace
 
 from evaluon.assessment import combine, criteria, guarantee_form
 from evaluon.assessment.externals import fold, has_sheet
-from evaluon.portal.models import PortalOfferData
+from evaluon.portal.models import PortalOfferData, PortalProcedureData
 
 RULE_MISSING = "presentacion_fisica_no_consta"
 RULE_MARK = "presentacion_fisica_sin_marca"
 RULE_CIRCULAR = "presentacion_fisica_con_circular"
+# T-464 (REQ-233): la marca atada al Portal se decide con los requisitos de participación que la página
+# del proceso informa (`PortalProcedureData.requirements`), igual para todas las ofertas.
+RULE_PORTAL_ELECTRONIC = "presentacion_portal_electronica"
+RULE_PORTAL_DESK = "presentacion_portal_mesa"
+PORTAL_KIND = "requisito"
+FORM_ELECTRONIC, FORM_DESK, FORM_OTHER = "documentacion_electronica", "mesa_de_entrada", "otra"
+FORM_NAMES = {FORM_ELECTRONIC: "documentación electrónica", FORM_DESK: "Mesa de Entrada"}
+PORTAL_ELECTRONIC = ("Los requisitos de participación que el Portal informa para este procedimiento se "
+                     "presentan todos como documentación electrónica; ninguno pide la Mesa de Entrada. "
+                     "Con la marca «Requiere presentar» atada al Portal, la presentación física no rige.")
+PORTAL_DESK = ("El Portal informa que {where} se presenta en la Mesa de Entrada: rige la presentación "
+               "física que el pliego ata a esa marca. El sistema no la da por cumplida ni por incumplida.")
+PORTAL_DESK_QUESTION = ("¿Consta la presentación en la Mesa de Entrada de {where}? El Portal indica que "
+                        "ese requisito se presenta allí.")
 CIRCULAR = ("Una circular aclara, modifica o suprime este requisito: puede decir que alcanza con la "
             "carga electrónica. El sistema no da por incumplida la presentación física.")
 CIRCULAR_QUESTION = ("¿Con la circular que alcanza a este requisito sigue haciendo falta la "
@@ -123,12 +137,60 @@ def _form_applies(text, offer):
     return bool(chosen & required)
 
 
+def _requirement_name(entry):
+    """El requisito del Portal para nombrarlo: sección, número y descripción."""
+    return f"el requisito {entry['numero']} de la sección «{entry['seccion']}» ({entry['descripcion']})"
+
+
+def _portal_decision(combined, ctx):
+    """T-464 (REQ-233): la decisión de la marca atada al Portal con el dato de los requisitos de
+    participación, o `None` si no hay dato para decidir (columna sin leer, lista vacía, un requisito de
+    forma `otra` o sin la página de origen). No mira la oferta: el resultado es el mismo en todas."""
+    data = (PortalProcedureData.objects.filter(procedure_id=ctx.offer.procedure_id)
+            .select_related("item__page").first())
+    value = data.requirements if data else None
+    if not isinstance(value, dict) or value.get("leida") is not True:
+        return None
+    items = value.get("items")
+    if not isinstance(items, list) or not items or data.item_id is None or data.item.page is None:
+        return None
+    if any(not isinstance(entry, dict) or entry.get("forma") not in FORM_NAMES for entry in items):
+        return None
+    page = data.item.page
+    listed = "; ".join(
+        f"{_requirement_name(entry)}: {FORM_NAMES[entry['forma']]}" for entry in items)
+    cite = {"item": data.item_id, "kind": PORTAL_KIND, "label": "Requisitos de participación",
+            "text": (f"Requisitos de participación del Portal: {listed} "
+                     f"(enlace {page.url}, consultado el {page.fetched_at:%d/%m/%Y})")}
+    desk = [entry for entry in items if entry["forma"] == FORM_DESK]
+    facts = {**combined.facts, "requisitos_portal": [
+        {"seccion": e["seccion"], "numero": e["numero"], "forma": e["forma"]} for e in items]}
+    if desk:
+        where = " y ".join(_requirement_name(entry) for entry in desk)
+        return replace(
+            combined, outcome=combine.OUT_NO_DETERMINADO, doubt=combine.NO_DATA, citations=[],
+            supports=[], portal=[cite], ask=True, proposed="",
+            question=PORTAL_DESK_QUESTION.format(where=where),
+            explanation=PORTAL_DESK.format(where=where),
+            facts={**facts, "regla": RULE_PORTAL_DESK})
+    return replace(
+        combined, outcome=combine.OUT_CUMPLE, doubt="", citations=[], supports=[], portal=[cite],
+        question="", ask=False, proposed="", explanation=PORTAL_ELECTRONIC,
+        facts={**facts, "regla": RULE_PORTAL_ELECTRONIC})
+
+
 def rule(pair, ctx):
     """La regla de `rules.py`: devuelve el resultado nuevo del par o `None`."""
     combined = pair.combined
     text = getattr(pair.text, "opening", None) or pair.text.text
     if combined is None or not is_physical(text):
         return None
+    # T-464 (REQ-233): con la presentación atada a la marca del Portal y sin una circular que toque el
+    # requisito, el dato del Portal decide antes de las guardas que dependen de la oferta.
+    if PORTAL_MARK.search(fold(text)) and not _touched_by_circular(pair.text):
+        decided = _portal_decision(combined, ctx)
+        if decided is not None:
+            return decided
     groups = getattr(pair, "groups", None) or []
     if combined.citations or any(getattr(g, "citations", None) for g in groups):
         return None

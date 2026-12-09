@@ -61,7 +61,7 @@ from django.utils import timezone
 
 from evaluon.ai.external import client, guard, ledger
 from evaluon.assessment import citations as citing
-from evaluon.assessment import combine, externals, grounds, not_applicable, portal_facts
+from evaluon.assessment import combine, externals, grounds, not_applicable, portal_facts, presentation
 from evaluon.assessment import models as am
 from evaluon.assessment.prompting import prompt_hash
 from evaluon.audit import services as audit
@@ -96,7 +96,8 @@ ANOMALY = "verificador_sin_respuesta"
 
 # Las reglas cuya conclusión se apoya en una cita de la oferta o del Portal (además de la celda sin
 # regla, que decidieron el modelo y el contraste).
-CITED_RULES = (portal_facts.RULE_CUMPLE, portal_facts.RULE_NO_CUMPLE, portal_facts.RULE_BOTH)
+CITED_RULES = (portal_facts.RULE_CUMPLE, portal_facts.RULE_NO_CUMPLE, portal_facts.RULE_BOTH,
+               presentation.RULE_PORTAL_ELECTRONIC)
 
 # Por qué una celda no se manda.
 SKIP_OUTCOME = "no_concluye"
