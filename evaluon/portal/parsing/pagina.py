@@ -10,6 +10,7 @@ Los textos salen normalizados (`texto.py`); los campos con letras reemplazadas p
 """
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -82,6 +83,7 @@ def parse_page(data: bytes) -> ProcessPage:
     _read_basic(soup, page)
     _read_cronograma(soup, page)
     _read_guarantees(soup, page)
+    _read_requirements(soup, page)
     _read_offers_summary(soup, page)
     _read_lines(soup, page)
     _read_documents(soup, page)
@@ -250,6 +252,74 @@ def _read_guarantees(soup, page):
     page.data["garantias"] = items
     if not items:
         _issue(page, "garantias", "no se encontraron las garantías")
+
+
+# Rótulos de «Tipo de documento» que el Portal usa, ya sin acentos ni mayúsculas (REQ-233).
+_FORMS = {
+    "requiere adjuntar documentacion electronica": "documentacion_electronica",
+    "requiere presentar en mesa de entrada": "mesa_de_entrada",
+}
+# Las tres partes de «Requisitos mínimos de participación», por el título de cada una.
+_REQUIREMENT_PARTS = (
+    ("economicos", "economic"),
+    ("tecnicos", "tecnic"),
+    ("administrativos", "administrativ"),
+)
+
+
+def _fold(text):
+    """Minúsculas, sin acentos y con los espacios normalizados."""
+    plain = unicodedata.normalize("NFKD", texto.normalize(text))
+    plain = "".join(c for c in plain if not unicodedata.combining(c))
+    return " ".join(plain.lower().split())
+
+
+def requirement_form(label):
+    """`forma` de un requisito del Portal: comparación exacta (sin acentos ni mayúsculas) con
+    los dos rótulos conocidos; cualquier otro es `otra`."""
+    return _FORMS.get(_fold(label), "otra")
+
+
+def _read_requirements(soup, page):
+    """«Requisitos mínimos de participación» (`UC_Requistos`; REQ-233): por cada fila de las
+    tres partes, `{seccion, numero, descripcion, tipo_documento, forma}`. `leida` es verdadero
+    solo si las tres partes estaban en la página (una parte sin requisitos cuenta como leída)."""
+    marker = re.compile(re.escape(PREFIX) + "UC_Requistos_")
+    parts = {}
+    for span in soup.find_all("span", id=marker):
+        block = span.find_parent("div", class_="list-group-item")
+        if block is None:
+            continue
+        title = block.find("h5")
+        name = _fold(title.get_text()) if title is not None else ""
+        for key, stem in _REQUIREMENT_PARTS:
+            if stem in name and key not in parts:
+                parts[key] = block
+    items = []
+    for key, _ in _REQUIREMENT_PARTS:
+        if key not in parts:
+            continue
+        for row in _rows(parts[key].find("table")):
+            cells = row.find_all("td", recursive=False)
+            if len(cells) < 3:
+                continue
+            number = texto.normalize(cells[0].get_text())
+            label = texto.clean(cells[2].get_text())
+            items.append({
+                "seccion": key,
+                "numero": int(number) if number.isdigit() else number,
+                "descripcion": texto.clean(cells[1].get_text()).value,
+                "tipo_documento": label.value,
+                "forma": requirement_form(label.value),
+            })
+            if label.damaged and "requisitos_participacion" not in page.damaged:
+                page.damaged.append("requisitos_participacion")
+    for key, _ in _REQUIREMENT_PARTS:
+        if key not in parts:
+            _issue(page, "requisitos_participacion",
+                   f"no se encontró la parte de requisitos {key}")
+    page.data["requisitos_participacion"] = {
+        "leida": len(parts) == len(_REQUIREMENT_PARTS), "items": items}
 
 
 def _read_offers_summary(soup, page):
