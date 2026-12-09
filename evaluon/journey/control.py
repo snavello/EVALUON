@@ -185,4 +185,6 @@ def controlar(user, procedure):
         for funcion in CONTROLES:
             encontrados += list(funcion(contexto))
     return encontrados
+
+from evaluon.journey import control_ofertas  # noqa: E402,F401
 from evaluon.journey import control_pliego  # noqa: E402,F401

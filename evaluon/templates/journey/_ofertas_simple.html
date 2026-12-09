@@ -1,0 +1,68 @@
+{% load static ofertas_simple_tags %}{% comment %}«Ofertas» en la vista simple (feature 031, T-444; REQ-230, REQ-231, REQ-232): una tarjeta por oferta con lo mismo y en el mismo orden, una línea de comparación de precios y los accesos directos a los detalles de siempre (fichas, anexos y hojas, circulares, ofertas y sus documentos, Portal, «Más detalle»). Reemplaza al tablero de mosaicos. Cada número es un enlace al listado que lo explica (un cero no enlaza); el color nunca va solo: «está» y «falta» van escritos. Sin JavaScript se lee y se navega entero. Sin estilos ni scripts en línea. Variables de la sección: `details`, `abre`, `blocks`.{% endcomment %}
+<link rel="stylesheet" href="{% static 'journey/resumen_evaluador.css' %}">
+<link rel="stylesheet" href="{% static 'journey/ofertas_simple.css' %}">
+{% ofertas_simple_vista as o %}
+<div class="os" data-pieza="ofertas">
+  <section class="rv-caja os-tarjetas" id="os-ofertas" aria-labelledby="os-ofertas-t">
+    <h2 id="os-ofertas-t">Cómo está cada oferta</h2>
+    {% if o.hay_ofertas %}
+    <div class="os-grilla">
+      {% for t in o.tarjetas %}<article class="os-tarjeta" id="oferta-{{ t.numero }}" aria-labelledby="os-of-{{ t.numero }}">
+        <h3 id="os-of-{{ t.numero }}">Oferta {{ t.numero }}</h3>
+        <p class="os-oferente">{{ t.oferente }}</p>
+        <p class="os-precio">{{ t.total }}</p>
+        <dl class="os-datos">
+          <dt>Documentos leídos</dt>
+          <dd><a href="{{ t.docs_url }}">{{ t.docs_leidos }} de {{ t.docs_cargados }}</a></dd>
+          <dt>Hoja de compliance</dt>
+          <dd class="{% if t.hoja %}os-esta{% else %}os-falta{% endif %}">{% if t.hoja %}está{% else %}falta{% endif %}</dd>
+          <dt>Informe técnico</dt>
+          <dd class="{% if t.informe %}os-esta{% else %}os-falta{% endif %}">{% if t.informe %}está{% else %}falta{% endif %}</dd>
+          <dt>Puntos</dt>
+          <dd class="os-puntos">{% if t.evaluada %}<span>{% if t.cumple.url %}<a class="rv-c-cumple" href="{{ t.cumple.url }}">{{ t.cumple.texto }}</a>{% else %}{{ t.cumple.texto }}{% endif %}</span>
+            <span>{% if t.revisar.url %}<a class="rv-c-revisar" href="{{ t.revisar.url }}">{{ t.revisar.texto }}</a>{% else %}{{ t.revisar.texto }}{% endif %}</span>
+            <span>{% if t.espera.url %}<a class="rv-c-espera" href="{{ t.espera.url }}">{{ t.espera.texto }}</a>{% else %}{{ t.espera.texto }}{% endif %}</span>{% else %}<span class="os-sin">Todavía sin evaluar</span>{% endif %}</dd>
+        </dl>
+        <div class="os-acciones">{% for texto, url, principal in t.acciones %}<a class="btn {% if principal %}primario{% else %}secundario{% endif %} chico" href="{{ url }}">{{ texto }}</a>{% endfor %}</div>
+      </article>{% endfor %}
+    </div>
+    {% else %}<p class="rv-vacio">Todavía no hay ofertas.</p>{% endif %}
+  </section>
+
+  {% if o.precios %}<section class="rv-caja os-precios" id="os-precios" aria-labelledby="os-precios-t">
+    <h2 id="os-precios-t">Precios, de menor a mayor</h2>
+    <p>{% for p in o.precios %}<span class="os-p"><b>{{ p.nombre }}</b> {{ p.monto }}{% if p.es_baja %} (la más baja){% elif p.diferencia %} ({{ p.diferencia }}){% endif %}</span>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+  </section>{% endif %}
+
+  <section class="rv-caja rv-accesos" id="rv-accesos" aria-labelledby="rv-accesos-t">
+    <h2 id="rv-accesos-t">Accesos directos</h2>
+    <ul>
+      {% for nombre, url in o.accesos %}<li><a class="btn secundario" href="{{ url }}">{{ nombre }}</a></li>{% endfor %}
+    </ul>
+  </section>
+</div>
+<div class="rv-detalles" id="detalles">
+  {% for d in o.details %}<details class="rv-detalle" id="x-{{ d.id }}"{% if d.id == o.abre %} open{% endif %}>
+    <summary>{{ d.title }}</summary>
+    <div class="inline-detail" id="{{ d.id }}"><div>
+      <article class="dt" aria-labelledby="{{ d.id }}-titulo">
+        <h2 id="{{ d.id }}-titulo">{{ d.title }}</h2>
+        {{ d.html }}
+      </article>
+    </div></div>
+  </details>{% endfor %}
+  <details class="rv-detalle rv-mas" id="mas-detalle"{% if o.abre_mas %} open{% endif %}>
+    <summary>Más detalle</summary>
+    {% for d in o.mas_detalle %}<details class="rv-detalle" id="x-{{ d.id }}"{% if d.id == o.abre %} open{% endif %}>
+      <summary>{{ d.title }}</summary>
+      <div class="inline-detail" id="{{ d.id }}"><div>
+        <article class="dt" aria-labelledby="{{ d.id }}-titulo">
+          <h2 id="{{ d.id }}-titulo">{{ d.title }}</h2>
+          {{ d.html }}
+        </article>
+      </div></div>
+    </details>{% endfor %}
+  </details>
+</div>
+{# Siempre presente (REQ-100: el orden de la jerarquía no cambia); vacío si ningún tema queda sin detalle. #}
+<div id="seccion-detalle">{% for block in blocks %}{% include block.partial with t=block.t %}{% endfor %}</div>

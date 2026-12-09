@@ -56,7 +56,9 @@ def page(client, procedure):
 
 
 def block(html):
-    return html[html.index('class="s3-anx"'):]
+    """El bloque de anexos y hojas; termina donde empieza «Más detalle» (feature 031, T-444)."""
+    fin = html.find('id="mas-detalle"')
+    return html[html.index('class="s3-anx"'):fin if fin != -1 else None]
 
 
 def notice(client, response):
