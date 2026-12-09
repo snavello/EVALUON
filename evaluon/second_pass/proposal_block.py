@@ -44,6 +44,12 @@ NO_PROPOSAL = {
                           "tope de este procedimiento. El punto quedó como estaba."),
 }
 
+# T-440 (REQ-224; ADR-0084, punto 1): el modelo dijo «cumple» o «no cumple» y no quedó ninguna cita
+# comprobable: se dice como «probablemente», sin botón de aceptar.
+PROBABLY = {ProposalOutcome.CUMPLE: "probablemente cumple",
+            ProposalOutcome.NO_CUMPLE: "probablemente no cumple"}
+SENTENCE_NO_CITE = "No dio una cita que se pueda comprobar; verifíquelo en el archivo."
+
 SENTENCE_DECIDES = "Esto es una propuesta: decide la Comisión."
 SENTENCE_STAYS = "El resultado de arriba sigue vigente hasta que la Comisión decida."
 SENTENCE_NO_ACCEPT = ("Esta propuesta no se puede aceptar desde acá. La Comisión resuelve el punto "
@@ -96,6 +102,8 @@ class Block:
     icon: str = ""
     cuts: str = ""  # «Cumple» o «No cumple», lo que dijo el modelo si quedó como No determinado
     differs: str = ""
+    # «probablemente cumple» / «probablemente no cumple»: lo que dijo el modelo sin una cita comprobable.
+    probably: str = ""
     rationale: str = ""
     cites: list = field(default_factory=list)
     discarded: int = 0
@@ -194,6 +202,9 @@ def build(user, offer_id, requirement_id):
     block.name, block.icon = NAMES.get(proposal.outcome, NAMES[ProposalOutcome.NO_DETERMINADO])
     block.outcome_name = block.name
     if proposal.outcome_model and proposal.outcome_model != proposal.outcome:
+        if (proposal.outcome == ProposalOutcome.NO_DETERMINADO
+                and proposal.outcome_model in PROBABLY):
+            block.probably = PROBABLY[proposal.outcome_model]
         block.cuts = NAMES[proposal.outcome_model][0]
     block.differs = _differs(proposal)
     block.rationale = (proposal.rationale or "").strip()

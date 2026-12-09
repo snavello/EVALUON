@@ -203,7 +203,7 @@ def test_the_whole_path_by_the_screens_sends_only_what_the_evaluator_saw(e2e, cl
     shown = plain(block_of(client.get(punto(case.a, f[1])).content.decode()))
     assert "El modelo externo propone: No aplica." in shown and "Aceptar la propuesta" not in shown
     shown = plain(block_of(client.get(punto(case.a, f[5])).content.decode()))
-    assert "sin una cita que se pueda comprobar" in shown and "Se descartó una cita" in shown
+    assert "probablemente cumple" in shown and "No dio una cita que se pueda comprobar" in shown and "Se descartó una cita" in shown
     assert "Aceptar la propuesta" not in shown
     client.post(reverse("second_pass:propuesta_aceptar", args=[accepted.pk]), {"desde": "par"})
     client.post(reverse("second_pass:propuesta_rechazar", args=[rejected.pk]),

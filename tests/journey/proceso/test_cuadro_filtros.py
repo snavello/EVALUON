@@ -36,12 +36,13 @@ def test_a_decidir_deja_solo_las_filas_con_una_celda_a_decidir(client, caso_vari
                                               if c["key"] == "ne") == 6
     assert cantidades["evidencia-insuficiente"] == cantidades["falta-documento"] == 0
     assert cantidades["falta-saber-si-aplica"] == cantidades["documento-exigido"] == 0
+    assert cantidades["probablemente-cumple"] == cantidades["probablemente-no-cumple"] == 0
     assert cantidades["todos"] == 18 and len(_filas(todas)) == 9
     html = filtrada.content.decode()
     assert 'aria-current="true"' in html and "Sin dato suficiente para decidir <b>6</b>" in html
     assert [f["clave"] for f in filtrada.context["filtros"] if f["act"]] == [
-        "no-encontrado", "falta-saber-si-aplica", "documento-exigido", "evidencia-insuficiente",
-        "falta-documento", "no-se-pudo-evaluar"]
+        "no-encontrado", "falta-saber-si-aplica", "documento-exigido", "probablemente-cumple",
+        "probablemente-no-cumple", "evidencia-insuficiente", "falta-documento", "no-se-pudo-evaluar"]
     propia = client.get(url_de(caso.procedure, "?filtro=no-encontrado"))
     assert len(_filas(propia)) == len(esperadas)
 

@@ -740,8 +740,8 @@ def test_the_proposal_block_sentences_are_the_ones_of_the_mockup(con_nse):
     assert "Si la acepta, queda como decisión de la Comisión, con el fundamento y la cita en la nota." in one
     assert "Motivo del rechazo" in one and "Dónde lo dice" in one and "Por qué" in one
     two = block(f[1])
-    assert "El modelo externo propone: No determinado." in two
-    assert "El modelo externo propuso «Cumple» sin una cita que se pueda comprobar. Queda como No determinado." in two
+    assert "El modelo externo propone: probablemente cumple." in two
+    assert "No dio una cita que se pueda comprobar; verifíquelo en el archivo." in two
     assert "No hay una cita que se pueda comprobar." in two
     assert "Se descartó una cita porque no es texto de los archivos enviados." in two
     assert cumple and nd

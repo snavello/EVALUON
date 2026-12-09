@@ -952,17 +952,8 @@ def _generic_line(view):
 
 
 def first_conclusion(facts):
-    """Lo que concluyó la primera lectura, «cumple» o «no cumple», de lo guardado en
-    `facts["condiciones"][i]["resultado_modelo"]` (lo que dijo el modelo de cada condición, antes de
-    la revisión), con la regla de `prompting.derive_result`: una que no cumple basta; si no, todas
-    cumplen. Vacío si no se puede saber."""
-    said = [c.get("resultado_modelo") for c in (facts or {}).get("condiciones") or []
-            if isinstance(c, dict)]
-    if not said:
-        return ""
-    if "no_cumple" in said:
-        return "no cumple"
-    return "cumple" if all(s == "cumple" for s in said) else ""
+    """Lo que concluyó la primera lectura (ver `por_hacer.first_conclusion`)."""
+    return por_hacer.first_conclusion(facts)
 
 
 def missing_lines(view):

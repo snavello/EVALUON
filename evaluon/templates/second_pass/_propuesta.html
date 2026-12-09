@@ -6,9 +6,10 @@
   {% if b.no_proposal %}
   <p class="op-linea sl-sinprop">{{ b.no_proposal }}</p>
   {% else %}
-  <p class="op-linea op-l1">{% include "journey/_icono.html" with icon=b.icon name=b.name %} <b class="op-nombre">El modelo externo propone: {{ b.name }}.</b></p>
+  <p class="op-linea op-l1">{% include "journey/_icono.html" with icon=b.icon name=b.name %} <b class="op-nombre">El modelo externo propone: {% if b.probably %}{{ b.probably }}{% else %}{{ b.name }}{% endif %}.</b></p>
   {% if b.no_accept %}<p class="op-linea sl-sinacep"><b>Esta propuesta no se puede aceptar desde acá.</b> La Comisión resuelve el punto con las opciones de siempre.</p>{% endif %}
-  {% if b.cuts %}<p class="op-linea"><b>El modelo externo propuso «{{ b.cuts }}» sin una cita que se pueda comprobar.</b> Queda como No determinado.</p>{% endif %}
+  {% if b.probably %}<p class="op-linea">No dio una cita que se pueda comprobar; verifíquelo en el archivo.</p>
+  {% elif b.cuts %}<p class="op-linea"><b>El modelo externo propuso «{{ b.cuts }}» sin una cita que se pueda comprobar.</b> Queda como No determinado.</p>{% endif %}
   {% if b.differs %}<p class="op-linea"><b>Difiere de la lectura del sistema,</b> {{ b.differs }}</p>{% endif %}
   {% if b.rationale %}<div class="op-fila"><span class="op-et">Por qué</span><div class="op-cuerpo"><p>{{ b.rationale }}</p></div></div>{% endif %}
   <div class="op-fila"><span class="op-et">Dónde lo dice</span><div class="op-cuerpo">

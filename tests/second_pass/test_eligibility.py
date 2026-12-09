@@ -47,7 +47,8 @@ def test_the_count_is_the_one_of_por_hacer_and_the_screens(points_case):
     assert len(consultable) == 6 and pending == 8
     assert eligibility.READING_CAUSES == (*por_hacer.CAUSAS_DE_FALTA, por_hacer.NSE)
     assert set(eligibility.READING_CAUSES) == {por_hacer.NE, por_hacer.CS, por_hacer.FD,
-                                               por_hacer.EI, por_hacer.NSE}
+                                               por_hacer.PC, por_hacer.PN, por_hacer.EI,
+                                               por_hacer.NSE}  # T-440 (REQ-224): consultables
     assert eligibility.count(case.user, case.procedure) == 6
     for point in consultable:
         assert point.estado == counts.estado((point.offer.pk, point.requirement.pk))
@@ -97,3 +98,28 @@ def test_the_module_reads_nothing_and_sends_nothing(points_case):
     """REQ-216: elegir los puntos no crea ningún hecho de pedido externo."""
     eligibility.consultable(points_case.user, points_case.procedure)
     assert not AuditEvent.objects.filter(event_type=EventType.EXTERNAL_REQUEST).exists()
+
+
+def test_a_probably_point_is_still_consultable_and_the_count_does_not_change(points_case):
+    """REQ-224 (T-440): el punto `sin_corroborar` cuya primera lectura concluyó «cumple» se llama «probablemente
+    cumple» (`pc`), sigue entrando entre los consultables y la cuenta es la misma de antes (6)."""
+    from evaluon.assessment import models as am
+    case = points_case
+    before = found(case)
+    assert len(before) == 6 and before[(case.a.pk, case.f[5].pk)] == "ei"
+    # Una evaluación nueva de la oferta A (los resultados guardados no se modifican) con ese punto
+    # sin corroborar y la conclusión de la primera lectura guardada.
+    old = case.ra[case.f[5].pk].run
+    run = am.Run.objects.create(
+        request=old.request, offer=case.a, matrix_version=old.matrix_version, number=2,
+        channel=am.Channel.SCREEN, documents=[], norms={}, models_used={}, parameters={},
+        prompt_versions={})
+    am.Result.objects.create(
+        run=run, offer=case.a, requirement=case.f[5], outcome=am.Outcome.NO_DETERMINADO,
+        doubt=am.Doubt.SIN_CORROBORAR, exigence=am.Exigence.CONDICION, explanation="Lo dice el texto.",
+        facts={"condiciones": [{"condicion": "Presentar los anexos", "resultado": "no_consta",
+                                "resultado_modelo": "cumple"}]})
+    after = found(case)
+    assert after[(case.a.pk, case.f[5].pk)] == "pc"
+    assert len(after) == 6 and set(after) == set(before)
+    assert eligibility.count(case.user, case.procedure) == 6

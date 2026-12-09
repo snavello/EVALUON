@@ -67,15 +67,22 @@ OK, NO, NE, EI, DF, NSE, NA, ESP, PE = ("ok", "no", "ne", "ei", "df", "nse", "na
 # con lectura pero sin el dato (`sin_dato`), con el nombre «Sin dato suficiente para decidir»; `cs` es
 # el punto condicional cuya condición no se pudo saber y `fd` el documento que el pliego exige y no está.
 CS, FD = "cs", "fd"
+# T-440 (REQ-224, ADR-0084 punto 1): `ei` («Evidencia insuficiente») se partió por lo que concluyó la
+# primera lectura. Con la primera lectura concluida «cumple» o «no cumple» y la revisión sin
+# corroborarla, el punto es `pc` («Probablemente cumple, a verificar») o `pn` («Probablemente no
+# cumple, a verificar»); sin esa conclusión guardada sigue siendo `ei`. Solo cambia el nombre: el
+# resultado guardado sigue siendo «no determinado» y el punto se decide uno por uno.
+PC, PN = "pc", "pn"
 # El punto sin determinar (el «no determinado» guardado), nombrado por su causa (ADR-0083). `nse`
 # (T-408, REQ-206): el punto cuya lectura no obtuvo respuesta; su causa no es la oferta sino la
 # evaluación, y por eso lleva su propio nombre.
-SIN_DETERMINAR = (NE, CS, FD, EI, DF, NSE)
+SIN_DETERMINAR = (NE, CS, FD, PC, PN, EI, DF, NSE)
 # Las causas en que la opinión dice qué falta («Qué falta», «Dónde se buscó»).
-CAUSAS_DE_FALTA = (NE, CS, FD, EI)
+CAUSAS_DE_FALTA = (NE, CS, FD, PC, PN, EI)
 # El orden en que se listan los nueve resultados y el nombre de cada uno.
 RESULTADOS = {OK: "Cumple", NO: "No cumple", NE: "Sin dato suficiente para decidir",
               CS: "Falta saber si este punto aplica", FD: "Falta el documento",
+              PC: "Probablemente cumple, a verificar", PN: "Probablemente no cumple, a verificar",
               EI: "Evidencia insuficiente en la oferta", DF: "Se resuelve con una consulta externa",
               NSE: "No se pudo evaluar",
               NA: "No aplica", ESP: "Espera el informe técnico", PE: "Sin resultado"}
@@ -85,12 +92,14 @@ NOMBRE_FIRMA = "Cumple, falta mirar la firma"
 # El tono de cada sin determinar (REQ-198), definido una sola vez: el mismo en la celda del Cuadro,
 # el mosaico de su causa, la dona, la caja «Opinión del sistema» y el ícono. Son tonos que ya existen
 # en `diseno/tokens.css`: `nd` (--nd), `mute` (--s2, la serie neutra) y `ext` (--ext, lo externo).
-TONOS = {NE: "nd", CS: "nd", FD: "nd", EI: "mute", DF: "ext", NSE: "nd"}
+TONOS = {NE: "nd", CS: "nd", FD: "nd", PC: "nd", PN: "nd", EI: "mute", DF: "ext", NSE: "nd"}
 # En las cuentas, en singular y en plural: «1 no encontrado en la oferta», «3 con evidencia
 # insuficiente», «2 se resuelven con una consulta externa».
 EN_CUENTAS = {NE: ("sin dato suficiente para decidir", "sin dato suficiente para decidir"),
               CS: ("falta saber si aplica", "faltan por saber si aplican"),
               FD: ("sin el documento exigido", "sin el documento exigido"),
+              PC: ("probablemente cumple", "probablemente cumplen"),
+              PN: ("probablemente no cumple", "probablemente no cumplen"),
               EI: ("con evidencia insuficiente", "con evidencia insuficiente"),
               DF: ("se resuelve con una consulta externa",
                    "se resuelven con una consulta externa"),
@@ -193,6 +202,20 @@ def finds_text(result):
             and any(f.get("fuente") == calculations.SOURCE_OFFER for f in _dicts(cuenta.get("cifras"))))
 
 
+def first_conclusion(facts):
+    """Lo que concluyó la primera lectura, «cumple» o «no cumple», de lo guardado en
+    `facts["condiciones"][i]["resultado_modelo"]` (lo que dijo el modelo de cada condición, antes de
+    la revisión), con la regla de `prompting.derive_result`: una que no cumple basta; si no, todas
+    cumplen. Vacío si no se puede saber. Es un dato estructurado: nunca se lee del texto libre."""
+    said = [c.get("resultado_modelo") for c in (_dict(facts).get("condiciones") or [])
+            if isinstance(c, dict)]
+    if not said:
+        return ""
+    if "no_cumple" in said:
+        return "no cumple"
+    return "cumple" if all(s == "cumple" for s in said) else ""
+
+
 def cause_of(result, quoted):
     """`cause` de un resultado: `quoted` dice si tiene una cita de la oferta. Un «falta un dato» con un
     texto o una cifra de la oferta a la vista es «Evidencia insuficiente» (T-397, ADR-0083)."""
@@ -200,6 +223,11 @@ def cause_of(result, quoted):
     if (named in (NE, EI) and result is not None and result.outcome == Outcome.NO_DETERMINADO
             and _dict(result.facts).get("regla") == condition_rule.RULE_UNSURE):
         return CS  # T-421: la condición no se pudo saber (dato estructurado, no el texto)
+    if named == EI and doubt_of(result) == Doubt.SIN_CORROBORAR:
+        # T-440 (REQ-224): la primera lectura concluyó y la revisión no lo corroboró.
+        said = first_conclusion(_dict(result.facts))
+        if said:
+            return PC if said == "cumple" else PN
     if named == NE and doubt_of(result) == Doubt.SIN_DATO and finds_text(result):
         return EI
     return named

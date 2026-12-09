@@ -132,22 +132,36 @@ def test_a_not_applicable_proposal_shows_its_ground_and_quote_without_accept(cli
         assert "Esto es una propuesta: decide la Comisión." in shown, name
 
 
-def test_a_cumple_without_a_checkable_quote_shows_as_undetermined_with_the_sentence(
+def test_a_cumple_without_a_checkable_quote_shows_as_probably_cumple_with_the_sentence(
         client, con_nse, on):
-    """REQ-218 (maqueta, estado 13): el modelo dijo «Cumple» sin cita que se pueda comprobar: se
-    muestra «No determinado», con la oración de la maqueta, sin botones."""
+    """REQ-218, REQ-224 (ADR-0084, punto 1; decisión del 2026-12-08): el modelo dijo «Cumple» sin cita
+    que se pueda comprobar: se muestra «probablemente cumple» y que verifique el archivo, sin
+    botones."""
     offer, req, base = point(con_nse)
     propose(con_nse, offer, req, base, outcome="no_determinado", outcome_model="cumple",
             citations=None, rationale="Según el modelo, las constancias están en el plan de trabajo.")
     log_in(client, con_nse.user)
     for name, url in screens(con_nse, offer, req).items():
         shown = text_of(get_block(client, url))
-        assert "El modelo externo propone: No determinado." in shown, name
-        assert ("El modelo externo propuso «Cumple» sin una cita que se pueda comprobar. Queda como "
-                "No determinado.") in shown, name
+        assert "El modelo externo propone: probablemente cumple." in shown, name
+        assert "No dio una cita que se pueda comprobar; verifíquelo en el archivo." in shown, name
+        assert "Queda como No determinado" not in shown, name
         assert "No hay una cita que se pueda comprobar." in shown, name
         assert ACCEPT not in shown and REJECT not in shown, name
         assert "no se puede aceptar desde acá" not in shown, name
+
+
+def test_a_no_cumple_without_a_checkable_quote_shows_as_probably_no_cumple(client, con_nse, on):
+    """REQ-224: lo mismo con «No cumple»: «probablemente no cumple», sin botones."""
+    offer, req, base = point(con_nse)
+    propose(con_nse, offer, req, base, outcome="no_determinado", outcome_model="no_cumple",
+            citations=None, rationale="Según el modelo, la oferta no trae el anexo.")
+    log_in(client, con_nse.user)
+    for name, url in screens(con_nse, offer, req).items():
+        shown = text_of(get_block(client, url))
+        assert "El modelo externo propone: probablemente no cumple." in shown, name
+        assert "No dio una cita que se pueda comprobar; verifíquelo en el archivo." in shown, name
+        assert ACCEPT not in shown and REJECT not in shown, name
 
 
 def test_discarded_quotes_are_counted_by_type_and_notes_are_said_apart(client, con_nse, on):
@@ -384,7 +398,7 @@ def test_the_block_shows_no_internal_codes_or_field_names(client, con_nse, on):
                                         "motivo": "no_encontrada"}])
     log_in(client, con_nse.user)
     shown = text_of(get_block(client, screens(con_nse, offer, req)["punto"]))
-    assert "El modelo externo propone: No determinado." in shown
+    assert "El modelo externo propone: probablemente no cumple." in shown
     for forbidden in ("T-4", "REQ-", "ADR-", "no_determinado", "no_cumple", "outcome", "no_encontrada",
                       "nota_subclausula", "claude-", "descarte", "Descarte", "None"):
         assert forbidden not in shown, forbidden

@@ -606,6 +606,8 @@ class OfferFigures:
     ne: int = 0
     cs: int = 0
     fd: int = 0
+    pc: int = 0
+    pn: int = 0
     ei: int = 0
     df: int = 0
     nse: int = 0
@@ -656,7 +658,8 @@ def _offer_figures(number, counts):
     no tiene resultado vigente, o espera el informe técnico, es pendiente."""
     return OfferFigures(
         number=number, ok=counts[por_hacer.OK], no=counts[por_hacer.NO], ne=counts[por_hacer.NE],
-        cs=counts[por_hacer.CS], fd=counts[por_hacer.FD], ei=counts[por_hacer.EI], df=counts[por_hacer.DF], nse=counts[por_hacer.NSE],
+        cs=counts[por_hacer.CS], fd=counts[por_hacer.FD],
+        pc=counts[por_hacer.PC], pn=counts[por_hacer.PN], ei=counts[por_hacer.EI], df=counts[por_hacer.DF], nse=counts[por_hacer.NSE],
         pe=counts[por_hacer.PE] + counts[por_hacer.ESP], na=counts[por_hacer.NA])
 
 
@@ -701,6 +704,11 @@ UNDETERMINED_TILES = (
      "pliego se da", "los resuelve la Comisión"),
     ("documentoexigido", por_hacer.FD, "", "en que falta un documento que el pliego exige presentar",
      ""),
+    # T-440 (REQ-224): los que la primera lectura concluyó y la revisión no pudo corroborar entero.
+    ("probablementecumple", por_hacer.PC, "", "en que la lectura concluyó que cumple y la revisión no pudo "
+     "corroborarlo entero; cada uno dice qué falta verificar", "los resuelve la Comisión"),
+    ("probablementenocumple", por_hacer.PN, "", "en que la lectura concluyó que no cumple y la revisión no "
+     "pudo corroborarlo entero; cada uno dice qué falta verificar", "los resuelve la Comisión"),
     ("evidenciainsuficiente", por_hacer.EI, "", "en que el texto encontrado no alcanza para afirmar "
      "que cumple ni que no cumple", "los resuelve la Comisión"),
     ("documentofalta", por_hacer.DF, "", "que no se verifican leyendo la oferta: falta cargar la hoja "
@@ -738,7 +746,7 @@ def tiles(user, procedure, ctx):
     scope = f"en {_plural(evaluated, 'oferta evaluada', 'ofertas evaluadas')}"
     donuts = charts.Donuts(
         uid="s4-resultado", title="Resultado por oferta",
-        items=[charts.DonutItem(o.label, ok=o.ok, no=o.no, ne=o.ne, cs=o.cs, fd=o.fd, ei=o.ei, df=o.df, nse=o.nse,
+        items=[charts.DonutItem(o.label, ok=o.ok, no=o.no, ne=o.ne, cs=o.cs, fd=o.fd, pc=o.pc, pn=o.pn, ei=o.ei, df=o.df, nse=o.nse,
                                 pe=o.pe)
                for o in fig.offers])
     heat = charts.Heat(

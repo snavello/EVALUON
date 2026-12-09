@@ -241,12 +241,13 @@ def test_los_nueve_textos_y_su_clave():
     assert {k: v[0] for k, v in vista.TEXTO_CELDA.items()} == {
         "ok": "Cumple", "no": "No cumple", "ne": "Sin dato suficiente para decidir",
         "cs": "Falta saber si este punto aplica", "fd": "Falta el documento",
+        "pc": "Probablemente cumple, a verificar", "pn": "Probablemente no cumple, a verificar",
         "ei": "Evidencia insuficiente en la oferta", "df": "Se resuelve con una consulta externa",
         "nse": "No se pudo evaluar",
         "esp": "Espera el informe técnico", "pe": "Sin resultado", "na": "No aplica"}
     # Cada sin determinar con el tono de su causa; sin el lila de lo externo (REQ-157).
-    assert [vista.TEXTO_CELDA[k][1] for k in ("ne", "cs", "fd", "ei", "df", "nse")] == [
-        "nd", "nd", "nd", "mute", "nd", "nd"]
+    assert [vista.TEXTO_CELDA[k][1] for k in ("ne", "cs", "fd", "pc", "pn", "ei", "df", "nse")] == [
+        "nd", "nd", "nd", "nd", "nd", "mute", "nd", "nd"]
     na = SimpleNamespace(result=object(), effective_outcome=am.Outcome.CUMPLE,
                          effective_key=not_applicable.KEY, reason="")
     assert vista.estado_de(na) == "na"
@@ -332,11 +333,13 @@ def test_la_linea_secundaria_del_pie_dice_cada_cifra_en_su_lugar(client, caso_va
     entrar(client, caso.user)
     html = client.get(url_de(caso.procedure)).content.decode()
     assert ("No cumple 1 · Sin dato suficiente para decidir 2 · Falta saber si este punto aplica 0 · "
-            "Falta el documento 0 · Evidencia insuficiente en la oferta 0 · "
+            "Falta el documento 0 · Probablemente cumple, a verificar 0 · "
+            "Probablemente no cumple, a verificar 0 · Evidencia insuficiente en la oferta 0 · "
             "Se resuelve con una consulta externa 0 · No se pudo evaluar 0 · "
             "Espera el informe técnico 3") in html
     assert ("No cumple 0 · Sin dato suficiente para decidir 4 · Falta saber si este punto aplica 0 · "
-            "Falta el documento 0 · Evidencia insuficiente en la oferta 0 · "
+            "Falta el documento 0 · Probablemente cumple, a verificar 0 · "
+            "Probablemente no cumple, a verificar 0 · Evidencia insuficiente en la oferta 0 · "
             "Se resuelve con una consulta externa 0 · No se pudo evaluar 0 · "
             "Espera el informe técnico 3") in html
     assert "Sin resultado" not in html[html.index("<tfoot>"):]  # ninguna oferta tiene puntos sin resultado
