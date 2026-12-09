@@ -1,6 +1,6 @@
 # Spec 032 · El mismo requisito, tratado igual en todas las ofertas
 
-Estado: borrador · Fecha: 2026-12-09 · Aprobó: —
+Estado: aprobada por el responsable el 2026-12-09 («Aprobada», por el carril completo) · Fecha: 2026-12-09
 
 > Carril completo (toca lógica de evaluación y matriz), salvo REQ-236, que es de exposición. Decisiones del responsable en ADR-0104, copiadas literal abajo.
 
