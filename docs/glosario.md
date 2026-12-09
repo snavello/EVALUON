@@ -70,7 +70,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (446)
+## Tareas (447)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -500,28 +500,29 @@ Qué significa cada prefijo:
 | **T-416** | 028 | El comentario libre del modelo deja de ser filtro de las partes impuestas: decide la revisión dirigida, con un veto… | terminada |
 | **T-417** | 028 | La parte «deberán incluir IVA» llega a la revisión dirigida cuando la oferta se leyó en grupos o el comentario termina… | terminada |
 | **T-418** | 028 | Cumple con aviso cuando el contraste solo objeta que la firma no se puede comprobar: instrucción contraste-v6 con… | terminada |
-| **T-420** | 028 | «No aplica» cuando el Portal muestra que la condición no se da, aunque la lectura haya citado un texto sin concluir… | en curso |
+| **T-420** | 028 | «No aplica» cuando el Portal muestra que la condición no se da, aunque la lectura haya citado un texto sin concluir… | terminada |
 | **T-421** | 028 | Las pantallas nombran por su causa los puntos sin dato y muestran el motivo guardado: tres frases aprobadas por el… | terminada |
 | **T-422** | 028 | En las listas de «Por hacer», cada punto en su recuadro, con su número de orden grande y foco en el que se mira (carril… | terminada |
-| **T-423** | 030 | Crear la app second_pass con su esquema, los hechos de auditoría, los tipos de pedido de la cola y la configuración… | pendiente |
-| **T-424** | 030 | Preparar la maqueta de las dos pantallas y sus textos como oraciones, para que el responsable la apruebe | pendiente |
-| **T-425** | 030 | Agregar a la puerta la regla de autorización y al libro el estimador por etapa y el número de la autorización | pendiente |
-| **T-426** | 030 | Clasificar con la IA local los documentos de la oferta en la lista cerrada, con segunda lectura de control | pendiente |
-| **T-427** | 030 | Elegir los puntos consultables, armar la lista de archivos y autorizar el envío | pendiente |
-| **T-429** | 030 | Dar el texto de la subcláusula a la que remite un requisito | pendiente |
-| **T-428** | 030 | Armar el pedido externo, interpretar la respuesta con sus citas y guardar la propuesta | pendiente |
-| **T-430** | 030 | Crear el servicio con salida a internet que atiende la segunda pasada y su archivo de compose | pendiente |
-| **T-431** | 030 | Hacer la pantalla «Segunda lectura» para ver qué saldría y autorizar | pendiente |
-| **T-432** | 030 | Mostrar la propuesta externa en el punto y permitir aceptarla o rechazarla | pendiente |
-| **T-433** | 030 | Probar de punta a punta, con el doble del proveedor, que nada sale sin autorización y que apagada la función no cambia… | pendiente |
-| **T-434** | 030 | Crear el comando de medición de solo lectura con el escáner independiente de la puerta | pendiente |
-| **T-435** | 030 | Armar el caso inventado y público con los archivos plantados para el corte vertical | pendiente |
-| **T-436** | 030 | Medir el corte vertical con el caso inventado y calibrar el estimador | pendiente |
-| **T-437** | 030 | Medir con el caso real contra el criterio numérico de la spec | pendiente |
+| **T-440** | 028 | Los puntos con una conclusión sin corroborar se muestran como «probablemente cumple» o «probablemente no cumple», en… | terminada |
+| **T-423** | 030 | Crear la app second_pass con su esquema, los hechos de auditoría, los tipos de pedido de la cola y la configuración… | terminada |
+| **T-424** | 030 | Preparar la maqueta de las dos pantallas y sus textos como oraciones, para que el responsable la apruebe | terminada |
+| **T-425** | 030 | Agregar a la puerta la regla de autorización y al libro el estimador por etapa y el número de la autorización | terminada |
+| **T-426** | 030 | Clasificar con la IA local los documentos de la oferta en la lista cerrada, con segunda lectura de control | terminada |
+| **T-427** | 030 | Elegir los puntos consultables, armar la lista de archivos y autorizar el envío | terminada |
+| **T-429** | 030 | Dar el texto de la subcláusula a la que remite un requisito | terminada |
+| **T-428** | 030 | Armar el pedido externo, interpretar la respuesta con sus citas y guardar la propuesta | terminada |
+| **T-430** | 030 | Crear el servicio con salida a internet que atiende la segunda pasada y su archivo de compose | terminada |
+| **T-431** | 030 | Hacer la pantalla «Segunda lectura» para ver qué saldría y autorizar | terminada |
+| **T-432** | 030 | Mostrar la propuesta externa en el punto y permitir aceptarla o rechazarla | terminada |
+| **T-433** | 030 | Probar de punta a punta, con el doble del proveedor, que nada sale sin autorización y que apagada la función no cambia… | terminada |
+| **T-434** | 030 | Crear el comando de medición de solo lectura con el escáner independiente de la puerta | terminada |
+| **T-435** | 030 | Armar el caso inventado y público con los archivos plantados para el corte vertical | bloqueada |
+| **T-436** | 030 | Medir el corte vertical con el caso inventado y calibrar el estimador | bloqueada |
+| **T-437** | 030 | Medir con el caso real contra el criterio numérico de la spec | terminada |
 | **T-438** | 030 | Auditar las fallas funcionales y la exposición de datos de la feature | pendiente |
-| **T-439** | 030 | Desplegar en el piloto con su runbook de habilitación, uso y apagado | pendiente |
+| **T-439** | 030 | Desplegar en el piloto con su runbook de habilitación, uso y apagado | terminada |
 
-## Requisitos (223)
+## Requisitos (224)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -741,6 +742,7 @@ Qué significa cada prefijo:
 | **REQ-214** | 028 | Lo que el pliego impone y la oferta no contradice se da por cumplido |  |
 | **REQ-222** | 028 | Los puntos sin dato dicen su causa y su motivo |  |
 | **REQ-223** | 028 | Cada punto de una lista larga se distingue del siguiente |  |
+| **REQ-224** | 028 | Una conclusión sin corroborar se muestra como probable |  |
 | **REQ-215** | 030 | El sistema debe ofrecer la segunda pasada solo para los puntos que la evaluación local dejó sin determinar por una… |  |
 | **REQ-216** | 030 | Antes de enviar, el sistema debe mostrar al evaluador, por oferta, la lista de archivos que saldrían y la de los que no… |  |
 | **REQ-217** | 030 | Nunca salen: la hoja de compliance, los documentos que el sistema sugiere como compliance, las respuestas de la… |  |
@@ -749,7 +751,7 @@ Qué significa cada prefijo:
 | **REQ-220** | 030 | El sistema debe registrar cada envío: quién autorizó, cuándo, qué puntos y qué archivos salieron, a qué servicio, con… |  |
 | **REQ-221** | 030 | La función debe poder apagarse para todo el sistema. Apagada, no aparece en pantalla y la evaluación local no cambia. |  |
 
-## Decisiones (ADR) (102)
+## Decisiones (ADR) (103)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -855,8 +857,9 @@ Qué significa cada prefijo:
 | **ADR-0100** |  | La autorización del evaluador es un dato que la puerta comprueba, y la propuesta externa vive aparte del… | aceptado |
 | **ADR-0101** |  | Clasificación local de los documentos de la oferta en una lista cerrada, con una segunda lectura de control | aceptado |
 | **ADR-0102** |  | La segunda pasada usa el modo directo, un envío por oferta, y un estimador de salida propio | aceptado |
+| **ADR-0103** |  | Segunda lectura externa: tope de 5 USD, medición directa con el caso real y primer paso de «probable» | aceptado |
 
-## Decisiones y definiciones de las instrucciones (D-NN) (88)
+## Decisiones y definiciones de las instrucciones (D-NN) (99)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -948,8 +951,19 @@ Qué significa cada prefijo:
 | **D-86** | 028 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la ausencia, un requisito «se cumple por… | derivada, pendiente de confirmación |
 | **D-87** | 028 | Definición derivada (desarrollador de T-387, 2026-12-06), pendiente de confirmación del responsable: en la revisión de la ausencia, algo contradice… | derivada, pendiente de confirmación |
 | **D-88** | 028 | REQ-213 y ADR-0093 (el documento está y lo único que falta es ver la firma: «Cumple» con el aviso de que la firma se mira en el original, fuera de la… | decisión literal |
+| **D-89** | 030 | REQ-217: «Nunca salen: […] los documentos de cumplimiento tributario, previsional o de sanciones y los documentos de identidad de personas. A estos… | decisión literal |
+| **D-90** | 030 | ADR-0101, alternativa A: cada documento se parte en ventanas de páginas; la primera lectura devuelve un campo cerrado con una de las cinco clases; la… | decisión literal |
+| **D-91** | 030 | ADR-0095, punto 2 y ADR-0070: el código decide con campos cerrados de la respuesta y nunca con palabras de un texto libre; por eso la salida de cada… | decisión literal |
+| **D-92** | 030 | Definición derivada (desarrollador de T-426, 2026-12-08), pendiente de confirmación del responsable: las cuatro clases en términos generales… | derivada, pendiente de confirmación |
+| **D-93** | 030 | Definición derivada (desarrollador de T-426, 2026-12-08), pendiente de confirmación del responsable: algo de una clase que no sale, aunque sea una… | derivada, pendiente de confirmación |
+| **D-94** | 030 | Definición derivada (decidida por el Coordinador el 2026-12-08 con el criterio del ADR-0096), pendiente de confirmación del responsable: reemplaza a… | derivada, pendiente de confirmación |
+| **D-95** | 030 | Definición derivada (decidida por el Coordinador el 2026-12-08 con el criterio del ADR-0096), pendiente de confirmación del responsable: es «otro»… | derivada, pendiente de confirmación |
+| **D-96** | 030 | Definición derivada (decidida por el Coordinador el 2026-12-08 con el criterio del ADR-0096), pendiente de confirmación del responsable: reemplaza a… | derivada, pendiente de confirmación |
+| **D-97** | 030 | REQ-218: «La respuesta del modelo externo debe quedar en el punto como una propuesta marcada con su origen, con resultado, fundamento y citas. No… | decisión literal |
+| **D-98** | 030 | ADR-0095, punto 2 y ADR-0070: la salida es de esquema cerrado (resultado, fundamento, citas, falta) y el código decide por el campo resultado y por… | decisión literal |
+| **D-99** | 030 | Definición derivada (decidida por el Coordinador el 2026-12-08 con lo probado ese día), pendiente de confirmación del responsable: «cumple» cuando… | derivada, pendiente de confirmación |
 
-## Hallazgos de verificación (174)
+## Hallazgos de verificación (179)
 
 | Código | Feature | Qué es | Dónde |
 |---|---|---|---|
@@ -1127,6 +1141,11 @@ Qué significa cada prefijo:
 | **H-419-1** | 016 | (media, cobertura; resuelto con tests agregados) | T-419 |
 | **H-419-2** | 016 | (baja, documental) | T-419 |
 | **H-419-3** | 016 | (informativa, riesgo residual aceptado por la decisión) | T-419 |
+| **H-423-1** | 030 | (aviso, baja) · classify_documents ocupará el motor local y hoy no consta como tal | T-423 |
+| **H-423-2** | 030 | (aviso, baja, preexistente) · test de tiempo sin margen | T-423 |
+| **H-427-1** | 030 | (media, decisión del Coordinador/responsable): la cuenta de la pantalla no es la del Cuadro cuando hay puntos con criterio de la… | T-427 |
+| **H-427-2** | 030 | (baja): dos archivos con el mismo texto y clases distintas | T-427 |
+| **H-427-3** | 030 | (baja): la huella no cubre el modelo, el destino, el tope ni los precios que vio el evaluador | T-427 |
 
 ## Observaciones de verificación (293)
 

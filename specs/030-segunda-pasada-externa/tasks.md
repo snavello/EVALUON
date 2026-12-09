@@ -41,23 +41,23 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 
 | ID | Tarea | Requisitos | Depende de | Estado |
 |---|---|---|---|---|
-| T-423 | Crear la app `second_pass` con su esquema, los hechos de auditoría, los tipos de pedido de la cola y la configuración compartida de la etapa `relectura` | REQ-216, REQ-217, REQ-218, REQ-220, REQ-221 | — | pendiente |
-| T-424 | Preparar la maqueta de las dos pantallas y sus textos como oraciones, para que el responsable la apruebe | REQ-215, REQ-216, REQ-217, REQ-218, REQ-220, REQ-221 | — | pendiente |
-| T-425 | Agregar a la puerta la regla de autorización y al libro el estimador por etapa y el número de la autorización | REQ-216, REQ-217, REQ-220 | T-419, T-423 | pendiente |
-| T-426 | Clasificar con la IA local los documentos de la oferta en la lista cerrada, con segunda lectura de control | REQ-217 | T-423 | pendiente |
-| T-427 | Elegir los puntos consultables, armar la lista de archivos y autorizar el envío | REQ-215, REQ-216, REQ-217, REQ-220 | T-423, T-425 | pendiente |
-| T-429 | Dar el texto de la subcláusula a la que remite un requisito | REQ-219 | T-423 | pendiente |
-| T-428 | Armar el pedido externo, interpretar la respuesta con sus citas y guardar la propuesta | REQ-218, REQ-219, REQ-220 | T-423, T-425, T-426, T-429 | pendiente |
-| T-430 | Crear el servicio con salida a internet que atiende la segunda pasada y su archivo de compose | REQ-216, REQ-221 | T-423, T-428 | pendiente |
-| T-431 | Hacer la pantalla «Segunda lectura» para ver qué saldría y autorizar | REQ-215, REQ-216, REQ-217, REQ-220, REQ-221 | T-423, T-424, T-426, T-427 | pendiente |
-| T-432 | Mostrar la propuesta externa en el punto y permitir aceptarla o rechazarla | REQ-218, REQ-221 | T-423, T-424, T-428 | pendiente |
-| T-433 | Probar de punta a punta, con el doble del proveedor, que nada sale sin autorización y que apagada la función no cambia nada | REQ-216, REQ-218, REQ-221 | T-430, T-431, T-432 | pendiente |
-| T-434 | Crear el comando de medición de solo lectura con el escáner independiente de la puerta | REQ-216, REQ-217, REQ-218, REQ-220 | T-423 | pendiente |
-| T-435 | Armar el caso inventado y público con los archivos plantados para el corte vertical | REQ-215, REQ-217 | T-426, T-427 | pendiente |
-| T-436 | Medir el corte vertical con el caso inventado y calibrar el estimador | REQ-215, REQ-216, REQ-217, REQ-218, REQ-219, REQ-220 | T-433, T-434, T-435 | pendiente |
-| T-437 | Medir con el caso real contra el criterio numérico de la spec | REQ-215, REQ-216, REQ-217, REQ-218, REQ-219, REQ-220 | T-436 | pendiente |
+| T-423 | Crear la app `second_pass` con su esquema, los hechos de auditoría, los tipos de pedido de la cola y la configuración compartida de la etapa `relectura` | REQ-216, REQ-217, REQ-218, REQ-220, REQ-221 | — | terminada |
+| T-424 | Preparar la maqueta de las dos pantallas y sus textos como oraciones, para que el responsable la apruebe | REQ-215, REQ-216, REQ-217, REQ-218, REQ-220, REQ-221 | — | terminada |
+| T-425 | Agregar a la puerta la regla de autorización y al libro el estimador por etapa y el número de la autorización | REQ-216, REQ-217, REQ-220 | T-419, T-423 | terminada |
+| T-426 | Clasificar con la IA local los documentos de la oferta en la lista cerrada, con segunda lectura de control | REQ-217 | T-423 | terminada |
+| T-427 | Elegir los puntos consultables, armar la lista de archivos y autorizar el envío | REQ-215, REQ-216, REQ-217, REQ-220 | T-423, T-425 | terminada |
+| T-429 | Dar el texto de la subcláusula a la que remite un requisito | REQ-219 | T-423 | terminada |
+| T-428 | Armar el pedido externo, interpretar la respuesta con sus citas y guardar la propuesta | REQ-218, REQ-219, REQ-220 | T-423, T-425, T-426, T-429 | terminada |
+| T-430 | Crear el servicio con salida a internet que atiende la segunda pasada y su archivo de compose | REQ-216, REQ-221 | T-423, T-428 | terminada |
+| T-431 | Hacer la pantalla «Segunda lectura» para ver qué saldría y autorizar | REQ-215, REQ-216, REQ-217, REQ-220, REQ-221 | T-423, T-424, T-426, T-427 | terminada |
+| T-432 | Mostrar la propuesta externa en el punto y permitir aceptarla o rechazarla | REQ-218, REQ-221 | T-423, T-424, T-428 | terminada |
+| T-433 | Probar de punta a punta, con el doble del proveedor, que nada sale sin autorización y que apagada la función no cambia nada | REQ-216, REQ-218, REQ-221 | T-430, T-431, T-432 | terminada |
+| T-434 | Crear el comando de medición de solo lectura con el escáner independiente de la puerta | REQ-216, REQ-217, REQ-218, REQ-220 | T-423 | terminada |
+| T-435 | Armar el caso inventado y público con los archivos plantados para el corte vertical | REQ-215, REQ-217 | T-426, T-427 | bloqueada |
+| T-436 | Medir el corte vertical con el caso inventado y calibrar el estimador | REQ-215, REQ-216, REQ-217, REQ-218, REQ-219, REQ-220 | T-433, T-434, T-435 | bloqueada |
+| T-437 | Medir con el caso real contra el criterio numérico de la spec | REQ-215, REQ-216, REQ-217, REQ-218, REQ-219, REQ-220 | T-436 | terminada |
 | T-438 | Auditar las fallas funcionales y la exposición de datos de la feature | REQ-216, REQ-217, REQ-220, REQ-221 | T-437 | pendiente |
-| T-439 | Desplegar en el piloto con su runbook de habilitación, uso y apagado | REQ-216, REQ-221 | T-438 | pendiente |
+| T-439 | Desplegar en el piloto con su runbook de habilitación, uso y apagado | REQ-216, REQ-221 | T-438 | terminada |
 
 **Qué se puede hacer en paralelo** (sin dependencia entre sí y sin archivos compartidos):
 
@@ -220,3 +220,11 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 - **Archivos:** `specs/030-segunda-pasada-externa/runbook.md`.
 - **Verificación:** el entorno se levanta desde cero con el runbook; con la función apagada el piloto funciona igual que antes; el responsable aprueba el despliegue.
 - **No tocar:** el código de producto.
+
+### Cómo se cerró el lote (2026-12-08)
+
+- T-435 y T-436 (caso inventado y corte vertical) no se hicieron: el responsable decidió ese día medir directo con el caso real («el caso inventado no agrega nada, es un invento, con el caso real alcanza por ahora»). Quedan bloqueadas por esa decisión (ADR-0103).
+- T-437: la medición con el caso real está en `verificacion/T-437.md`.
+- T-430, T-431 y T-432 tuvieron una sola verificación conjunta (`verificacion/T-430-T-431-T-432.md`), y T-433 reunió la prueba de punta a punta y las correcciones.
+- T-439: desplegado en el piloto el 2026-12-08 con la función encendida, según `docs/runbook-segunda-pasada.md`. La clave cargada vence el 2026-12-09: sin una nueva, el servicio queda esperando y nada sale.
+- T-438 (auditoría de fallas) queda pendiente.
