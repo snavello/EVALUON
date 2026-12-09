@@ -880,12 +880,10 @@ def test_only_the_evaluator_sees_buttons_on_the_screen(classified_case):
 
 
 # =====================================================================================================
-# 8. Hallazgos de la verificación (xfail estricto: muestran un defecto hasta que se corrija)
+# 8. Hallazgos de la verificación (H-LOTE-1 a 3, ya corregidos en T-433)
 # =====================================================================================================
 
 
-@pytest.mark.xfail(strict=True, reason="H-LOTE-1: la vista lee solo los primeros 500 ids de «visto»: "
-                   "un archivo desmarcado más allá del 500 sale igual")
 def test_h_lote_1_unchecking_a_file_beyond_the_five_hundredth_is_not_ignored():
     """REQ-216, REQ-217: lo guardado debe ser lo que el evaluador vio menos lo que quitó, sea cual sea
     el largo de la lista."""
@@ -918,8 +916,6 @@ def test_a_proposal_over_a_missing_document_result_is_shown_and_can_be_accepted(
     assert review.effective_outcome(base) == "cumple"
 
 
-@pytest.mark.xfail(strict=True, reason="H-LOTE-2: apagada la función, un GET a las rutas de aceptar y "
-                   "rechazar responde 405 (la ruta existe), no 404")
 @pytest.mark.parametrize("name", ["propuesta_aceptar", "propuesta_rechazar"])
 def test_h_lote_2_off_a_get_to_the_proposal_routes_answers_404(con_nse, monkeypatch, name):
     """REQ-221: apagada la función, las rutas no existen para ningún método (las del procedimiento ya
@@ -995,8 +991,6 @@ def _newer_result(case, offer, requirement, base):
                                     facts={})
 
 
-@pytest.mark.xfail(strict=True, reason="H-LOTE-3: con un resultado más nuevo del punto el bloque sigue "
-                   "ofreciendo «Aceptar la propuesta», que el servicio va a rechazar")
 def test_h_lote_3_a_proposal_over_an_old_result_is_not_offered_for_acceptance(con_nse):
     """REQ-218: si el punto tiene un resultado más nuevo que el de la propuesta, la pantalla no ofrece
     aceptarla (el servicio igual la rechaza) y lo dice."""
@@ -1009,7 +1003,8 @@ def test_h_lote_3_a_proposal_over_an_old_result_is_not_offered_for_acceptance(co
     page = client.get(reverse("expedientes:s4_par", args=[con_nse.procedure.pk, offer.pk, f[0].pk]))
     shown = plain(block_of(page.content.decode()))
     assert TITLE in page.content.decode()
-    assert "Aceptar la propuesta" not in shown
+    assert "Aceptar la propuesta" not in shown and "Rechazar la propuesta" not in shown
+    assert "Esta propuesta es de una evaluación anterior del punto. Ya no se puede aceptar." in shown
 
 
 def test_every_state_of_the_proposal_block_reads_without_codes(con_nse):

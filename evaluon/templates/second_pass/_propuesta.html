@@ -23,6 +23,7 @@
   {% if b.accepted %}<p class="sl-registro"><b>Aceptada por {{ b.decided_by }}, el {{ b.decided_on }}.</b> Quedó como decisión de la Comisión: {{ b.outcome_name }}. El fundamento y la cita están en la nota de la decisión.</p>
   {% else %}<p class="sl-registro sl-rechazo"><b>Rechazada por {{ b.decided_by }}, el {{ b.decided_on }}.</b> El resultado del punto no cambió. Motivo: {{ b.decision.note }}</p>{% endif %}
   {% elif b.base_decided %}<p class="op-linea sl-yadecidio">La Comisión ya decidió este punto.</p>
+  {% elif b.outdated %}<p class="op-linea sl-yadecidio">Esta propuesta es de una evaluación anterior del punto. Ya no se puede aceptar.</p>
   {% elif b.can_accept %}
   <div class="sl-botones">
     <form class="en-linea" method="post" action="{% url 'second_pass:propuesta_aceptar' b.proposal.pk %}">{% csrf_token %}<input type="hidden" name="desde" value="{{ desde }}">{% if filtro %}<input type="hidden" name="filtro" value="{{ filtro }}">{% endif %}<button class="btn primario chico" type="submit">Aceptar la propuesta</button></form>

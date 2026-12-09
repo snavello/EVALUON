@@ -30,6 +30,19 @@ def _proposal(proposal_id):
     return proposal
 
 
+def _enabled(view):
+    """Apagada la función las rutas no existen, sea cual sea el método: 404 antes de mirar el método
+    (REQ-221)."""
+    def wrapper(request, proposal_id):
+        if not authorize.enabled():
+            raise Http404("No existe.")
+        return view(request, proposal_id)
+    wrapper.__name__ = view.__name__
+    wrapper.__module__ = view.__module__
+    wrapper.__doc__ = view.__doc__
+    return wrapper
+
+
 def _back(request, proposal, text, ok):
     procedure = proposal.offer.procedure
     desde = request.POST.get("desde")
@@ -45,6 +58,7 @@ def _where(proposal):
             f"{proposal.requirement.number}")
 
 
+@_enabled
 @require_POST
 def accept(request, proposal_id):
     """«Aceptar la propuesta»: queda como decisión de la Comisión, con el fundamento y la cita en la
@@ -59,6 +73,7 @@ def accept(request, proposal_id):
                  "Comisión, con quién y cuándo.", True)
 
 
+@_enabled
 @require_POST
 def reject(request, proposal_id):
     """«Rechazar la propuesta»: pide el motivo y solo deja registrado el rechazo."""

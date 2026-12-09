@@ -52,7 +52,8 @@ TEMPLATE = "second_pass/_detalle.html"
 # Los parámetros de la dirección con que la pantalla se recarga: lo quitado y el motivo de un rechazo.
 PARAM_REMOVED = "sl_quitar"
 PARAM_REASON = "sl_motivo"
-MAX_IDS = 500  # los ids de documento que se leen de una dirección o de un formulario
+# Los ids de documento de una dirección o de un formulario no se cortan: el límite lo pone Django (1.000
+# campos por pedido, que responde 400). Cortar «visto» dejaría salir un archivo que la persona destildó.
 
 # Los estados de la pantalla.
 ANTES, OPERADOR, CLASIFICANDO, CLASIF_FALLO = "antes", "operador", "clasificando", "clasif_fallo"
@@ -163,7 +164,7 @@ def ints(values):
     """Los enteros de `values` (cadenas de un formulario o de una dirección), sin repetir y en orden;
     todo lo demás se ignora (el servicio solo reconoce lo que está en la lista del sistema)."""
     out = []
-    for value in list(values)[:MAX_IDS]:
+    for value in values:
         try:
             number = int(str(value).strip())
         except (TypeError, ValueError):

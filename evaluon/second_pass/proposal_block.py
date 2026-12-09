@@ -21,7 +21,7 @@ from django.utils import timezone
 
 from evaluon.accounts.models import CommissionRole
 from evaluon.assessment.models import Outcome
-from evaluon.assessment.services import review
+from evaluon.assessment.services import evaluate, review
 from evaluon.journey import opinion
 from evaluon.second_pass import authorize, decide, answer
 from evaluon.second_pass.models import Proposal, ProposalOutcome, ProposalStatus
@@ -49,6 +49,7 @@ SENTENCE_STAYS = "El resultado de arriba sigue vigente hasta que la Comisión de
 SENTENCE_NO_ACCEPT = ("Esta propuesta no se puede aceptar desde acá. La Comisión resuelve el punto "
                       "con las opciones de siempre.")
 SENTENCE_DECIDED = "La Comisión ya decidió este punto."
+SENTENCE_OUTDATED = "Esta propuesta es de una evaluación anterior del punto. Ya no se puede aceptar."
 
 
 def model_name(model):
@@ -96,6 +97,8 @@ class Block:
     # «No aplica» no se acepta desde acá (decisión del responsable, 2026-12-08).
     no_accept: bool = False
     base_decided: bool = False
+    # El punto tiene un resultado más nuevo que el de la propuesta: ya no se acepta ni se rechaza.
+    outdated: bool = False
     decision: object = None
     decided_on: str = ""
     decided_by: str = ""
@@ -196,7 +199,9 @@ def build(user, offer_id, requirement_id):
     block.no_accept = proposal.outcome == ProposalOutcome.NO_APLICA
     if proposal.base_result is not None:
         block.base_decided = review.current_decision(proposal.base_result) is not None
+        newest = evaluate.current_result(proposal.offer_id, proposal.requirement_id)
+        block.outdated = newest is not None and newest.pk != proposal.base_result_id
     if (role == CommissionRole.EVALUATOR and block.decision is None and decide.decidable(proposal)
-            and not block.base_decided):
+            and not block.base_decided and not block.outdated):
         block.can_accept = block.can_reject = True
     return block
