@@ -11,16 +11,17 @@ import evaluon
 # La última migración de cada app y cuántas hay. Una nueva rompe el test. T-386 (spec 028) agregó
 # la 0012 de `tenders` y la 0006 de `assessment`: la 018 no agregó ninguna. T-423 (spec 030) agregó
 # la 0010 de `audit`, la 0013 de `tenders` y la 0001 de la app nueva `second_pass`.
+# T-462 (spec 032) agregó la 0005 de `portal` y la 0014 de `tenders`.
 ULTIMAS = {
     "accounts": ("0003_tema_y_fotos", 3),
     "assessment": ("0006_clase_del_requisito_y_pasadas", 6),
     "audit": ("0010_segunda_pasada", 10),
     "norms": ("0008_normas_subidas", 8),
     "offers": ("0007_historial_y_alta_desde_los_archivos", 7),
-    "portal": ("0004_origen_en_documento", 4),
+    "portal": ("0005_requisitos_de_participacion", 5),
     "queries": ("0002_insert_only", 2),
     "second_pass": ("0001_initial", 1),
-    "tenders": ("0013_segunda_pasada", 13),
+    "tenders": ("0014_articulos_citados", 14),
 }
 
 
