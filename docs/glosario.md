@@ -71,7 +71,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (455)
+## Tareas (465)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -530,6 +530,16 @@ Qué significa cada prefijo:
 | **T-447** | 031 | Hacer que los accesos directos de las vistas simples se vean como botones | terminada |
 | **T-448** | 031 | Escribir el mismo monto igual en el Cuadro, en «Ofertas» y en las observaciones | terminada |
 | **T-449** | 031 | Evitar que el control de grupos del cuadro marque una diferencia cuando no hay ofertas | terminada |
+| **T-450** | 031 | Hacer que el detalle de la portada salga de la cuenta única, igual que el resumen | terminada |
+| **T-451** | 031 | Mostrar los cinco estados en las tarjetas de «Ofertas» | terminada |
+| **T-452** | 031 | Evitar que el rótulo «Espera un documento» se parta en las tarjetas | terminada |
+| **T-453** | 031 | Hacer que el detalle de «Evaluación y dictamen» diga lo mismo que el resumen y controlarlo | terminada |
+| **T-454** | 031 | Decir en llano la regla de la confirmación en conjunto, sin su nombre interno | terminada |
+| **T-455** | 031 | Corregir doce puntos de pantalla que salieron de la revisión como usuario con el caso real | terminada |
+| **T-456** | 031 | Hacer que el control de grupos del Cuadro lea el rótulo nuevo del grupo | terminada |
+| **T-457** | 031 | Aclarar tres textos de pantalla: tarjeta sin propuesta, páginas leídas con dudas y partes para volver a mirar | terminada |
+| **T-458** | 031 | Dejar un solo nombre («Confirmar en conjunto») y ajustar cinco textos y cuentas de exposición | terminada |
+| **T-459** | 031 | Explicar las marcas de las celdas del Cuadro y estrechar el formato de montos sueltos | terminada |
 
 ## Requisitos (232)
 
