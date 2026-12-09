@@ -25,16 +25,18 @@ def test_counts_y_compute_coinciden(procedure, offer, operator_user, evaluator_u
     saved = add_run(operator_user, procedure, offer,
                     {declaration: "cumple", registry: "cumple"})
     found = matriz_evaluacion.counts(memo.matrix_page(operator_user, procedure.pk))
-    assert found.points == 2 and found.pending == 2
+    # T-442 (REQ-226): lo que el sistema propone como «cumple» no es «para revisar»: es una sugerencia.
+    assert found.points == 0 and found.pending == 0
     stage = matriz_evaluacion.compute(operator_user, procedure)
-    assert stage.state == base.A_DECIDIR and stage.pending == found.pending
-    assert stage.detail == "Por hacer: 2 puntos por decidir."
+    assert stage.state == base.A_DECIDIR and stage.pending == found.pending == 0
+    assert stage.suggestions == 2
+    assert stage.detail == "Por hacer: 2 propuestos por el sistema, sin confirmar."
 
     decide(evaluator_user, saved[declaration.pk], am.Action.CONFIRMAR)
     found = matriz_evaluacion.counts(memo.matrix_page(operator_user, procedure.pk))
     stage = matriz_evaluacion.compute(operator_user, procedure)
-    assert found.pending == stage.pending == 1
-    assert stage.detail == "Por hacer: 1 punto por decidir."
+    assert found.pending == stage.pending == 0 and stage.suggestions == 1
+    assert stage.detail == "Por hacer: 1 propuesto por el sistema, sin confirmar."
 
 
 # --- Los otros tres tipos de cuenta (hallazgo 2 del testeador) -------------------------------
@@ -92,10 +94,11 @@ def test_descarte_propuesto(procedure, offer, operator_user, declaration):  # no
         chosen_note="El pliego desestima sin subsanar.")
     add_run(operator_user, procedure, offer, {declaration: "no_cumple"})
     found = matriz_evaluacion.counts(_page(operator_user, procedure))
-    assert tuple(found) == (1, 0, 1) and found.pending == 2
+    assert tuple(found) == (0, 0, 1) and found.pending == 1
     stage = matriz_evaluacion.compute(operator_user, procedure)
-    assert (stage.state, stage.pending) == (base.A_DECIDIR, 2)
-    assert stage.detail == "Por hacer: 1 punto por decidir; 1 observación por decidir."
+    assert (stage.state, stage.pending, stage.suggestions) == (base.A_DECIDIR, 1, 1)
+    assert stage.detail == ("Por hacer: 1 observación por decidir; 1 propuesto por el sistema, "
+                            "sin confirmar.")
 
 
 def test_los_tipos_juntos(procedure, technical_offer, offer, declaration,  # noqa: F811
@@ -105,5 +108,5 @@ def test_los_tipos_juntos(procedure, technical_offer, offer, declaration,  # noq
     other = add_run(operator_user, procedure, offer, {declaration: "cumple"})
     ask(procedure, offer, declaration, other[declaration.pk])
     found = matriz_evaluacion.counts(_page(evaluator_user, procedure))
-    assert tuple(found) == (2, 1, 0) and found.pending == 3
-    assert matriz_evaluacion.compute(evaluator_user, procedure).pending == 3
+    assert tuple(found) == (0, 1, 0) and found.pending == 1
+    assert matriz_evaluacion.compute(evaluator_user, procedure).pending == 1

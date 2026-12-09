@@ -1,0 +1,95 @@
+/* El resumen del evaluador y la lista de puntos (feature 031, T-442; REQ-227, REQ-228, REQ-231). Solo
+   tokens de `diseno/tokens.css`: sirve en el tema claro y en el oscuro. El color nunca va solo: cada estado
+   lleva su nombre. Todo bajo `.rv` o `.rv-…` para no mezclarse con el resto. */
+
+.rv { display: grid; gap: 18px; margin: 0 0 18px; }
+.rv-caja { background: var(--tile); color: var(--ink); border: 1px solid var(--line); border-radius: var(--ev-radio-panel); padding: 18px 22px; margin: 0 0 18px; min-width: 0; }
+.rv .rv-caja { margin: 0; }
+body.app .rv-caja > h2 { font: 600 var(--ev-t-xs)/1.2 var(--f); letter-spacing: .07em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 14px; }
+
+/* Los colores de cada estado: su tinta (texto) y su color pleno (barra, leyenda). */
+.rv-c-cumple, .rv-e-cumple { --rv: var(--ok-ink); }
+.rv-c-no_cumple, .rv-e-no_cumple { --rv: var(--no-ink); }
+.rv-c-no_aplica, .rv-e-no_aplica { --rv: var(--ink-2); }
+.rv-c-revisar, .rv-e-revisar { --rv: var(--nd-ink); }
+.rv-c-espera, .rv-e-espera { --rv: var(--pe-ink); }
+.rv-b-cumple { background: var(--ok); }
+.rv-b-no_cumple { background: var(--no); }
+.rv-b-no_aplica { background: var(--s2); }
+.rv-b-revisar { background: var(--nd); }
+.rv-b-espera { background: var(--pe); }
+
+/* 1 · Qué hay cargado: cuatro números. */
+.rv-datos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 900px) { .rv-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rv-dato { min-width: 0; }
+.rv-n { display: inline-block; font: 600 2.125rem/1 var(--f); color: var(--ink); text-decoration: none; font-variant-numeric: tabular-nums; }
+a.rv-n:hover, a.rv-n:focus-visible { text-decoration: underline; }
+.rv-t { font-weight: 600; margin-top: 4px; }
+.rv-d { color: var(--ink-2); font-size: var(--ev-t-sm); overflow-wrap: anywhere; }
+
+/* 2 · La tabla: una fila por oferta, una columna por estado, y la barra de las mismas cinco partes. */
+.rv-tabla { width: 100%; border-collapse: collapse; }
+.rv-tabla th { font-size: var(--ev-t-xs); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); text-align: right; padding: 6px 10px; font-weight: 600; }
+.rv-tabla thead th.rv-e-cumple, .rv-tabla thead th.rv-e-no_cumple, .rv-tabla thead th.rv-e-no_aplica,
+.rv-tabla thead th.rv-e-revisar, .rv-tabla thead th.rv-e-espera { color: var(--ink-2); }
+.rv-tabla thead th:first-child, .rv-tabla tbody th, .rv-tabla tfoot th, .rv-tabla th.rv-izq { text-align: left; }
+.rv-tabla td, .rv-tabla tbody th, .rv-tabla tfoot th { padding: 12px 10px; border-top: 1px solid var(--line); vertical-align: middle; }
+.rv-tabla td { text-align: right; }
+.rv-tabla tbody th { font-weight: 400; text-transform: none; letter-spacing: 0; font-size: inherit; color: var(--ink); }
+.rv-tabla tfoot th { font-weight: 600; text-transform: none; letter-spacing: 0; font-size: inherit; color: var(--ink); }
+.rv-of { font-weight: 600; }
+.rv-tot { color: var(--ink-2); font-size: var(--ev-t-sm); }
+.rv-num { display: inline-block; min-width: 44px; padding: 4px 8px; border-radius: 6px; font: 600 1.375rem/1 var(--f); text-align: center; text-decoration: none; color: var(--rv, var(--ink)); font-variant-numeric: tabular-nums; }
+a.rv-num:hover { background: var(--tile-h); text-decoration: underline; }
+a.rv-num:focus-visible, a.rv-n:focus-visible, .rv-chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.rv-cero { color: var(--ink-3); }
+.rv-sin { text-align: left; color: var(--ink-2); }
+.rv-barra { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; min-width: 180px; background: var(--trk); }
+.rv-barra i { display: block; min-width: 3px; flex: 0 0 auto; }
+/* El ancho de cada parte de la barra, en %, sin estilos en línea (`rv-w-N`). */
+.rv-w-1{width:1%} .rv-w-2{width:2%} .rv-w-3{width:3%} .rv-w-4{width:4%} .rv-w-5{width:5%} .rv-w-6{width:6%} .rv-w-7{width:7%} .rv-w-8{width:8%} .rv-w-9{width:9%} .rv-w-10{width:10%} .rv-w-11{width:11%} .rv-w-12{width:12%} .rv-w-13{width:13%} .rv-w-14{width:14%} .rv-w-15{width:15%} .rv-w-16{width:16%} .rv-w-17{width:17%} .rv-w-18{width:18%} .rv-w-19{width:19%} .rv-w-20{width:20%} .rv-w-21{width:21%} .rv-w-22{width:22%} .rv-w-23{width:23%} .rv-w-24{width:24%} .rv-w-25{width:25%} .rv-w-26{width:26%} .rv-w-27{width:27%} .rv-w-28{width:28%} .rv-w-29{width:29%} .rv-w-30{width:30%} .rv-w-31{width:31%} .rv-w-32{width:32%} .rv-w-33{width:33%} .rv-w-34{width:34%} .rv-w-35{width:35%} .rv-w-36{width:36%} .rv-w-37{width:37%} .rv-w-38{width:38%} .rv-w-39{width:39%} .rv-w-40{width:40%} .rv-w-41{width:41%} .rv-w-42{width:42%} .rv-w-43{width:43%} .rv-w-44{width:44%} .rv-w-45{width:45%} .rv-w-46{width:46%} .rv-w-47{width:47%} .rv-w-48{width:48%} .rv-w-49{width:49%} .rv-w-50{width:50%} .rv-w-51{width:51%} .rv-w-52{width:52%} .rv-w-53{width:53%} .rv-w-54{width:54%} .rv-w-55{width:55%} .rv-w-56{width:56%} .rv-w-57{width:57%} .rv-w-58{width:58%} .rv-w-59{width:59%} .rv-w-60{width:60%} .rv-w-61{width:61%} .rv-w-62{width:62%} .rv-w-63{width:63%} .rv-w-64{width:64%} .rv-w-65{width:65%} .rv-w-66{width:66%} .rv-w-67{width:67%} .rv-w-68{width:68%} .rv-w-69{width:69%} .rv-w-70{width:70%} .rv-w-71{width:71%} .rv-w-72{width:72%} .rv-w-73{width:73%} .rv-w-74{width:74%} .rv-w-75{width:75%} .rv-w-76{width:76%} .rv-w-77{width:77%} .rv-w-78{width:78%} .rv-w-79{width:79%} .rv-w-80{width:80%} .rv-w-81{width:81%} .rv-w-82{width:82%} .rv-w-83{width:83%} .rv-w-84{width:84%} .rv-w-85{width:85%} .rv-w-86{width:86%} .rv-w-87{width:87%} .rv-w-88{width:88%} .rv-w-89{width:89%} .rv-w-90{width:90%} .rv-w-91{width:91%} .rv-w-92{width:92%} .rv-w-93{width:93%} .rv-w-94{width:94%} .rv-w-95{width:95%} .rv-w-96{width:96%} .rv-w-97{width:97%} .rv-w-98{width:98%} .rv-w-99{width:99%} .rv-w-100{width:100%}
+.rv-ley { display: flex; flex-wrap: wrap; gap: 8px 18px; list-style: none; margin: 14px 0 0; padding: 0; font-size: var(--ev-t-sm); color: var(--ink-2); }
+.rv-ley li::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: var(--rv); }
+.rv-nota { margin: 10px 0 0; font-size: var(--ev-t-sm); color: var(--ink-2); max-width: 92ch; }
+.rv-vacio { margin: 0; color: var(--ink-2); }
+
+/* 3 · Qué falta para dictaminar: una línea por cosa, con su cantidad y su botón. */
+.rv-falta { list-style: none; margin: 0; padding: 0; }
+.rv-falta li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 11px 0; border-top: 1px solid var(--line); }
+.rv-falta li:first-child { border-top: 0; }
+.rv-falta .rv-n { min-width: 44px; text-align: right; font-size: 1.375rem; color: var(--rv); }
+.rv-falta .rv-q { flex: 1 1 18rem; min-width: 0; font-weight: 600; }
+.rv-falta .rv-q small { display: block; font-weight: 400; color: var(--ink-2); font-size: var(--ev-t-sm); }
+
+/* 4 · La lista de puntos: filtros por oferta y por estado y una tarjeta por punto. */
+.rv-filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+.rv-filtro-rot { font-size: var(--ev-t-sm); color: var(--ink-2); min-width: 4.5rem; }
+.rv-chip { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 5px 12px; text-decoration: none; font-size: var(--ev-t-sm); }
+.rv-chip:hover { background: var(--tile-h); }
+.rv-chip[aria-current="true"] { background: var(--btn); color: var(--on-btn); border-color: var(--btn); }
+.rv-puntos { margin-top: 18px; }
+.rv-puntos > .dec { margin-bottom: 30px; }
+/* El punto que se mira (el del centro de la pantalla, `resumen_evaluador.js`): borde y sombra, como al
+   pasar el mouse o tener el foco (`por_hacer_lista.css`). */
+.ph .dec.rv-actual { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus), 0 6px 18px color-mix(in srgb, var(--focus) 30%, transparent); }
+
+/* Accesos directos y detalles de siempre, dentro de un `<details>`. */
+.rv-accesos ul { display: flex; flex-wrap: wrap; gap: 10px; list-style: none; margin: 0; padding: 0; }
+.rv-detalles { display: grid; gap: 12px; }
+.rv-detalle { border: 1px solid var(--line); border-radius: var(--ev-radio-panel); background: var(--bg); min-width: 0; }
+.rv-detalle > summary { cursor: pointer; padding: 12px 18px; font-weight: 600; }
+.rv-detalle[open] > summary { border-bottom: 1px solid var(--line); }
+.rv-detalle > .inline-detail { padding: 0; }
+.rv-detalle > .inline-detail > div > .dt > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rv-mas > .rv-detalle { margin: 12px 18px; }
+.rv-mas > summary { font-size: var(--ev-t-ctl); }
+.rv-detalle summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media print { .rv-detalle:not([open]) > *:not(summary) { display: none; } }
+
+/* La portada: el resumen va arriba de todo y el proceso queda en «Más detalle del proceso». */
+.pr-mas { border: 1px solid var(--line); border-radius: var(--ev-radio-panel); background: var(--bg); margin: 0 0 18px; }
+.pr-mas > summary { cursor: pointer; padding: 12px 18px; font-weight: 600; }
+.pr-mas[open] > summary { border-bottom: 1px solid var(--line); }
+.pr-mas > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.pr-mas > .pr-mas-cuerpo { padding: 12px 18px; }

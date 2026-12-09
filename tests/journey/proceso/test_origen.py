@@ -61,6 +61,8 @@ def test_el_pendiente_de_una_etapa_lleva_etapa_y_su_clave(procedure, offer, oper
     add_run(operator_user, procedure, offer, {declaration: "cumple"})
     section = next(s for s in sections_for(operator_user, procedure).sections
                    if s.key == "evaluacion")
-    genericos = [i for i in section.pending_items if i.origen.startswith("etapa:")]
+    # T-442: lo que el sistema propone («cumple») es una sugerencia, no un pendiente.
+    genericos = [i for i in (*section.pending_items, *section.suggestion_items)
+                 if i.origen.startswith("etapa:")]
     assert [i.origen for i in genericos] == ["etapa:matriz_evaluacion"]
     assert all(i.origen for i in section.pending_items)

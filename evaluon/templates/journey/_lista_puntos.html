@@ -1,0 +1,27 @@
+{% load static %}{% comment %}La lista de puntos de «Evaluación y dictamen» (feature 031, T-442; REQ-228, REQ-231): debajo de la tabla del resumen, una tarjeta por punto del filtro activo (oferta y estado, por la dirección: `?oferta=2&estado=revisar`, sin JavaScript). El título dice el filtro y la cantidad; cada tarjeta es la ficha de siempre (`_ph_ficha.html`) con su número de orden grande al margen derecho, separada de la siguiente y resaltada con borde y sombra cuando tiene el foco, el mouse encima o es la del centro de la pantalla (`resumen_evaluador.js`). Variables: `lista` (`titulo`, `tarjetas`, `filtro`, `chips_oferta`, `chips_estado`) y `t` (el contexto de la ficha).{% endcomment %}
+<link rel="stylesheet" href="{% static 'journey/fuentes.css' %}">
+<link rel="stylesheet" href="{% static 'journey/por_hacer_lista.css' %}">
+<link rel="stylesheet" href="{% static 'journey/punto.css' %}"><link rel="stylesheet" href="{% static 'journey/requisito.css' %}"><link rel="stylesheet" href="{% static 'journey/opinion.css' %}">
+<script src="{% static 'journey/resumen_evaluador.js' %}" defer></script>
+<section class="rv-caja ph rv-lista" id="lista" aria-labelledby="lista-titulo" data-pieza="lista">
+  <h2 id="lista-titulo">{{ lista.titulo }}</h2>
+  {% include "journey/temas/_s4_aviso.html" with aviso=lista.aviso ident=lista.aviso_id %}
+  <nav class="rv-filtros" aria-label="Filtrar la lista por oferta">
+    <span class="rv-filtro-rot">Oferta:</span>
+    {% for c in lista.chips_oferta %}<a class="rv-chip" href="{{ c.url }}"{% if c.activo %} aria-current="true"{% endif %}>{{ c.nombre }}</a>{% endfor %}
+  </nav>
+  <nav class="rv-filtros" aria-label="Filtrar la lista por estado">
+    <span class="rv-filtro-rot">Estado:</span>
+    {% for c in lista.chips_estado %}<a class="rv-chip" href="{{ c.url }}"{% if c.activo %} aria-current="true"{% endif %}>{{ c.nombre }} ({{ c.n }})</a>{% endfor %}
+  </nav>
+  <p class="dec-leyenda">En cada punto: {% include "journey/_marca_fuente.html" with fuente="pliego" %}{% include "journey/_marca_fuente.html" with fuente="oferta" %}{% include "journey/_marca_fuente.html" with fuente="opinion" %}<span>Primero, qué opina el sistema, por qué y con qué evidencia; después, el texto literal del pliego y de la oferta.</span></p>
+  <div class="rv-puntos">
+    {% for tarjeta in lista.tarjetas %}{% with f=tarjeta.ficha %}
+    {% if f %}{% include "journey/_ph_ficha.html" %}
+    {% else %}<article class="dec ph-item" id="punto-{{ tarjeta.punto.oferta.pk }}-{{ tarjeta.punto.requisito.pk }}" tabindex="0">
+      <header class="dec-cab"><span class="dec-tipo">Punto</span><span class="dec-donde"><b>Oferta {{ tarjeta.punto.numero_oferta }}</b> / <b>Requisito {{ tarjeta.punto.requisito.number }}</b></span><span class="dec-estado">{{ tarjeta.punto.estado_nombre }}</span><span class="dec-num" aria-hidden="true">{{ forloop.counter }}</span></header>
+      <p class="ph-que">{{ tarjeta.punto.causa_nombre }}. Este punto todavía no tiene un resultado.</p>
+    </article>{% endif %}
+    {% endwith %}{% empty %}<p class="ayuda">No hay puntos con ese filtro.</p>{% endfor %}
+  </div>
+</section>

@@ -66,7 +66,8 @@ def test_req144_el_paso_6_cuenta_los_puntos_decididos(proceso):
     punto y no se cuentan aparte (REQ-190)."""
     seis = proceso.pasos[5]
     assert seis.dato == "0 de 12 puntos decididos"
-    assert "12 puntos por decidir" in seis.resumen and "1 observación por decidir" in seis.resumen
+    assert ("6 para revisar" in seis.resumen and "6 propuestos por el sistema, sin confirmar" in seis.resumen
+            and "1 observación por decidir" in seis.resumen)
     assert "pregunta" not in seis.resumen
 
 

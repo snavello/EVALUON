@@ -28,7 +28,10 @@ def log_in(client, user):
 
 
 def tema_con_mosaicos():
-    return [t for t in temas.TEMAS if hasattr(t, "tiles")]
+    """Los temas que declaran mosaicos y se dibujan en un tablero. «Evaluación y dictamen» ya no tiene
+    tablero de mosaicos (feature 031, T-442: lo reemplaza el resumen del evaluador); sus temas siguen
+    declarando `tiles` para fijar sus detalles, que se abren desde los accesos directos."""
+    return [t for t in temas.TEMAS if hasattr(t, "tiles") and t.SECTION != "evaluacion"]
 
 
 # --- Lectura del HTML ----------------------------------------------------------------------------
@@ -233,7 +236,9 @@ def test_sin_mosaicos_la_seccion_se_muestra_como_hoy(client, procedure, matrix, 
     """REQ-126: mientras un tema no declara `tiles()`, la sección sigue con sus parciales (se
     prueba con la primera sección que todavía no tiene mosaicos; Ofertas los tiene desde T-315)."""
     con = {t.SECTION for t in tema_con_mosaicos()}
-    libres = [clave for clave in ("pliego", "evaluacion", "procedimiento") if clave not in con]
+    # «Evaluación y dictamen» no tiene mosaicos desde la feature 031, pero tampoco este tablero de
+    # parciales: tiene el resumen del evaluador (se prueba en `test_t442_resumen.py`).
+    libres = [clave for clave in ("pliego", "procedimiento") if clave not in con]
     if not libres:
         pytest.skip("todas las secciones ya declaran mosaicos")
     html = pedir(client, procedure, operator_user, libres[0])

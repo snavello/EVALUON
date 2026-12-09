@@ -234,7 +234,8 @@ def _results(page):
 
 
 def _situation(units_of, undecided_points, row_note, observed=()):
-    """Qué pasa con una oferta que sigue en el orden: sus descartes y sus puntos por decidir."""
+    """Qué pasa con una oferta que sigue en el orden: sus descartes y sus puntos para revisar (los que
+    el sistema no pudo decidir solo; lo que propone sin confirmar no se mezcla, REQ-226)."""
     parts = []
     for unit in units_of:
         if unit.is_whole:
@@ -248,7 +249,7 @@ def _situation(units_of, undecided_points, row_note, observed=()):
             parts.append(f"Observación propuesta del renglón {unit.line}, sin decidir")
     parts.extend(observed)  # sin evaluar, no se encontró el documento, subsanación (T-231, E-9)
     if undecided_points:
-        parts.append(_plural(undecided_points, "punto por decidir", "puntos por decidir"))
+        parts.append(f"{undecided_points} para revisar")
     if row_note:
         parts.append(row_note)
     return " · ".join(parts) if parts else "Sin observaciones"
@@ -271,8 +272,12 @@ def _economic(page, found):
     by_offer = {}
     for unit in found:
         by_offer.setdefault(unit.offer.pk, []).append(unit)
-    # Los puntos por decidir de cada oferta, los de `por_hacer` (la pregunta es parte de su punto).
-    undecided = por_hacer.de(page).por_decidir_de
+    # Los puntos para revisar de cada oferta, los de `por_hacer` (la pregunta es parte de su punto):
+    # los por decidir que el sistema no pudo decidir solo, sin lo que propone (REQ-226).
+    undecided = {}
+    for point in por_hacer.de(page).puntos:
+        if point.estado in por_hacer.SIN_DETERMINAR:
+            undecided[point.offer.number] = undecided.get(point.offer.number, 0) + 1
     # La situación nombra el resultado como el Cuadro (feature 026, REQ-197): «No cumple, falta el
     # documento» y no «No se encontró el documento». La exportación conserva su texto.
     observed = {offer_id: [_same_name(text) for text in texts]

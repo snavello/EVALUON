@@ -39,7 +39,7 @@ from tests.journey.temas.test_s4_descartes import proposed  # noqa: F401  (fixtu
 from tests.journey.temas.test_s4_dictamen import portal_dictamen, post_upload as subir_dictamen
 from tests.journey.temas.test_s4_informe import post_upload as subir_informe
 from tests.journey.temas.test_s4_preguntas import asked  # noqa: F401  (fixture)
-from tests.journey.test_tablero_secciones import revisar
+from tests.journey.test_tablero_secciones import Pagina
 
 pytestmark = pytest.mark.django_db
 
@@ -110,12 +110,8 @@ def test_un_procedimiento_vacio_dice_pendiente_en_cada_mosaico(client, procedure
         assert tile.chart is None, clave
         assert tile.missing, clave
     html = pagina(client, operator_user, procedure)
-    revisar(html)
-    dictamen = html_del_mosaico(html, "dictamen")
-    assert 'class="missing">Pendiente' in dictamen and 'class="big' not in dictamen
-    for clave in CLAVES:
-        tarjeta = html_del_mosaico(html, clave)
-        assert 'class="big' not in tarjeta and 'class="ch"' not in tarjeta, clave
+    assert '<a class="tile' not in html  # T-442: la pantalla ya no dibuja mosaicos
+    assert not mosaicos()["dictamen"].has_data and mosaicos()["dictamen"].missing == "Pendiente"
 
 
 # --- Dictamen ---------------------------------------------------------------------------------------
@@ -162,7 +158,7 @@ def test_el_ancla_dictamen_subir_de_la_014_abre_su_detalle(client, procedure, op
     """Funciones de la 014: `#dictamen-subir` y `#s4-dictamen` están dentro del detalle del
     dictamen, así que el tablero los abre."""
     html = pagina(client, operator_user, procedure)
-    pagina_ = revisar(html)
+    pagina_ = Pagina(html)  # T-442: el detalle sigue ahí, dentro de un `<details>` que el enlace abre
     ids = pagina_.details["d-s4-dictamen"]["ids"]
     assert "dictamen-subir" in ids and "s4-dictamen" in ids
     from evaluon.journey.sections import s4
@@ -283,7 +279,8 @@ def test_sin_descartes_propuestos_el_cero_es_un_dato(client, three, procedure, o
     tile = mosaicos()["descartes"]
     assert tile.has_data and tile.big == 0
     html = pagina(client, operator_user, procedure)
-    assert 'class="big">0' in html_del_mosaico(html, "descartes")
+    assert "El sistema no tiene observaciones sobre ninguna oferta ni renglón." in html.split(
+        'id="d-s4-descartes"')[1]  # T-442: sin mosaicos, el bloque lo dice
 
 
 def test_los_pendientes_de_descartes_dicen_por_que_importan_y_se_deciden_a_mano(
@@ -365,19 +362,20 @@ def test_los_mosaicos_son_enlaces_y_no_deciden_nada(client, proposed, procedure,
     """REQ-129, P6: ningún mosaico trae formularios ni botones: abrir un detalle no cambia nada;
     la decisión sigue en los formularios del detalle."""
     html = pagina(client, operator_user, procedure)
-    for clave in CLAVES:
-        tarjeta = html_del_mosaico(html, clave)
-        assert "<form" not in tarjeta and "<button" not in tarjeta, clave
+    # T-442: los accesos y el resumen del evaluador no traen formularios de decisión; son enlaces.
+    accesos = html[html.index('id="rv-accesos"'):html.index('class="rv-detalles"')]
+    assert "<form" not in accesos and "<button" not in accesos
+    assert "<form" not in html[html.index('id="rv-cargado"'):html.index('id="rv-falta"')]
 
 
 def test_cada_mosaico_abre_un_detalle_que_existe_con_sus_formularios(
         client, proposed, procedure, evaluator_user):
     """REQ-126, REQ-127: los detalles existen, sin repetirse, y traen las anclas de la 014 de cada
     tema (las preguntas, dentro de la lista «Por hacer»)."""
-    pagina_ = revisar(pagina(client, evaluator_user, procedure))
-    ahora = {t["data-detail"] for t in pagina_.tiles if "data-detail" in t}
+    pagina_ = Pagina(pagina(client, evaluator_user, procedure))  # T-442: sin mosaicos
+    ahora = set(pagina_.details)
     assert {"d-s4-informe", "d-s4-dictamen", "d-s4-descartes", "d-s4-exportar"} <= ahora
-    assert "d-s4-preguntas" not in ahora and "d-s4-preguntas" not in pagina_.details
+    assert "d-s4-preguntas" not in ahora
     anclas = {"d-s4-informe": "s4-informe", "d-s4-dictamen": "s4-dictamen",
               "d-s4-descartes": "s4-descartes", "d-s4-exportar": "s4-exportar",
               "d-pendientes": "s4-preguntas"}  # la lista «Por hacer» conserva el ancla vieja

@@ -79,7 +79,8 @@ def test_the_blocks_follow_the_order_of_the_approved_mockup(
     anchors = ["s4-resultado", "s4-descartes", "s4-informe", "s4-dictamen", "s4-exportar"]
     places = [html.index(f'id="{anchor}"') for anchor in anchors]
     assert places == sorted(places)
-    assert html.index('id="s4-preguntas"') < places[0]
+    # T-442: la lista «Por hacer» está en «Más detalle», al final de los accesos directos.
+    assert 'id="s4-preguntas"' in html
 
 
 def test_the_tab_lists_each_discard_with_its_grounds_and_state(
@@ -248,9 +249,10 @@ def test_undecided_discards_are_pending_with_resolve_and_not_suggestions(
     a, b, c = proposed
     stage = matriz_evaluacion.compute(operator_user, procedure)
     section = sections_for(operator_user, procedure).get("evaluacion")
-    assert section.pending == stage.pending and stage.suggestions == 0
+    # T-442 (REQ-226): los «no cumple» que el sistema propone son sugerencias; los descartes no.
+    assert section.pending == stage.pending and section.suggestions == stage.suggestions
     assert "2 observaciones por decidir" in stage.detail and "Sugerencias" not in stage.detail
-    assert section.suggestions == 0 and section.suggestion_items == ()
+    assert not [i for i in section.suggestion_items if "Observación" in i.text]
     items = [i for i in section.pending_items if "Observación propuesta" in i.text]
     assert len(items) == 2 and all(i.action == "Resolver" for i in items)
     assert len(section.pending_items) == section.pending
@@ -271,7 +273,7 @@ def test_undecided_discards_are_pending_with_resolve_and_not_suggestions(
     post(client, procedure, b)
     after = sections_for(evaluator_user, procedure).get("evaluacion")
     assert after.pending == section.pending - 1
-    assert len(after.pending_items) == after.pending and after.suggestions == 0
+    assert len(after.pending_items) == after.pending and after.suggestions == section.suggestions
 
 
 def test_without_evaluation_the_blocks_are_there_and_say_so(
@@ -307,4 +309,4 @@ def test_the_missing_report_and_the_pending_list_name_the_same_offers(
     assert "Sugerencias del sistema:" not in html
     # El tablero reemplaza la línea de resumen (plan 017): los dos descartes por decidir se ven
     # en su mosaico.
-    assert 'class="big">2<small>por decidir</small>' in html.split('id="m-descartes"')[1]
+    assert '<span class="cta">2 por decidir' in html.split('id="d-s4-descartes"')[1]

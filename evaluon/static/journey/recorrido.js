@@ -29,6 +29,7 @@
     Object.keys(after).forEach(function (key) {
       var was = before[key], now = after[key];
       if (!was || was.state !== "en_curso" || now.state === "en_curso") { return; }
+      if (!now.label) { return; }  // sin nombre no hay aviso (feature 031, REQ-232)
       var article = now.kind === "etapa" ? "La etapa " : "La sección ";
       status.textContent = now.state === "con_error"
         ? article + now.label + " falló: " + (now.error || "sin motivo registrado") + "."

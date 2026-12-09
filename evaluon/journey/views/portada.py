@@ -17,7 +17,7 @@ from django.views.decorators.http import require_GET
 from evaluon.accounts.models import CommissionRole
 from evaluon.accounts.permissions import require_commission_role, viewing
 from evaluon.audit.models import Channel
-from evaluon.journey import memo, por_hacer
+from evaluon.journey import cuenta, memo, por_hacer, resumen_evaluador
 from evaluon.journey.proceso import acciones, calculo, lote, mapa, pasos, vencimientos
 from evaluon.journey.sections import sections_for
 from evaluon.journey.stages import base as stage_base
@@ -287,23 +287,24 @@ def nota_de_puntos(cuentas):
 
 def _nota_del_paso(paso, cuentas):
     """El desglose que explica el dato de un paso (avisos de T-345/T-346). El «D de T puntos
-    decididos» del paso 6 se completa con qué son los puntos por decidir; el dato del paso 4 es
+    decididos» del paso 6 se completa con qué hay para revisar y qué propuso el sistema; el dato del paso 4 es
     de otra cuenta, los puntos por resultado."""
     if paso.numero == 6:
         if cuentas is None or not cuentas.por_decidir:
             return ""
-        partes = [por_hacer.cuenta(clave, n)
-                  for clave, n in cuentas.sin_determinar(sin_decidir=True).items() if n]
-        partes += [f"{n} {texto}" for n, texto in (
-            (cuentas.no_cumple_sin_confirmar, "«no cumple» sin confirmar"),
-            (cuentas.cumple_sin_confirmar, "«cumple» sin confirmar"),
-            (cuentas.no_aplica_sin_confirmar, "«no aplica» sin confirmar")) if n]
-        if not partes:
-            return ""
-        if cuentas.por_decidir == 1:
-            return f"El punto por decidir es {partes[0]}."
-        return (f"Los {por_hacer.puntos(cuentas.por_decidir)} por decidir son "
-                f"{_enumerar(partes)}.")
+        revisar = [por_hacer.cuenta(clave, n)
+                   for clave, n in cuentas.sin_determinar(sin_decidir=True).items() if n]
+        propuestos = [f"{n} {texto}" for n, texto in (
+            (cuentas.no_cumple_sin_confirmar, "«no cumple»"),
+            (cuentas.cumple_sin_confirmar, "«cumple»"),
+            (cuentas.no_aplica_sin_confirmar, "«no aplica»")) if n]
+        # REQ-226: lo que pide revisión y lo que el sistema propone se dicen por separado.
+        frases = []
+        if revisar:
+            frases.append(f"Para revisar: {_enumerar(revisar)}")
+        if propuestos:
+            frases.append(f"Propuestos por el sistema, sin confirmar: {_enumerar(propuestos)}")
+        return ". ".join(frases) + "." if frases else ""
     if paso.numero == 4 and "cumplen" in paso.dato:
         return nota_de_puntos(cuentas)
     return ""
@@ -499,6 +500,10 @@ def portada(request, procedure_id):
         "puede_actuar": bool(request.user.commission_role),
         "next_url": request.path,
         "indicadores_url": reverse("expedientes:procedimiento", args=[procedure.pk]),
+        # El resumen del evaluador (feature 031, REQ-227): el mismo de «Evaluación y dictamen», sin su
+        # lista de puntos; sus números llevan a esa pantalla con el filtro puesto.
+        "evaluador": resumen_evaluador.build(request.user, procedure,
+                                             cuenta.of_procedure(request.user, procedure)),
     })
     return render(request, "journey/portada.html", context)
 
@@ -523,6 +528,7 @@ def seccion(request, procedure_id, key):
         "pending_rows": [(section, item) for item in section.pending_items],
         "suggestion_rows": [(section, item) for item in section.suggestion_items],
     })
+    previa = _lista_previa(request, overview, contexts) if key == "evaluacion" else None
     board = build_board(section, request.user, overview.procedure, contexts, request)
     # Cada detalle se dibuja acá, con el contexto completo de la página (los parciales usan
     # `procedure`, `section` y el pedido), y llega a la plantilla como HTML.
@@ -533,7 +539,77 @@ def seccion(request, procedure_id, key):
         "blocks": [{"key": tema.KEY, "partial": tema.PARTIAL, "t": contexts[tema.KEY]}
                    for tema in board.leftover],
     })
+    if key == "evaluacion":
+        context.update(_evaluacion_simple(request, overview, context, contexts, previa))
     return render(request, "journey/seccion.html", context)
+
+
+# Los detalles de «Evaluación y dictamen» que tienen su acceso directo; el resto va en «Más detalle».
+ACCESOS = (("Informe técnico", "d-s4-informe"), ("Observaciones", "d-s4-descartes"),
+           ("Dictamen", "d-s4-dictamen"), ("Exportar", "d-s4-exportar"),
+           ("Segunda lectura", "d-segunda-lectura"))
+
+
+def _chips(filtro, cuenta_, procedure):
+    """Los filtros de la lista: por oferta (con «Todas») y por estado (cada uno con su cantidad en la
+    oferta elegida). Son enlaces: funcionan sin JavaScript."""
+    ofertas = [("Todas", None)] + [(f"Oferta {o.numero}", o.numero) for o in cuenta_.ofertas]
+    por_oferta = [{"nombre": nombre, "url": resumen_evaluador.lista_url(procedure, numero, filtro.estado),
+                   "activo": (numero or None) == filtro.oferta} for nombre, numero in ofertas]
+    estados = [(e, cuenta.NOMBRES[e]) for e in cuenta.ESTADOS] + [
+        (e, cuenta.NOMBRES_EXTRA[e]) for e in (cuenta.PROPUESTOS,)]
+    por_estado = [{"nombre": nombre,
+                   "n": len(cuenta.filas(cuenta_, filtro.oferta, e)),
+                   "url": resumen_evaluador.lista_url(procedure, filtro.oferta, e),
+                   "activo": e == filtro.estado} for e, nombre in estados]
+    return por_oferta, por_estado
+
+
+def _lista_previa(request, overview, contexts):
+    """Lo que se arma antes de dibujar los detalles (feature 031, REQ-228): la cuenta, el filtro de la
+    lista, sus puntos y sus tarjetas. Las fichas de los grupos del detalle «Por hacer» reciben su contexto
+    en la misma pasada (`fichas_de(..., ademas=...)`), así que esto va primero."""
+    from evaluon.journey.temas import s4_preguntas
+
+    procedure = overview.procedure
+    cuenta_ = cuenta.of_procedure(request.user, procedure)
+    filtro = resumen_evaluador.filtro_de(request, cuenta_)
+    puntos = cuenta.filas(cuenta_, filtro.oferta, filtro.estado)
+    page = memo.matrix_page(request.user, procedure.pk, channel=Channel.SCREEN)
+    listado = contexts["s4_preguntas"]
+    tarjetas = s4_preguntas.fichas_de(request.user, procedure, page, puntos,
+                                      por_decidir=listado["fichas"], ademas=listado["sin_contexto"])
+    return cuenta_, filtro, puntos, tarjetas
+
+
+def _evaluacion_simple(request, overview, context, contexts, previa):
+    """«Evaluación y dictamen» en la vista simple (feature 031, REQ-227, REQ-228): el resumen, la lista
+    de puntos del filtro activo (solo sus tarjetas) y los accesos a los detalles de siempre. Todo sale de
+    `journey/cuenta.py`."""
+    from evaluon.journey.temas import s4_preguntas
+
+    procedure = overview.procedure
+    cuenta_, filtro, puntos, tarjetas = previa
+    por_oferta, por_estado = _chips(filtro, cuenta_, procedure)
+    listado = contexts["s4_preguntas"]
+    ids = {d["id"] for d in context["details"]}
+    accesos = [{"nombre": nombre, "url": f"#{detail}"} for nombre, detail in ACCESOS if detail in ids]
+    accesos.append({"nombre": "Cuadro de cumplimiento",
+                    "url": reverse("expedientes:cuadro", args=[procedure.pk])})
+    accesos.append({"nombre": "Más detalle", "url": "#mas-detalle"})
+    propios = {detail for _, detail in ACCESOS}
+    abre = context.get("abre") or ""
+    return {
+        "evaluador": resumen_evaluador.build(request.user, procedure, cuenta_),
+        "lista": {"titulo": resumen_evaluador.titulo_de(filtro, len(puntos)), "tarjetas": tarjetas,
+                  "chips_oferta": por_oferta, "chips_estado": por_estado, "filtro": filtro,
+                  "aviso": listado["aviso"], "aviso_id": listado["aviso_id"]},
+        "t": s4_preguntas.lista_context(procedure),
+        "accesos": accesos,
+        "details": [d for d in context["details"] if d["id"] in propios],
+        "mas_detalle": [d for d in context["details"] if d["id"] not in propios],
+        "abre_mas": bool(abre) and abre not in propios,
+    }
 
 
 @require_GET

@@ -4,7 +4,6 @@
 <link rel="stylesheet" href="{% static 'journey/punto.css' %}"><link rel="stylesheet" href="{% static 'journey/requisito.css' %}"><link rel="stylesheet" href="{% static 'journey/opinion.css' %}">
 {% with found=t.por_hacer %}
 <div class="ph" id="s4-preguntas">
-  {% include "journey/temas/_s4_aviso.html" with aviso=t.aviso ident=t.aviso_id %}
   {% if t.is_evaluator and t.reevaluate_count %}
   <form class="en-linea ph-reevaluar" id="preg-reevaluar" method="post" action="{% url 'expedientes:s4_evaluar_respondidas' t.pid %}">{% csrf_token %}
     <button class="btn primario chico" type="submit">Evaluar de nuevo {% if t.reevaluate_count == 1 %}el punto respondido{% else %}los {{ t.reevaluate_count }} puntos respondidos{% endif %}</button>
@@ -19,13 +18,9 @@
   <p class="ph-def">Un <b>punto</b> es un requisito mirado en una oferta: {{ found.requisitos }} requisito{{ found.requisitos|pluralize }} × {{ found.ofertas }} oferta{{ found.ofertas|pluralize }} evaluada{{ found.ofertas|pluralize }} = {{ found.total_puntos }} punto{{ found.total_puntos|pluralize }}.</p>
 
   <section class="ph-grupo" id="ph-puntos">
-    <header><h3>Puntos por decidir</h3><span class="ph-n{% if not found.por_decidir %} ph-cero{% endif %}">{{ found.por_decidir }}</span></header>
-    <p class="ph-que">El sistema propuso un resultado y la Comisión todavía no lo confirmó, corrigió ni rechazó.</p>
+    <header><h3>Puntos para revisar</h3><span class="ph-n{% if not t.para_revisar %} ph-cero{% endif %}">{{ t.para_revisar }}</span></header>
+    <p class="ph-que">El sistema no pudo decidir {% if t.para_revisar == 1 %}este punto{% else %}estos puntos{% endif %} solo. Aparte, {{ t.propuestos }} {% if t.propuestos == 1 %}propuesto por el sistema espera{% else %}propuestos por el sistema esperan{% endif %} la confirmación de la Comisión{% if found.esperan_hoja %}, y {{ found.esperan_hoja }} {% if found.esperan_hoja == 1 %}espera{% else %}esperan{% endif %} la hoja de compliance{% endif %}. Las tarjetas están en <a href="{{ t.lista_url }}">la lista de puntos</a>.</p>
     {% if t.chips %}<p class="ph-chips">{% for before, n, text in t.chips %}<span class="ph-chip">{{ before }}<b>{{ n }}</b> {{ text }}</span>{% endfor %}</p>{% endif %}
-    {% if t.fichas %}
-    <p class="dec-leyenda">En cada punto: {% include "journey/_marca_fuente.html" with fuente="pliego" %}{% include "journey/_marca_fuente.html" with fuente="oferta" %}{% include "journey/_marca_fuente.html" with fuente="opinion" %}<span>Primero, qué opina el sistema, por qué y con qué evidencia; después, el texto literal del pliego y de la oferta.</span></p>
-    {% for f in t.fichas %}{% include "journey/_ph_ficha.html" %}{% endfor %}
-    {% else %}<p class="ayuda">No hay puntos por decidir.</p>{% endif %}
   </section>
 
   <section class="ph-grupo" id="ph-informes">

@@ -317,7 +317,7 @@ def _numbers_in(text, name):
     return found
 
 
-def test_evaluacion_mosaicos_tabla_por_hacer_y_propuesta(client, procedure, causas):
+def test_evaluacion_mosaicos_tabla_por_hacer_y_propuesta(client, procedure, causas, evaluator):
     """REQ-198: «Evaluación y dictamen» tiene un mosaico por causa con su número, la tabla
     «Resultado por oferta» una columna por causa, la lista «Por hacer» el desglose por causa y la
     leyenda de «Propuesta del sistema» los tres nombres; nada dice «No determinado»."""
@@ -325,10 +325,11 @@ def test_evaluacion_mosaicos_tabla_por_hacer_y_propuesta(client, procedure, caus
     text = visible(html)
     assert not OLD.search(text), OLD.search(text)
     assert not OLD_MISSING.search(text)
+    from tests.journey._lista_t442 import mosaicos_de_la_propuesta, texto_de
+    tiles = mosaicos_de_la_propuesta(evaluator, procedure)  # T-442: la pantalla ya no los dibuja
     for key, name in (("noencontrado", NE), ("documentoexigido", FD),
                       ("evidenciainsuficiente", EI), ("documentofalta", DF)):
-        tile = html[html.index(f'id="m-{key}"'):]
-        tile = visible(tile[tile.index(">") + 1:tile.index("</a>")])
+        tile = texto_de(tiles[key])
         n = EXPECTED[name]
         assert tile.startswith(f"{name} {n} punto{'' if n == 1 else 's'}"), tile
     table = html[html.index('id="s4-resultado"'):]
@@ -510,7 +511,7 @@ def test_cada_causa_lleva_su_tono_en_la_celda_la_opinion_y_el_icono(client, proc
     assert f'<span class="est {icon}"' in block and f'href="#i-{icon}"' in block
 
 
-def test_el_tono_se_define_una_vez_y_vale_en_todas_partes(client, procedure, causas):
+def test_el_tono_se_define_una_vez_y_vale_en_todas_partes(client, procedure, causas, evaluator):
     """REQ-198: la dona, la celda y el mosaico toman el tono de `por_hacer.TONOS`; cada tono tiene su
     regla en las hojas (celda, opinión, ícono, mosaico) solo con tokens que ya existen; la ayuda del
     Cuadro muestra los tres nombres con su tono."""
@@ -531,10 +532,11 @@ def test_el_tono_se_define_una_vez_y_vale_en_todas_partes(client, procedure, cau
         assert re.search(rf"\.tile\.acento-{tone} \{{[^}}]*var\({token}\)", tiles)
     for css in (cells, op, tiles):
         assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(", css)
-    html = evaluation(client, procedure)
+    from tests.journey._lista_t442 import mosaicos_de_la_propuesta
+    tiles = mosaicos_de_la_propuesta(evaluator, procedure)  # T-442: la pantalla ya no dibuja mosaicos
     for key, tone in (("noencontrado", "nd"), ("documentoexigido", "nd"),
                       ("evidenciainsuficiente", "mute"), ("documentofalta", "ext")):
-        assert re.search(rf'<a class="tile w1 acento-{tone}" id="m-{key}"', html), key
+        assert tiles[key].classes == f"tile w1 acento-{tone}", key
     ayuda = cuadro(client, procedure)
     ayuda = ayuda[ayuda.index('class="cu-ayuda"'):]
     for name, tone in ((NE, "nd"), (CS, "nd"), (FD, "nd"), (EI, "mute"), (DF, "nd")):

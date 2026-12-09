@@ -111,7 +111,8 @@ def _groups_sub(total, rows, quiet):
 
 
 # El singular de lo que se nombra en «Por hacer» (la cuenta 1 no dice «1 puntos por decidir»).
-SINGULAR = {"puntos por decidir": "punto por decidir",
+SINGULAR = {"puntos por decidir": "punto por decidir", "puntos para revisar": "punto para revisar",
+            "propuestos por el sistema, sin confirmar": "propuesto por el sistema, sin confirmar",
             "informes técnicos por cargar": "informe técnico por cargar",
             "observaciones por decidir": "observación por decidir"}
 NAMED_LIMIT = 3  # filas distintas que el mosaico nombra; el resto, «y N más»

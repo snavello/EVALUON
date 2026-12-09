@@ -72,17 +72,18 @@ def test_req147_recien_cargado_lista_literal(caso_recien_cargado):
 
 
 def test_req147_varios_en_curso_lista_literal(caso_varios_en_curso):
-    """REQ-147: en «varios en curso» la suma de cuentas es el contador (15) y el paso 6 es una sola
-    acción, «Decidir 12 puntos» (6 no determinados, 1 «no cumple» y 5 «cumple» propuestos; las 6
+    """REQ-147, T-442 (REQ-226): en «varios en curso» la suma de cuentas es el contador (9) y el paso 6
+    es una sola acción, «Revisar 6 puntos» (los 6 no determinados; el «no cumple» y los 5 «cumple»
+    que el sistema propone son sugerencias, no «para revisar»; las 6
     filas técnicas esperan el informe y cuentan en el paso 4). Las 4 preguntas abiertas son de
     puntos no determinados por decidir: son parte de su punto y no suman (feature 025, REQ-190)."""
     overview, lista = _armar(caso_varios_en_curso)
-    assert overview.pending == 15
-    assert sum(a.cuenta for a in _pendientes(lista)) == _pendientes_de_hoy(overview) == 15
+    assert overview.pending == 9 and overview.suggestions == 6
+    assert sum(a.cuenta for a in _pendientes(lista)) == _pendientes_de_hoy(overview) == 9
     assert [(a.paso, a.tipo, a.texto, a.cuenta) for a in lista] == [
         (4, "pendiente", "Cargar el informe técnico del área (falta en 2 ofertas)", 2),
         (6, "pendiente", "Resolver 1 observación propuesta", 1),
-        (6, "pendiente", "Decidir 12 puntos", 12),
+        (6, "pendiente", "Revisar 6 puntos", 6),
         (4, "cierre", "Evaluar las ofertas", 0),
         (1, "faltante", "Tomar del Portal lo que falta de los datos (2)", 0),
         (3, "faltante", "Subir la hoja de compliance (2 ofertas)", 0)]
@@ -107,7 +108,7 @@ def test_la_accion_de_decidir_suma_los_puntos_que_cuenta_la_etapa(caso_varios_en
     _, lista = _armar(caso_varios_en_curso)
     puntos = sum(a.cuenta for a in lista if a.paso == 6 and a.kind == acciones.K_DECIDIR)
     page = memo.matrix_page(caso_varios_en_curso.user, caso_varios_en_curso.procedure.pk)
-    assert puntos == matriz_evaluacion.counts(page).points == 12
+    assert puntos == matriz_evaluacion.counts(page).points == 6
 
 
 @pytest.mark.parametrize("nombre", LOS_TRES)

@@ -52,12 +52,13 @@ def test_without_any_evaluation_the_stage_is_pending(procedure, two_offers, oper
 
 def test_undecided_pairs_make_the_stage_to_decide_with_their_count(
         procedure, offer, operator_user, declaration, registry):
-    """REQ-066: los pares `propuesto` ponen la etapa a decidir con su cuenta."""
+    """REQ-066, T-442 (REQ-226): los puntos `propuesto` que el sistema propone como «cumple» ponen la
+    etapa a decidir como sugerencias (no suman a lo pendiente)."""
     add_run(operator_user, procedure, offer, {declaration: "cumple", registry: "cumple"})
     stage = matriz_evaluacion.compute(operator_user, procedure)
     assert stage.state == base.A_DECIDIR
-    assert stage.pending == 2
-    assert "2 puntos por decidir" in stage.detail
+    assert (stage.pending, stage.suggestions) == (0, 2)
+    assert "2 propuestos por el sistema, sin confirmar" in stage.detail
 
 
 def test_decided_pairs_are_not_counted(procedure, offer, operator_user, evaluator_user,
@@ -67,7 +68,7 @@ def test_decided_pairs_are_not_counted(procedure, offer, operator_user, evaluato
                     {declaration: "cumple", registry: "cumple"})
     decide(evaluator_user, saved[declaration.pk], am.Action.CONFIRMAR)
     stage = matriz_evaluacion.compute(operator_user, procedure)
-    assert stage.pending == 1
+    assert (stage.pending, stage.suggestions) == (0, 1)
 
 
 def test_an_open_question_of_a_decided_point_does_not_count(procedure, offer, operator_user,
@@ -90,8 +91,8 @@ def test_an_open_question_of_an_undecided_point_counts_once(procedure, offer, op
     saved = add_run(operator_user, procedure, offer, {declaration: "cumple"})
     ask(procedure, offer, declaration, saved[declaration.pk])
     stage = matriz_evaluacion.compute(evaluator_user, procedure)
-    assert (stage.state, stage.pending) == (base.A_DECIDIR, 1)
-    assert stage.detail == "Por hacer: 1 punto por decidir."
+    assert (stage.state, stage.pending, stage.suggestions) == (base.A_DECIDIR, 0, 1)
+    assert stage.detail == "Por hacer: 1 propuesto por el sistema, sin confirmar."
 
 
 def test_an_answered_question_does_not_count(procedure, offer, operator_user, evaluator_user,
@@ -147,8 +148,9 @@ def test_the_three_kinds_add_up_and_are_detailed(procedure, technical_offer, off
     ask(procedure, offer, declaration, other[declaration.pk])
     stage = matriz_evaluacion.compute(evaluator_user, procedure)
     # Puntos: la declaración de cada oferta (2), una con su pregunta; ok técnico: 1 oferta.
-    assert stage.pending == 3
-    assert "2 puntos por decidir" in stage.detail and "pregunta" not in stage.detail
+    assert (stage.pending, stage.suggestions) == (1, 2)
+    assert "2 propuestos por el sistema, sin confirmar" in stage.detail
+    assert "pregunta" not in stage.detail
     assert "1 informe técnico por cargar" in stage.detail
     assert stage.decide_url == reverse("expedientes:evaluacion", args=[procedure.pk])
 
@@ -172,8 +174,9 @@ def test_an_undecided_discard_is_pending_not_a_suggestion(procedure, offer, oper
         chosen_note="El pliego desestima sin subsanar.")
     add_run(operator_user, procedure, offer, {declaration: "no_cumple"})
     stage = matriz_evaluacion.compute(operator_user, procedure)
-    assert stage.suggestions == 0
-    assert stage.pending == 2
+    # El «no cumple» propuesto es una sugerencia del sistema (REQ-226); el descarte, un pendiente.
+    assert stage.suggestions == 1
+    assert stage.pending == 1
     assert "1 observación por decidir" in stage.detail and "Sugerencias" not in stage.detail
 
 

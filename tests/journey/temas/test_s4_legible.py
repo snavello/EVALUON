@@ -25,6 +25,7 @@ from tests.assessment.test_matrix import (  # noqa: F401  (fixtures y ayudas)
     requirement,
     three,
 )
+from tests.journey._lista_t442 import todas_las_listas
 from tests.journey.conftest import simulate  # noqa: F401  (fixture)
 
 pytestmark = pytest.mark.django_db
@@ -169,8 +170,9 @@ def test_every_pending_point_carries_the_point_of_the_pliego(
     for result_ in am.Result.objects.exclude(requirement=declaration).exclude(
             offer=c, requirement=guarantee)[:6]:
         decide(evaluator_user, result_, "confirmar")
-    items = sections_for(evaluator_user, procedure).get("evaluacion").pending_items
-    individual = [i for i in items if i.kind == "par"]
+    section = sections_for(evaluator_user, procedure).get("evaluacion")
+    items = (*section.pending_items, *section.suggestion_items)  # T-442: propuestos aparte
+    individual = [i for i in items if i.kind in ("par", "propuesto")]
     assert len(individual) >= 3 and not [i for i in items if i.kind == "pregunta"]
     for item in individual:
         assert item.points, item.text
@@ -189,8 +191,7 @@ def test_the_pending_panel_shows_the_point_of_each_item(
         decide(evaluator_user, result_, "confirmar")
     log_in(client, evaluator_user)
     html = page(client, procedure)
-    start = html.index('<div class="inline-detail" id="d-pendientes"')
-    lista = html[start:html.index('<div class="inline-detail"', start + 10)]
+    lista = todas_las_listas(client, tab(procedure), ya=html)
     fichas = re.findall(r'<article class="dec ph-ficha"[^>]*>(.*?)</article>', lista, re.S)
     assert fichas
     for ficha in fichas:
@@ -208,7 +209,9 @@ def block(client, procedure, user):
     html = page(client, procedure)
     start = html.index('<div class="inline-detail" id="d-pendientes"')
     end = html.find('<div class="inline-detail"', start + 10)
-    return html[start:] if end < 0 else html[start:end]
+    detail = html[start:] if end < 0 else html[start:end]
+    # Las fichas de los puntos están en la lista de puntos (feature 031): se juntan las de los cinco estados.
+    return todas_las_listas(client, tab(procedure), ya=html) + detail
 
 
 def ficha_of(html, anchor):
@@ -523,8 +526,8 @@ def test_a_missing_sheet_row_does_not_say_what_was_read(
     response = client.get(reverse("expedientes:s4_par", args=[procedure.pk, c.pk, registry.pk]))
     assert "se leyó" not in plain(response.content.decode()).lower()
     start = html.index('id="s4-preguntas"')
-    lines = re.findall(r'<article class="dec ph-[a-z]+" id="[^"]+">(.*?)</article>', html[start:],
-                       re.S)
+    lines = re.findall(r'<article class="dec ph-[a-z]+" id="[^"]+">(.*?)</article>',
+                       todas_las_listas(client, tab(procedure), ya=html) + html[start:], re.S)
     external_line = [line for line in lines if "falta la hoja de compliance" in plain(line).lower()]
     assert external_line and all(
         "Se leyó" not in plain(line) and "Se leyeron" not in plain(line) for line in external_line)

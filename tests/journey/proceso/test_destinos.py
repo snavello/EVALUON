@@ -158,7 +158,7 @@ def test_req154_decidir_lleva_en_un_clic_al_panel_de_la_primera_celda_a_decidir(
     accion = accion_de(calculo.proceso_de(caso.user, caso.procedure), "6-pendiente-decidir")
     # De los 18 puntos del caso, 6 son filas técnicas (esperan el informe): quedan 12 por decidir
     # (6 sin dato suficiente para decidir, 1 «no cumple» y 5 «cumple»).
-    assert accion.texto == "Decidir 12 puntos"
+    assert accion.texto == "Revisar 6 puntos"  # T-442: sin lo que el sistema propone
     oferta, req = primera_celda_del_cuadro(client, caso, "Sin dato suficiente para decidir")
     assert accion.url == (f"/expedientes/{caso.procedure.pk}/cuadro/"
                           f"?filtro=pendiente&celda={oferta}-{req}#c-{oferta}-{req}")

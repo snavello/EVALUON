@@ -155,6 +155,8 @@ def test_req222_ninguna_pantalla_dice_el_rotulo_viejo(client, caso):
     for nombre in (CS, NE, FD):
         assert nombre in cuadro
     assert VIEJO not in cuadro
+    from tests.journey._lista_t442 import mosaicos_de_la_propuesta, texto_de
+    # T-442: «Evaluación y dictamen» ya no dibuja los mosaicos; su texto lo dicen sus declaraciones.
     assert re.search(r"Puntos condicionales en .*no se pudo saber si la condición del pliego se da",
-                     caso.client.get(reverse("expedientes:evaluacion", args=[caso.procedure.pk]))
-                     .content.decode())
+                     " ".join(texto_de(t) for t in mosaicos_de_la_propuesta(
+                         caso.user, caso.procedure).values()))

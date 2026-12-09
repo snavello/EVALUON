@@ -1,0 +1,34 @@
+{% load static %}{% comment %}«Evaluación y dictamen» en la vista simple (feature 031, T-442; REQ-227, REQ-228): el resumen, la lista de puntos y, al final, los accesos directos a los detalles de siempre (informe técnico, observaciones, dictamen, exportar, segunda lectura, Cuadro de cumplimiento y «Más detalle»). Reemplaza al tablero de mosaicos. Cada detalle es el mismo (mismo id `d-…`, mismos formularios) dentro de un `<details>`: el enlace de un acceso, o una dirección con su `#d-…`, lo abre aunque no haya JavaScript. Variables: `evaluador`, `lista`, `t`, `accesos`, `details`, `mas_detalle`.{% endcomment %}
+{% include "journey/_resumen_evaluador.html" %}
+{% include "journey/_lista_puntos.html" %}
+<section class="rv-caja rv-accesos" id="rv-accesos" aria-labelledby="rv-accesos-t">
+  <h2 id="rv-accesos-t">Accesos directos</h2>
+  <ul>
+    {% for a in accesos %}<li><a class="btn secundario" href="{{ a.url }}">{{ a.nombre }}</a></li>{% endfor %}
+  </ul>
+</section>
+<div class="rv-detalles" id="detalles">
+  {% for d in details %}<details class="rv-detalle" id="x-{{ d.id }}"{% if d.id == abre %} open{% endif %}>
+    <summary>{{ d.title }}</summary>
+    <div class="inline-detail" id="{{ d.id }}"><div>
+      <article class="dt" aria-labelledby="{{ d.id }}-titulo">
+        <h2 id="{{ d.id }}-titulo">{{ d.title }}</h2>
+        {{ d.html }}
+      </article>
+    </div></div>
+  </details>{% endfor %}
+  <details class="rv-detalle rv-mas" id="mas-detalle"{% if abre_mas %} open{% endif %}>
+    <summary>Más detalle</summary>
+    {% for d in mas_detalle %}<details class="rv-detalle" id="x-{{ d.id }}"{% if d.id == abre %} open{% endif %}>
+      <summary>{{ d.title }}</summary>
+      <div class="inline-detail" id="{{ d.id }}"><div>
+        <article class="dt" aria-labelledby="{{ d.id }}-titulo">
+          <h2 id="{{ d.id }}-titulo">{{ d.title }}</h2>
+          {{ d.html }}
+        </article>
+      </div></div>
+    </details>{% endfor %}
+  </details>
+</div>
+{# Siempre presente (REQ-100: el orden de la jerarquía no cambia); vacío si ningún tema queda sin detalle. #}
+<div id="seccion-detalle">{% for block in blocks %}{% include block.partial with t=block.t %}{% endfor %}</div>

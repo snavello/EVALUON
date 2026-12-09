@@ -54,7 +54,7 @@ class Item:
     count: int = 0
     action: str = "Ver"
     kind: str = ""  # tipo de renglón: con más de GROUP_LIMIT del mismo tipo se agrupan
-    noun: str = ""  # cómo se nombra el tipo en plural, p. ej. «pares por decidir»
+    noun: str = ""  # cómo se nombra el tipo en plural, p. ej. «puntos para revisar»
     group_url: str | None = None  # el bloque ya filtrado a ese tipo
     group_action: str = "Revisar"
     limit: int = 0  # si es mayor que 0, reemplaza a GROUP_LIMIT para este tipo
@@ -233,7 +233,7 @@ def build_section(module, user, procedure, stages_by_key):
     suggestions = sum(s.suggestions for s in stages) + sum(t.suggestions for t in statuses)
 
     detailed = {key for status in statuses for key in status.detailed_stages}
-    pending_items = [Item(f"{s.label}: {s.pending} por decidir", s.decide_url or s.view_url,
+    pending_items = [Item(f"{s.label}: {s.pending} por hacer", s.decide_url or s.view_url,
                           s.pending, origen=f"etapa:{s.key}")
                      for s in stages if s.pending and s.key not in detailed]
     suggestion_items = [Item(f"{s.label}: {s.suggestions} del sistema", s.view_url,

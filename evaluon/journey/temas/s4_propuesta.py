@@ -33,7 +33,7 @@ from evaluon.assessment.models import Decision, Outcome, Result
 from evaluon.assessment.services import evaluate, external_stages, review
 from evaluon.assessment.services import matrix as matrix_service
 from evaluon.audit.models import Channel
-from evaluon.journey import basis, external, memo, opinion, points, por_hacer, reevaluar
+from evaluon.journey import basis, cuenta, external, memo, opinion, points, por_hacer, reevaluar
 from evaluon.journey.renglones import lines_of, renglon_text, table_rows
 from evaluon.journey.sections.base import Item, TemaStatus
 from evaluon.journey.stages import base as stage_base
@@ -227,7 +227,9 @@ WHY_PAIR = ("Es una propuesta del sistema: no vale como resultado hasta que un e
             "confirme, la corrija o la rechace.")
 WHY_QUESTION = ("El sistema no pudo concluir este requisito y pide una respuesta de la Comisión; "
                 "mientras no se responda, el punto sigue abierto.")
-NOUN_POINTS = "puntos por decidir"
+NOUN_POINTS = "puntos para revisar"
+NOUN_PROPOSED = "propuestos por el sistema, sin confirmar"
+PROPOSED = (por_hacer.OK, por_hacer.NO, por_hacer.NA)
 
 
 def _with_why(why, **fields):
@@ -238,7 +240,10 @@ def _with_why(why, **fields):
 
 
 def _items(page, procedure):
-    """Cada punto por decidir de esta pestaña, con su ancla, y ninguna otra cosa: la pregunta del
+    """`(pendientes, propuestos)`: cada punto por decidir de esta pestaña, con su ancla, y ninguna otra
+    cosa. Los pendientes son los para revisar y los que esperan la hoja de compliance; los propuestos,
+    lo que el sistema propone como «Cumple», «No cumple» o «No aplica» sin confirmar (REQ-226). Los
+    puntos: la pregunta del
     sistema y la subsanación por decidir son parte de su punto y no se cuentan aparte (REQ-190);
     el descarte propuesto es decisión de la Comisión y lo lista `s4_descartes` (T-210), y los oks
     del informe técnico del área, `s4_informe` (T-209). Los puntos salen de `por_hacer`, la
@@ -247,21 +252,30 @@ def _items(page, procedure):
     point_map = points.points_of_page(page)
     found = por_hacer.de(page)
     offers = {offer.pk: offer for offer in page.offers}
-    pending = []
+    pending, proposed = [], []
     # Las claves por decidir, en el orden de la matriz. El nombre de un sin determinar pide saber si
     # tiene cita: una consulta para todos (`PorHacer.citados`, REQ-198).
     for requirement in page.requirements:
         for offer in page.offers:
             if (offer.pk, requirement.pk) not in found.claves_por_decidir:
                 continue
-            pending.append(_point_item(base, found, offers[offer.pk], requirement, point_map))
-    return pending, []
+            item = _point_item(base, found, offers[offer.pk], requirement, point_map)
+            # Lo que el sistema propone como «Cumple», «No cumple» o «No aplica» no es «para revisar»
+            # (feature 031, REQ-226): es una sugerencia, a confirmar en conjunto.
+            if found.estado((offer.pk, requirement.pk)) in PROPOSED:
+                proposed.append(dataclasses.replace(item, kind="propuesto", noun=NOUN_PROPOSED))
+            else:
+                pending.append(item)
+    return pending, proposed
 
 
 def _point_text(found, offer, requirement):
-    name = por_hacer.RESULTADOS[found.estado((offer.pk, requirement.pk))]
+    key = (offer.pk, requirement.pk)
+    name = por_hacer.RESULTADOS[found.estado(key)]
+    # Lo que el sistema propone, sin confirmar, se dice como propuesta (REQ-226).
+    proposed = ", propuesto por el sistema, sin confirmar" if found.estado(key) in PROPOSED else ""
     return (f"Oferta {offer.number} · requisito {requirement.number}: "
-            f"{name[:1].lower() + name[1:]} propuesto, sin decidir")
+            f"{name[:1].lower() + name[1:]}{proposed}")
 
 
 def _point_item(base, found, offer, requirement, point_map):
@@ -270,8 +284,10 @@ def _point_item(base, found, offer, requirement, point_map):
     return _with_why(
         WHY_QUESTION if found.questions.get(key) else WHY_PAIR,
         text=_point_text(found, offer, requirement),
-        url=f"{base}#punto-{offer.pk}-{requirement.pk}", count=1, action="Resolver",
-        kind="par", noun=NOUN_POINTS, group_url=f"{base}#d-pendientes",
+        url=(f"{base}?oferta={offer.number}&estado={cuenta.state_of_key(found.estado(key))}"
+             f"#punto-{offer.pk}-{requirement.pk}"),
+        count=1, action="Resolver", kind="par", noun=NOUN_POINTS,
+        group_url=f"{base}?estado={cuenta.REVISAR}#lista",
         points=tuple(point_map.get(requirement.pk, ())))
 
 
@@ -579,10 +595,13 @@ def context(user, procedure, request):
     rows = _rows(page, user)
     common = technical_views(rows, procedure.pk, points.quotes_of_page(page))
     chosen, kind, show = _select(rows, request.GET)
+    # Los números de «Para revisar» y de los propuestos son los de la cuenta única (REQ-225, REQ-226).
+    counted = cuenta.of_procedure(user, procedure)
     return {
         **base, "groups": _groups(chosen, common), "shown": len(chosen), "total": len(rows),
         "kind": kind, "show": show, "colspan": 3 + len(page.offers),
         "por_hacer": por_hacer.de(page),
+        "para_revisar": counted.para_revisar, "propuestos": counted.propuestos,
     }
 
 

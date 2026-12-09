@@ -13,6 +13,7 @@ from functools import wraps
 
 from evaluon.assessment.services import matrix as matrix_service
 from evaluon.audit.models import Channel
+from evaluon.offers.services import offers as offers_service
 
 _active: ContextVar = ContextVar("journey_memo", default=None)
 
@@ -68,3 +69,11 @@ def offers(procedure):
     sección, el contexto de cada tema y el tablero las pedían cada uno por su cuenta. Devuelve una
     lista nueva con los mismos objetos; quien llama no debe modificarlos."""
     return list(once(("offers", procedure.pk), lambda: list(procedure.offers.order_by("number"))))
+
+
+def offer_ids_with_documents(offers):
+    """`offers_service.offer_ids_with_documents(offers)`, una vez por pedido y por conjunto de ofertas: la
+    etapa de la evaluación y la de las ofertas, la ficha y las acciones lo pedían cada una por su cuenta."""
+    offers = list(offers)
+    return once(("offer_ids_with_documents", tuple(sorted(o.pk for o in offers))),
+                lambda: offers_service.offer_ids_with_documents(offers))

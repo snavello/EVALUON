@@ -859,7 +859,10 @@ def test_adr0083_el_nombre_cambia_igual_en_toda_pantalla_y_las_cuentas_suman(cli
         assert f"{EI} {contados[por_hacer.EI]} · " in texto
     pk = nueve.procedure.pk
     evaluacion = client.get(reverse("expedientes:evaluacion", args=[pk])).content.decode()
-    mosaicos = {k: _texto(v) for k, v in _mosaicos(evaluacion).items()}
+    from tests.journey._lista_t442 import mosaicos_de_la_propuesta, texto_de
+    # T-442: los mosaicos ya no se dibujan en la pantalla; se leen los que declara el tema.
+    mosaicos = {k: texto_de(t) for k, t in mosaicos_de_la_propuesta(nueve.user,
+                                                                    nueve.procedure).items()}
     assert mosaicos["evidenciainsuficiente"].startswith(f"{EI} 2 puntos")
     assert mosaicos["noencontradoenlaoferta"].startswith(f"{NE} 2 puntos") if (
         "noencontradoenlaoferta" in mosaicos) else True

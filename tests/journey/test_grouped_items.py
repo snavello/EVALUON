@@ -63,7 +63,7 @@ def test_section_groups_and_count_matches_the_bar(monkeypatch, procedure, evalua
     assert sum(i.count for i in after.pending_items) == sum(i.count for i in before.pending_items)
     assert len(after.pending_items) < len(before.pending_items)
     urls = {i.url for i in after.pending_items}
-    assert any(u.endswith("#d-pendientes") for u in urls)  # los puntos por decidir, a la lista
+    assert any(u.endswith("#lista") for u in urls)  # T-442: los puntos para revisar, a la lista
 
 
 def test_old_questions_filter_opens_the_list_and_hides_nothing(client, procedure, asked,
@@ -72,11 +72,11 @@ def test_old_questions_filter_opens_the_list_and_hides_nothing(client, procedure
     «Por hacer»; la lista ya no se filtra: la pregunta abierta y la respondida siguen a la vista."""
     log_in(client, evaluator_user)
     html = client.get(tab(procedure) + "?preg=abiertas").content.decode()
-    assert 'data-abre="d-pendientes"' in html
+    assert 'id="x-d-pendientes" open' in html  # T-442: «Más detalle» abre el detalle «Por hacer»
     assert "¿La garantía está vigente?" in html and "¿La firma es del apoderado?" in html
     assert 'id="preg-filtro"' not in html
     full = client.get(tab(procedure)).content.decode()
-    assert "¿La firma es del apoderado?" in full and 'data-abre="d-pendientes"' not in full
+    assert "¿La firma es del apoderado?" in full and 'id="x-d-pendientes" open' not in full
 
 
 def test_missing_of_the_same_kind_group_when_more_than_three():
@@ -112,8 +112,9 @@ def test_pairs_filter_shows_exactly_the_counted_pairs(client, procedure, evaluat
     """REQ-098: `?ver=sin-decidir` muestra los puntos de «Por hacer»; `?ver=abiertas` sigue aparte."""
     log_in(client, evaluator_user)
     stage_pending = sections_for(evaluator_user, procedure).get("evaluacion")
-    counted = sum(i.count for i in stage_pending.pending_items if "#punto-" in (i.url or "")
-                  or (i.url or "").endswith("#d-pendientes"))
+    # T-442: los puntos por decidir son los de «para revisar» (pendientes) y los propuestos (sugerencias).
+    counted = sum(i.count for i in (*stage_pending.pending_items, *stage_pending.suggestion_items)
+                  if "#punto-" in (i.url or "") or (i.url or "").endswith("#lista"))
     html = client.get(tab(procedure) + "?ver=sin-decidir").content.decode()
     body = html[html.index("<tbody>", html.index('id="t-eval"')):html.index("</tbody>", html.index('id="t-eval"'))]
     assert body.count("<small>") == counted > 0

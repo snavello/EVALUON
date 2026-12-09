@@ -100,9 +100,11 @@ def test_the_evaluator_sees_the_count_and_the_button_before_asking(classified_ca
     case = classified_case
     log_in(client, case.user)
     text = page(client, case)
-    assert 'id="m-segunda_lectura"' in text
-    mosaico = re.search(r'<a class="tile[^"]*" id="m-segunda_lectura".*?</a>', text, re.S).group(0)
-    assert "6" in plain(mosaico) and "puntos" in plain(mosaico)
+    # T-442 (feature 031): la pantalla ya no dibuja el mosaico; hay un acceso directo a este detalle.
+    assert '>Segunda lectura</a>' in text and 'id="d-segunda-lectura"' in text
+    from evaluon.second_pass import views_authorize
+    mosaico = views_authorize.tile(case.user, case.procedure)
+    assert mosaico.big == 6 and mosaico.unit == "puntos"
     sl = plain(detail(text))
     assert ("Hay 6 puntos que dependen de la lectura de las ofertas. Un modelo externo puede "
             "leerlos otra vez. Solo sale lo que usted autorice acá.") in sl
@@ -424,8 +426,8 @@ def test_without_points_it_says_so(matrix, evaluator_user, client):
     text = page(client, case)
     sl = plain(detail(text))
     assert "No hay puntos para una segunda lectura." in sl
-    mosaico = re.search(r'<a class="tile[^"]*" id="m-segunda_lectura".*?</a>', text, re.S).group(0)
-    assert "0" in plain(mosaico)
+    from evaluon.second_pass import views_authorize
+    assert views_authorize.tile(case.user, case.procedure).big == 0  # T-442: sin mosaico en pantalla
     assert "Ver qué saldría" not in sl
 
 

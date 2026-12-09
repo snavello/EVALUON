@@ -353,12 +353,16 @@ def _paso6(c):
         paso.resumen = f"Todavía no: {paso.espera}."
     elif not (cuentas.por_decidir or cuentas.n_observaciones or abiertas):
         paso.estado = E.HECHO
-        paso.resumen = "No quedan puntos por decidir ni observaciones por decidir."
+        paso.resumen = "No quedan puntos para revisar ni propuestos sin confirmar, ni observaciones por decidir."
     else:
         paso.estado = E.EN_CURSO
         partes = []
-        if cuentas.por_decidir:
-            partes.append(_plural(cuentas.por_decidir, "punto por decidir", "puntos por decidir"))
+        # REQ-226 (feature 031): lo que pide revisión y lo que el sistema propone no se mezclan.
+        if cuentas.para_revisar + cuentas.esperan_hoja:
+            partes.append(f"{cuentas.para_revisar + cuentas.esperan_hoja} para revisar")
+        if cuentas.propuestos:
+            partes.append(f"{_plural(cuentas.propuestos, 'propuesto', 'propuestos')} por el "
+                          "sistema, sin confirmar")
         if cuentas.n_observaciones:
             partes.append(_plural(cuentas.n_observaciones, "observación por decidir",
                                   "observaciones por decidir"))
