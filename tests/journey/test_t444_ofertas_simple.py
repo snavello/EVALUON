@@ -21,7 +21,7 @@ from tests.journey.test_por_hacer import caso  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 
-CAMPOS = ("Documentos leídos", "Hoja de compliance", "Informe técnico", "Puntos")
+CAMPOS = ("Documentos leídos", "Hoja de compliance", "Informe técnico")
 
 
 def ofertas(client, caso, query=""):  # noqa: F811
@@ -76,11 +76,9 @@ def test_req230_los_numeros_de_las_tarjetas_son_los_de_la_cuenta(client, caso): 
     por_oferta = tarjetas(html)
     for o in c.ofertas:
         cuerpo = texto(por_oferta[o.numero])
-        assert f"cumple {o.n('cumple')} de {o.total}" in cuerpo
-        assert f"{o.n('revisar')} para revisar" in cuerpo
-        assert f"{o.n('espera')} esperan un documento" in cuerpo or f"{o.n('espera')} espera un documento" in cuerpo
+        assert f"Puntos · {o.total}" in cuerpo
         assert f"{o.docs_leidos} de {o.docs_cargados}" in cuerpo
-        for estado in ("cumple", "revisar", "espera"):
+        for estado in cuenta.ESTADOS:
             url = resumen_evaluador.lista_url(caso.procedure, o.numero, estado)
             assert (f'href="{escape(url)}"' in por_oferta[o.numero]) == bool(o.n(estado))
 
@@ -93,7 +91,7 @@ def test_req231_cada_numero_lleva_a_un_listado_con_esa_cantidad_de_filas(client,
     assert enlaces
     vistos = 0
     for o in c.ofertas:
-        for estado in ("cumple", "revisar", "espera"):
+        for estado in cuenta.ESTADOS:
             if not o.n(estado):
                 continue
             url = resumen_evaluador.lista_url(caso.procedure, o.numero, estado)
@@ -101,7 +99,7 @@ def test_req231_cada_numero_lleva_a_un_listado_con_esa_cantidad_de_filas(client,
             lista = client.get(url.split("#")[0]).content.decode()
             assert len(re.findall(r'<article class="dec [^"]*"[^>]*id="punto-', lista)) == o.n(estado)
             vistos += 1
-    assert vistos >= 4
+    assert vistos >= 4  # ya son cinco estados por oferta
 
 
 def test_req230_el_monto_sale_con_formato_de_moneda_argentino(client, caso):  # noqa: F811
@@ -261,8 +259,8 @@ def test_req231_el_control_de_ofertas_no_encuentra_diferencias(caso):  # noqa: F
     assert resultados and all(r.coincide for r in resultados), [r for r in resultados if not r.coincide]
     nombres = {r.nombre for r in resultados}
     for esperado in ("Cantidad de tarjetas", "Oferta 1: documentos cargados", "Oferta 2: documentos leídos",
-                     "Oferta 1: hoja de compliance (1 está, 0 falta)", "Oferta 2: para revisar",
-                     "Oferta 1: cumple", "Oferta 2: Para revisar (contra el resumen)"):
+                     "Oferta 1: hoja de compliance (1 está, 0 falta)", "Oferta 2: Para revisar",
+                     "Oferta 1: Cumple", "Oferta 2: Para revisar (contra el resumen)"):
         assert esperado in nombres, esperado
 
 
@@ -277,7 +275,7 @@ def test_req231_el_control_de_ofertas_detecta_una_diferencia_sembrada(caso, monk
     monkeypatch.setattr(cuenta, "filas", sembrada)
     malos = [r for r in control.controlar(caso.user, caso.procedure)
              if r.pantalla == "Ofertas" and not r.coincide]
-    assert [(r.nombre, r.numero, r.filas) for r in malos] == [("Oferta 2: para revisar", 3, 2)]
+    assert [(r.nombre, r.numero, r.filas) for r in malos] == [("Oferta 2: Para revisar", 3, 2)]
 
 
 def test_req231_el_control_cuenta_los_documentos_por_aparte(caso):  # noqa: F811

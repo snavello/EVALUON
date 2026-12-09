@@ -56,15 +56,16 @@ def hoja_e_informe(c):
 
 @control
 def puntos_de_cada_oferta(c):
-    """REQ-231: «cumple», «para revisar» y «esperan» de cada tarjeta contra las filas del listado que
-    abre su enlace (sin enlace, cero filas)."""
+    """REQ-230, REQ-231: los cinco estados de cada tarjeta contra las filas del listado que abre su
+    enlace (sin enlace, cero filas), y que los cinco sumen el total de puntos de la tarjeta."""
     for t in _tarjetas(c):
-        for nombre, numero in (("cumple", t.cumple), ("para revisar", t.revisar),
-                               ("esperan un documento", t.espera)):
-            if numero is None:
-                continue
-            filas = _filas_de_url(numero.url, c.cuenta) if numero.url else 0
-            yield Resultado(PANTALLA, f"Oferta {t.numero}: {nombre}", numero.n, filas)
+        if not t.evaluada:
+            continue
+        for estado, nombre, celda in t.estados:
+            filas = _filas_de_url(celda.url, c.cuenta) if celda.url else 0
+            yield Resultado(PANTALLA, f"Oferta {t.numero}: {nombre}", celda.n, filas)
+        yield Resultado(PANTALLA, f"Oferta {t.numero}: suma de los cinco estados",
+                        sum(celda.n for _, _, celda in t.estados), t.total_puntos)
 
 
 @control
@@ -75,10 +76,9 @@ def tarjetas_contra_el_resumen(c):
     for t in _tarjetas(c):
         if not t.evaluada:
             continue
-        for estado, numero in ((cuentas.CUMPLE, t.cumple), (cuentas.REVISAR, t.revisar),
-                               (cuentas.ESPERA, t.espera)):
-            yield Resultado(PANTALLA, f"Oferta {t.numero}: {cuentas.NOMBRES[estado]} (contra el resumen)",
-                            numero.n, celdas[(t.numero, estado)])
+        for estado, nombre, celda in t.estados:
+            yield Resultado(PANTALLA, f"Oferta {t.numero}: {nombre} (contra el resumen)",
+                            celda.n, celdas[(t.numero, estado)])
     por_numero = {t.numero: t for t in _tarjetas(c)}
     for clave, campo in ((cuentas.F_HOJA, "hoja"), (cuentas.F_INFORME, "informe")):
         falta = c.cuenta.falta(clave)
