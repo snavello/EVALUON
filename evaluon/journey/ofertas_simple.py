@@ -69,6 +69,11 @@ def _hash_of(procedure, oferta, ancla):
     return s3_ofertas.tab_url(procedure.pk, f"oferta={oferta.pk}") + f"#{ancla}"
 
 
+def hoja_url(procedure, oferta):
+    """Dónde se sube la hoja de compliance de una oferta: «Subir la hoja» de su tarjeta y de sus puntos."""
+    return _hash_of(procedure, oferta, "s3-anexos-detalle")
+
+
 def _precios(procedure):
     """`({número de oferta: monto en texto}, comparación de menor a mayor)`. Con el formato del
     orden económico («$ 1.234,50»); sin comparación si hay monedas distintas o menos de dos totales."""
@@ -88,7 +93,7 @@ def _tarjeta(procedure, o, montos, puede_hoja, puede_cargar):
                     for e in cuentas.ESTADOS) if o.evaluada else ()
     acciones = [("Ver documentos", _hash_of(procedure, o.oferta, "s3-documentos"), False)]
     if puede_hoja and not o.tiene_hoja:
-        acciones.append(("Subir la hoja", _hash_of(procedure, o.oferta, "s3-anexos-detalle"), True))
+        acciones.append(("Subir la hoja", hoja_url(procedure, o.oferta), True))
     if puede_hoja and not o.tiene_informe:
         # Mismo destino que «Subir el informe técnico del área» de «Qué falta para dictaminar» (T-455).
         acciones.append(("Subir el informe", resumen_evaluador.informe_url(procedure), True))

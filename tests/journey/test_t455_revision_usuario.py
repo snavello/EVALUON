@@ -146,3 +146,53 @@ def test_req230_la_tarjeta_sin_informe_ofrece_subirlo_donde_lo_ofrece_que_falta(
     tarjeta = pagina(client, caso, "ofertas")
     assert len(re.findall(r'<a class="btn [^"]*" href="%s">Subir el informe</a>' % re.escape(destino),
                           tarjeta)) == 2  # una por oferta sin informe
+
+
+# --- 5 · Tarjetas que esperan un documento ------------------------------------------------------------------
+
+
+def tarjetas_de(html):
+    """Las tarjetas de la lista de puntos (la sección `#lista`), no las de los detalles de abajo."""
+    html = html[html.index('id="lista"'):]
+    html = html[:html.index('id="rv-accesos"')]
+    return re.findall(r'<article class="dec [^"]*".*?</article>', html, re.S)
+
+
+def test_req228_la_tarjeta_que_espera_el_informe_lo_dice_y_ofrece_subirlo(client, caso):  # noqa: F811
+    """REQ-228: «Espera el informe técnico del área» y el botón «Subir el informe técnico» al mismo destino
+    que «Qué falta para dictaminar»; nunca «Falta su decisión»."""
+    from evaluon.journey import resumen_evaluador
+
+    destino = resumen_evaluador.informe_url(caso.procedure)
+    html = pagina(client, caso, "evaluacion", "?estado=informe")
+    tarjetas = tarjetas_de(html)
+    assert tarjetas
+    for t in tarjetas:
+        assert "Espera el informe técnico del área" in t
+        assert re.search(r'<a class="btn primario chico" href="%s">Subir el informe técnico</a>'
+                         % re.escape(destino), t)
+        assert "Falta su decisión" not in t
+
+
+def test_req228_la_tarjeta_que_espera_la_hoja_lo_dice_y_ofrece_subirla(client, caso):  # noqa: F811
+    """REQ-228: «Espera la hoja de compliance: haga la consulta y cargue el resultado» y «Subir la hoja de
+    compliance» de esa oferta."""
+    from evaluon.journey import ofertas_simple
+
+    html = pagina(client, caso, "evaluacion", "?estado=hoja")
+    tarjetas = tarjetas_de(html)
+    assert tarjetas
+    for t in tarjetas:
+        assert "Espera la hoja de compliance: haga la consulta y cargue el resultado" in t
+        assert "Falta su decisión" not in t
+        oferta = int(re.search(r"<b>Oferta (\d+)</b>", t).group(1))
+        pk = next(o.pk for o in caso.offers if o.number == oferta)
+        assert f'href="{ofertas_simple.hoja_url(caso.procedure, next(o for o in caso.offers if o.pk == pk))}">'\
+               "Subir la hoja de compliance</a>" in t
+
+
+def test_req228_una_propuesta_sigue_pidiendo_su_decision(client, caso):  # noqa: F811
+    """REQ-228: el rótulo de la decisión queda para los puntos con propuesta."""
+    tarjetas = tarjetas_de(pagina(client, caso, "evaluacion", "?estado=propuestos"))
+    assert tarjetas and all("Falta su decisión: confirmar, corregir o rechazar la propuesta." in t
+                            for t in tarjetas)
