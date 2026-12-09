@@ -156,7 +156,7 @@ def _filas(cuenta, procedure):
     filas = []
     for o in cuenta.ofertas:
         total = o.total
-        barra = tuple((e, o.n(e), round(100 * o.n(e) / total, 1)) for e in cuentas.ESTADOS
+        barra = tuple((e, o.n(e), max(1, round(100 * o.n(e) / total))) for e in cuentas.ESTADOS
                       if o.n(e)) if total else ()
         filas.append(Fila(
             numero=o.numero, oferente=o.oferta.bidder,

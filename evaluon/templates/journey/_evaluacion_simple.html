@@ -10,7 +10,7 @@
 <div class="rv-detalles" id="detalles">
   {% for d in details %}<details class="rv-detalle" id="x-{{ d.id }}"{% if d.id == abre %} open{% endif %}>
     <summary>{{ d.title }}</summary>
-    <div class="inline-detail open" id="{{ d.id }}"><div>
+    <div class="inline-detail" id="{{ d.id }}"><div>
       <article class="dt" aria-labelledby="{{ d.id }}-titulo">
         <h2 id="{{ d.id }}-titulo">{{ d.title }}</h2>
         {{ d.html }}
@@ -21,7 +21,7 @@
     <summary>Más detalle</summary>
     {% for d in mas_detalle %}<details class="rv-detalle" id="x-{{ d.id }}"{% if d.id == abre %} open{% endif %}>
       <summary>{{ d.title }}</summary>
-      <div class="inline-detail open" id="{{ d.id }}"><div>
+      <div class="inline-detail" id="{{ d.id }}"><div>
         <article class="dt" aria-labelledby="{{ d.id }}-titulo">
           <h2 id="{{ d.id }}-titulo">{{ d.title }}</h2>
           {{ d.html }}

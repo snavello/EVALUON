@@ -182,9 +182,13 @@ def test_req189_la_etapa_toma_las_mismas_cuentas(caso, cuentas):
         page = memo.matrix_page(caso.user, caso.procedure.pk)
         found = matriz_evaluacion.counts(page)
         etapa = matriz_evaluacion.compute(caso.user, caso.procedure)
-    assert tuple(found) == (7, 2, 1) and found.pending == cuentas.total == etapa.pending
-    assert etapa.detail == ("Por hacer: 7 puntos por decidir; 2 informes técnicos por cargar; "
-                            "1 observación por decidir.")
+    # T-442 (REQ-226): los propuestos por el sistema («cumple», «no cumple», «no aplica» sin confirmar)
+    # ya no suman a lo pendiente: son las sugerencias de la etapa.
+    assert tuple(found) == (4, 2, 1) and found.pending == cuentas.total - 3 == etapa.pending == 7
+    assert etapa.suggestions == 3
+    assert etapa.detail == ("Por hacer: 2 para revisar; 2 esperan la hoja de compliance; "
+                            "2 informes técnicos por cargar; 1 observación por decidir; "
+                            "3 propuestos por el sistema, sin confirmar.")
 
 
 # --- Lo que ve cada pantalla ------------------------------------------------------------------------
@@ -225,49 +229,35 @@ def _contador_del_menu(html, clave):
 
 def test_req189_la_pestana_evaluacion_da_en_todos_sus_lugares_los_numeros_del_modulo(
         client, caso, cuentas):
-    """REQ-189 (criterio 1): resumen de la propuesta, mosaicos, lista «Por hacer», contador del menú
-    y «Qué hay y qué falta» dicen lo mismo que el módulo."""
+    """REQ-189 (criterio 1), T-442 (REQ-225, REQ-226): el resumen del evaluador, el resumen de la
+    propuesta, la lista «Por hacer», el contador del menú y «Qué hay y qué falta» dicen lo mismo que
+    el módulo. La pestaña ya no tiene mosaicos (feature 031)."""
     html = _pagina(client, caso, "evaluacion")
-    mosaicos = {k: _texto(v) for k, v in _mosaicos(html).items()}
-    # El resumen de «Propuesta del sistema».
+    assert not _mosaicos(html)
+    # El resumen de «Propuesta del sistema»: «Para revisar» y los propuestos, aparte (REQ-226).
     resumen = _texto(re.search(r'<div class="resumen" id="e-resumen">.*?</div>', html, re.S).group(0))
     assert resumen == (f"Requisitos {cuentas.requisitos} Ofertas {cuentas.ofertas} "
-                       f"Puntos {cuentas.total_puntos} Por decidir {cuentas.por_decidir}")
+                       f"Puntos {cuentas.total_puntos} Para revisar 4 Propuestos sin confirmar "
+                       f"{cuentas.propuestos}")
     assert "9 requisitos × 2 ofertas evaluadas = 18 puntos" in _texto(html)
-    # Los mosaicos.
-    assert mosaicos["pendientes"].startswith(f"Por hacer {cuentas.total}")
-    n = cuentas.por_resultado["no"]
-    assert mosaicos["nocumple"].startswith(f"No cumple {n} punto{'' if n == 1 else 's'}")
-    for clave, nombre in (("noencontrado", "Sin dato suficiente para decidir"),
-                          ("faltasaberaplica", "Falta saber si este punto aplica"),
-                          ("documentoexigido", "Falta el documento"),
-                          ("probablementecumple", "Probablemente cumple, a verificar"),
-                          ("probablementenocumple", "Probablemente no cumple, a verificar"),
-                          ("evidenciainsuficiente", "Evidencia insuficiente en la oferta"),
-                          ("documentofalta", "Se resuelve con una consulta externa")):
-        n = cuentas.por_resultado[{"noencontrado": "ne", "faltasaberaplica": "cs",
-                                   "documentoexigido": "fd", "evidenciainsuficiente": "ei",
-                                   "probablementecumple": "pc", "probablementenocumple": "pn",
-                                   "documentofalta": "df"}[clave]]
-        assert mosaicos[clave].startswith(f"{nombre} {n} punto{'' if n == 1 else 's'}"), clave
-    assert "nodeterminado" not in mosaicos
-    assert "Puntos que no cumplen" in mosaicos["nocumple"]
-    assert mosaicos["descartes"].startswith(f"Observaciones {cuentas.n_observaciones} por decidir")
-    # El contador del menú.
-    assert _contador_del_menu(html, "evaluacion") == cuentas.total
-    # La lista «Por hacer» (feature 025, T-378): las tres clases con su cuenta suman el total y cada
-    # punto por decidir es una ficha, una sola vez.
+    # El resumen del evaluador: «Para revisar» sin lo propuesto; los propuestos, en su línea.
+    tabla = html[html.index('class="rv-tabla"'):html.index("</table>")]
+    assert 'aria-label="4 Para revisar, todas las ofertas"' in tabla
+    assert re.search(r'data-falta="propuestos">\s*<span class="rv-n rv-c-cumple">3</span>', html)
+    # El contador del menú no suma lo que el sistema propone: son las sugerencias.
+    assert _contador_del_menu(html, "evaluacion") == cuentas.total - cuentas.propuestos == 7
+    # La lista «Por hacer» (feature 025, T-378), sin las fichas: están en la lista de puntos.
     lista = _detalle(html, "d-pendientes")
     cifras = [int(n) for n in re.findall(r'<span class="ph-n[^"]*">(\d+)</span>', lista)]
-    assert cifras == [cuentas.por_decidir, cuentas.n_informes_por_cargar, cuentas.n_observaciones]
-    assert sum(cifras) == cuentas.total
-    assert lista.count('<article class="dec ph-ficha"') == cuentas.por_decidir
+    assert cifras == [4, cuentas.n_informes_por_cargar, cuentas.n_observaciones]
+    assert lista.count('<article class="dec ph-ficha"') == 0
     assert "Por hacer" in _texto(lista) and "Pendientes de decidir" not in _texto(html)
     # Nada de «preguntas abiertas» como pendiente aparte (REQ-190).
     assert "pregunta abierta" not in _texto(lista)
     # «Qué hay y qué falta»: el detalle lo dice completo.
-    assert ("Por hacer: 7 puntos por decidir; 2 informes técnicos por cargar; "
-            "1 observación por decidir") in _texto(html)
+    assert ("Por hacer: 2 para revisar; 2 esperan la hoja de compliance; 2 informes técnicos por "
+            "cargar; 1 observación por decidir; 3 propuestos por el sistema, sin confirmar"
+            ) in _texto(html)
 
 
 def test_req189_el_mosaico_de_preguntas_ya_no_existe_y_la_lista_da_sus_cuentas(
@@ -295,23 +285,24 @@ def test_req189_la_portada_y_el_mapa_dan_los_numeros_del_modulo(client, caso, cu
             f"{r['fd']} sin el documento exigido · {r['df']} se resuelven con una consulta externa · "
             f"{r['na']} no aplican · {r['esp']} esperan el informe técnico") in texto
     assert (f"{cuentas.decididos} de {cuentas.de_los_que_no_esperan} puntos decididos") in texto
-    assert f"Decidir {cuentas.por_decidir} puntos" in texto
+    assert "Decidir" not in texto.replace("Decidir qué", "")
     assert "Contestar" not in texto and "puntos no determinados" not in texto
     assert "propuestas «cumple»" not in texto and not re.search(r"(?<!\w)a decidir", texto)
-    assert ("Los 7 puntos por decidir son 1 sin dato suficiente para decidir, 1 sin el documento "
-            "exigido, 2 se resuelven con una consulta externa, 1 «no cumple» sin confirmar, 1 «cumple» "
-            "sin confirmar y 1 «no aplica» sin confirmar.") in texto
+    assert ("Para revisar: 1 sin dato suficiente para decidir, 1 sin el documento exigido y 2 se "
+            "resuelven con una consulta externa. Propuestos por el sistema, sin confirmar: 1 «no "
+            "cumple», 1 «cumple» y 1 «no aplica».") in texto
     assert ("De 18 puntos (9 requisitos × 2 ofertas evaluadas): 3 cumplen, 1 no cumple, 3 sin dato "
             "suficiente para decidir, 1 sin el documento exigido, 3 se resuelven con una "
             "consulta externa, ") in texto
-    assert _contador_del_menu(html, "evaluacion") == cuentas.total
+    assert _contador_del_menu(html, "evaluacion") == cuentas.total - cuentas.propuestos
 
 
 def test_req189_la_lista_de_procedimientos_dice_lo_mismo(client, caso, cuentas):
-    """REQ-189: la fila del procedimiento en el inicio trae la acción «Decidir N puntos»."""
+    """REQ-189, T-442 (REQ-226): la fila del procedimiento en el inicio trae la acción «Revisar N
+    puntos», con los que el sistema no pudo decidir solo (sin lo que propone)."""
     entrar(client, caso.user)
     html = client.get(reverse("expedientes:fila", args=[caso.procedure.pk])).content.decode()
-    assert f"Decidir {cuentas.por_decidir} puntos" in _texto(html)
+    assert f"Revisar {cuentas.para_revisar + cuentas.esperan_hoja} puntos" in _texto(html)
     assert "Contestar" not in _texto(html)
 
 
@@ -379,9 +370,14 @@ def test_req190_un_punto_con_pregunta_abierta_cuenta_una_vez(client, caso, cuent
     with memo.scope():
         resumen = sections_for(caso.user, caso.procedure).get("evaluacion")
     puntos = [i for i in resumen.pending_items if i.kind == "par"]
-    assert len(puntos) == cuentas.por_decidir == 7 and all(i.count == 1 for i in puntos)
+    # T-442 (REQ-226): los propuestos por el sistema son sugerencias, no «para revisar».
+    propuestos = [i for i in resumen.suggestion_items if i.kind == "propuesto"]
+    assert len(puntos) == cuentas.por_decidir - cuentas.propuestos == 4
+    assert len(propuestos) == cuentas.propuestos == 3
+    assert all(i.count == 1 for i in puntos + propuestos)
     assert not [i for i in resumen.pending_items if i.kind == "pregunta"]
-    assert resumen.pending == sum(i.count for i in resumen.pending_items) == cuentas.total
+    assert resumen.pending == sum(i.count for i in resumen.pending_items) == cuentas.total - 3
+    assert resumen.suggestions == sum(i.count for i in resumen.suggestion_items) == 3
 
 
 def test_req190_la_pregunta_de_un_punto_decidido_no_cuenta_y_se_sigue_viendo_y_respondiendo(
@@ -445,9 +441,9 @@ def test_req188_los_once_resultados_tienen_un_solo_nombre():
 
 
 def test_req188_la_accion_de_decidir_en_singular_y_plural():
-    """REQ-188, REQ-189: «Decidir 1 punto» y «Decidir 34 puntos»."""
-    assert acciones._texto_decidir(1) == "Decidir 1 punto"
-    assert acciones._texto_decidir(34) == "Decidir 34 puntos"
+    """REQ-188, REQ-189, T-442 (REQ-226): «Revisar 1 punto» y «Revisar 34 puntos»."""
+    assert acciones._texto_decidir(1) == "Revisar 1 punto"
+    assert acciones._texto_decidir(34) == "Revisar 34 puntos"
 
 
 def test_req189_la_accion_lleva_al_cuadro_con_la_primera_celda_por_decidir(client, caso, cuentas):
@@ -458,7 +454,7 @@ def test_req189_la_accion_lleva_al_cuadro_con_la_primera_celda_por_decidir(clien
         todas = acciones.armar(caso.user, caso.procedure, resumen)
     del_paso_6 = [a for a in todas if a.paso == 6 and a.tipo == "pendiente"]
     decidir = [a for a in del_paso_6 if a.kind == acciones.K_DECIDIR]
-    assert [(a.texto, a.cuenta) for a in decidir] == [("Decidir 7 puntos", 7)]
+    assert [(a.texto, a.cuenta) for a in decidir] == [("Revisar 4 puntos", 4)]
     assert not [a for a in todas if a.kind in ("pregunta", "no_cumple", "cumple")]
     primera = caso.offers[0].pk, caso.formal[0].pk
     assert decidir[0].url.endswith(f"?filtro=pendiente&celda={primera[0]}-{primera[1]}"
@@ -508,12 +504,15 @@ def test_req189_los_grupos_de_la_lista_usan_los_numeros_del_modulo(client, caso,
 
 
 def test_req189_el_mosaico_por_hacer_nombra_lo_que_hay_por_hacer(client, caso):
-    """REQ-189: el renglón de abajo del mosaico «Por hacer» nombra cada clase con su cuenta, con los
-    textos de la lista, y no habla de «grupos»."""
-    mosaico = _texto(_mosaicos(_pagina(client, caso, "evaluacion"))["pendientes"])
-    assert "grupos" not in mosaico and "uno por uno" not in mosaico
-    assert ("7 puntos por decidir · 1 observación por decidir · 2 informes técnicos por cargar"
-            in mosaico)
+    """REQ-189, T-442: el renglón de abajo del cuadro «Por hacer» (el de las otras secciones; la de
+    Evaluación ya no tiene mosaicos) nombra cada clase con su cuenta y no habla de «grupos»."""
+    from evaluon.journey.tablero import resumen as tablero_resumen
+    with memo.scope():
+        seccion = sections_for(caso.user, caso.procedure).get("evaluacion")
+    sub = tablero_resumen.pending_tile(
+        seccion.pending, [(seccion, i) for i in seccion.pending_items]).sub
+    assert "grupos" not in sub and "uno por uno" not in sub
+    assert "4 puntos para revisar · 1 observación por decidir · 2 informes técnicos por cargar" in sub
 
 
 def test_req189_el_mosaico_por_hacer_corta_en_tres_y_dice_cuantos_mas():
@@ -524,8 +523,8 @@ def test_req189_el_mosaico_por_hacer_corta_en_tres_y_dice_cuantos_mas():
              for i in (2, 3, 4, 5)]
     assert resumen.pending_tile(14, filas).sub == (
         "2 cosas 2 por hacer · 3 cosas 3 por hacer · 4 cosas 4 por hacer y 1 más")
-    unica = [(None, Item("Uno", "/x", 1, kind="par", noun="puntos por decidir"))]
-    assert resumen.pending_tile(1, unica).sub == "1 punto por decidir"
+    unica = [(None, Item("Uno", "/x", 1, kind="par", noun="puntos para revisar"))]
+    assert resumen.pending_tile(1, unica).sub == "1 punto para revisar"
 
 
 def test_req189_el_orden_economico_dice_puntos_por_decidir_por_oferta(client, caso, cuentas):
@@ -535,15 +534,18 @@ def test_req189_el_orden_economico_dice_puntos_por_decidir_por_oferta(client, ca
     total = html.split('id="t-orden-total"', 1)[1].split("</table>", 1)[0]
     texto = _texto(total)
     assert "pregunta" not in texto
-    assert f"{cuentas.por_decidir_de[1]} puntos por decidir" in texto
-    assert f"{cuentas.por_decidir_de[2]} puntos por decidir" in texto
+    # T-442 (REQ-226): «para revisar» no cuenta lo que el sistema propone.
+    for numero in (1, 2):
+        revisar = sum(1 for p in cuentas.puntos
+                      if p.offer.number == numero and p.estado in por_hacer.SIN_DETERMINAR)
+        assert f"{revisar} para revisar" in texto
 
 
 def test_req188_la_guia_de_evi_del_paso_6_dice_lo_mismo_que_la_accion():
     """REQ-188: la guía del paso 6 nombra la acción «Decidir N puntos» y no «Contestar preguntas»."""
     from evaluon.journey.evi import textos
     hacer = textos.PASOS[6].hacer
-    assert "Decida los puntos por decidir y resuelva las observaciones." in hacer
+    assert "Revise los puntos para revisar, confirme lo que propone el sistema y resuelva las observaciones." in hacer
     assert not [t for t in hacer if "Conteste" in t]
 
 
@@ -632,7 +634,7 @@ def test_req190_un_punto_con_dos_preguntas_cuenta_una_vez(caso_completo):
     assert c.preguntas_de_decididos == 0 and c.subsanaciones_de_decididos == 0
     with memo.scope():
         resumen = sections_for(caso_completo.user, caso_completo.procedure).get("evaluacion")
-    assert len([i for i in resumen.pending_items if i.kind == "par"]) == 2
+    assert len([i for i in resumen.pending_items if i.kind == "par"]) == 1  # el otro es un propuesto
 
 
 def test_req189_las_pantallas_dan_lo_mismo_que_el_modulo_con_esas_clases(client, caso_completo):
@@ -641,8 +643,12 @@ def test_req189_las_pantallas_dan_lo_mismo_que_el_modulo_con_esas_clases(client,
     c = _cuentas_de(caso_completo)
     html = _pagina(client, caso_completo, "evaluacion")
     resumen = _texto(re.search(r'<div class="resumen" id="e-resumen">.*?</div>', html, re.S).group(0))
+    from evaluon.journey import cuenta as cuenta_unica  # T-442: «Para revisar» y propuestos
+    with memo.scope():
+        contada = cuenta_unica.of_procedure(caso_completo.user, caso_completo.procedure)
     assert resumen == (f"Requisitos {c.requisitos} Ofertas {c.ofertas} Puntos {c.total_puntos} "
-                       f"Por decidir {c.por_decidir}")
+                       f"Para revisar {contada.para_revisar} Propuestos sin confirmar "
+                       f"{contada.propuestos}")
     tabla = html.split('id="s4-resultado"', 1)[1].split("</table>", 1)[0]
     filas = {int(n): [int(x) for x in re.findall(r'<td class="n">(\d+)</td>', fila)]
              for n, fila in re.findall(r'<th scope="row">(\d+) · .*?</th>(.*?)</tr>', tabla, re.S)}

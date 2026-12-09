@@ -26,7 +26,7 @@
         {% for f in r.filas %}<tr>
           <th scope="row"><span class="rv-of">Oferta {{ f.numero }}</span><br><span class="rv-tot">{{ f.oferente }} · {{ f.docs }}</span></th>
           {% if f.evaluada %}{% for c in f.celdas %}<td>{% if c.url %}<a class="rv-num rv-c-{{ c.estado }}" href="{{ c.url }}" aria-label="{{ c.nombre_accesible }}">{{ c.n }}</a>{% else %}<span class="rv-num rv-cero" aria-label="{{ c.nombre_accesible }}">{{ c.n }}</span>{% endif %}</td>{% endfor %}
-          <td><div class="rv-barra" role="img" aria-label="{% for e, n, w in f.barra %}{{ n }} {% for est, nom in r.leyenda %}{% if est == e %}{{ nom }}{% endif %}{% endfor %}{% if not forloop.last %}, {% endif %}{% endfor %}">{% for e, n, w in f.barra %}<i class="rv-b-{{ e }}" style="flex: {{ n }}"></i>{% endfor %}</div></td>
+          <td><div class="rv-barra" role="img" aria-label="{% for e, n, w in f.barra %}{{ n }} {% for est, nom in r.leyenda %}{% if est == e %}{{ nom }}{% endif %}{% endfor %}{% if not forloop.last %}, {% endif %}{% endfor %}">{% for e, n, w in f.barra %}<i class="rv-b-{{ e }} rv-w-{{ w }}"></i>{% endfor %}</div></td>
           {% else %}<td colspan="6" class="rv-sin">Todavía sin evaluar</td>{% endif %}
         </tr>{% endfor %}
       </tbody>
@@ -53,7 +53,7 @@
       {% for l in r.faltan %}<li data-falta="{{ l.clave }}">
         <span class="rv-n rv-c-{{ l.clase }}">{{ l.n }}</span>
         <span class="rv-q">{{ l.titulo }}<small>{{ l.detalle }}</small></span>
-        <a class="btn {% if forloop.first %}primario{% else %}secundario{% endif %} chico" href="{{ l.url }}">{{ l.boton }}</a>
+        <a class="btn secundario chico" href="{{ l.url }}">{{ l.boton }}</a>
         {% if l.clave == "propuestos" and r.puede_confirmar %}{% for numero, n, url in r.confirmar %}<a class="btn secundario chico" href="{{ url }}">Confirmar en conjunto · oferta {{ numero }} ({{ n }})</a>{% endfor %}{% endif %}
       </li>{% endfor %}
     </ul>{% else %}<p class="rv-vacio">No falta nada para dictaminar.</p>{% endif %}

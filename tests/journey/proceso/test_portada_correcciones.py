@@ -125,8 +125,8 @@ def test_h5_comillas_angulares_en_toda_la_pantalla(client, caso_varios_en_curso)
     html = html_de(client, caso_varios_en_curso)
     cuerpo = html[html.index('id="portada-titulo"'):]
     assert "“" not in cuerpo and "”" not in cuerpo
-    assert "Decidir 12 puntos" in cuerpo and "Los 12 puntos por decidir son" in cuerpo
-    assert "«no cumple» sin confirmar" in cuerpo and "«cumple» sin confirmar" in cuerpo
+    assert "Revisar 6 puntos" in cuerpo and "Para revisar: 6 sin dato suficiente" in cuerpo
+    assert "1 «no cumple» y 5 «cumple»" in cuerpo
 
 
 def test_h7_cada_boton_dice_el_verbo_de_su_linea(client, caso_varios_en_curso):
@@ -135,7 +135,7 @@ def test_h7_cada_boton_dice_el_verbo_de_su_linea(client, caso_varios_en_curso):
     bloque = html[html.index('id="ahora-titulo"'):html.index('id="pasos-titulo"')]
     patron = r'data-accion="([^"]+)".*?class="btn primario chico"[^>]*>([^<]+)<'
     por_id = dict(re.findall(patron, bloque, re.S))
-    assert por_id["6-pendiente-decidir"] == "Decidir"
+    assert por_id["6-pendiente-decidir"] == "Revisar"
     assert not {"6-pendiente-no_cumple", "6-pendiente-cumple", "6-pendiente-pregunta"} & set(por_id)
     assert por_id["4-pendiente-informe_falta"] == "Subir"
     assert list(por_id.values()).count("Resolver") <= 1

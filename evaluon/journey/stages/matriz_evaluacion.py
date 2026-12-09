@@ -52,7 +52,6 @@ class Counts(NamedTuple):
     points: int  # para revisar y los que esperan la hoja de compliance (sin los propuestos)
     reports: int
     discards: int
-    proposed: int = 0  # propuestos por el sistema, sin confirmar: no suman a `pending`
 
     @property
     def pending(self):
@@ -65,7 +64,7 @@ def counts(page):
     found = por_hacer.de(page)
     return Counts(points=found.para_revisar + found.esperan_hoja,
                   reports=found.n_informes_por_cargar + found.n_informes_sin_ok,
-                  discards=found.n_observaciones, proposed=found.propuestos)
+                  discards=found.n_observaciones)
 
 
 def compute(user, procedure):
@@ -83,7 +82,7 @@ def compute(user, procedure):
     pending = found.pending
     decide_url = view_url if base.is_evaluator(user) else None
 
-    suggestions = found.proposed
+    suggestions = por_hacer.de(page).propuestos  # sin confirmar: no suman a `pending`
     if pending == 0 and not suggestions:
         return base.Stage(state=base.LISTA, suggestions=0, decide_url=decide_url,
                           detail="No queda nada por hacer." + hint, **common)
