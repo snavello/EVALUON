@@ -1,6 +1,6 @@
 # Plan 032 · El mismo requisito, tratado igual en todas las ofertas
 
-Estado: borrador · Fecha: 2026-12-09 · Aprobó: —
+Estado: aprobado por el responsable el 2026-12-09 («Aprobado», con el cambio de ir sobre el caso real, sin caso inventado) · Fecha: 2026-12-09
 
 Spec: `specs/032-consistencia-entre-ofertas/spec.md` (REQ-233 a REQ-239, aprobada el 2026-12-09). Decisiones de origen: ADR-0104. Carril completo (ADR-0081), salvo REQ-236, que es de exposición y va con verificación liviana.
 
