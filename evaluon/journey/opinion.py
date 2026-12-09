@@ -590,7 +590,13 @@ def phrase_of(result, quoted=False, portal=False, where=None, gaps=None):
         if found:
             return found
     elif doubt == Doubt.SIN_DATO or (doubt in ("", Doubt.DUDA) and not quoted):
-        return missing_phrase(where)
+        # T-441: con un motivo propio guardado, el genérico «la oferta no trae…» lo contradice: se calla.
+        explanation = (getattr(result, "explanation", "") or "").strip()
+        phrase = missing_phrase(where)
+        if (doubt == Doubt.SIN_DATO and explanation and not is_fixed_explanation(explanation)
+                and not phrase.startswith("falta «")):
+            return ""
+        return phrase
     elif doubt == Doubt.SIN_CORROBORAR:
         return ("hay un texto, pero al revisarlo no alcanza para afirmar lo que pide "
                 f"{_point(label)}")
