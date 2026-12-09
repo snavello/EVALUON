@@ -72,6 +72,7 @@ class Resumen:
     leyenda: tuple
     puede_confirmar: bool = False
     confirmar: tuple = ()  # (oferta, n, url) de la confirmación en conjunto de `journey/bloque.py`
+    menu: str = ""  # de qué se compone el número de la pestaña en el menú (T-445)
 
 
 @dataclass(frozen=True)
@@ -209,6 +210,33 @@ def _lineas(cuenta, procedure, evaluador):
     return tuple(lineas)
 
 
+def _menu(user, procedure):
+    """De qué se compone el número de «Evaluación y dictamen» en el menú: lo que hay por hacer
+    (`stages/matriz_evaluacion.counts`), parte por parte. Vacío si no hay nada por hacer."""
+    from evaluon.accounts import permissions
+    from evaluon.audit.models import Channel
+    from evaluon.journey import memo, por_hacer
+
+    with permissions.viewing(user):
+        found = por_hacer.de(memo.matrix_page(user, procedure.pk, channel=Channel.SCREEN))
+    partes = [(found.para_revisar, "punto para revisar", "puntos para revisar"),
+              (found.esperan_hoja, "punto que espera la hoja de compliance",
+               "puntos que esperan la hoja de compliance"),
+              (found.n_informes_por_cargar, "informe técnico por subir",
+               "informes técnicos por subir"),
+              (found.n_informes_sin_ok, "informe técnico con su ok pendiente",
+               "informes técnicos con su ok pendiente"),
+              (found.n_observaciones, "observación por decidir", "observaciones por decidir")]
+    partes = [(n, uno if n == 1 else varios) for n, uno, varios in partes if n]
+    total = sum(n for n, _ in partes)
+    if not total:
+        return ""
+    textos = [f"{n} {nombre}" for n, nombre in partes]
+    lista = textos[0] if len(textos) == 1 else ", ".join(textos[:-1]) + " y " + textos[-1]
+    return (f"El número del menú ({total}) es lo que hay por hacer: {lista}. "
+            "Lo que el sistema propone y falta confirmar no se cuenta ahí.")
+
+
 def build(user, procedure, cuenta):
     """El `Resumen` que dibuja la plantilla."""
     evaluador = getattr(user, "commission_role", "") == CommissionRole.EVALUATOR
@@ -221,4 +249,5 @@ def build(user, procedure, cuenta):
         totales=tuple(_celda(procedure, e, cuenta.totales[e]) for e in cuentas.ESTADOS),
         requisitos=cuenta.requisitos.se_evaluan, faltan=lineas,
         leyenda=tuple((e, cuentas.NOMBRES[e]) for e in cuentas.ESTADOS),
-        puede_confirmar=evaluador and bool(confirmar), confirmar=confirmar)
+        puede_confirmar=evaluador and bool(confirmar), confirmar=confirmar,
+        menu=_menu(user, procedure))

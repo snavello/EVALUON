@@ -54,9 +54,9 @@
         <span class="rv-n rv-c-{{ l.clase }}">{{ l.n }}</span>
         <span class="rv-q">{{ l.titulo }}<small>{{ l.detalle }}</small></span>
         <a class="btn secundario chico" href="{{ l.url }}">{{ l.boton }}</a>
-        {% if l.clave == "propuestos" and r.puede_confirmar %}{% for numero, n, url in r.confirmar %}<a class="btn secundario chico" href="{{ url }}">Confirmar en conjunto · oferta {{ numero }} ({{ n }})</a>{% endfor %}{% endif %}
+        {% if l.clave == "propuestos" and r.puede_confirmar %}<span class="rv-conf">{% for numero, n, url in r.confirmar %}<a class="btn secundario chico" href="{{ url }}">Confirmar en conjunto · oferta {{ numero }} ({{ n }})</a>{% endfor %}</span>{% endif %}
       </li>{% endfor %}
-    </ul>{% else %}<p class="rv-vacio">No falta nada para dictaminar.</p>{% endif %}
+    </ul>{% if r.menu %}<p class="rv-nota" id="rv-menu">{{ r.menu }}</p>{% endif %}{% else %}<p class="rv-vacio">No falta nada para dictaminar.</p>{% endif %}
   </section>
 </div>
 {% endwith %}
