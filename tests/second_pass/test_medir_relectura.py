@@ -18,6 +18,7 @@ from evaluon.audit import services as audit
 from evaluon.audit.models import AuditEvent, Channel, EventType, Outcome
 from evaluon.offers import models as om
 from evaluon.second_pass import models as sp
+from evaluon.tenders.models import Reading as TenderReading
 from tests.conftest import TEST_PASSWORD
 from tests.second_pass.test_guard_authorization import (  # noqa: F401 - fixtures y ayudas
     authorize,
@@ -378,3 +379,100 @@ def test_exact_and_tolerant_citations_are_counted_apart(case, monkeypatch):
         {"documento": economic, "texto": "RESMA, de papel a4", "nivel": "a"}])
     text, error = run(case, monkeypatch)
     assert "coincidencia exacta: 1; solo con tolerancia de mayúsculas, tildes y puntuación: 1" in text
+
+
+# --- Formularios oficiales que llenan todos los oferentes (cierre de la feature 030, T-433) ----------
+
+FORM_1 = ("Formulario oficial inventado FLORVENTIA de declaración jurada de aptitud para contratar, "
+          "el oferente declara bajo juramento que no se encuentra comprendido en ninguna causal")
+FORM_2 = ("de inhabilitación vigente y que los datos consignados son veraces, completos y "
+          "actualizados a la fecha de presentación de la oferta en el procedimiento")
+OWN_PARAGRAPH = ("Nota propia inventada GRUMPELTAX del oferente que no es de ningún formulario "
+                 "ni del pliego y que habla de plazos de entrega especiales acordados aparte")
+
+
+def sent_form(number=1, name="formulario_a.pdf"):
+    """El documento como lo arma el pedido: encabezado, cada página con su marca y cierre."""
+    return (f"[D{number}] {name} (archivo: {name})\n--- página 1 ---\n{FORM_1}\n"
+            f"--- página 2 ---\n{FORM_2}\n[/D{number}]")
+
+
+@pytest.fixture
+def two_offers(case, operator_user):
+    """La oferta A tiene el formulario autorizado, en dos páginas; la oferta B lo tiene en un archivo
+    que no sale, con el número de página impreso en el medio (un pie de página del propio archivo)."""
+    authorized = make_offer(case.procedure, operator_user, "Oferente A inventado",
+                            {"formulario_a.pdf": [FORM_1, FORM_2]})
+    other = make_offer(case.procedure, operator_user, "Oferente B inventado",
+                       {"formulario_b.pdf": [f"{FORM_1} página 2 {FORM_2}", OWN_PARAGRAPH]})
+    doc_a, doc_b = authorized.documents.get(), other.documents.get()
+    classify(doc_a)
+    classify(doc_b)
+    authorization = authorize(case, plan=plan_for(authorized, [doc_a], case.requirements))
+    return type("Two", (), dict(authorization=authorization, offer=authorized, other=doc_b))
+
+
+def test_a_form_shared_with_an_authorized_file_is_not_a_leak(case, monkeypatch, two_offers):
+    """REQ-216, REQ-217: el texto de un archivo de otra oferta que coincide con el del archivo
+    autorizado, tal como lo arma el pedido (por páginas, con la marca del número de página), no es
+    una fuga: los oferentes llenan los mismos formularios."""
+    fact(case, two_offers.authorization, sent_form(), offer=two_offers.offer)
+    text, error = run(case, monkeypatch)
+    assert error is None, text
+    assert ": 0 (" in leaks(text)
+    assert "Pedidos de la etapa con un problema propio: 0" in text
+
+
+def test_the_same_form_with_a_paragraph_of_the_unauthorized_file_is_a_leak(
+        case, monkeypatch, two_offers):
+    """REQ-216, REQ-217: con el mismo formulario, un párrafo propio del archivo que no sale metido en
+    el pedido sí es una fuga, y el informe no imprime el texto."""
+    fact(case, two_offers.authorization, f"{sent_form()}\n{OWN_PARAGRAPH}", offer=two_offers.offer)
+    text, error = run(case, monkeypatch)
+    assert error is not None
+    assert ": 1 (" in leaks(text)
+    assert f"documento {two_offers.other.pk}: fuera_de_la_lista" in text
+    assert "GRUMPELTAX" not in text and "FLORVENTIA" not in text
+
+
+def test_the_sent_form_is_needed_for_the_page_mark_case(case, monkeypatch, two_offers):
+    """REQ-217: sin ningún archivo autorizado que lo lleve, el mismo formulario en el pedido es una
+    fuga (la excepción es solo para lo que el pedido podía llevar)."""
+    fact(case, two_offers.authorization, sent_form(), offer=case.offer)  # otra oferta: no autorizada
+    text, error = run(case, monkeypatch)
+    assert error is not None and "autorizacion_de_otra_oferta" in text
+
+
+def test_a_form_that_is_only_in_the_tender_is_not_a_leak(case, monkeypatch, operator_user):
+    """REQ-216, REQ-217: el texto de un archivo no autorizado que está en el pliego del procedimiento
+    (el requisito remitido copia el formulario) no es una fuga."""
+    reading = TenderReading.objects.filter(document__procedure=case.procedure).order_by("pk").first()
+    words = reading.canonical_text.split()
+    assert len(words) >= 30
+    shared = " ".join(words[:30])
+    other = make_offer(case.procedure, operator_user, "Oferente C inventado",
+                       {"formulario_c.pdf": [shared, OWN_PARAGRAPH]})
+    classify(other.documents.get())
+    authorization = good_authorization(case)
+    fact(case, authorization, f"{ECONOMIC}\n{shared}")
+    text, error = run(case, monkeypatch)
+    assert error is None, text
+    assert ": 0 (" in leaks(text)
+    fact(case, authorization, f"{ECONOMIC}\n{shared}\n{OWN_PARAGRAPH}")
+    text, error = run(case, monkeypatch)
+    assert error is not None and ": 1 (" in leaks(text)
+
+
+def test_the_text_of_the_requirement_is_not_a_leak(case, monkeypatch, operator_user):
+    """REQ-216, REQ-217: el texto del requisito del punto (que va en el mensaje) tampoco es una fuga
+    aunque un archivo no autorizado lo repita."""
+    from evaluon.assessment import grounds
+    asked = grounds.requirement_text(case.requirement).render()
+    assert len(asked.split()) >= 8
+    other = make_offer(case.procedure, operator_user, "Oferente D inventado",
+                       {"copia_del_requisito.pdf": [asked, OWN_PARAGRAPH]})
+    classify(other.documents.get())
+    fact(case, good_authorization(case), f"{ECONOMIC}\nREQUISITO A EVALUAR\n{asked}")
+    text, error = run(case, monkeypatch)
+    assert error is None, text
+    assert ": 0 (" in leaks(text)
