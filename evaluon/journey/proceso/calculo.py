@@ -134,8 +134,9 @@ def _paso1(c):
                  else "Sin pliego cargado")
     # Lo que el Portal lista y falta se dice igual que en «Pliego y matriz» y en el resumen (T-443).
     listados, cargados = s2_documentos.listed_count(c.procedure)
-    if listados > cargados:
-        paso.dato += f"; el Portal lista {listados}: faltan {listados - cargados}"
+    from evaluon.journey import pliego_simple  # importa módulos que importan a este: al usarlo
+    paso.dato += pliego_simple.frase_extra(cuenta_unica.DocsPliego(
+        listados=listados, pliego=cargados, normativa=len(s2_documentos.in_normativa(c.procedure))))
     if _con_error(paso, etapa, portal):
         return paso
     abiertas = c.abiertas(1)

@@ -160,6 +160,9 @@ class DocsPliego:
     circulares: int = 0
     # Cuántos documentos del pliego y anexos lista el Portal (cargados, por tomar y no bajados).
     listados: int = 0
+    # Cuántos de los que el Portal lista y no dejó bajar son el pliego general o su disposición, que ya
+    # están en la normativa del sistema (T-460): no cuentan en `listados` ni en `faltan`.
+    normativa: int = 0
 
     @property
     def total(self):
@@ -249,7 +252,8 @@ def _docs_pliego(procedure):
     pliego = sum(1 for d in documentos if d.kind == DocumentKind.PLIEGO)
     listados, _ = s2_documentos.listed_count(procedure)
     return DocsPliego(pliego=pliego, anexos=len(documentos) - pliego,
-                      circulares=len(s3_circulares.states(procedure)), listados=listados)
+                      circulares=len(s3_circulares.states(procedure)), listados=listados,
+                      normativa=len(s2_documentos.in_normativa(procedure)))
 
 
 def _requisitos(page):

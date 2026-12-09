@@ -201,22 +201,77 @@ _ANOMALY_DOCUMENT = re.compile(r"documento «(?P<name>.+)»")
 def not_downloaded(procedure):
     """Los documentos que el Portal lista para el procedimiento y no se pudieron bajar:
     `[(nombre, motivo)]`, de las anomalías de la última propuesta de cada enlace, sin los que ya
-    tienen en el procedimiento un documento con el mismo título (subido a mano). Una vez por pedido
-    (T-338)."""
-    return memo.once(("s2_not_downloaded", procedure.pk), lambda: _not_downloaded(procedure))
+    tienen en el procedimiento un documento con el mismo título (subido a mano) y sin los que ya
+    están en la normativa del sistema (`in_normativa`, T-460). Una vez por pedido (T-338)."""
+    return memo.once(("s2_not_downloaded", procedure.pk),
+                     lambda: _split_not_downloaded(procedure)[0])
 
 
-def _not_downloaded(procedure):
-    titles = {" ".join(title.casefold().split())
-              for title in procedure.documents.values_list("title", flat=True)}
-    found = {}
+def in_normativa(procedure):
+    """`[(nombre, motivo)]` de los documentos que el Portal lista y no dejó bajar, y que son el pliego
+    general de bases y condiciones o su disposición aprobatoria, cuya norma ya está en la base de
+    normativa del sistema: no son del caso y no hace falta subirlos (T-460, REQ-227)."""
+    return memo.once(("s2_in_normativa", procedure.pk),
+                     lambda: _split_not_downloaded(procedure)[1])
+
+
+# La norma que aprueba el pliego único de bases y condiciones generales: sus datos de identidad en la
+# base de normativa (`norms.Norm`: tipo, número, año y organismo emisor). La sección del Portal en que
+# figura el documento (`condiciones_generales`) dice que es de ese pliego; la norma, que el sistema ya
+# la tiene.
+GENERAL_NORM = ("disposicion", "32", 2023, "sdg adf")
+GENERAL_SECTION = "condiciones_generales"
+
+
+def _general_norm_in_base():
+    from evaluon.norms.models import Norm
+    from evaluon.norms.services.loading import normalize_identity
+    norm_type, number, year, issuer = GENERAL_NORM
+    return any(normalize_identity(n.issuer) == issuer
+               for n in Norm.objects.filter(norm_type=norm_type, number=number, year=year))
+
+
+def _general_names(link, proposal):
+    """Los nombres (normalizados) de los documentos que la página del proceso, tal como se guardó en esa
+    exploración, trae en la sección del pliego general. Solo lee la página guardada."""
+    from evaluon.portal.models import PageKind, PortalPage
+    from evaluon.portal.parsing import documentos
+    from evaluon.portal.parsing.pagina import parse_page
+    page = (PortalPage.objects.filter(link=link, exploration=proposal.exploration,
+                                      kind=PageKind.PROCESO).order_by("-pk").first())
+    if page is None:
+        return set()
+    try:
+        refs = documentos.list_documents(parse_page(bytes(page.content)))
+    except Exception:  # una página que no se puede leer no decide nada: el documento sigue faltando
+        return set()
+    return {_key(ref.name) for ref in refs if ref.section == GENERAL_SECTION}
+
+
+def _key(name):
+    return " ".join((name or "").casefold().split())
+
+
+def _split_not_downloaded(procedure):
+    titles = {_key(title) for title in procedure.documents.values_list("title", flat=True)}
+    found, general = {}, set()
     for link in procedure.portal_links.order_by("created_at", "pk"):
         proposal = link.proposals.order_by("-exploration", "-pk").first()
-        for anomaly in (proposal.anomalies or []) if proposal is not None else []:
+        if proposal is None:
+            continue
+        names = None
+        for anomaly in proposal.anomalies or []:
             match = _ANOMALY_DOCUMENT.fullmatch(anomaly.get("parte", ""))
-            if match and " ".join(match["name"].casefold().split()) not in titles:
+            if match and _key(match["name"]) not in titles:
                 found.setdefault(match["name"], anomaly.get("motivo", ""))
-    return list(found.items())
+                if names is None:
+                    names = _general_names(link, proposal)
+                if _key(match["name"]) in names:
+                    general.add(match["name"])
+    if general and not _general_norm_in_base():
+        general = set()
+    return ([(n, m) for n, m in found.items() if n not in general],
+            [(n, m) for n, m in found.items() if n in general])
 
 
 def _reason(reason):
@@ -555,7 +610,7 @@ def context(user, procedure, request):
         "tab_url": tab_url, "retired_url": f"{tab_url}?historial=retirados#s2-retirados",
         "stale": stale_matrix_warnings(procedure),
         "rows": rows, "absent": absent, "pid": procedure.pk, "empty": not rows,
-        "failed": failed,
+        "failed": failed, "normativa": [name for name, _ in in_normativa(procedure)],
         "can_load": can_load(user), "kind_choices": KIND_CHOICES,
         "portal_url": portal_url(procedure),
         "results": unpack(request.GET.get("docs")),
