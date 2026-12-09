@@ -15,7 +15,7 @@ que hay por hacer (REQ-189); la etapa no las redefine:
   subsanaciones por decidir son parte de su punto y no se cuentan aparte (REQ-190). Los puntos de
   las filas técnicas (con el ok pendiente o ya dado) no se cuentan también como puntos por
   decidir: la decisión de esas filas es el ok, no confirmar el punto.
-- Lista: ningún punto por decidir (ni para revisar ni propuesto), ningún ok técnico pendiente y
+- Lista: ningún punto por atender (ni para revisar ni propuesto), ningún ok técnico pendiente y
   ninguna observación sin decidir.
 
 El descarte propuesto es una decisión pendiente, no una sugerencia (T-210; antes REQ-072 lo contaba
@@ -89,10 +89,13 @@ def compute(user, procedure):
 
     todo = por_hacer.de(page)
     parts = []
+    # Los mismos nombres del resumen (feature 031, T-453). Los números son los que suman el número del
+    # menú (`por_hacer`), que no cambia.
     if todo.para_revisar:
         parts.append(f"{todo.para_revisar} para revisar")
     if todo.esperan_hoja:
-        parts.append(f"{por_hacer.plural(todo.esperan_hoja, 'espera', 'esperan')} la hoja de compliance")
+        parts.append(f"{por_hacer.plural(todo.esperan_hoja, 'espera', 'esperan')} un documento "
+                     "(la hoja de compliance)")
     if todo.n_informes_por_cargar:
         parts.append(por_hacer.plural(todo.n_informes_por_cargar, "informe técnico por cargar",
                                       "informes técnicos por cargar"))

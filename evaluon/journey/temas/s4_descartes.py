@@ -38,7 +38,7 @@ from evaluon.assessment.models import DiscardAction
 from evaluon.assessment.services import discards as service
 from evaluon.assessment.services import matrix as matrix_service
 from evaluon.audit.models import Channel
-from evaluon.journey import memo, opinion, points, por_hacer
+from evaluon.journey import cuenta, detalle_evaluacion, memo, opinion, points, por_hacer
 from evaluon.journey.sections.base import Item, TemaStatus
 from evaluon.journey.tablero.tiles import Tile, detail_id
 from evaluon.journey.temas import s1_datos
@@ -266,7 +266,7 @@ def _same_name(text):
     return text.replace(MISSING_OLD, MISSING_NEW, 1) if text.startswith(MISSING_OLD) else text
 
 
-def _economic(page, found):
+def _economic(page, found, counted):
     """El orden económico con solo los descartes confirmados. Devuelve el total, el orden por
     renglón y los avisos."""
     confirmed = service.confirmed_discards(found)
@@ -274,12 +274,9 @@ def _economic(page, found):
     by_offer = {}
     for unit in found:
         by_offer.setdefault(unit.offer.pk, []).append(unit)
-    # Los puntos para revisar de cada oferta, los de `por_hacer` (la pregunta es parte de su punto):
-    # los por decidir que el sistema no pudo decidir solo, sin lo que propone (REQ-226).
-    undecided = {}
-    for point in por_hacer.de(page).puntos:
-        if point.estado in por_hacer.SIN_DETERMINAR:
-            undecided[point.offer.number] = undecided.get(point.offer.number, 0) + 1
+    # Los puntos para revisar de cada oferta son los de la cuenta única (`journey/cuenta.py`): los mismos
+    # de la tabla «Resultado por oferta» y del resumen. Lo que espera la hoja o el informe no entra acá.
+    undecided = {o.numero: o.n(cuenta.REVISAR) for o in counted.ofertas}
     # La situación nombra el resultado como el Cuadro (feature 026, REQ-197): «No cumple, falta el
     # documento» y no «No se encontró el documento». La exportación conserva su texto.
     observed = {offer_id: [_same_name(text) for text in texts]
@@ -392,19 +389,19 @@ def context(user, procedure, request):
     evaluated = any(s.evaluated for s in page.statuses)
     is_evaluator = getattr(user, "commission_role", "") == CommissionRole.EVALUATOR
     empty = {"pid": procedure.pk, "evaluated": evaluated, "is_evaluator": is_evaluator,
-             "requirements": len(page.requirements), "results": [], "rows": [],
+             "requirements": len(page.requirements), "rows": [],
              "to_decide": 0, "decided": 0, "totals": [], "lines": [], "columns": (),
              "warnings": [], "price_sources": [], "aviso": aviso, "aviso_id": AVISO,
-             # Las columnas de los tres sin determinar de «Resultado por oferta» (REQ-198).
-             "undetermined_names": [por_hacer.RESULTADOS[clave]
-                                    for clave in por_hacer.SIN_DETERMINAR]}
+             "estados": {}}
     if not evaluated:
         return empty
     found = service.units(page)
     rows = _rows(found, procedure, is_evaluator, points.sentences_of_page(page))
     to_decide = sum(1 for r in rows if r.state == service.PROPOSED)
-    return {**empty, "results": _results(page), "rows": rows, "to_decide": to_decide,
-            "decided": len(rows) - to_decide, **_economic(page, found)}
+    counted = cuenta.of_procedure(user, procedure)  # la cuenta única (feature 031, T-453)
+    return {**empty, "rows": rows, "to_decide": to_decide,
+            "decided": len(rows) - to_decide, **_economic(page, found, counted),
+            "estados": detalle_evaluacion.resultado_por_oferta(counted, procedure)}
 
 
 # --- Mosaico del tablero (plan 017, T-328) ---------------------------------------------------------

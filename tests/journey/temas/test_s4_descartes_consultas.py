@@ -111,4 +111,6 @@ def test_the_economic_order_source_does_not_query_the_portal_item_per_offer(
     add(4)
     context, many = economic_order(operator_user, procedure)
     assert [s["offers"] for s in context["price_sources"]] == ["las ofertas 1, 2, 3, 4, 5 y 6"]
-    assert few == many == 0, f"{few} consultas del ítem con 2 ofertas y {many} con 6"
+    # La cuenta única (T-453) lee el ítem del procedimiento una vez; lo que no puede pasar es que crezca
+    # con las ofertas.
+    assert few == many, f"{few} consultas del ítem con 2 ofertas y {many} con 6"

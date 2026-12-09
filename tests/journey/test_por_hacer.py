@@ -189,7 +189,7 @@ def test_req189_la_etapa_toma_las_mismas_cuentas(caso, cuentas):
     # ya no suman a lo pendiente: son las sugerencias de la etapa.
     assert tuple(found) == (4, 2, 1) and found.pending == cuentas.total - 3 == etapa.pending == 7
     assert etapa.suggestions == 3
-    assert etapa.detail == ("Por hacer: 2 para revisar; 2 esperan la hoja de compliance; "
+    assert etapa.detail == ("Por hacer: 2 para revisar; 2 esperan un documento (la hoja de compliance); "
                             "2 informes técnicos por cargar; 1 observación por decidir; "
                             "3 propuestos por el sistema, sin confirmar.")
 
@@ -259,13 +259,15 @@ def test_req189_la_pestana_evaluacion_da_en_todos_sus_lugares_los_numeros_del_mo
     # La lista «Por hacer» (feature 025, T-378), sin las fichas: están en la lista de puntos.
     lista = _detalle(html, "d-pendientes")
     cifras = [int(n) for n in re.findall(r'<span class="ph-n[^"]*">(\d+)</span>', lista)]
-    assert cifras == [4, cuentas.n_informes_por_cargar, cuentas.n_observaciones]
+    # T-453: los puntos son las líneas de «Qué falta para dictaminar»; queda la cifra de observaciones.
+    assert cifras == [cuentas.n_observaciones]
+    assert 'data-falta="revisar"' in lista and 'data-falta="propuestos"' in lista
     assert lista.count('<article class="dec ph-ficha"') == 0
     assert "Por hacer" in _texto(lista) and "Pendientes de decidir" not in _texto(html)
     # Nada de «preguntas abiertas» como pendiente aparte (REQ-190).
     assert "pregunta abierta" not in _texto(lista)
     # «Qué hay y qué falta»: el detalle lo dice completo.
-    assert ("Por hacer: 2 para revisar; 2 esperan la hoja de compliance; 2 informes técnicos por "
+    assert ("Por hacer: 2 para revisar; 2 esperan un documento (la hoja de compliance); 2 informes técnicos por "
             "cargar; 1 observación por decidir; 3 propuestos por el sistema, sin confirmar"
             ) in _texto(html)
 
@@ -278,10 +280,9 @@ def test_req189_el_mosaico_de_preguntas_ya_no_existe_y_la_lista_da_sus_cuentas(
     html = _pagina(client, caso, "evaluacion")
     assert "preguntas" not in _mosaicos(html)
     lista = _texto(_detalle(html, "d-pendientes"))
-    assert ("1 sin dato suficiente para decidir 1 sin el documento exigido 2 se resuelven "
-            "con una consulta externa de ellos, "
-            f"{cuentas.sin_determinar_con_pregunta} con una pregunta del sistema "
-            f"y {cuentas.sin_determinar_con_subsanacion} con una subsanación por decidir") in lista
+    # T-453: los para revisar se descomponen una sola vez, por causa, y suman el total de la cuenta.
+    assert "Los 4 para revisar son 3 sin dato suficiente para decidir y 1 sin el documento exigido" in lista
+    assert "con una pregunta del sistema" not in lista
     assert ("De puntos ya decididos: 1 pregunta y 1 subsanación a la vista") in lista
     assert "por resolver" not in lista
 
@@ -370,7 +371,7 @@ def test_req190_un_punto_con_pregunta_abierta_cuenta_una_vez(client, caso, cuent
     """REQ-190: el punto con una pregunta y una subsanación es UN pendiente; la pregunta no es otro."""
     with memo.scope():
         resumen = sections_for(caso.user, caso.procedure).get("evaluacion")
-    puntos = [i for i in resumen.pending_items if i.kind == "par"]
+    puntos = [i for i in resumen.pending_items if i.kind in ("par", "par_espera")]
     # T-442 (REQ-226): los propuestos por el sistema son sugerencias, no «para revisar».
     propuestos = [i for i in resumen.suggestion_items if i.kind == "propuesto"]
     assert len(puntos) == cuentas.por_decidir - cuentas.propuestos == 4
@@ -506,7 +507,8 @@ def test_req189_el_mosaico_por_hacer_nombra_lo_que_hay_por_hacer(client, caso):
     sub = tablero_resumen.pending_tile(
         seccion.pending, [(seccion, i) for i in seccion.pending_items]).sub
     assert "grupos" not in sub and "uno por uno" not in sub
-    assert "4 puntos para revisar · 1 observación por decidir · 2 informes técnicos por cargar" in sub
+    # T-453: lo que espera la hoja se nombra «espera un documento», no «para revisar».
+    assert "2 puntos para revisar · 2 puntos que esperan un documento · 1 observación por decidir" in sub
 
 
 def test_req189_el_mosaico_por_hacer_corta_en_tres_y_dice_cuantos_mas():
@@ -521,18 +523,19 @@ def test_req189_el_mosaico_por_hacer_corta_en_tres_y_dice_cuantos_mas():
     assert resumen.pending_tile(1, unica).sub == "1 punto para revisar"
 
 
-def test_req189_el_orden_economico_dice_puntos_por_decidir_por_oferta(client, caso, cuentas):
-    """REQ-189: la columna «Situación» del orden económico total cuenta por oferta los puntos por
-    decidir del módulo, no las preguntas abiertas."""
+def test_req189_el_orden_economico_dice_puntos_para_revisar_por_oferta(client, caso, cuentas):
+    """REQ-189, T-453: la columna «Situación» del orden económico total cuenta por oferta los puntos
+    «para revisar» de la cuenta única, no las preguntas abiertas."""
     html = _pagina(client, caso, "evaluacion")
     total = html.split('id="t-orden-total"', 1)[1].split("</table>", 1)[0]
     texto = _texto(total)
     assert "pregunta" not in texto
     # T-442 (REQ-226): «para revisar» no cuenta lo que el sistema propone.
-    for numero in (1, 2):
-        revisar = sum(1 for p in cuentas.puntos
-                      if p.offer.number == numero and p.estado in por_hacer.SIN_DETERMINAR)
-        assert f"{revisar} para revisar" in texto
+    from evaluon.journey import cuenta as cuenta_unica
+    with memo.scope():
+        contada = cuenta_unica.of_procedure(caso.user, caso.procedure)
+    for o in contada.ofertas:
+        assert f"{o.n('revisar')} para revisar" in texto
 
 
 def test_req188_la_guia_de_evi_del_paso_6_dice_lo_mismo_que_la_accion():
@@ -643,14 +646,11 @@ def test_req189_las_pantallas_dan_lo_mismo_que_el_modulo_con_esas_clases(client,
     assert resumen == (f"Requisitos {c.requisitos} Ofertas {c.ofertas} Puntos {c.total_puntos} "
                        f"Para revisar {contada.para_revisar} Propuestos sin confirmar "
                        f"{contada.propuestos}")
-    tabla = html.split('id="s4-resultado"', 1)[1].split("</table>", 1)[0]
-    filas = {int(n): [int(x) for x in re.findall(r'<td class="n">(\d+)</td>', fila)]
-             for n, fila in re.findall(r'<th scope="row">(\d+) · .*?</th>(.*?)</tr>', tabla, re.S)}
-    for numero in (1, 2):
-        cuenta = c.por_oferta[numero]
-        assert filas[numero] == [cuenta["ok"], cuenta["no"], cuenta["ne"], cuenta["cs"],
-                                 cuenta["fd"], cuenta["pc"], cuenta["pn"], cuenta["ei"], cuenta["df"], cuenta["nse"], cuenta["na"],
-                                 cuenta["esp"], cuenta["pe"], c.por_decidir_de.get(numero, 0),
-                                 c.decididos_de.get(numero, 0)]
+    tabla = html.split('data-pieza="tabla-estados"', 1)[1].split("</table>", 1)[0]
+    for o in contada.ofertas:
+        if not o.evaluada:
+            continue
+        for e in cuenta_unica.ESTADOS:
+            assert f'aria-label="{o.n(e)} {cuenta_unica.NOMBRES[e]}, oferta {o.numero}"' in tabla
     portada = _texto(_pagina(client, caso_completo, "portada"))
     assert "puntos decididos" not in portada  # T-450: el paso 6 dice lo que falta (la cuenta), no «D de T»

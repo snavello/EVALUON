@@ -69,6 +69,7 @@ PASO_DE_ETAPA = {"portal": 1, "pliego": 1, "matriz": 2, "ofertas": 3, "evaluacio
 # Sustantivo (lo que sigue a la cuenta en el texto de un renglón agrupado) -> `kind`.
 NOMBRES_DE_TIPO = {
     "puntos para revisar": "par",
+    "puntos que esperan un documento": "par_espera",
     "ofertas sin el ok del informe técnico": "informe_ok",
     "informes técnicos por cargar": "informe_falta",
     "observaciones por decidir": "descarte",
@@ -233,14 +234,16 @@ def _pendientes(user, procedure, overview):
     acciones = []
     grupos = _agrupar(overview)
     for (paso, kind), grupo in sorted(grupos.items(), key=lambda kv: (kv[0][0], kv[0][1])):
-        if kind == "par":
+        if kind in ("par", "par_espera"):
             continue  # una sola acción: «Decidir N puntos»
         texto, boton, url, post = _linea_pendiente(paso, kind, grupo, procedure)
         acciones.append(pasos.Accion(paso, pasos.PENDIENTE, kind, texto, grupo["cuenta"], boton,
                                      url, post))
-    if (6, "par") in grupos:
-        base = grupos[(6, "par")]["primero"]
-        n = grupos[(6, "par")]["cuenta"]
+    propios = [grupos[clave] for clave in ((6, "par"), (6, "par_espera")) if clave in grupos]
+    if propios:
+        base = propios[0]["primero"]
+        # Lo que espera un documento (la hoja) suma al mismo número del menú (feature 031, T-453).
+        n = sum(g["cuenta"] for g in propios)
         if n:
             acciones.append(pasos.Accion(6, pasos.PENDIENTE, K_DECIDIR, _texto_decidir(n), n,
                                          "Revisar", _primer_punto(user, procedure)

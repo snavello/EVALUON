@@ -203,14 +203,13 @@ def test_req211_ninguna_pantalla_cuenta_el_punto_como_evidencia_insuficiente(
 
 
 def test_req211_el_resumen_de_la_propuesta_y_la_tabla_de_evaluacion_lo_nombran(client, con_nse):
-    """REQ-211: la tabla por oferta de «Observaciones» (fila de las cuatro causas) trae la columna
-    «No se pudo evaluar» con los números por oferta."""
+    """REQ-211, T-453: «Resultado por oferta» es la tabla de los cinco estados y «No se pudo evaluar» va
+    como aclaración agrupada bajo «Para revisar», con su número por oferta."""
     html = pagina(client, con_nse, "evaluacion")
     texto = _texto(html)
     encabezados = [h for h in re.findall(r"<th[^>]*>([^<]*)</th>", html)]
-    assert NOMBRE in encabezados
-    assert encabezados.index(NOMBRE) == encabezados.index(
-        "Se resuelve con una consulta externa") + 1
+    assert NOMBRE not in encabezados
+    assert re.search(r"Para revisar \d+: [^·]*\d+ no se pudieron? evaluar", texto)
     assert "nodeterminado" not in texto
 
 

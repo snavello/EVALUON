@@ -163,6 +163,14 @@ def _filas(cuenta, procedure):
     return tuple(filas)
 
 
+def tabla(cuenta, procedure):
+    """`(filas, totales, leyenda)` de la tabla de cinco estados: la misma del resumen, para quien la
+    repite en otro detalle (T-453)."""
+    return (_filas(cuenta, procedure),
+            tuple(_celda(procedure, e, cuenta.totales[e]) for e in cuentas.ESTADOS),
+            tuple((e, cuentas.NOMBRES[e]) for e in cuentas.ESTADOS))
+
+
 def lineas(cuenta, procedure, evaluador):
     """Las líneas de «Qué falta para dictaminar»: las usa también «Qué se puede hacer ahora» de la portada
     (T-450), así dicen lo mismo con las mismas palabras y los mismos enlaces."""
@@ -218,8 +226,8 @@ def _menu(user, procedure):
     with permissions.viewing(user):
         found = por_hacer.de(memo.matrix_page(user, procedure.pk, channel=Channel.SCREEN))
     partes = [(found.para_revisar, "punto para revisar", "puntos para revisar"),
-              (found.esperan_hoja, "punto que espera la hoja de compliance",
-               "puntos que esperan la hoja de compliance"),
+              (found.esperan_hoja, "punto que espera un documento (la hoja de compliance)",
+               "puntos que esperan un documento (la hoja de compliance)"),
               (found.n_informes_por_cargar, "informe técnico por subir",
                "informes técnicos por subir"),
               (found.n_informes_sin_ok, "informe técnico con su ok pendiente",

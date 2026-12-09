@@ -66,10 +66,17 @@ def nota_paso4(cuenta):
              f"requisito{'' if cuenta.requisitos.se_evaluan == 1 else 's'} × {ofertas} "
              f"oferta{'' if ofertas == 1 else 's'} evaluada{'' if ofertas == 1 else 's'}): "
              f"{_enumerar(reparto)}.")
-    causas = _causas_de_revisar(cuenta)
-    if causas:
-        frase += f" Los {t[cuentas.REVISAR]} para revisar son {_enumerar(causas)}."
-    return frase
+    causa = nota_revisar(cuenta)
+    return f"{frase} {causa}" if causa else frase
+
+
+def nota_revisar(cuenta):
+    """«Los 20 para revisar son 10 sin dato suficiente para decidir, …»: de qué se componen, una sola vez
+    y sumando el total. Vacía si no hay ninguno."""
+    causas = _causas_de_revisar(cuenta) if cuenta is not None else []
+    if not causas:
+        return ""
+    return f"Los {cuenta.totales[cuentas.REVISAR]} para revisar son {_enumerar(causas)}."
 
 
 def nota_paso6(cuenta):

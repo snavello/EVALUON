@@ -118,7 +118,7 @@ def test_pairs_filter_shows_exactly_the_counted_pairs(client, procedure, evaluat
     html = client.get(tab(procedure) + "?ver=sin-decidir").content.decode()
     body = html[html.index("<tbody>", html.index('id="t-eval"')):html.index("</tbody>", html.index('id="t-eval"'))]
     assert body.count("<small>") == counted > 0
-    assert "Solo los puntos por decidir" in html
+    assert "Solo los que falta atender" in html
 
 
 def test_old_questions_filter_keeps_the_remedies_in_the_list(client, procedure, asked,
