@@ -123,7 +123,9 @@ def _money(value, currency=""):
     if value is None:
         return "—"
     symbol = "$" if (currency or "").strip().upper() in ("", "ARS", "$") else currency.strip()
-    return f"{symbol} {_number(value)}"
+    # Siempre con dos decimales, como en «Ofertas» y en el Cuadro (T-448): el mismo monto se lee igual.
+    texto = f"{Decimal(value):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"{symbol} {texto}"
 
 
 def _plural(count, one, many):
