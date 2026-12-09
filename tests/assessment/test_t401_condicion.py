@@ -60,19 +60,20 @@ def test_the_datum_is_not_ignored_when_the_pages_of_the_offer_are_not_at_hand():
 
 
 @pytest.mark.parametrize("answers, expected", [
-    # una sola cita ubicada con «no consta»: no es una contradicción
-    ([answer("no_consta", 1)], ("no_se_sabe", "", "cita_sin_respuesta")),
-    ([answer("no_consta", 1), answer("no_consta", 0)], ("no_se_sabe", "", "cita_sin_respuesta")),
+    # una sola cita con «no consta»: no es una contradicción. Desde T-465 (REQ-234), con la oferta leída
+    # completa y ningún «no» con cita ubicada, el campo cerrado manda: la condición no se da.
+    ([answer("no_consta", 1)], ("no_se_da", "lectura_completa", "")),
+    ([answer("no_consta", 1), answer("no_consta", 0)], ("no_se_da", "lectura_completa", "")),
+    ([answer("no_consta", 0, wrote=1)], ("no_se_da", "lectura_completa", "")),
+    # con un «no» con cita ubicada al lado, sigue sin determinar con su causa verdadera
     ([answer("no", 1), answer("no_consta", 1)], ("no_se_sabe", "", "cita_sin_respuesta")),
-    # una sola cita escrita y no ubicada: la cita no se encontró
-    ([answer("no_consta", 0, wrote=1)], ("no_se_sabe", "", "citas_sin_ubicar")),
     ([answer("no", 1), answer("no_consta", 0, wrote=1)], ("no_se_sabe", "", "citas_sin_ubicar")),
     # dos citas, como pide la instrucción para una contradicción
     ([answer("no_consta", 2)], ("no_se_sabe", "", "contradiccion")),
 ])
 def test_a_not_stated_with_one_quote_is_not_a_contradiction(answers, expected):
-    """REQ-205 (H4): solo un «no consta» con dos citas es «textos que se contradicen»; con una, el punto
-    queda sin determinar con su causa verdadera."""
+    """REQ-205 (H4) y REQ-234: solo un «no consta» con dos citas es «textos que se contradicen»; con una y
+    la oferta leída completa la condición no se da; con un «no» con cita al lado queda sin determinar."""
     assert condition.decide(answers, complete=True) == expected
 
 

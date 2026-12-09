@@ -145,7 +145,12 @@ def test_unknown_never_not_applicable_bruteforce():
                 if res[0] != condition.ANSWER_NOT_GIVEN:
                     continue
                 effective = {a.effective for a in answers}
-                silent_ok = not any(a.wrote for a in answers) and complete and "no" not in effective
+                # T-465 (REQ-234; antes: ninguna cita escrita): el silencio también vale con un párrafo de
+                # `no_consta` (una sola cita escrita en total), nunca con la cita de otra respuesta.
+                paragraphs = sum(a.wrote for a in answers if a.raw == "no_consta")
+                others = any(a.wrote for a in answers if a.raw != "no_consta")
+                silent_ok = (complete and "no" not in effective and "si" not in effective and not others
+                             and paragraphs < 2)
                 no_ok = "no" in effective and complete and not any(
                     a.raw == "no_consta" and a.wrote for a in answers) and "si" not in effective
                 if not (silent_ok or no_ok):

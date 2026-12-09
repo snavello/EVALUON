@@ -218,26 +218,38 @@ def test_a_condition_that_is_given_is_evaluated_as_always():
     assert rules.apply(pair, ctx_of()) is None and pair.combined is SILENCE
 
 
-def test_a_requirement_that_concludes_on_its_own_is_evaluated_even_if_the_condition_is_not_given():
-    """REQ-205 (doble llave): una cita propia del requisito, una conclusión de un grupo o de una
-    condición suya, o un dato del Portal, y se evalúa normal aunque el paso diga que no se da."""
+def test_a_requirement_that_concludes_on_its_own_gives_way_to_the_condition_or_goes_to_review():
+    """REQ-205 (doble llave), reescrito por T-465 (REQ-235; antes: todo esto se evaluaba normal): la condición
+    que no se da por una cita de la oferta manda. Con la lectura propia en «cumple» (o citas y datos
+    sueltos) es «No aplica» con `lectura_propia`; con «no cumple», «Para revisar» con las dos conclusiones;
+    una conclusión que no se pudo sostener sigue bloqueando."""
     cite = SimpleNamespace(text="Nómina de subcontratistas", span=(1, 0, 5))
     own = [
-        pair_of(combine.Combined(outcome="cumple", citations=[cite]), NOT_GIVEN),
-        pair_of(NO_DATA, NOT_GIVEN, groups=[SimpleNamespace(
-            index=0, result="no_consta", citations=[cite], portal=[])]),
-        pair_of(NO_DATA, NOT_GIVEN, groups=[SimpleNamespace(
-            index=0, result="no_cumple", citations=[], portal=[])]),
-        pair_of(NO_DATA, NOT_GIVEN, records=[{"resultado": "cumple", "resultado_modelo": "cumple"}]),
-        pair_of(combine.Combined(outcome="no_determinado", doubt="sin_cita",
-                                 proposed="no_cumple"), NOT_GIVEN),
-        pair_of(combine.Combined(outcome="no_determinado", doubt="sin_dato",
-                                 portal=[{"item": 1, "kind": "total", "text": "x"}]), NOT_GIVEN),
+        (pair_of(combine.Combined(outcome="cumple", citations=[cite]), NOT_GIVEN), "condicion_no_se_da"),
+        (pair_of(NO_DATA, NOT_GIVEN, groups=[SimpleNamespace(
+            index=0, result="no_consta", citations=[cite], portal=[])]), "condicion_no_se_da"),
+        (pair_of(NO_DATA, NOT_GIVEN, groups=[SimpleNamespace(
+            index=0, result="no_cumple", citations=[], portal=[])]), "condicion_sin_determinar"),
+        (pair_of(NO_DATA, NOT_GIVEN, records=[{"resultado": "cumple", "resultado_modelo": "cumple"}]),
+         "condicion_no_se_da"),
+        (pair_of(combine.Combined(outcome="no_determinado", doubt="sin_dato", proposed="no_cumple"),
+                 NOT_GIVEN), "condicion_sin_determinar"),
+        (pair_of(combine.Combined(outcome="no_determinado", doubt="sin_cita", proposed="no_cumple"),
+                 NOT_GIVEN), None),   # una conclusión que no se pudo sostener sigue bloqueando
+        (pair_of(combine.Combined(outcome="no_determinado", doubt="sin_dato",
+                                  portal=[{"item": 1, "kind": "total", "text": "x"}]), NOT_GIVEN),
+         "condicion_no_se_da"),
     ]
-    for pair in own:
+    for pair, expected in own:
         before = pair.combined
-        assert condition.rule(pair, ctx_of()) is None, before
-        assert pair.combined is before and not not_applicable.is_not_applicable(pair.combined)
+        assert rules.apply(pair, ctx_of()) == expected, before
+        if expected is None:
+            assert pair.combined is before and not not_applicable.is_not_applicable(pair.combined)
+        elif expected == "condicion_no_se_da":
+            assert not_applicable.is_not_applicable(pair.combined)
+        else:
+            checked = pair.combined.facts["condicion_verificada"]
+            assert checked["por_que_no_se_sabe"] == "lectura_contradice_condicion"
 
 
 @pytest.mark.parametrize("combined", [
@@ -496,22 +508,23 @@ def test_two_groups_that_contradict_each_other_leave_the_condition_unknown(
     assert [g["grupo"] for g in result.facts["condicion_verificada"]["grupos"]] == [0, 1, 2]
 
 
-def test_a_requirement_that_concludes_with_another_quote_is_evaluated_even_if_the_step_says_no(
+def test_a_requirement_that_concludes_with_another_quote_gives_way_to_the_condition_that_is_not_given(
         own_staff, operator_user, procedure, model):
-    """REQ-205 (doble llave; reescrito en T-411, ajuste A): el paso dice que la condición no se da, pero la
-    lectura del requisito concluye «cumple» apoyada en OTRA oración de la oferta (no la que prueba que la
-    condición no se da): se evalúa normal, no es «No aplica»."""
+    """REQ-205 (doble llave; reescrito en T-411, ajuste A y por T-465, REQ-235; antes: se evaluaba normal): el
+    paso dice, con cita de la oferta, que la condición no se da y la lectura del requisito concluye «cumple»
+    apoyada en OTRA oración: manda la condición, «No aplica», y la conclusión dejada de lado queda guardada."""
     number = condition_of(procedure, operator_user)
     model.conditions(says_no)
     model.evaluates(lambda call: says("cumple", call.quote("Los precios se cotizan en pesos"))
                     if UNDERSTAND in call.requirement else None)
     _, runs = run_all(operator_user, procedure, offers=[own_staff])
     result = results_of(runs[0])[number]
-    assert result.outcome == "cumple" and result.facts.get("aplica") is not False
-    assert "regla" not in result.facts or result.facts["regla"] != "condicion_no_se_da"
-    assert result.facts["condicion_verificada"]["respuesta"] == "no_se_da"
-    assert "lectura_propia_mismo_texto" not in result.facts["condicion_verificada"]
-    assert result.citations.filter(kind="oferta").exists()
+    assert result.facts["regla"] == "condicion_no_se_da" and result.facts["aplica"] is False
+    assert not_applicable.shows_not_applicable(result)
+    checked = result.facts["condicion_verificada"]
+    assert checked["respuesta"] == "no_se_da"
+    assert "lectura_propia_mismo_texto" not in checked
+    assert checked["lectura_propia"]["resultado"] == "cumple"
 
 
 @pytest.mark.parametrize("conclusion", ["cumple", "no_cumple"])
@@ -536,10 +549,10 @@ def test_the_same_sentence_that_proves_the_condition_is_not_given_does_not_show_
     assert not am.Question.objects.filter(result=result).exists()
 
 
-def test_the_same_sentence_plus_another_quote_is_evaluated_as_always(
+def test_the_same_sentence_plus_another_quote_gives_way_to_the_condition_that_is_not_given(
         own_staff, operator_user, procedure, model):
-    """REQ-205 (T-411, ajuste A): la lectura propia cita la oración de la condición y además otra de la
-    oferta: se evalúa normal."""
+    """REQ-205 (T-411, ajuste A; reescrito por T-465, REQ-235; antes: se evaluaba normal): la lectura propia
+    cita la oración de la condición y además otra de la oferta y concluye «cumple»: manda la condición."""
     number = condition_of(procedure, operator_user)
     model.conditions(says_no)
     model.evaluates(lambda call: says(
@@ -547,8 +560,8 @@ def test_the_same_sentence_plus_another_quote_is_evaluated_as_always(
         if UNDERSTAND in call.requirement else None)
     _, runs = run_all(operator_user, procedure, offers=[own_staff])
     result = results_of(runs[0])[number]
-    assert result.outcome == "cumple" and result.facts.get("aplica") is not False
-    assert result.facts.get("regla") != "condicion_no_se_da"
+    assert result.facts["regla"] == "condicion_no_se_da" and result.facts["aplica"] is False
+    assert result.facts["condicion_verificada"]["lectura_propia"]["resultado"] == "cumple"
 
 
 def test_a_contradicting_offer_leaves_the_point_undetermined_naming_the_condition_even_with_quotes(
@@ -990,13 +1003,18 @@ def test_the_skeleton_of_the_instruction_matches_the_real_schema_value_by_value(
 
 
 def test_the_mark_of_the_requirement_reading_saying_the_option_is_used_stops_not_applicable():
-    """REQ-205, P3 (H1): la marca `usa_opcion = si` de la lectura del propio requisito es la segunda
-    llave: con ella y el paso diciendo «no se da» (con cita o por silencio), la regla no decide y el
-    requisito se evalúa normal. La regla anterior ya la respetaba."""
-    for verdict_ in (NOT_GIVEN, verdict("no_se_da", "lectura_completa")):
-        pair = pair_of(SILENCE, verdict_)
-        pair.option_use = {0: "si"}
-        assert condition.rule(pair, ctx_of()) is None and pair.combined is SILENCE
+    """REQ-205, P3 (H1), reescrito por T-465 (REQ-235): la marca `usa_opcion = si` de la lectura del propio
+    requisito sigue frenando el «No aplica»: con el paso diciendo «no se da» por silencio (lectura completa)
+    la regla no decide y el requisito se evalúa normal; con el «no se da» fundado en una cita (antes:
+    se evaluaba normal), el punto va a «Para revisar» (`lectura_contradice_condicion`)."""
+    pair = pair_of(SILENCE, verdict("no_se_da", "lectura_completa"))
+    pair.option_use = {0: "si"}
+    assert condition.rule(pair, ctx_of()) is None and pair.combined is SILENCE
+    pair = pair_of(SILENCE, NOT_GIVEN)
+    pair.option_use = {0: "si"}
+    assert rules.apply(pair, ctx_of()) == "condicion_sin_determinar"
+    assert (pair.combined.facts["condicion_verificada"]["por_que_no_se_sabe"]
+            == "lectura_contradice_condicion")
     for mark in ("no", "no_consta"):
         pair = pair_of(SILENCE, NOT_GIVEN)
         pair.option_use = {0: mark}
@@ -1119,17 +1137,21 @@ def test_a_quote_contained_in_the_condition_quote_and_long_enough_is_the_same_te
                          ids=["contiene", "contiene-y-sigue", "solapa-izq", "solapa-der",
                               "fragmento-5", "fragmento-12-menos-de-la-mitad"])
 def test_a_quote_that_extends_beyond_overlaps_in_part_or_is_a_short_fragment_is_not_the_same_text(own):
-    """REQ-205 (T-411, A, H1 y H2): una cita que contiene la de la condición y sigue, que solo se solapa
-    en parte o un fragmento corto («la prestación») no es el mismo texto: vale la doble llave y se evalúa
-    normal."""
-    assert condition.rule(echo_pair([located(*own)]), ctx_of()) is None
+    """REQ-205 (T-411, A, H1 y H2), reescrito por T-465 (REQ-235; antes: valía la doble llave y se evaluaba
+    normal): una cita que contiene la de la condición y sigue, que solo se solapa en parte o un fragmento
+    corto («la prestación») no es el mismo texto: no se ignora (sin `lectura_propia_mismo_texto`); la
+    lectura «cumple» queda como `lectura_propia` y manda la condición."""
+    result = condition.rule(echo_pair([located(*own)]), ctx_of())
+    assert is_not_applicable(result)
+    checked = result.facts["condicion_verificada"]
+    assert "lectura_propia_mismo_texto" not in checked and checked["lectura_propia"]["resultado"] == "cumple"
 
 
-def test_a_quote_that_contains_the_sentence_of_the_condition_and_more_is_evaluated_normally(
+def test_a_quote_that_contains_the_sentence_of_the_condition_and_more_is_not_ignored_as_the_same_text(
         own_staff, operator_user, procedure, model):
-    """REQ-205 (T-411, H1; sonda del testeador, de punta a punta): la oferta trae la oración de la
-    condición seguida de otra sobre el requisito y la lectura cita las dos juntas y concluye «cumple»: se
-    evalúa normal, no es «No aplica»."""
+    """REQ-205 (T-411, H1; sonda del testeador, de punta a punta), reescrito por T-465 (REQ-235; antes: se
+    evaluaba normal): la lectura cita juntas la oración de la condición y otra y concluye «cumple»: la cita
+    no se ignora como el mismo texto; la conclusión «cumple» queda como `lectura_propia` y manda la condición."""
     number = condition_of(procedure, operator_user)
     model.conditions(says_no)
     both = OWN_STAFF + " Los precios se cotizan en pesos"
@@ -1137,9 +1159,9 @@ def test_a_quote_that_contains_the_sentence_of_the_condition_and_more_is_evaluat
                     if UNDERSTAND in call.requirement else None)
     _, runs = run_all(operator_user, procedure, offers=[own_staff])
     result = results_of(runs[0])[number]
-    assert result.facts.get("aplica") is not False
-    assert result.facts.get("regla") != "condicion_no_se_da"
-    assert "lectura_propia_mismo_texto" not in result.facts.get("condicion_verificada", {})
+    assert result.facts["regla"] == "condicion_no_se_da" and result.facts["aplica"] is False
+    checked = result.facts["condicion_verificada"]
+    assert "lectura_propia_mismo_texto" not in checked and checked["lectura_propia"]["resultado"] == "cumple"
 
 
 def test_a_short_fragment_the_system_widens_to_the_same_sentence_is_the_same_text_end_to_end(
@@ -1158,29 +1180,37 @@ def test_a_short_fragment_the_system_widens_to_the_same_sentence_is_the_same_tex
     assert result.facts["regla"] == "condicion_no_se_da"
 
 
-def test_a_portal_datum_in_the_reading_keeps_the_double_key():
-    """REQ-205 (T-411, A): un dato del Portal en la lectura propia: se evalúa normal."""
+def test_a_portal_datum_in_the_reading_no_longer_keeps_the_double_key():
+    """REQ-205 (T-411, A), reescrito por T-465 (REQ-235; antes: se evaluaba normal): un dato del Portal en la
+    lectura propia que concluyó «cumple» no frena el «No aplica» fundado en una cita de la oferta; el
+    registro guarda la conclusión dejada de lado."""
     pair = echo_pair([located(100, 160)])
     pair.combined = replace(pair.combined, portal=[{"item": 1, "kind": "total", "text": "x"}])
-    assert condition.rule(pair, ctx_of()) is None
+    result = condition.rule(pair, ctx_of())
+    assert is_not_applicable(result)
+    assert result.facts["condicion_verificada"]["lectura_propia"]["resultado"] == "cumple"
 
 
-def test_a_conclusion_supported_by_another_quote_of_a_condition_keeps_the_double_key():
-    """REQ-205 (T-411, A): una condición de la lectura propia que concluye apoyada en otra cita cuenta;
-    apoyada en la misma, no."""
+def test_a_conclusion_supported_by_another_quote_of_a_condition_is_set_aside_and_recorded():
+    """REQ-205 (T-411, A), reescrito por T-465 (REQ-235; antes: la apoyada en otra cita bloqueaba): una
+    condición de la lectura propia que concluye «cumple» apoyada en otra cita ya no frena el «No aplica» y
+    queda en `lectura_propia`; apoyada en la misma cita, sigue sin contar (no hay `lectura_propia`)."""
     other = {"tipo": "oferta", "documento": "doc1.pdf", "pagina": 1, "texto": "Otra oración distinta."}
     same = {"tipo": "oferta", "documento": "doc1.pdf", "pagina": 1, "texto": OWN_STAFF[:60]}
     base = [located(100, 160)]
-    for cite, applies in ((other, False), (None, False), (same, True)):
+    for cite, same_text in ((other, False), (None, False), (same, True)):
         pair = echo_pair(base)
         pair.conditions = {0: [{"resultado": "cumple", "resultado_modelo": "cumple",
                                 "dato": "x", "cita": cite}]}
-        assert is_not_applicable(condition.rule(pair, ctx_of())) is applies, cite
+        result = condition.rule(pair, ctx_of())
+        assert is_not_applicable(result), cite
+        assert ("lectura_propia" not in result.facts["condicion_verificada"]) is same_text, cite
 
 
 def test_quotes_without_positions_are_the_same_only_with_the_same_document_page_and_text():
-    """REQ-205 (T-411, A; lo conservador manda): sin posiciones se compara documento, página y que un
-    texto contenga al otro; si no, no son el mismo texto."""
+    """REQ-205 (T-411, A; lo conservador manda), reescrito por T-465 (REQ-235; antes: si no era el mismo
+    texto, se evaluaba normal): sin posiciones se compara documento, página y que un texto contenga al otro;
+    si no son el mismo texto, no se ignora (queda como `lectura_propia`), pero la condición manda."""
     quote = {"tipo": "oferta", "documento": "doc1.pdf", "pagina": 1, "texto": OWN_STAFF}
     verdict_ = verdict("no_se_da", "cita", quotes=[quote])
     for own, applies in ((located(0, 5, text=OWN_STAFF[:60]), True),
@@ -1189,8 +1219,9 @@ def test_quotes_without_positions_are_the_same_only_with_the_same_document_page_
                          (located(0, 5, text="Otra oración distinta que no es la misma."), False),
                          (located(0, 5, page=2, text=OWN_STAFF), False),
                          (located(0, 5, text="sin"), False)):
-        assert is_not_applicable(condition.rule(echo_pair([own], verdict_=verdict_), ctx_of())) \
-            is applies, own
+        result = condition.rule(echo_pair([own], verdict_=verdict_), ctx_of())
+        assert is_not_applicable(result), own
+        assert bool(result.facts["condicion_verificada"].get("lectura_propia_mismo_texto")) is applies, own
 
 
 @pytest.mark.parametrize("outcome", ["cumple", "no_determinado"])
@@ -1212,11 +1243,14 @@ def test_the_doubts_of_the_reading_still_keep_the_double_key_with_the_same_sente
     assert condition.rule(echo_pair([located(100, 160)], **fields), ctx_of()) is None
 
 
-def test_the_option_mark_still_keeps_the_double_key_with_the_same_sentence():
-    """REQ-205 (T-411, A): la marca `usa_opcion = si` no cambia."""
+def test_the_option_mark_goes_to_review_with_the_same_sentence():
+    """REQ-205 (T-411, A), reescrito por T-465 (REQ-235; antes: se evaluaba normal): la marca
+    `usa_opcion = si` contradice la condición que no se da: «Para revisar»."""
     pair = echo_pair([located(100, 160)])
     pair.option_use = {0: "si"}
-    assert condition.rule(pair, ctx_of()) is None
+    result = condition.rule(pair, ctx_of())
+    assert result.facts["regla"] == "condicion_sin_determinar"
+    assert result.facts["condicion_verificada"]["por_que_no_se_sabe"] == "lectura_contradice_condicion"
 
 
 def test_without_a_quote_basis_nothing_changes_with_the_same_sentence():

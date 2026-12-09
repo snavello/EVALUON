@@ -52,25 +52,32 @@ def test_portal_says_not_given_and_the_reading_only_cited_without_concluding_is_
     assert aside == {"citas_oferta": 1, "condiciones_con_dato_sin_conclusion": 1}
 
 
-@pytest.mark.parametrize("conclusion", ["cumple", "no_cumple"])
-def test_a_group_or_condition_that_concluded_still_blocks_not_applicable(conclusion):
-    """REQ-205: la conclusión propia («cumple» o «no cumple») se evalúa normal aunque el Portal diga que no se da."""
+@pytest.mark.parametrize("conclusion, rule_name", [("cumple", "condicion_no_se_da"),
+                                                   ("no_cumple", "condicion_sin_determinar")])
+def test_a_group_or_condition_that_concluded_no_longer_blocks_the_condition_but_a_no_cumple_goes_to_review(
+        conclusion, rule_name):
+    """REQ-205, reescrito por T-465 (REQ-235; antes: la conclusión propia bloqueaba siempre el «No aplica»):
+    con el Portal diciendo que no se da, un grupo o condición que concluyó «cumple» da «No aplica» y uno que
+    concluyó «no cumple» va a «Para revisar» con las dos conclusiones."""
     group = SimpleNamespace(index=0, result=conclusion, citations=[CITE], portal=[])
     pairs = [pair_of(cited(), verdict([PORTAL_QUOTE]), groups=[group]),
              pair_of(cited(), verdict([PORTAL_QUOTE]),
                      records=[{"resultado": conclusion, "resultado_modelo": conclusion}])]
     for pair in pairs:
-        before = pair.combined
-        assert condition.rule(pair, ctx_of()) is None and pair.combined is before
+        assert rules.apply(pair, ctx_of()) == rule_name
+        checked = pair.combined.facts["condicion_verificada"]
+        assert "lectura_propia" in checked
 
 
-def test_a_not_given_founded_on_an_offer_quote_keeps_the_double_key():
-    """REQ-205: si el «no se da» sale de lo que leyó el modelo, otra cita sin conclusión sigue bloqueando."""
+def test_a_not_given_founded_on_an_offer_quote_is_not_blocked_by_another_loose_quote():
+    """REQ-205, reescrito por T-465 (REQ-235; antes: otra cita sin conclusión bloqueaba): con el «no se da»
+    fundado en una cita de la oferta, otra cita sin conclusión de la lectura propia no frena el «No aplica»."""
     other = SimpleNamespace(text="Otra frase distinta de la oferta", span=(9, 500, 540), page=3, document=None)
     pair = pair_of(combine.Combined(outcome="no_determinado", doubt="sin_dato", citations=[other]),
                    verdict([OFFER_QUOTE]))
-    assert condition.rule(pair, ctx_of()) is None
-    assert not not_applicable.is_not_applicable(pair.combined)
+    assert rules.apply(pair, ctx_of()) == "condicion_no_se_da"
+    assert not_applicable.is_not_applicable(pair.combined)
+    assert "lectura_propia" in pair.combined.facts["condicion_verificada"]
 
 
 def test_portal_grounded_is_read_from_the_structure_not_from_words():
@@ -95,30 +102,44 @@ def model_verdict(quotes):
                              "no_se_da", "cita", "", list(quotes), ["oferta.pdf"], [group], 1)
 
 
-def test_a_not_given_read_by_the_model_citing_the_portal_keeps_the_double_key():
-    """REQ-205 (alcance: solo condiciones comprobadas con un dato del Portal): el «no se da» que sale de la
-    lectura del modelo, aunque cite un bloque del Portal, conserva la doble llave."""
+def test_a_not_given_read_by_the_model_citing_the_portal_is_still_not_portal_grounded():
+    """REQ-205 y T-465 (REQ-235; antes: conservaba la doble llave): el «no se da» que sale de la lectura del
+    modelo no es «fundado en el Portal» (`portal_grounded`), pero con cita ubicada también manda la condición."""
     pair = pair_of(cited(), model_verdict([MODEL_PORTAL_QUOTE]))
     assert not condition.portal_grounded(pair.condition)
-    assert condition.rule(pair, ctx_of()) is None
+    assert rules.apply(pair, ctx_of()) == "condicion_no_se_da"
+    assert not_applicable.is_not_applicable(pair.combined)
+
+
+@pytest.mark.parametrize("fields, rule_name", [
+    ({"outcome": "cumple"}, "condicion_no_se_da"), ({"outcome": "no_cumple"}, "condicion_sin_determinar"),
+    ({"proposed": "cumple"}, "condicion_no_se_da"), ({"proposed": "no_cumple"}, "condicion_sin_determinar")])
+def test_own_conclusion_in_any_form_is_resolved_by_the_condition_or_goes_to_review(fields, rule_name):
+    """REQ-205, reescrito por T-465 (REQ-235; antes: toda conclusión propia bloqueaba el «No aplica»): con el
+    Portal diciendo que no se da, «cumple» (resultado o propuesto) da «No aplica»; «no cumple», «Para revisar»."""
+    base = {"outcome": "no_determinado", "doubt": "sin_dato", "citations": [CITE]}
+    pair = pair_of(combine.Combined(**{**base, **fields}), verdict([PORTAL_QUOTE]))
+    assert rules.apply(pair, ctx_of()) == rule_name
 
 
 @pytest.mark.parametrize("fields", [
-    {"outcome": "cumple"}, {"outcome": "no_cumple"}, {"proposed": "cumple"}, {"proposed": "no_cumple"},
     {"doubt": "sin_cita"}, {"doubt": "sin_corroborar"}, {"doubt": "contradiccion"}, {"doubt": "duda"},
     {"doubt": "no_se_pudo_evaluar"}])
-def test_own_conclusion_in_any_form_blocks_not_applicable(fields):
-    """REQ-205: toda forma de conclusión propia (o que no se pudo sostener) bloquea el «No aplica»."""
+def test_a_conclusion_that_could_not_be_sustained_blocks_not_applicable(fields):
+    """REQ-205: una conclusión propia que no se pudo sostener sigue bloqueando el «No aplica» (T-465)."""
     base = {"outcome": "no_determinado", "doubt": "sin_dato", "citations": [CITE]}
     pair = pair_of(combine.Combined(**{**base, **fields}), verdict([PORTAL_QUOTE]))
     assert condition.rule(pair, ctx_of()) is None
 
 
-def test_option_use_si_blocks_not_applicable():
-    """REQ-205: la marca `usa_opcion = si` bloquea aunque el Portal diga que no se da."""
+def test_option_use_si_goes_to_review_instead_of_not_applicable():
+    """REQ-205, reescrito por T-465 (REQ-235; antes: bloqueaba): la marca `usa_opcion = si` contradice al
+    Portal que dice que no se da: «Para revisar», no «No aplica»."""
     pair = pair_of(cited(), verdict([PORTAL_QUOTE]))
     pair.option_use = {"x": "si"}
-    assert condition.rule(pair, ctx_of()) is None
+    assert rules.apply(pair, ctx_of()) == "condicion_sin_determinar"
+    assert (pair.combined.facts["condicion_verificada"]["por_que_no_se_sabe"]
+            == "lectura_contradice_condicion")
 
 
 def test_a_requirement_without_its_tender_quote_is_not_made_not_applicable():
@@ -157,12 +178,14 @@ def test_a_loose_datum_without_conclusion_does_not_block_not_applicable_and_is_r
     assert aside == {"condiciones_con_dato_sin_conclusion": 1}
 
 
-@pytest.mark.parametrize("conclusion", ["cumple", "no_cumple"])
-def test_a_condition_with_a_conclusion_and_a_datum_still_blocks_not_applicable(conclusion):
-    """REQ-205: la condición con resultado «cumple» o «no cumple» sí es una conclusión propia."""
+@pytest.mark.parametrize("conclusion, rule_name", [("cumple", "condicion_no_se_da"),
+                                                   ("no_cumple", "condicion_sin_determinar")])
+def test_a_condition_with_a_conclusion_and_a_datum_is_resolved_by_the_condition(conclusion, rule_name):
+    """REQ-205, reescrito por T-465 (REQ-235; antes: bloqueaba en los dos casos): la condición con resultado
+    «cumple» deja «No aplica»; con «no cumple», «Para revisar»."""
     pair = pair_of(combine.Combined(outcome="no_determinado", doubt="sin_dato"), verdict([PORTAL_QUOTE]),
                    records=[{"resultado": conclusion, "resultado_modelo": conclusion, "dato": "Dato inventado."}])
-    assert condition.rule(pair, ctx_of()) is None
+    assert rules.apply(pair, ctx_of()) == rule_name
 
 
 def test_a_protected_row_with_only_a_loose_datum_is_not_made_not_applicable():
