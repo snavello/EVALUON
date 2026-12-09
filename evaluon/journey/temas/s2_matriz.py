@@ -528,14 +528,22 @@ def context(user, procedure, request):
                 for value, _ in FILTERS}
     counts = acciones.blockers(version) if version.status == VersionStatus.DRAFT else None
     segments = _tramos(page)
-    by_class = {value: sum(1 for r in rows if r.page_row.applicability == value)
-                for value, _ in CLASS_OPTIONS}
+    # Cada opción de cada desplegable dice lo mismo que los botones: cuántos abre con los demás filtros
+    # puestos (T-458, REQ-229). «Todos» / «Todas» es lo que deja el resto sin ese filtro.
+    def opens_with(**change):
+        return len(_select(rows, {**request.GET.dict(), **change})[0])
+
+    by_class = {value: opens_with(clase=value) for value, _ in CLASS_OPTIONS}
+    by_kind = {value: opens_with(tipo=value) for value, _ in TYPE_OPTIONS}
+    all_kinds, all_classes = opens_with(tipo=""), opens_with(clase="")
     return {
         **base, "version": version, "draft": page.draft, "groups": _groups(chosen, common),
         "shown": len(chosen), "total": len(rows), "kind": kind, "state": state, "q": text,
         # Filtro por clase (REQ-206): cada opción con su cuenta; el aviso de las dos clases que no
         # se evalúan sale una sola vez, si la matriz tiene alguna.
-        "klass": klass, "klass_group": GROUP_NAMES.get(klass, ""), "class_options": [(value, name, by_class[value])
+        "klass": klass, "klass_group": GROUP_NAMES.get(klass, ""), "all_kinds": all_kinds,
+        "all_classes": all_classes,
+        "type_options": [(value, label, by_kind[value]) for value, label in TYPE_OPTIONS], "class_options": [(value, name, by_class[value])
                                           for value, name in CLASS_OPTIONS],
         "class_notice": CLASS_NOTICE if any(by_class[v] for v in NOT_EVALUATED_CLASSES) else "",
         "filter_buttons": [(value, label, counters[value], value == state)

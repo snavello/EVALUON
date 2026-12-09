@@ -68,12 +68,12 @@
     <div class="filtros">
       <div><label for="f-tipo">Tipo</label>
         <select id="f-tipo" name="tipo">
-          <option value="">Todos</option>
-          {% for value, label in t.types %}<option value="{{ value }}"{% if value == t.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          <option value="">Todos ({{ t.all_kinds }})</option>
+          {% for value, label, count in t.type_options %}<option value="{{ value }}"{% if value == t.kind %} selected{% endif %}>{{ label }} ({{ count }})</option>{% endfor %}
         </select></div>
       <div><label for="f-clase">Clase</label>
         <select id="f-clase" name="clase">
-          <option value="">Todas ({{ t.total }})</option>
+          <option value="">Todas ({{ t.all_classes }})</option>
           {% if t.klass_group %}<option value="{{ t.klass }}" selected>{{ t.klass_group }} ({{ t.shown }})</option>{% endif %}
           {% for value, name, count in t.class_options %}<option value="{{ value }}"{% if value == t.klass %} selected{% endif %}>{{ name }} ({{ count }})</option>{% endfor %}
         </select></div>
