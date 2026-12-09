@@ -42,6 +42,8 @@ pytestmark = pytest.mark.django_db
 NE = "Sin dato suficiente para decidir"
 CS = "Falta saber si este punto aplica"
 FD = "Falta el documento"  # T-421 (REQ-222): «no se encontró el documento»
+PC = "Probablemente cumple, a verificar"  # T-440 (REQ-224)
+PN = "Probablemente no cumple, a verificar"
 EI = "Evidencia insuficiente en la oferta"
 DF = "Se resuelve con una consulta externa"
 NSE = "No se pudo evaluar"
@@ -126,17 +128,19 @@ def test_espera_el_informe_y_no_aplica_no_cambian_y_no_cumple_es_solo_el_guardad
 def test_once_resultados_y_sus_cuentas_en_plural():
     """REQ-198, REQ-211, REQ-222: once resultados con nombre, una sola definición; las cuentas en plural."""
     assert list(por_hacer.RESULTADOS.values()) == [
-        "Cumple", "No cumple", NE, CS, FD, EI, DF, "No se pudo evaluar", "No aplica",
+        "Cumple", "No cumple", NE, CS, FD, PC, PN, EI, DF, "No se pudo evaluar", "No aplica",
         "Espera el informe técnico", "Sin resultado"]
-    assert por_hacer.SIN_DETERMINAR == (por_hacer.NE, por_hacer.CS, por_hacer.FD, por_hacer.EI,
-                                        por_hacer.DF, por_hacer.NSE)
+    assert por_hacer.SIN_DETERMINAR == (por_hacer.NE, por_hacer.CS, por_hacer.FD, por_hacer.PC,
+                                        por_hacer.PN, por_hacer.EI, por_hacer.DF, por_hacer.NSE)
     assert [por_hacer.cuenta(c, 1) for c in por_hacer.SIN_DETERMINAR] == [
         "1 sin dato suficiente para decidir", "1 falta saber si aplica",
-        "1 sin el documento exigido", "1 con evidencia insuficiente",
+        "1 sin el documento exigido", "1 probablemente cumple", "1 probablemente no cumple",
+        "1 con evidencia insuficiente",
         "1 se resuelve con una consulta externa", "1 no se pudo evaluar"]
     assert [por_hacer.cuenta(c, 3) for c in por_hacer.SIN_DETERMINAR] == [
         "3 sin dato suficiente para decidir", "3 faltan por saber si aplican",
-        "3 sin el documento exigido", "3 con evidencia insuficiente",
+        "3 sin el documento exigido", "3 probablemente cumplen", "3 probablemente no cumplen",
+        "3 con evidencia insuficiente",
         "3 se resuelven con una consulta externa", "3 no se pudieron evaluar"]
 
 
@@ -261,11 +265,12 @@ def test_cada_filtro_deja_su_causa_y_la_clave_vieja_los_tres(client, procedure, 
     marked = {visible(a).rsplit(" ", 1)[0] for a in re.findall(r'<a [^>]*class="act"[^>]*>(.*?)</a>',
                                                                 nav, re.S)}
     wanted = {"Sin dato suficiente para decidir": NE, "Falta saber si este punto aplica": CS,
-              "Falta el documento": FD, "Evidencia insuficiente en la oferta": EI,
+              "Falta el documento": FD, PC: PC, PN: PN,
+              "Evidencia insuficiente en la oferta": EI,
               "Se resuelven con una consulta externa": DF, "No se pudieron evaluar": NSE}
     # La clave vieja marca también el filtro de «No se pudieron evaluar» (T-408); este procedimiento
     # no tiene puntos de ese nombre y se prueba con ellos en el test que sigue.
-    assert {wanted[m] for m in marked} - {NSE, CS} == names
+    assert {wanted[m] for m in marked} - {NSE, CS, PC, PN} == names
 
 
 @pytest.mark.parametrize("clave", ["no-se-pudo-evaluar", "a-decidir"])
@@ -329,11 +334,11 @@ def test_evaluacion_mosaicos_tabla_por_hacer_y_propuesta(client, procedure, caus
     table = html[html.index('id="s4-resultado"'):]
     table = table[:table.index("</table>")]
     head = [visible(th) for th in re.findall(r"<th scope=\"col\"[^>]*>(.*?)</th>", table, re.S)]
-    assert [NE, CS, FD, EI, DF] == head[3:8]
+    assert [NE, CS, FD, PC, PN, EI, DF] == head[3:10]
     rows = [[visible(td) for td in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)]
             for tr in re.findall(r"<tr><th scope=\"row\">.*?</tr>", table, re.S)]
-    assert [sum(int(r[2 + i]) for r in rows if len(r) > 7) for i in range(5)] == [
-        EXPECTED[NE], 0, EXPECTED[FD], EXPECTED[EI], EXPECTED[DF]]
+    assert [sum(int(r[2 + i]) for r in rows if len(r) > 7) for i in range(7)] == [
+        EXPECTED[NE], 0, EXPECTED[FD], 0, 0, EXPECTED[EI], EXPECTED[DF]]
     chips = visible(html[html.index('class="ph-chips"'):].split("</p>", 1)[0])
     for name, n in EXPECTED.items():
         assert _numbers_in(chips, name) == [n], (name, chips)
@@ -456,7 +461,7 @@ def test_los_encabezados_largos_se_parten_y_la_tabla_no_ensancha_la_pagina(clien
     html = evaluation(client, procedure)
     table = html[html.index('id="s4-resultado"'):]
     table = table[:table.index("</thead>")]
-    for name in (NE, CS, FD, EI, DF, "Espera el informe técnico"):
+    for name in (NE, CS, FD, PC, PN, EI, DF, "Espera el informe técnico"):
         assert f'<th scope="col" class="n partido">{name}</th>' in table, name
 
 
@@ -470,7 +475,8 @@ def test_el_mosaico_de_pliego_y_matriz_da_los_tres_numeros(client, procedure, ca
     tile = visible(tile[tile.index(">") + 1:tile.index("</a>")])
     assert not OLD.search(tile), tile
     assert ("1 no cumple · 1 sin dato suficiente para decidir · 0 faltan por saber si aplican · "
-            "1 sin el documento exigido · 1 con evidencia insuficiente · 1 se resuelve con una consulta externa · ") in tile, tile
+            "1 sin el documento exigido · 0 probablemente cumplen · 0 probablemente no cumplen · "
+            "1 con evidencia insuficiente · 1 se resuelve con una consulta externa · ") in tile, tile
 
 
 def test_la_hoja_de_compliance_nombra_el_resultado_como_el_cuadro(client, procedure, causas):
@@ -510,7 +516,7 @@ def test_el_tono_se_define_una_vez_y_vale_en_todas_partes(client, procedure, cau
     Cuadro muestra los tres nombres con su tono."""
     from evaluon.journey.tablero import charts
     from evaluon.journey.views import cuadro as vista
-    assert por_hacer.TONOS == {"ne": "nd", "cs": "nd", "fd": "nd", "ei": "mute", "df": "ext",
+    assert por_hacer.TONOS == {"ne": "nd", "cs": "nd", "fd": "nd", "pc": "nd", "pn": "nd", "ei": "mute", "df": "ext",
                                "nse": "nd"}
     for clave, tone in por_hacer.TONOS.items():
         assert charts.DONUT_TONES[clave] == tone

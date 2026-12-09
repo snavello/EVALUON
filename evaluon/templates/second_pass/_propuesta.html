@@ -1,0 +1,39 @@
+{% load static %}{% comment %}El bloque «Segunda lectura con un modelo externo (propuesta)» de un punto (feature 030, T-432, REQ-218, REQ-221), debajo de la «Opinión del sistema», que no cambia. Lo dibuja `{% propuesta_externa %}` (`second_pass/templatetags/second_pass_tags.py`) con `b` (`second_pass.proposal_block.Block`), `desde` y `filtro` (adónde se vuelve después de aceptar o rechazar). Los textos son los de la maqueta aprobada (entregables/2026-12-08). Solo el evaluador ve «Aceptar la propuesta» y «Rechazar la propuesta»; el operador y el rol de lectura ven el bloque sin botones. Una propuesta «No aplica» o «No determinado» no se acepta desde acá. Estilos en `journey/segunda_lectura_propuesta.css`. Sin JavaScript.{% endcomment %}<link rel="stylesheet" href="{% static 'journey/segunda_lectura_propuesta.css' %}">
+<section class="op {{ b.css }}" aria-label="Segunda lectura con un modelo externo (propuesta)">
+  <p class="op-rot"><span class="marca m-ext"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h9M8 4.5L11.5 8 8 11.5"/><path d="M13.5 2v12"/></svg>Modelo externo</span> <b class="sl-tit">Segunda lectura con un modelo externo (propuesta)</b></p>
+  <p class="op-linea sl-origen">{{ b.origin }}</p>
+  {% if b.earlier %}<p class="op-linea sl-origen">{% if b.earlier == 1 %}Antes hubo otra propuesta para este punto; esta es la última.{% else %}Antes hubo {{ b.earlier }} propuestas para este punto; esta es la última.{% endif %}</p>{% endif %}
+  {% if b.no_proposal %}
+  <p class="op-linea sl-sinprop">{{ b.no_proposal }}</p>
+  {% else %}
+  <p class="op-linea op-l1">{% include "journey/_icono.html" with icon=b.icon name=b.name %} <b class="op-nombre">El modelo externo propone: {% if b.probably %}{{ b.probably }}{% else %}{{ b.name }}{% endif %}.</b></p>
+  {% if b.no_accept %}<p class="op-linea sl-sinacep"><b>Esta propuesta no se puede aceptar desde acá.</b> La Comisión resuelve el punto con las opciones de siempre.</p>{% endif %}
+  {% if b.probably %}<p class="op-linea">No dio una cita que se pueda comprobar; verifíquelo en el archivo.</p>
+  {% elif b.cuts %}<p class="op-linea"><b>El modelo externo propuso «{{ b.cuts }}» sin una cita que se pueda comprobar.</b> Queda como No determinado.</p>{% endif %}
+  {% if b.differs %}<p class="op-linea"><b>Difiere de la lectura del sistema,</b> {{ b.differs }}</p>{% endif %}
+  {% if b.rationale %}<div class="op-fila"><span class="op-et">Por qué</span><div class="op-cuerpo"><p>{{ b.rationale }}</p></div></div>{% endif %}
+  <div class="op-fila"><span class="op-et">Dónde lo dice</span><div class="op-cuerpo">
+    {% for c in b.cites %}<p><span class="op-cita">«{{ c.head }}»</span>{% if c.file %} ({{ c.file }}{% if c.page %}, página {{ c.page }}{% endif %}){% endif %}{% if c.document_id %} · <a href="{% url 'offers:document_original' c.document_id %}{% if c.page %}#page={{ c.page }}{% endif %}" target="_blank" rel="noopener">ver el original</a>{% endif %}
+      {% if c.folded %}<details class="fte-mas"><summary>Ver toda la cita ({{ c.chars }} caracteres)</summary><blockquote class="cita">{{ c.full }}</blockquote></details>{% endif %}</p>
+    {% empty %}<p>No hay una cita que se pueda comprobar.</p>{% endfor %}
+    {% if b.discarded %}<p class="sl-descarte"><b>{% if b.discarded == 1 %}Se descartó una cita porque no es texto de los archivos enviados.{% else %}Se descartaron {{ b.discarded }} citas porque no son texto de los archivos enviados.{% endif %}</b></p>{% endif %}
+    {% if b.notes %}<p class="sl-nota">{% if b.notes == 1 %}No se pudo traer completo el texto de una remisión del pliego: el modelo externo leyó el punto con lo que había.{% else %}No se pudo traer completo el texto de {{ b.notes }} remisiones del pliego: el modelo externo leyó el punto con lo que había.{% endif %}</p>{% endif %}
+  </div></div>
+  <p class="op-linea sl-decide"><b>Esto es una propuesta: decide la Comisión.</b>{% if not b.decided %} El resultado de arriba sigue vigente hasta que la Comisión decida.{% endif %}</p>
+  {% if b.decided %}
+  {% if b.accepted %}<p class="sl-registro"><b>Aceptada por {{ b.decided_by }}, el {{ b.decided_on }}.</b> Quedó como decisión de la Comisión: {{ b.outcome_name }}. El fundamento y la cita están en la nota de la decisión.</p>
+  {% else %}<p class="sl-registro sl-rechazo"><b>Rechazada por {{ b.decided_by }}, el {{ b.decided_on }}.</b> El resultado del punto no cambió. Motivo: {{ b.decision.note }}</p>{% endif %}
+  {% elif b.base_decided %}<p class="op-linea sl-yadecidio">La Comisión ya decidió este punto.</p>
+  {% elif b.outdated %}<p class="op-linea sl-yadecidio">Esta propuesta es de una evaluación anterior del punto. Ya no se puede aceptar.</p>
+  {% elif b.can_accept %}
+  <div class="sl-botones">
+    <form class="en-linea" method="post" action="{% url 'second_pass:propuesta_aceptar' b.proposal.pk %}">{% csrf_token %}<input type="hidden" name="desde" value="{{ desde }}">{% if filtro %}<input type="hidden" name="filtro" value="{{ filtro }}">{% endif %}<button class="btn primario chico" type="submit">Aceptar la propuesta</button></form>
+    <details class="acc"><summary class="btn secundario chico">Rechazar la propuesta</summary>
+      <form method="post" action="{% url 'second_pass:propuesta_rechazar' b.proposal.pk %}">{% csrf_token %}<input type="hidden" name="desde" value="{{ desde }}">{% if filtro %}<input type="hidden" name="filtro" value="{{ filtro }}">{% endif %}
+        <label>Motivo del rechazo<textarea name="note" rows="2" required></textarea></label>
+        <button class="btn primario chico" type="submit">Rechazar la propuesta</button></form></details>
+    <p class="ayuda">Si la acepta, queda como decisión de la Comisión, con el fundamento y la cita en la nota.</p>
+  </div>
+  {% endif %}
+  {% endif %}
+</section>

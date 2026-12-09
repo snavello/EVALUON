@@ -52,6 +52,7 @@ def test_la_categoria_pe_de_la_dona_se_llama_sin_resultado():
     nombres = [l["name"] for l in dona.legend]
     assert nombres == ["Cumple", "No cumple", "Sin resultado", "Sin dato suficiente para decidir",
                        "Falta saber si este punto aplica", "Falta el documento",
+                       "Probablemente cumple, a verificar", "Probablemente no cumple, a verificar",
                        "Evidencia insuficiente en la oferta",
                        "Se resuelve con una consulta externa", "No se pudo evaluar"]
     assert "2 sin resultado" in dona.description and "pendiente" not in dona.description

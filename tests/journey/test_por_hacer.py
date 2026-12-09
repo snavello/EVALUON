@@ -141,8 +141,8 @@ def test_req189_los_puntos_por_decidir_y_su_desglose(cuentas, caso):
         (p.requirement.number, p.offer.number) for p in cuentas.puntos)
     assert (cuentas.sin_determinar_por_decidir, cuentas.sin_determinar_con_pregunta,
             cuentas.sin_determinar_con_subsanacion) == (4, 2, 3)
-    assert cuentas.sin_determinar(sin_decidir=True) == {"ne": 1, "cs": 0, "fd": 1, "ei": 0,
-                                                            "df": 2, "nse": 0}
+    assert cuentas.sin_determinar(sin_decidir=True) == {"ne": 1, "cs": 0, "fd": 1, "pc": 0,
+                                                        "pn": 0, "ei": 0, "df": 2, "nse": 0}
     assert (cuentas.cumple_sin_confirmar, cuentas.no_cumple_sin_confirmar,
             cuentas.no_aplica_sin_confirmar) == (1, 1, 1)
     assert (cuentas.sin_determinar_por_decidir + cuentas.cumple_sin_confirmar
@@ -241,10 +241,13 @@ def test_req189_la_pestana_evaluacion_da_en_todos_sus_lugares_los_numeros_del_mo
     for clave, nombre in (("noencontrado", "Sin dato suficiente para decidir"),
                           ("faltasaberaplica", "Falta saber si este punto aplica"),
                           ("documentoexigido", "Falta el documento"),
+                          ("probablementecumple", "Probablemente cumple, a verificar"),
+                          ("probablementenocumple", "Probablemente no cumple, a verificar"),
                           ("evidenciainsuficiente", "Evidencia insuficiente en la oferta"),
                           ("documentofalta", "Se resuelve con una consulta externa")):
         n = cuentas.por_resultado[{"noencontrado": "ne", "faltasaberaplica": "cs",
                                    "documentoexigido": "fd", "evidenciainsuficiente": "ei",
+                                   "probablementecumple": "pc", "probablementenocumple": "pn",
                                    "documentofalta": "df"}[clave]]
         assert mosaicos[clave].startswith(f"{nombre} {n} punto{'' if n == 1 else 's'}"), clave
     assert "nodeterminado" not in mosaicos
@@ -323,6 +326,8 @@ def test_req189_el_cuadro_da_los_numeros_del_modulo(client, caso, cuentas):
     assert filtros == {"Todos": cuentas.total_puntos, "Con puntos por decidir": cuentas.por_decidir,
                        "Sin dato suficiente para decidir": r["ne"],
                        "Falta saber si este punto aplica": r["cs"], "Falta el documento": r["fd"],
+                       "Probablemente cumple, a verificar": r["pc"],
+                       "Probablemente no cumple, a verificar": r["pn"],
                        "Evidencia insuficiente en la oferta": r["ei"],
                        "Se resuelven con una consulta externa": r["df"],
                        "No se pudieron evaluar": r["nse"], "No cumple": r["no"],
@@ -334,6 +339,8 @@ def test_req189_el_cuadro_da_los_numeros_del_modulo(client, caso, cuentas):
         assert (f"No cumple {contados['no']} · Sin dato suficiente para decidir {contados['ne']} · "
                 f"Falta saber si este punto aplica {contados['cs']} · "
                 f"Falta el documento {contados['fd']} · "
+                f"Probablemente cumple, a verificar {contados['pc']} · "
+                f"Probablemente no cumple, a verificar {contados['pn']} · "
                 f"Evidencia insuficiente en la oferta {contados['ei']} · Se resuelve con una "
                 f"consulta externa {contados['df']} · No se pudo evaluar {contados['nse']} · "
                 f"Espera el informe técnico {contados['esp']}") in texto
@@ -427,7 +434,8 @@ def test_req188_los_once_resultados_tienen_un_solo_nombre():
     causa)."""
     assert list(por_hacer.RESULTADOS.values()) == [
         "Cumple", "No cumple", "Sin dato suficiente para decidir", "Falta saber si este punto aplica",
-        "Falta el documento", "Evidencia insuficiente en la oferta",
+        "Falta el documento", "Probablemente cumple, a verificar",
+        "Probablemente no cumple, a verificar", "Evidencia insuficiente en la oferta",
         "Se resuelve con una consulta externa", "No se pudo evaluar", "No aplica",
         "Espera el informe técnico", "Sin resultado"]
     assert por_hacer.POR_HACER == "Por hacer"
@@ -465,7 +473,8 @@ def test_req189_el_dato_del_paso_4_se_ve_entero_en_el_mapa_y_en_la_lista(client,
     vista Lista, ni siquiera con el reparto más largo (once partes y cifras de tres dígitos)."""
     from evaluon.journey.proceso import mapa
     largo = ("100 cumplen · 100 no cumple · 100 sin dato suficiente para decidir · 100 faltan por saber "
-             "si aplican · 100 sin el documento exigido · 100 con evidencia insuficiente · "
+             "si aplican · 100 sin el documento exigido · 100 probablemente cumplen · "
+             "100 probablemente no cumplen · 100 con evidencia insuficiente · "
              "100 se resuelven con una consulta externa · 100 no se pudieron evaluar · "
              "100 no aplican · 100 esperan el informe técnico · 100 sin resultado")
     assert mapa.acortar(largo, mapa.LIMITE_DATO) == largo
@@ -640,7 +649,7 @@ def test_req189_las_pantallas_dan_lo_mismo_que_el_modulo_con_esas_clases(client,
     for numero in (1, 2):
         cuenta = c.por_oferta[numero]
         assert filas[numero] == [cuenta["ok"], cuenta["no"], cuenta["ne"], cuenta["cs"],
-                                 cuenta["fd"], cuenta["ei"], cuenta["df"], cuenta["nse"], cuenta["na"],
+                                 cuenta["fd"], cuenta["pc"], cuenta["pn"], cuenta["ei"], cuenta["df"], cuenta["nse"], cuenta["na"],
                                  cuenta["esp"], cuenta["pe"], c.por_decidir_de.get(numero, 0),
                                  c.decididos_de.get(numero, 0)]
     portada = _texto(_pagina(client, caso_completo, "portada"))

@@ -411,12 +411,12 @@ def test_estimate_sizes_gives_the_same_as_estimate_batch_for_the_same_sizes():
 
 
 def test_relectura_estimates_with_its_own_output_and_the_rest_with_the_old_one():
-    """REQ-220: `relectura` estima 3.000 tokens de salida; una etapa vieja, 10.000."""
+    """REQ-220: `relectura` estima 1.200 tokens de salida (calibrado el 2026-12-08); una etapa vieja, 10.000."""
     relectura = external_payload(stage="relectura", custom_id="r", max_tokens=6000,
                                  model="claude-opus-5-5")
     old = external_payload(stage="verificador", custom_id="v", max_tokens=6000,
                            model="claude-opus-5-5")
-    assert ledger.output_tokens_estimate("relectura") == 3000
+    assert ledger.output_tokens_estimate("relectura") == 1200
     assert ledger.output_tokens_estimate("verificador") == ledger.OUTPUT_TOKENS_ESTIMATE
     assert ledger.estimate_batch([relectura], "directo")[0] < ledger.estimate_batch(
         [old], "directo")[0]

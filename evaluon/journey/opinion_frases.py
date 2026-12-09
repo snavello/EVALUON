@@ -40,6 +40,7 @@ oración de esa explicación. Solo presentación: nada se decide acá (P3).
 | 17 | El sistema falló al evaluar | motivo «no se pudo evaluar» |
 | 18 | Requisito técnico | espera el informe técnico |
 | 19 | Hay lectura pero no alcanza el dato | `sin_dato` que no es la 13: «Sin dato suficiente para decidir» |
+| 20 | La lectura concluyó y la revisión no lo corroboró entero | `sin_corroborar` con conclusión de la primera lectura: «Probablemente cumple, a verificar» o «Probablemente no cumple, a verificar» |
 
 T-421 (REQ-222): las tres causas que antes se llamaban «No encontrado en la oferta» (10, 13 y 19) se
 distinguen solo por datos estructurados (`Result.outcome`, `Result.doubt`, `facts.regla`), nunca por
@@ -64,6 +65,7 @@ TODO_NOT_FOUND = "si la tiene por otra vía, cárguela; si no, decida si se inti
 TODO_UNKNOWN_CONDITION = "indique si se da; si no se da, el punto no aplica."
 TODO_ANSWER = "responda la pregunta del punto."
 MOTIVE_MAX = 220  # el motivo guardado, mostrado tal cual; más largo se corta con «…» (entero en el detalle)
+TODO_VERIFY = "abra el original y verifique lo que falta; después confirme o corrija."
 TODO_ENOUGH = "decida si alcanza o si se pide una aclaración."
 TODO_EXTERNAL = "haga la consulta y cargue el resultado."
 TODO_RERUN = "volver a evaluar este punto."
@@ -262,6 +264,8 @@ def situation_of(view):
         return 13
     if view.account is not None and not view.account.done:
         return 15
+    if view.cause in (por_hacer.PC, por_hacer.PN):
+        return 20
     if view.cause == por_hacer.EI:
         return 11
     if _unread_gaps(view):
@@ -476,6 +480,36 @@ def _no_data(view):
     return sentence, note, (TODO_ANSWER if view.questions else TODO_ENOUGH)
 
 
+def _clip(text, sentences=2, limit=SENTENCE_MAX):
+    """`text` en hasta `sentences` oraciones y `limit` caracteres; lo que sobra se corta en una palabra
+    con «…» (el texto entero está en el detalle)."""
+    text = " ".join((text or "").split())
+    parts = _SENTENCE_END.split(text)
+    short = " ".join(parts[:sentences])
+    if len(short) > limit:
+        cut = short.rfind(" ", 0, limit)
+        short = short[:cut if cut > limit // 2 else limit].rstrip(" ,;:.") + "…"
+    elif len(parts) > sentences:
+        short = short.rstrip(" ,;:.") + "…"
+    return short
+
+
+def _probable(view):
+    """Situación 20 (T-440, REQ-224; ADR-0084, punto 1): lo que encontró la primera lectura y lo que falta
+    según la revisión, cada uno en una o dos oraciones. La conclusión ya está en el nombre del punto."""
+    contrast = op.contrast_of(view.result.explanation)
+    if contrast is None:
+        return _sentence(view.phrase), TODO_VERIFY
+    _answer, first, reason = contrast
+    parts = []
+    if first:
+        parts.append(f"Primera lectura: {_clip(view.say(first))}")
+    if reason:
+        parts.append(f"Al revisarla contra el texto citado: {_clip(view.say(reason))}")
+    return " ".join(p if p.endswith((".", "!", "?", "…")) else p + "." for p in parts) or _sentence(
+        view.phrase), TODO_VERIFY
+
+
 def _missing_document(view):
     """Situación 10: el pliego exige presentar un documento y ninguno de los archivos leídos lo es. Lo
     que exige es la parte marcada del requisito (`where.part`) o, sin ella, el comienzo de su texto."""
@@ -574,6 +608,9 @@ def summary_of(view):
         todo = TODO_EXTERNAL
     elif number == 17:
         sentence, todo = SENTENCE_RERUN, TODO_RERUN
+    elif number == 20:
+        sentence, todo = _probable(view)
+        cites = [_quote_cite(view.quotes[0])] if view.quotes else []
     elif number == 19:
         sentence, note, todo = _no_data(view)
     else:

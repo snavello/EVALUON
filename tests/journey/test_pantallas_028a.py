@@ -127,8 +127,8 @@ def test_req211_el_punto_que_no_se_pudo_evaluar_tiene_nombre_y_no_es_evidencia_i
 
 def test_req211_la_suma_de_los_nueve_resultados_da_el_total_de_puntos(cuentas):
     """REQ-211: la suma de las cuentas por resultado sigue dando el total (también por oferta)."""
-    assert list(por_hacer.RESULTADOS) == ["ok", "no", "ne", "cs", "fd", "ei", "df", "nse", "na", "esp",
-                                          "pe"]
+    assert list(por_hacer.RESULTADOS) == ["ok", "no", "ne", "cs", "fd", "pc", "pn", "ei", "df", "nse",
+                                          "na", "esp", "pe"]
     assert cuentas.total_puntos == 18
     assert sum(cuentas.por_resultado.values()) == 18
     for numero, contados in cuentas.por_oferta.items():
@@ -159,7 +159,9 @@ def test_req211_el_cuadro_lo_nombra_lo_filtra_y_lo_cuenta_una_vez(client, con_ns
     ayuda = html[html.index('class="cu-ayuda"'):]
     leyenda = re.findall(r'<span class="cu-cel [^"]*cu-muestra">([^<]*)</span>', ayuda)
     assert leyenda == ["Sin dato suficiente para decidir", "Falta saber si este punto aplica",
-                       "Falta el documento", EI, "Se resuelve con una consulta externa", NOMBRE]
+                       "Falta el documento", "Probablemente cumple, a verificar",
+                       "Probablemente no cumple, a verificar", EI,
+                       "Se resuelve con una consulta externa", NOMBRE]
     filtrado = pagina(client, con_nse, "cuadro", query="?filtro=no-se-pudo-evaluar")
     assert re.findall(r'class="cu-cel nd[^"]*"[^>]*>[^<]*<span class="cu-sr">[^<]*</span>'
                       + NOMBRE, filtrado)

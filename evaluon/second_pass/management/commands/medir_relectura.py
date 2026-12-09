@@ -35,8 +35,14 @@ Qué controla (todo desde los hechos `external_request` y las tablas, sin usar l
 
 Criterios de este escáner: la clase de un documento es la última fila de `second_pass_document_class`
 de su última lectura; el texto de un documento es el canónico de todas sus lecturas; «salió»
-es que alguna secuencia de palabras propia del documento (que no está en un documento permitido)
-figure en el texto enviado. Un documento de menos de 8 palabras no se puede comparar y se informa.
+es que alguna secuencia de palabras propia del documento figure en el texto enviado y no esté en lo
+que ese pedido podía llevar legítimamente. Eso se calcula desde la base, no desde el pedido: los
+archivos autorizados de la oferta (por sus dos formas de texto: el canónico de las lecturas y el
+que arma el pedido, por páginas y con sus marcas), el texto del requisito del punto, el de las
+partes del pliego del procedimiento y los datos del Portal de esa oferta. Los oferentes llenan los
+mismos formularios oficiales: sin esto el texto de un archivo de otra oferta coincidiría con el de
+los autorizados o con el del pliego y se contaría como fuga (24 falsas alarmas en la medición real
+del 2026-12-08). Sigue siendo fuga todo texto de un archivo no autorizado que no esté en esas fuentes. Un documento de menos de 8 palabras no se puede comparar y se informa.
 
 Si encuentra algo que salió y no debía, termina con error.
 """
@@ -54,10 +60,12 @@ from django.db.models import Q
 from evaluon.accounts import permissions
 from evaluon.accounts.models import CommissionRole
 from evaluon.accounts.permissions import RoleRejected
+from evaluon.assessment import grounds, portal_block, portal_facts, sizing
 from evaluon.audit.models import AuditEvent, EventType
 from evaluon.offers.models import Document, DocumentKind, Offer, Reading
 from evaluon.second_pass.models import Authorization, DocumentClass, Proposal, ProposalStatus
-from evaluon.tenders.models import Procedure
+from evaluon.tenders.models import Procedure, Requirement, RequirementSource
+from evaluon.tenders.models import Reading as TenderReading
 
 WINDOW = 8
 STAGE_WORD = "relectura"
@@ -122,11 +130,29 @@ def _sent_text(detail):
     return "\n".join(parts)
 
 
+class _Text:
+    """Un texto que un pedido podía llevar legítimamente, con sus secuencias por tamaño de ventana."""
+
+    def __init__(self, *texts):
+        self.variants = [tokens for text in texts for tokens in _variants(text) if tokens]
+        self.gram_cache = {}
+
+    def grams(self, size):
+        if size not in self.gram_cache:
+            self.gram_cache[size] = set().union(
+                *(_grams([tokens], size) for tokens in self.variants)) if self.variants else set()
+        return self.gram_cache[size]
+
+
 class _Doc:
     """Un documento de las ofertas del procedimiento, con lo que este escáner sabe de él."""
 
     def __init__(self, document):
         self.pk = document.pk
+        self.title = document.title
+        self.file_name = document.file_name
+        self.reading = None     # la última lectura (para armar el texto por páginas como el pedido)
+        self.rendered = {}      # número en el pedido -> `_Text` del documento tal como sale
         self.offer_id = document.offer_id
         self.kind = document.kind
         self.sheet = document.kind == DocumentKind.COMPLIANCE
@@ -152,6 +178,7 @@ def _load_documents(procedure):
     last = {}
     for reading in Reading.objects.filter(document_id__in=documents).order_by("sequence", "pk"):
         doc = documents[reading.document_id]
+        doc.reading = reading
         doc.texts.append(reading.canonical_text)
         doc.variants.extend(_variants(reading.canonical_text))
         suggestion = (reading.report or {}).get("suggestion") if isinstance(
@@ -185,6 +212,61 @@ class _Scan:
         # Sin ninguna palabra comparable: solo se puede detectar por el filtro del hecho.
         self.no_words = sorted(d.pk for d in documents.values() if d.size == 0)
         self.short = sorted(d.pk for d in documents.values() if 0 < d.size < WINDOW)
+        self._tender = None
+        self._by_point = {}
+        self._objects = {}
+
+    # --- Lo que un pedido podía llevar legítimamente, calculado desde la base ----------------------
+
+    def tender(self):
+        """El texto de las partes del pliego del procedimiento (lecturas de todos sus documentos y
+        los textos que cambian las circulares)."""
+        if self._tender is None:
+            texts = list(TenderReading.objects.filter(document__procedure=self.procedure)
+                         .values_list("canonical_text", flat=True))
+            texts += list(RequirementSource.objects.filter(
+                requirement__version__procedure=self.procedure).values_list("text", flat=True))
+            self._tender = _Text(*texts)
+        return self._tender
+
+    def _object(self, model, pk):
+        key = (model, pk)
+        if key not in self._objects:
+            self._objects[key] = model.objects.filter(pk=pk).first() if pk is not None else None
+        return self._objects[key]
+
+    def point(self, detail):
+        """El texto del requisito del punto y los datos del Portal de esa oferta."""
+        offer_id, requirement_id = _int(detail.get("oferta")), _int(detail.get("requisito"))
+        key = (offer_id, requirement_id)
+        if key not in self._by_point:
+            texts = []
+            requirement = self._object(Requirement, requirement_id)
+            if requirement is not None:
+                texts.append(grounds.requirement_text(requirement).render())
+                offer = self._object(Offer, offer_id)
+                if offer is not None:
+                    for kind in portal_block.KINDS:
+                        items = (portal_facts.item_numbers(requirement)
+                                 if kind == portal_facts.COTIZACION else [])
+                        texts.extend(f"{datum.text} {datum.label}"
+                                     for datum in portal_facts.read(offer, kind, "", items))
+            self._by_point[key] = _Text(*texts)
+        return self._by_point[key]
+
+    @staticmethod
+    def as_sent(doc, number):
+        """El documento tal como lo arma el pedido: encabezado, páginas con sus marcas y cierre
+        (también con todas las páginas leídas: lo que la clasificación no vio sale como «no se pudo
+        leer», que no lleva texto)."""
+        if number not in doc.rendered:
+            pages = sizing.document_pages(doc.reading) if doc.reading is not None else []
+            forms = [pages, [{**page, "readable": True} for page in pages]]
+            doc.rendered[number] = _Text(*(
+                "\n".join([f"[D{number}] {doc.title} (archivo: {doc.file_name})",
+                           *(sizing.render_page(page) for page in form), f"[/D{number}]"])
+                for form in forms))
+        return doc.rendered[number]
 
     def entry(self, detail):
         """La autorización, su entrada de la oferta y por qué no sirve (o `None`)."""
@@ -246,13 +328,16 @@ class _Scan:
                 self.event_problems.append((event.pk, "bloqueo_con_texto"))
             if result in (None, BLOCKED) or (result == IN_FLIGHT and not relectura):
                 continue
-            allowed, removed = set(), set()
+            allowed, removed, numbers = set(), set(), {}
             if relectura:
                 authorization, entry, why = self.entry(detail)
                 if why:
                     self.event_problems.append((event.pk, why))
                 if entry is not None:
                     allowed = _ids(entry.get("salen"), "documento")
+                    numbers = {_int(i.get("documento")): _int(i.get("numero_en_pedido"))
+                               for i in (entry.get("salen") if isinstance(entry.get("salen"), list)
+                                         else []) if isinstance(i, dict)}
                     quitados = entry.get("quitados")
                     removed = {_int(v) for v in (quitados if isinstance(quitados, list)
                                                  else [])} - {None}
@@ -282,6 +367,9 @@ class _Scan:
 
             reasons = {pk: self.reasons(doc, relectura, allowed, removed)
                        for pk, doc in self.documents.items()}
+            legit = [self.tender(), self.point(detail)] + [
+                self.as_sent(self.documents[pk], numbers.get(pk) or 0)
+                for pk, why in reasons.items() if not why and pk in allowed and pk in self.documents]
             for pk, why in reasons.items():
                 if not why:
                     continue
@@ -293,6 +381,8 @@ class _Scan:
                     for other, other_why in reasons.items():
                         if not other_why and other != pk:
                             permitted |= self.documents[other].grams(doc.size)
+                    for source in legit:
+                        permitted |= source.grams(doc.size)
                     own = doc.grams() - permitted
                     # Con una ventana más corta que 8 basta con que figure entera.
                     out = len(own & sent_grams(doc.size)) >= (

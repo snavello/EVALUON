@@ -31,8 +31,8 @@ from tests.journey.test_tablero_secciones import Pagina, revisar
 pytestmark = pytest.mark.django_db
 
 DETALLE = "d-s4-propuesta"
-CAUSAS = ["noencontrado", "faltasaberaplica", "documentoexigido", "evidenciainsuficiente",
-          "documentofalta", "nosepudoevaluar"]  # REQ-198, REQ-211, REQ-222
+CAUSAS = ["noencontrado", "faltasaberaplica", "documentoexigido", "probablementecumple",
+          "probablementenocumple", "evidenciainsuficiente", "documentofalta", "nosepudoevaluar"]  # REQ-198, REQ-211, REQ-222
 CLAVES = ["resultado", "nocumple", *CAUSAS, "tipo"]
 
 
@@ -161,9 +161,10 @@ def test_las_cifras_coinciden_con_las_celdas_guardadas(evaluated, procedure, tab
     for oferta in evaluated:
         cuenta, total = esperado(oferta, procedure)
         item = dona[f"Of. {oferta.number}"]
-        assert (item.ok, item.no, item.ne, item.cs, item.fd, item.ei, item.df, item.pe) == (
-            cuenta["ok"], cuenta["no"], cuenta["ne"], cuenta["cs"], cuenta["fd"], cuenta["ei"],
-            cuenta["df"], cuenta["pe"]), oferta.number
+        assert (item.ok, item.no, item.ne, item.cs, item.fd, item.pc, item.pn, item.ei, item.df,
+                item.pe) == (
+            cuenta["ok"], cuenta["no"], cuenta["ne"], cuenta["cs"], cuenta["fd"], cuenta["pc"],
+            cuenta["pn"], cuenta["ei"], cuenta["df"], cuenta["pe"]), oferta.number
         assert item.total + cuenta["na"] == total
         suma.update(cuenta)
     # B no cumple una; C no encontró un documento (falta el documento) y tiene una duda sin cita
@@ -173,6 +174,8 @@ def test_las_cifras_coinciden_con_las_celdas_guardadas(evaluated, procedure, tab
     assert mosaicos["documentoexigido"].big == suma["fd"] == 1
     assert mosaicos["faltasaberaplica"].big == suma["cs"] == 0
     assert mosaicos["evidenciainsuficiente"].big == suma["ei"] == 0
+    assert mosaicos["probablementecumple"].big == suma["pc"] == 0
+    assert mosaicos["probablementenocumple"].big == suma["pn"] == 0
     assert mosaicos["documentofalta"].big == suma["df"] == 0
     assert mosaicos["resultado"].big == 3
     assert mosaicos["resultado"].unit.startswith("de 3")

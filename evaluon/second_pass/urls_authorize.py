@@ -1,3 +1,12 @@
-"""Rutas de la pantalla «Segunda lectura» (las agrega T-431)."""
+"""Rutas de la pantalla «Segunda lectura» (REQ-216, REQ-221; T-431). Solo reciben formularios (POST) y
+vuelven a la pantalla; con la función apagada responden 404."""
 
-urlpatterns = []
+from django.urls import path
+
+from evaluon.second_pass import views_authorize as views
+
+urlpatterns = [
+    path("<int:procedure_id>/preparar/", views.prepare, name="preparar"),
+    path("<int:procedure_id>/ver/", views.see, name="ver"),
+    path("<int:procedure_id>/autorizar/", views.authorize_view, name="autorizar"),
+]

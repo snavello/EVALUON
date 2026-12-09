@@ -332,6 +332,7 @@ def test_the_cap_rejects_with_previous_spending_and_the_fact_has_the_numbers(
         classified_case, monkeypatch):
     """REQ-220: con gasto previo y un estimado que lo pasaría, `tope_superado`, nada guardado."""
     case = classified_case
+    monkeypatch.setattr(settings, "EXTERNAL_CASE_CAP_USD", Decimal("2"))  # el tope de estos pasos
     sha = plan.build(case.user, case.procedure).list_sha256
     monkeypatch.setattr(ledger, "spent_case", lambda procedure_id: Decimal("1.999"))
     with pytest.raises(AuthorizationRefused) as refused:

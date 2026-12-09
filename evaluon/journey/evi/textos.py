@@ -88,7 +88,8 @@ PASOS = {
     4: TextosPaso(
         que_es=("El sistema revisa cada oferta contra cada requisito de la matriz y propone un resultado: "
                 "cumple o no cumple. Cuando no puede afirmar ninguno de los dos, dice por qué: «Sin dato "
-                "suficiente para decidir», «Falta saber si este punto aplica», «Falta el documento», «Evidencia "
+                "suficiente para decidir», «Falta saber si este punto aplica», «Falta el documento», «Probablemente "
+                "cumple, a verificar», «Probablemente no cumple, a verificar», «Evidencia "
                 "insuficiente en la oferta» o «Se resuelve con una consulta "
                 "externa». Cada propuesta cita el texto del pliego y el de la oferta."),
         sirve="Le ahorra buscar a mano en cada documento. Es una propuesta: todavía no decide nada.",
@@ -98,17 +99,21 @@ PASOS = {
                "Cuando el informe técnico esté aprobado, dé el ok."),
         terminos=(
             Termino("Qué quieren decir «Sin dato suficiente para decidir», «Falta saber si este punto aplica», "
-                    "«Falta el documento», «Evidencia insuficiente en la oferta» y «Se resuelve con una consulta "
+                    "«Falta el documento», «Probablemente cumple, a verificar», «Probablemente no cumple, a "
+                    "verificar», «Evidencia insuficiente en la oferta» y «Se resuelve con una consulta "
                     "externa»",
                     "Son los casos en que el sistema no afirma que la oferta cumple ni que no cumple. "
                     "«Sin dato suficiente para decidir»: el sistema leyó la oferta, pero lo leído no alcanza "
                     "para decidir; el punto dice su motivo. «Falta saber si este punto aplica»: el punto rige "
                     "solo si se da una condición del pliego y con lo leído no se pudo saber si se da. «Falta el "
                     "documento»: el pliego exige presentar un documento y ninguno de los archivos leídos lo es. "
+                    "«Probablemente cumple, a verificar» y «Probablemente no cumple, a verificar»: la primera "
+                    "lectura concluyó que cumple (o que no cumple) y la revisión no pudo corroborarlo entero; "
+                    "el punto dice qué encontró y qué falta comprobar, y la Comisión lo verifica en el original. "
                     "«Evidencia insuficiente en la oferta»: encontró un texto, pero "
                     "no alcanza para afirmar que cumple ni que no cumple. «Se resuelve con una consulta "
                     "externa»: no se verifica leyendo la oferta, sino con una consulta que se hace fuera "
-                    "del sistema y se carga en la hoja de compliance. En los tres, la Comisión decide: puede confirmar, corregir o rechazar lo "
+                    "del sistema y se carga en la hoja de compliance. En todos, la Comisión decide: puede confirmar, corregir o rechazar lo "
                     "que se propone. Aparte, «No se pudo evaluar» quiere decir que el sistema no llegó a evaluar ese "
                     "punto: no es una opinión sobre la oferta, y se puede volver a intentar desde el "
                     "Cuadro de cumplimiento."),
@@ -136,7 +141,7 @@ PASOS = {
                 "cuándo."),
         sirve="Acá se resuelve lo que el sistema no puede decidir solo. La decisión es siempre de la Comisión.",
         hacer=("Abra el cuadro de cumplimiento y empiece por los puntos «Sin dato suficiente para decidir», "
-               "«Falta saber si este punto aplica», «Falta el documento», «Evidencia insuficiente en la oferta», «Se resuelve con una consulta externa» y «No se "
+               "«Falta saber si este punto aplica», «Falta el documento», «Probablemente cumple, a verificar», «Probablemente no cumple, a verificar», «Evidencia insuficiente en la oferta», «Se resuelve con una consulta externa» y «No se "
                "pudo evaluar».",
                "Revise los «no cumple» que propuso el sistema.",
                "Confirme los «cumple».",

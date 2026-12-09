@@ -10,7 +10,7 @@ Toda la lógica de la pantalla «Segunda lectura» está acá: la pantalla tradu
   (`require_commission_role`: un operador, un rol de lectura o un usuario sin rol dejan el hecho
   `rejected` y no se guarda ni se encola nada). Con la función apagada, rechaza. Vuelve a armar la
   lista (`plan.build`), rechaza si su huella no es la que vio el evaluador o si el estimado más lo ya
-  gastado pasa el tope del procedimiento (`EXTERNAL_CASE_CAP_USD`, 2 USD), guarda la autorización
+  gastado pasa el tope del procedimiento (`EXTERNAL_CASE_CAP_USD`, 5 USD), guarda la autorización
   —una copia de la lista, con lo que el evaluador quitó— con su hecho `second_pass_auth` y encola el
   pedido `second_pass` (`target_id` es la autorización). Una autorización por pedido.
 

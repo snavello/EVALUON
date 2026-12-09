@@ -235,7 +235,12 @@ def test_la_revision_que_no_sostuvo_la_conclusion_se_dice_en_la_linea(
                                            **({"resultado_modelo": said} if said else {})}]})
     found, text = shown(result)
     print(f"\n[d-{answer}]", text)
-    assert (f"Evidencia insuficiente en la oferta — hay un texto, pero al revisarlo no alcanza "
+    # T-440 (REQ-224): con la conclusión de la primera lectura guardada, el nombre es «Probablemente
+    # cumple / no cumple, a verificar»; sin ella, «Evidencia insuficiente en la oferta».
+    name = {"cumple": "Probablemente cumple, a verificar",
+            "no_cumple": "Probablemente no cumple, a verificar",
+            None: "Evidencia insuficiente en la oferta"}[said]
+    assert (f"{name} — hay un texto, pero al revisarlo no alcanza "
             f"para afirmar lo que pide el punto {LABEL} del pliego") in text
     assert (f"«Cotizar cada renglón» · la primera lectura {concluded} y la revisión {held}. "
             "Primera lectura: La oferta detalla los renglones con su precio. "

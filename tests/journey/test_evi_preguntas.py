@@ -485,8 +485,9 @@ def test_m2_las_flechas_parten_del_paso_con_el_foco():
 
 
 TRES_NOMBRES = ("Qué quieren decir «Sin dato suficiente para decidir», «Falta saber si este punto aplica», "
-                "«Falta el documento», «Evidencia insuficiente en la oferta» y «Se resuelve con una consulta "
-                "externa»")  # T-421 (REQ-222)
+                "«Falta el documento», «Probablemente cumple, a verificar», «Probablemente no cumple, a "
+                "verificar», «Evidencia insuficiente en la oferta» y «Se resuelve con una consulta "
+                "externa»")  # T-421 (REQ-222), T-440 (REQ-224)
 
 
 def test_p6_la_guia_explica_los_tres_sin_determinar_y_los_cuatro_estados_una_sola_vez(

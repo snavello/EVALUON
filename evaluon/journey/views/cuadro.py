@@ -74,7 +74,9 @@ def estado_de(cell, waiting=False, quoted=frozenset()):
 
 # Un filtro por cada causa de un punto sin determinar (REQ-198, REQ-211), con el nombre en plural.
 POR_CAUSA = {"no-encontrado": por_hacer.NE, "falta-saber-si-aplica": por_hacer.CS,
-             "documento-exigido": por_hacer.FD, "evidencia-insuficiente": por_hacer.EI,
+             "documento-exigido": por_hacer.FD,
+             "probablemente-cumple": por_hacer.PC, "probablemente-no-cumple": por_hacer.PN,
+             "evidencia-insuficiente": por_hacer.EI,
              "falta-documento": por_hacer.DF, "no-se-pudo-evaluar": por_hacer.NSE}
 # La clave de antes de REQ-198: los tres juntos. No tiene botón, pero sus enlaces siguen andando.
 SIN_DETERMINAR = "a-decidir"
@@ -82,6 +84,8 @@ FILTROS = (("todos", "Todos"), ("pendiente", "Con puntos por decidir"),
            ("no-encontrado", "Sin dato suficiente para decidir"),
            ("falta-saber-si-aplica", "Falta saber si este punto aplica"),
            ("documento-exigido", "Falta el documento"),
+           ("probablemente-cumple", "Probablemente cumple, a verificar"),
+           ("probablemente-no-cumple", "Probablemente no cumple, a verificar"),
            ("evidencia-insuficiente", "Evidencia insuficiente en la oferta"),
            ("falta-documento", "Se resuelven con una consulta externa"),
            ("no-se-pudo-evaluar", "No se pudieron evaluar"),
@@ -151,6 +155,7 @@ def _columnas(page, figures):
                       + seen["pe"]),
             "ok": seen["ok"], "no": seen["no"], "sin_determinar": sin_determinar,
             "ne": seen[por_hacer.NE], "cs": seen[por_hacer.CS], "fd": seen[por_hacer.FD],
+            "pc": seen[por_hacer.PC], "pn": seen[por_hacer.PN],
             "ei": seen[por_hacer.EI], "df": seen[por_hacer.DF],
             "nse": seen[por_hacer.NSE],
             "waiting": seen["esp"], "without": seen["pe"]})

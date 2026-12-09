@@ -16,8 +16,8 @@ def test_the_stage_is_off_by_default_with_the_decided_values():
     assert settings.EXTERNAL_EFFORT["relectura"] == "medium"
     assert settings.EXTERNAL_THINKING["relectura"] == "adaptive"
     assert settings.EXTERNAL_STAGE_ESTIMATE_USD["relectura"] == Decimal("1.00")
-    assert settings.EXTERNAL_OUTPUT_TOKENS_ESTIMATE == {"relectura": 3000}
-    assert settings.EXTERNAL_CASE_CAP_USD == Decimal("2.00")
+    assert settings.EXTERNAL_OUTPUT_TOKENS_ESTIMATE == {"relectura": 1200}
+    assert settings.EXTERNAL_CASE_CAP_USD == Decimal("5.00")
 
 
 def test_the_external_client_refuses_the_stage_while_it_is_off(monkeypatch):
@@ -33,10 +33,12 @@ def test_the_external_client_refuses_the_stage_while_it_is_off(monkeypatch):
         require_enabled("relectura")
 
 
-def test_the_route_prefix_exists_and_has_no_screens_yet():
-    """REQ-221: `segunda-lectura/` está incluido y todavía no tiene pantallas (T-431 y T-432
-    las agregan, cada una en su archivo de rutas)."""
+def test_the_route_prefix_exists_and_has_only_the_authorization_screen_yet():
+    """REQ-221: `segunda-lectura/` está incluido; T-431 agregó las rutas de la pantalla de
+    autorización y T-432 todavía no agregó las suyas (cada una en su archivo de rutas)."""
     from evaluon.second_pass import urls, urls_authorize, urls_proposal
 
     assert urls.app_name == "second_pass"
-    assert urls_authorize.urlpatterns == [] and urls_proposal.urlpatterns == []
+    assert [p.name for p in urls_authorize.urlpatterns] == ["preparar", "ver", "autorizar"]
+    assert [pattern.name for pattern in urls_proposal.urlpatterns] == [
+        "propuesta_aceptar", "propuesta_rechazar"]
