@@ -125,6 +125,10 @@ def _paso1(c):
     paso.dato = (f"Pliego, {_plural(anexos, 'anexo', 'anexos')}, "
                  f"{_plural(circulares, 'circular', 'circulares')}" if hay_pliego
                  else "Sin pliego cargado")
+    # Lo que el Portal lista y falta se dice igual que en «Pliego y matriz» y en el resumen (T-443).
+    listados, cargados = s2_documentos.listed_count(c.procedure)
+    if listados > cargados:
+        paso.dato += f"; el Portal lista {listados}: faltan {listados - cargados}"
     if _con_error(paso, etapa, portal):
         return paso
     abiertas = c.abiertas(1)

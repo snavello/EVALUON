@@ -18,6 +18,6 @@
   {% endif %}
   {% if section.key == "evaluacion" %}<p class="aviso-comision">{% include "journey/_marca_fuente.html" with fuente="opinion" %} Todo lo que opina el sistema es una propuesta: decide la Comisión.</p>{% endif %}
   {# Los cuadros de indicadores («Qué hay y qué falta», «Pendientes de decidir», «Sugerencias del sistema») son los primeros mosaicos del tablero (T-337); su detalle, los ids de la 014 (`seccion-resumen`, `pendientes`, `sugerencias`), se despliega debajo de ellos. #}
-  {% if section.key == "evaluacion" %}{% include "journey/_evaluacion_simple.html" %}{% elif section.key == "ofertas" %}{% include "journey/_ofertas_simple.html" %}{% else %}{% include "journey/_tablero.html" %}{% endif %}
+  {% if section.key == "evaluacion" %}{% include "journey/_evaluacion_simple.html" %}{% elif section.key == "pliego" %}{% include "journey/_pliego_simple.html" %}{% elif section.key == "ofertas" %}{% include "journey/_ofertas_simple.html" %}{% else %}{% include "journey/_tablero.html" %}{% endif %}
 </div>
 {% endblock %}

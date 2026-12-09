@@ -30,10 +30,11 @@ def log_in(client, user):
 
 
 def tema_con_mosaicos():
-    """Los temas que declaran mosaicos y se dibujan en un tablero. «Evaluación y dictamen» ya no tiene
-    tablero de mosaicos (feature 031, T-442: lo reemplaza el resumen del evaluador); sus temas siguen
-    declarando `tiles` para fijar sus detalles, que se abren desde los accesos directos."""
-    return [t for t in temas.TEMAS if hasattr(t, "tiles") and t.SECTION != "evaluacion"]
+    """Los temas que declaran mosaicos y se dibujan en un tablero. «Evaluación y dictamen» y «Pliego y
+    matriz» ya no tienen tablero de mosaicos (feature 031, T-442 y T-443: los reemplazan una vista
+    simple); sus temas siguen declarando `tiles` para fijar sus detalles, que se abren desde los accesos
+    directos."""
+    return [t for t in temas.TEMAS if hasattr(t, "tiles") and t.SECTION not in ("evaluacion", "pliego")]
 
 
 # --- Lectura del HTML ----------------------------------------------------------------------------

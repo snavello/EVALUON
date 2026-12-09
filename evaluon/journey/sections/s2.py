@@ -32,12 +32,13 @@ def summary(user, procedure, stages):
     if listed == loaded:
         return tuple((s.label, s.detail) for s in stages if s.detail)
     by_key = {s.key: s for s in stages}
-    count = f"{loaded} de {listed} documentos del pliego"
+    count = (f"{loaded} {'documento cargado' if loaded == 1 else 'documentos cargados'}; "
+             f"el Portal lista {listed}: faltan {listed - loaded}")
     reading = by_key.get("pliego")
     if reading is not None and reading.state == stage_base.LISTA:
         parts = [f"{count} ({'leído' if loaded == 1 else 'leídos'})"]
     else:
-        parts = [f"{count} cargados"]
+        parts = [count]
         if reading is not None and reading.detail:
             parts.append(_lower_first(reading.detail))
     matrix = by_key.get("matriz")

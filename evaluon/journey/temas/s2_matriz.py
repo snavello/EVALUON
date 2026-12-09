@@ -61,6 +61,11 @@ FILTERS = (("", "Todos"), ("falta", "Solo lo que falta decidir"), ("conf", "Conf
 # los mensajes (`review.APPLICABILITY_NAMES`). Las dos últimas no se evalúan contra las ofertas.
 CLASS_OPTIONS = tuple(APPLICABILITY_NAMES.items())
 NOT_EVALUATED_CLASSES = ("posterior", "administracion")
+# Dos grupos de clases que la vista simple de «Pliego y matriz» enlaza (feature 031, REQ-229, REQ-231):
+# los que se evalúan contra las ofertas y los que no.
+EVALUATED_GROUP, NOT_EVALUATED_GROUP = "evalua", "no_evalua"
+GROUP_NAMES = {EVALUATED_GROUP: "Los que se evalúan contra las ofertas",
+               NOT_EVALUATED_GROUP: "Los que no se evalúan contra las ofertas"}
 CLASS_NOTICE = ("Los requisitos posteriores a la adjudicación y los de la Administración no se "
                 "evalúan contra las ofertas: no aparecen en el Cuadro de cumplimiento.")
 VERSION_LABELS = {VersionStatus.VALIDATED: "Validada", VersionStatus.DRAFT: "En revisión",
@@ -385,7 +390,7 @@ def _select(rows, query):
     text = " ".join(query.get("q", "").lower().split())
     if kind not in dict(TYPE_OPTIONS):
         kind = ""
-    if klass not in APPLICABILITY_NAMES:
+    if klass not in APPLICABILITY_NAMES and klass not in GROUP_NAMES:
         klass = ""
     if state not in dict(FILTERS):
         state = ""
@@ -393,7 +398,10 @@ def _select(rows, query):
     for row in rows:
         if kind and row.category != kind:
             continue
-        if klass and row.page_row.applicability != klass:
+        if klass in GROUP_NAMES:
+            if (row.page_row.applicability in NOT_EVALUATED_CLASSES) != (klass == NOT_EVALUATED_GROUP):
+                continue
+        elif klass and row.page_row.applicability != klass:
             continue
         if state == "falta" and not row.unconfirmed:
             continue
@@ -525,7 +533,7 @@ def context(user, procedure, request):
         "shown": len(chosen), "total": len(rows), "kind": kind, "state": state, "q": text,
         # Filtro por clase (REQ-206): cada opción con su cuenta; el aviso de las dos clases que no
         # se evalúan sale una sola vez, si la matriz tiene alguna.
-        "klass": klass, "class_options": [(value, name, by_class[value])
+        "klass": klass, "klass_group": GROUP_NAMES.get(klass, ""), "class_options": [(value, name, by_class[value])
                                           for value, name in CLASS_OPTIONS],
         "class_notice": CLASS_NOTICE if any(by_class[v] for v in NOT_EVALUATED_CLASSES) else "",
         "filter_buttons": [(value, label, counters[value], value == state)

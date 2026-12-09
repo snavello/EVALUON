@@ -1,0 +1,73 @@
+{% load static %}{% comment %}«Pliego y matriz» en la vista simple (feature 031, T-443; REQ-229, REQ-231, REQ-232): «Qué hay cargado», «Requisitos» y los accesos directos; debajo, los detalles de siempre (documentos y matriz) y «Más detalle». Reemplaza al tablero de mosaicos. Cada detalle es el mismo (mismo id `d-…`, mismos formularios) dentro de un `<details>`: el enlace de un acceso lo abre aunque no haya JavaScript. Cada número es un enlace al listado que lo explica (un cero no enlaza). Variables: `pliego` (`journey/pliego_simple.py`), `details`, `mas_detalle`, `abre`, `abre_mas`. Sin estilos ni scripts en línea.{% endcomment %}
+<link rel="stylesheet" href="{% static 'journey/resumen_evaluador.css' %}">
+<link rel="stylesheet" href="{% static 'journey/pliego_simple.css' %}">
+{% with p=pliego r=pliego.requisitos %}
+<div class="rv" data-pieza="pliego">
+  <section class="rv-caja" id="pl-cargado" aria-labelledby="pl-cargado-t">
+    <h2 id="pl-cargado-t">Qué hay cargado</h2>
+    <div class="rv-datos pl-datos">
+      <div class="rv-dato" id="pl-documentos">
+        {% if p.documentos.n %}<a class="rv-n" href="{{ p.documentos.url }}" aria-label="{{ p.documentos.n }} {{ p.documentos.titulo }}">{{ p.documentos.n }}</a>{% else %}<span class="rv-n rv-cero" aria-label="0 {{ p.documentos.titulo }}">0</span>{% endif %}
+        <div class="rv-t">{{ p.documentos.titulo }}</div>
+        <div class="rv-d">{{ p.documentos.detalle }}</div>
+        {% if p.faltan %}<p class="pl-acciones"><a class="btn secundario chico" href="{{ p.tomar_url }}">Tomar del Portal</a> <a href="{{ p.faltan_url }}">Ver cuáles hay y cuáles faltan</a></p>{% endif %}
+      </div>
+    </div>
+  </section>
+
+  <section class="rv-caja" id="pl-requisitos" aria-labelledby="pl-requisitos-t">
+    <h2 id="pl-requisitos-t">Requisitos</h2>
+    {% if r.hay_matriz %}
+    <div class="rv-datos pl-datos">
+      {% for d in r.principales %}<div class="rv-dato" id="pl-r-{{ forloop.counter }}">
+        {% if d.url and d.n %}<a class="rv-n" href="{{ d.url }}" aria-label="{{ d.n }} {{ d.titulo }}">{{ d.n }}</a>{% else %}<span class="rv-n rv-cero" aria-label="{{ d.n }} {{ d.titulo }}">{{ d.n }}</span>{% endif %}
+        <div class="rv-t">{{ d.titulo }}</div>
+        <div class="rv-d">{{ d.detalle }}</div>
+      </div>{% endfor %}
+    </div>
+    <h3 class="pl-sub" id="pl-tipos-t">{{ r.tipos_titulo }}</h3>
+    <div class="rv-datos pl-datos" id="pl-tipos">
+      {% for d in r.tipos %}<div class="rv-dato">
+        {% if d.n %}<a class="rv-n" href="{{ d.url }}" aria-label="{{ d.n }} {{ d.titulo }}">{{ d.n }}</a>{% else %}<span class="rv-n rv-cero" aria-label="0 {{ d.titulo }}">0</span>{% endif %}
+        <div class="rv-t">{{ d.titulo }}</div>
+      </div>{% endfor %}
+    </div>
+    <p class="pl-version" id="pl-version"><b>{{ r.version }}</b> de la matriz · {{ r.estado }}</p>
+    {% else %}
+    <p class="rv-vacio" id="pl-sin-matriz">{{ r.vacio }}</p>
+    {% endif %}
+  </section>
+
+  <section class="rv-caja rv-accesos" id="rv-accesos" aria-labelledby="rv-accesos-t">
+    <h2 id="rv-accesos-t">Accesos directos</h2>
+    <ul>
+      {% for a in p.accesos %}<li><a class="btn secundario" href="{{ a.url }}">{{ a.nombre }}</a></li>{% endfor %}
+    </ul>
+  </section>
+</div>
+{% endwith %}
+<div class="rv-detalles" id="detalles">
+  {% for d in details %}<details class="rv-detalle" id="x-{{ d.id }}"{% if d.id == abre %} open{% endif %}>
+    <summary>{{ d.title }}</summary>
+    <div class="inline-detail" id="{{ d.id }}"><div>
+      <article class="dt" aria-labelledby="{{ d.id }}-titulo">
+        <h2 id="{{ d.id }}-titulo">{{ d.title }}</h2>
+        {{ d.html }}
+      </article>
+    </div></div>
+  </details>{% endfor %}
+  <details class="rv-detalle rv-mas" id="mas-detalle"{% if abre_mas %} open{% endif %}>
+    <summary>Más detalle</summary>
+    {% for d in mas_detalle %}<details class="rv-detalle" id="x-{{ d.id }}"{% if d.id == abre %} open{% endif %}>
+      <summary>{{ d.title }}</summary>
+      <div class="inline-detail" id="{{ d.id }}"><div>
+        <article class="dt" aria-labelledby="{{ d.id }}-titulo">
+          <h2 id="{{ d.id }}-titulo">{{ d.title }}</h2>
+          {{ d.html }}
+        </article>
+      </div></div>
+    </details>{% endfor %}
+  </details>
+</div>
+{# Siempre presente (REQ-100: el orden de la jerarquía no cambia); vacío si ningún tema queda sin detalle. #}
+<div id="seccion-detalle">{% for block in blocks %}{% include block.partial with t=block.t %}{% endfor %}</div>
