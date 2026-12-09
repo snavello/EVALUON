@@ -36,6 +36,7 @@
         <td></td>
       </tr></tfoot>{% endif %}
     </table>
+    {% include "journey/_confirmacion.html" with c=r.confirmacion %}
     <ul class="rv-ley">
       <li class="rv-e-cumple">Cumple</li>
       <li class="rv-e-no_cumple">No cumple</li>
@@ -43,7 +44,6 @@
       <li class="rv-e-revisar">Para revisar: el sistema no pudo decidir solo</li>
       <li class="rv-e-espera">Espera un documento: informe técnico u hoja de compliance</li>
     </ul>
-    <p class="rv-nota">«Cumple», «No cumple» y «No aplica» incluyen lo que el sistema propone y la Comisión todavía no confirmó: esos van aparte, en «Qué falta para dictaminar».</p>
     {% else %}<p class="rv-vacio">Todavía no hay ofertas.</p>{% endif %}
   </section>
 

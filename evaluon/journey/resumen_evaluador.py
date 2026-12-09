@@ -63,6 +63,17 @@ class Linea:
 
 
 @dataclass(frozen=True)
+class Confirmacion:
+    """«De esos N «Cumple», «No cumple» y «No aplica», la Comisión confirmó C; P son propuestas del
+    sistema sin confirmar» (T-455): los tres estados incluyen las propuestas, y esta línea las separa."""
+
+    total: int
+    confirmados: int
+    propuestos: int
+    url: str  # el listado de los propuestos
+
+
+@dataclass(frozen=True)
 class Resumen:
     cargado: tuple
     filas: tuple
@@ -73,6 +84,7 @@ class Resumen:
     puede_confirmar: bool = False
     confirmar: tuple = ()  # (oferta, n, url) de la confirmación en conjunto de `journey/bloque.py`
     menu: str = ""  # de qué se compone el número de la pestaña en el menú (T-445)
+    confirmacion: Confirmacion | None = None
 
 
 @dataclass(frozen=True)
@@ -173,6 +185,17 @@ def tabla(cuenta, procedure):
             tuple((e, cuentas.NOMBRES[e]) for e in cuentas.ESTADOS))
 
 
+def confirmacion(cuenta, procedure):
+    """La línea que separa lo confirmado de lo propuesto dentro de «Cumple», «No cumple» y «No aplica»;
+    `None` si no hay ningún punto en esos tres estados. Confirmados = el total de esos tres estados menos
+    los propuestos (REQ-226, REQ-231)."""
+    total = sum(cuenta.totales[e] for e in (cuentas.CUMPLE, cuentas.NO_CUMPLE, cuentas.NO_APLICA))
+    if not total:
+        return None
+    return Confirmacion(total, total - cuenta.propuestos, cuenta.propuestos,
+                        lista_url(procedure, None, cuentas.PROPUESTOS) if cuenta.propuestos else "")
+
+
 def lineas(cuenta, procedure, evaluador):
     """Las líneas de «Qué falta para dictaminar»: las usa también «Qué se puede hacer ahora» de la portada
     (T-450), así dicen lo mismo con las mismas palabras y los mismos enlaces."""
@@ -258,4 +281,4 @@ def build(user, procedure, cuenta):
         requisitos=cuenta.requisitos.se_evaluan, faltan=falta,
         leyenda=tuple((e, cuentas.NOMBRES[e]) for e in cuentas.ESTADOS),
         puede_confirmar=evaluador and bool(confirmar), confirmar=confirmar,
-        menu=_menu(user, procedure))
+        menu=_menu(user, procedure), confirmacion=confirmacion(cuenta, procedure))

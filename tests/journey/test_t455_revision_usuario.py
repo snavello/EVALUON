@@ -69,3 +69,64 @@ def test_req231_el_comando_controla_los_que_esperan_la_hoja(caso, monkeypatch): 
                      stdout=salida)
     assert "requisitos que esperan la hoja" in salida.getvalue() and "DIFERENCIA" in salida.getvalue()
 
+
+# --- 2 · «Todas evaluadas» ------------------------------------------------------------------------------
+
+
+def test_req227_la_oferta_leida_no_se_dice_evaluada(client, caso):  # noqa: F811
+    """REQ-227: «Qué hay cargado» dice que el sistema ya las leyó y opinó, no que están evaluadas."""
+    html = texto(pagina(client, caso, "evaluacion"))
+    assert "Todas leídas, con la opinión del sistema" in html
+    assert "Todas evaluadas" not in html
+
+
+def test_req227_con_una_oferta_sin_evaluar_lo_dice(caso_completo):  # noqa: F811
+    """REQ-227: la variante cuando falta alguna oferta."""
+    from evaluon.journey import resumen_evaluador
+
+    c = cuenta_de(caso_completo)
+    detalle = resumen_evaluador._cargado(c, c.procedure)[2].detalle
+    assert detalle == "2 de 3 leídas, con la opinión del sistema; 1 sin evaluar"
+
+
+# --- 4 · Propuestas que parecen decisiones --------------------------------------------------------------
+
+
+def test_req226_la_tabla_separa_lo_confirmado_de_lo_propuesto(client, caso):  # noqa: F811
+    """REQ-226: debajo de la tabla, una línea destacada con los confirmados y los propuestos de «Cumple»,
+    «No cumple» y «No aplica», con el enlace a los propuestos; en el resumen y en el detalle."""
+    c = cuenta_de(caso)
+    total = sum(c.totales[e] for e in ("cumple", "no_cumple", "no_aplica"))
+    assert c.propuestos and total > c.propuestos
+    esperada = (f"De esos {total} «Cumple», «No cumple» y «No aplica», la Comisión confirmó "
+                f"{total - c.propuestos}; {c.propuestos} ")
+    html = pagina(client, caso, "evaluacion")
+    assert html.count('data-pieza="confirmacion"') == 2  # el resumen y «Resultado por oferta»
+    assert esperada in texto(html)
+    enlace = re.search(r'<p class="rv-confirma"[^>]*>.*?<a href="([^"]+)">', html, re.S).group(1)
+    assert "estado=propuestos" in enlace
+    cantidad = len(cuenta.filas(c, estado=cuenta.PROPUESTOS))
+    assert cantidad == c.propuestos
+
+
+def test_req231_el_comando_controla_confirmados_y_propuestos(caso, monkeypatch):  # noqa: F811
+    """REQ-231: el comando compara los dos números de la línea y detecta una diferencia sembrada."""
+    from evaluon.journey import resumen_evaluador
+
+    salida = StringIO()
+    call_command("controlar_numeros", str(caso.procedure.pk), "--usuario", caso.user.username,
+                 stdout=salida)
+    assert "Confirmados y propuestos (el resumen): confirmados" in salida.getvalue()
+    assert "0 diferencias" in salida.getvalue()
+    original = resumen_evaluador.confirmacion
+
+    def torcida(c, procedure):
+        conf = original(c, procedure)
+        return resumen_evaluador.Confirmacion(conf.total, conf.confirmados + 3, conf.propuestos, conf.url)
+
+    monkeypatch.setattr(resumen_evaluador, "confirmacion", torcida)
+    salida = StringIO()
+    with pytest.raises(Exception):
+        call_command("controlar_numeros", str(caso.procedure.pk), "--usuario", caso.user.username,
+                     stdout=salida)
+    assert "DIFERENCIA" in salida.getvalue()
