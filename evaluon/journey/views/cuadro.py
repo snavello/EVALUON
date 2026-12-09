@@ -33,7 +33,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
-from evaluon.journey import bloque, memo, opinion, points, por_hacer, reevaluar
+from evaluon.journey import bloque, memo, opinion, points, por_hacer, reevaluar, renglones
 from evaluon.journey import cuenta as cuentas
 from evaluon.journey.proceso import pasos
 from evaluon.journey.temas import s4_propuesta
@@ -245,7 +245,11 @@ def _grupos(page, cuenta, base_url, selected, filtro):
                 continue
             quotes = texts[requirement.pk].quotes if requirement.pk in texts else []
             title = _resumen(quotes[0].text if quotes else "Sin cita")
-            if kind == RequirementClass.TECNICO and not quotes:
+            renglon = (renglones.titulo(requirement, [q.text for q in quotes], page.procedure.pk)
+                       if kind == RequirementClass.TECNICO else None)
+            if renglon:  # el mismo título de la matriz del pliego (T-455)
+                title = renglon
+            elif kind == RequirementClass.TECNICO and not quotes:
                 # La cita del pliego ya dice «1. RENGLÓN N° 1 - …»: solo sin cita se escribe el renglón.
                 items = ", ".join(str(i) for i in requirement.items)
                 title = f"Renglón {items or '—'} · {title}"
@@ -279,6 +283,8 @@ def _grupos(page, cuenta, base_url, selected, filtro):
             mine = sentences.get(requirement.pk, [])
             if kind == RequirementClass.TECNICO:
                 mine = points.technical_lead(mine, requirement.items)
+                if renglon:
+                    mine = [points.Sentence(label="", parts=((renglon, False),))] + list(mine[1:])
             rows.append({"number": requirement.number, "title": title, "cells": cells,
                          "sentences": points.limit(mine)})
         if rows:

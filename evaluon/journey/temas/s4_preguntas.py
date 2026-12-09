@@ -40,12 +40,13 @@ from evaluon.assessment.models import (
 from evaluon.assessment.services import questions as questions_service
 from evaluon.assessment.services import remedy as remedy_service
 from evaluon.audit.models import Channel
-from evaluon.journey import memo, opinion, points, por_hacer
+from evaluon.journey import memo, opinion, points, por_hacer, renglones
 from evaluon.journey.sections.base import TemaStatus
 from evaluon.journey.tablero import resumen
 from evaluon.journey.temas import s4_preguntas_acciones as acciones
 from evaluon.journey.temas import s4_propuesta_acciones as propuesta
 from evaluon.offers.services import offers as offers_service
+from evaluon.tenders.models import RequirementClass
 
 KEY = "s4_preguntas"
 SECTION = "evaluacion"
@@ -194,6 +195,7 @@ class Ficha:
     state_text: str = ""  # el estado del punto en la matriz, para el pie
     pair_url: str = ""  # la página del punto, con su historial completo
     espera: object = None  # si el punto espera un documento: su `Espera` (T-455)
+    titulo: str = ""  # una fila técnica de un renglón: su título, el mismo de la matriz (T-455)
     estado: str = ""  # el estado de la cuenta única (`cuenta.ESTADOS`): el color de la tarjeta (T-455)
 
     @property
@@ -476,6 +478,10 @@ def _add_context(fichas, user, procedure, page):
     for ficha in fichas:
         result = ficha.result
         ficha.points = point_map.get(ficha.requirement.pk, [])
+        text = texts.get(ficha.requirement.pk)
+        if text is not None and ficha.requirement.category == RequirementClass.TECNICO:
+            ficha.titulo = renglones.titulo(ficha.requirement, [q.text for q in text.quotes],
+                                            procedure.pk) or ""
         ficha.sentences = points.limit(sentences.get(ficha.requirement.pk, []))
         # Una copia por ficha: dos fichas del mismo resultado (el punto y su pregunta ya respondida)
         # tienen cada una sus propias preguntas.

@@ -280,3 +280,64 @@ def test_req228_el_numero_de_la_tarjeta_dice_su_lugar_en_la_lista(client, caso):
                          lista)
     assert rotulos and [int(n) for n, _ in rotulos] == list(range(1, len(rotulos) + 1))
     assert {int(m) for _, m in rotulos} == {len(rotulos)}
+
+
+# --- 10 · Renglones técnicos --------------------------------------------------------------------------------
+
+
+def con_renglones(caso):  # noqa: F811
+    """Los renglones del procedimiento inventado, como los trae el Portal (material inventado)."""
+    from decimal import Decimal
+
+    from evaluon.portal import models as pm
+    from evaluon.portal.models import PortalLine
+
+    link = pm.PortalLink.objects.create(url="https://portal.invalid/proceso", procedure=caso.procedure,
+                                        created_by=caso.user)
+    page_ = pm.PortalPage.objects.create(link=link, exploration=1, kind="cuadro",
+                                         url="https://portal.invalid/cuadro", sha256="a" * 64, content=b"x")
+    proposal = pm.PortalProposal.objects.create(link=link, exploration=1, origin="importacion")
+    item = pm.PortalItem.objects.create(proposal=proposal, kind="oferta", key="o", payload={},
+                                        content_sha256="b" * 64, page=page_)
+    for numero, bien, cantidad in ((1, "Resma de papel A4", "2700"), (2, "Cartucho de tóner negro", "40"),
+                                   (3, "Archivador de palanca", "300")):
+        PortalLine.objects.create(procedure=caso.procedure, number=numero, description=bien,
+                                  quantity=Decimal(cantidad), unit="unidades", item=item)
+    return {1: "Renglón 1 · Resma de papel A4 · 2700 unidades",
+            2: "Renglón 2 · Cartucho de tóner negro · 40 unidades",
+            3: "Renglón 3 · Archivador de palanca · 300 unidades"}
+
+
+def test_req228_la_tarjeta_de_un_renglon_lleva_el_titulo_de_la_matriz(client, caso):  # noqa: F811
+    """REQ-228: el encabezado de la tarjeta técnica es el título del renglón de la matriz, no «punto N»."""
+    titulos = con_renglones(caso)
+    html = pagina(client, caso, "evaluacion", "?estado=espera")
+    visto = set()
+    for t in tarjetas_de(html):
+        cabecera = texto(t[:t.index("</header>")])
+        hallado = re.search(r"Renglón (\d+) ·", cabecera)
+        if hallado is None:  # una fila formal que espera la hoja
+            continue
+        renglon = int(hallado.group(1))
+        assert titulos[renglon] in cabecera
+        assert "del pliego" not in cabecera
+        visto.add(renglon)
+    assert visto == {1, 2, 3}
+
+
+def test_req228_el_cuadro_titula_el_renglon_como_la_matriz(client, caso):  # noqa: F811
+    """REQ-228: la fila técnica del Cuadro dice el mismo título."""
+    titulos = con_renglones(caso)
+    html = texto(pagina(client, caso, "cuadro"))
+    for titulo in titulos.values():
+        assert titulo in html
+
+
+def test_req228_sin_saber_que_se_compra_no_se_inventa_el_titulo():
+    """REQ-228: sin tabla ni renglón del procedimiento, no hay título y la tarjeta queda como estaba."""
+    from types import SimpleNamespace
+
+    from evaluon.journey import renglones
+
+    assert renglones.titulo(SimpleNamespace(items=[1]), ["1. RENGLÓN N° 1 - texto suelto"], -1) is None
+    assert renglones.titulo(SimpleNamespace(items=[1, 2]), [], -1) is None
