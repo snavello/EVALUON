@@ -35,7 +35,7 @@ Qué significa cada prefijo:
 | **P10** |  | Simplicidad |  |
 | **P11** |  | Compuertas humanas |  |
 
-## Features (30)
+## Features (31)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -61,6 +61,7 @@ Qué significa cada prefijo:
 | **028** | 028 | El sistema resuelve lo que puede leer: «No aplica» fundado para las cláusulas condicionales que la oferta no activó y clasificación de cada… |  |
 | **029** | 029 | Proponer con dos niveles: El sistema propone en firme o como probable, diciendo qué lo sostiene y qué falta para confirmarlo; cuando la… |  |
 | **030** | 030 | Segunda pasada con un modelo externo: Los puntos que la lectura local deja sin determinar se pueden consultar a un modelo externo, solo con… |  |
+| **031** | 031 | Vista simple del evaluador: Cada sección abre con un resumen simple en vez de mosaicos: qué hay cargado, cómo está cada oferta en cinco… |  |
 | **004** | 004 | Evaluación asistida de ofertas: Por cada oferta y cada requisito de la matriz, una propuesta de cumple, no cumple o no determinado con su… |  |
 | **005** | 005 | Hojas de compliance: La carga, por la Comisión, del documento de compliance de cada oferta: lo verificado en sistemas no… |  |
 | **009** | 009 | Validación continua con la Comisión: Un circuito único para que la Comisión responda y valide preguntas y respuestas del sistema, y registre sus… |  |
@@ -70,7 +71,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (447)
+## Tareas (455)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -521,8 +522,16 @@ Qué significa cada prefijo:
 | **T-437** | 030 | Medir con el caso real contra el criterio numérico de la spec | terminada |
 | **T-438** | 030 | Auditar las fallas funcionales y la exposición de datos de la feature | pendiente |
 | **T-439** | 030 | Desplegar en el piloto con su runbook de habilitación, uso y apagado | terminada |
+| **T-442** | 031 | Definir la cuenta única de cinco estados, el resumen del evaluador en la portada y en «Evaluación y dictamen», la lista… | terminada |
+| **T-443** | 031 | Reemplazar los mosaicos de «Pliego y matriz» por la vista simple: documentos, requisitos por tipo que suman el total y… | terminada |
+| **T-444** | 031 | Reemplazar los mosaicos de «Ofertas» por una tarjeta por oferta, la comparación de precios y accesos directos | terminada |
+| **T-445** | 031 | Explicar en pantalla el número de la pestaña del menú y hacer que los botones de «Qué falta» se vean como botones | terminada |
+| **T-446** | 031 | Pasar el Cuadro de cumplimiento a la cuenta única: filtros por los cinco estados y por causa, celdas con el nombre del… | terminada |
+| **T-447** | 031 | Hacer que los accesos directos de las vistas simples se vean como botones | terminada |
+| **T-448** | 031 | Escribir el mismo monto igual en el Cuadro, en «Ofertas» y en las observaciones | terminada |
+| **T-449** | 031 | Evitar que el control de grupos del cuadro marque una diferencia cuando no hay ofertas | terminada |
 
-## Requisitos (224)
+## Requisitos (232)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -750,6 +759,14 @@ Qué significa cada prefijo:
 | **REQ-219** | 030 | Cuando el requisito remite a otra parte del pliego, el pedido debe llevar también ese texto. |  |
 | **REQ-220** | 030 | El sistema debe registrar cada envío: quién autorizó, cuándo, qué puntos y qué archivos salieron, a qué servicio, con… |  |
 | **REQ-221** | 030 | La función debe poder apagarse para todo el sistema. Apagada, no aparece en pantalla y la evaluación local no cambia. |  |
+| **REQ-225** | 031 | Una sola cuenta, cinco estados |  |
+| **REQ-226** | 031 | «Para revisar» no incluye lo que el sistema ya propone |  |
+| **REQ-227** | 031 | Resumen del evaluador |  |
+| **REQ-228** | 031 | Lista de puntos a la vista |  |
+| **REQ-229** | 031 | «Pliego y matriz» simple |  |
+| **REQ-230** | 031 | «Ofertas» simple |  |
+| **REQ-231** | 031 | Todo número lleva a su detalle y coincide con él |  |
+| **REQ-232** | 031 | Nada operativo en la vista simple |  |
 
 ## Decisiones (ADR) (103)
 

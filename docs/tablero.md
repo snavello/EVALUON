@@ -38,6 +38,7 @@ flowchart LR
   F028["▶ 028 · El sistema resuelve lo que pu…"]:::active
   F029["○ 029 · Proponer con dos niveles"]:::todo
   F030["▶ 030 · Segunda pasada con un modelo…"]:::active
+  F031["▶ 031 · Vista simple del evaluador"]:::active
   F001 --> F002
   F003 --> F002
   F001 --> F003
@@ -79,6 +80,7 @@ flowchart LR
   F027 --> F028
   F028 --> F029
   F028 --> F030
+  F030 --> F031
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -118,6 +120,7 @@ flowchart LR
 | [028 · El sistema resuelve lo que puede leer](#028) | «No aplica» fundado para las cláusulas condicionales que la oferta no activó y clasificación de cada requisito en la matriz; cumplimiento por ausencia propuesto por el modelo y revisado; la página ilegible afecta solo a lo que su documento podía responder; citas ubicadas aunque difieran en la forma; cuentas hechas por código (decisión del responsable del 2026-12-05, ADR-0084, P2, P3, P4, P6 y P7; carril completo) | 4 de 7 · Desarrollo | 36/39 | █████████░ 92% |
 | 029 · Proponer con dos niveles | El sistema propone en firme o como probable, diciendo qué lo sostiene y qué falta para confirmarlo; cuando la revisión rechaza una cita, recibe la página entera y se busca otra evidencia; y se mide un modelo externo leyendo ofertas públicas, sin datos tributarios del oferente y con aviso de confirmación (decisión del responsable del 2026-12-05, ADR-0084, P12, P5 y P10; carril completo) | No iniciada | — | — |
 | [030 · Segunda pasada con un modelo externo](#030) | Los puntos que la lectura local deja sin determinar se pueden consultar a un modelo externo, solo con documentos publicados de la oferta y solo si un evaluador lo autoriza en pantalla viendo qué sale; la respuesta vuelve como propuesta con su cita y queda registrado quién autorizó, qué salió y cuánto costó (ADR-0096; adelanta la medición de modelo externo prevista en la 029) | 4 de 7 · Desarrollo | 14/17 | ████████░░ 82% |
+| [031 · Vista simple del evaluador](#031) | Cada sección abre con un resumen simple en vez de mosaicos: qué hay cargado, cómo está cada oferta en cinco estados con una sola cuenta para todas las pantallas, qué falta para dictaminar y la lista de puntos a la vista; todo número lleva a su detalle y coincide con él | 2 de 7 · Plan | 8/8 | ██████████ 100% |
 
 <a id="001"></a>
 
@@ -2729,3 +2732,62 @@ flowchart TD
 | REQ-219 | Cuando el requisito remite a otra parte del pliego, el pedido debe llevar también ese texto. | T-429, T-428, T-436, T-437 | ✕ bloqueado |
 | REQ-220 | El sistema debe registrar cada envío: quién autorizó, cuándo, qué puntos y qué archivos salieron, a qué servicio, con qué modelo y cuánto costó. Un envío que pasaría el tope de gasto del procedimiento no sale. | T-423, T-424, T-425, T-427, T-428, T-431, T-434, T-436, T-437, T-438 | ✕ bloqueado |
 | REQ-221 | La función debe poder apagarse para todo el sistema. Apagada, no aparece en pantalla y la evaluación local no cambia. | T-423, T-424, T-430, T-431, T-432, T-433, T-438, T-439 | ▶ en proceso |
+
+<a id="031"></a>
+
+## 031 · 031 · Vista simple del evaluador
+
+**Etapa actual:** 2 de 7 · Plan · [carpeta](../specs/031-vista-simple)
+
+```mermaid
+flowchart LR
+  E0["✓ 1. Spec"]:::done --> E1["▶ 2. Plan"]:::active --> E2["○ 3. Tareas"]:::todo --> E3["○ 4. Desarrollo"]:::todo --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
+  classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
+  classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
+  classDef blocked fill:#cf222e,stroke:#a40e26,color:#ffffff
+  classDef todo fill:#eaeef2,stroke:#8c959f,color:#24292f
+```
+
+### Qué falta
+
+- **Próximo paso:** El planificador entrega `plan.md` (en el carril liviano, el «Plan corto» de la spec); lo aprueba el responsable.
+
+### Qué se hizo
+
+- Etapas completas: Spec.
+- ✓ T-442 · Definir la cuenta única de cinco estados, el resumen del evaluador en la portada y en «Evaluación y dictamen», la lista de puntos filtrable y el comando que controla cada número contra su detalle (`7b478c88` 2026-12-09, `ce7b1f52` 2026-12-09, `1b086609` 2026-12-09, `5773d6e5` 2026-12-09, `629780e7` 2026-12-09, `dd0ffe4b` 2026-12-09, `7f2538c5` 2026-12-09)
+- ✓ T-443 · Reemplazar los mosaicos de «Pliego y matriz» por la vista simple: documentos, requisitos por tipo que suman el total y accesos directos (`6f286177` 2026-12-09)
+- ✓ T-444 · Reemplazar los mosaicos de «Ofertas» por una tarjeta por oferta, la comparación de precios y accesos directos (`22ebe167` 2026-12-09)
+- ✓ T-445 · Explicar en pantalla el número de la pestaña del menú y hacer que los botones de «Qué falta» se vean como botones (`6139745d` 2026-12-09, `af51e071` 2026-12-09, `c5e2f26e` 2026-12-09)
+- ✓ T-446 · Pasar el Cuadro de cumplimiento a la cuenta única: filtros por los cinco estados y por causa, celdas con el nombre del estado, sin «por decidir» (`1f86f2b5` 2026-12-09)
+- ✓ T-447 · Hacer que los accesos directos de las vistas simples se vean como botones (`ca0db5b4` 2026-12-09)
+- ✓ T-448 · Escribir el mismo monto igual en el Cuadro, en «Ofertas» y en las observaciones (`f41b1051` 2026-12-09)
+- ✓ T-449 · Evitar que el control de grupos del cuadro marque una diferencia cuando no hay ofertas (`94731b4c` 2026-12-09)
+
+### Mapa de tareas
+
+```mermaid
+flowchart TD
+  T442["✓ T-442 · Definir la cuenta única de cinco estados, e…"]:::done
+  T443["✓ T-443 · Reemplazar los mosaicos de «Pliego y matriz…"]:::done
+  T444["✓ T-444 · Reemplazar los mosaicos de «Ofertas» por un…"]:::done
+  T445["✓ T-445 · Explicar en pantalla el número de la pestañ…"]:::done
+  T446["✓ T-446 · Pasar el Cuadro de cumplimiento a la cuenta…"]:::done
+  T447["✓ T-447 · Hacer que los accesos directos de las vista…"]:::done
+  T448["✓ T-448 · Escribir el mismo monto igual en el Cuadro,…"]:::done
+  T449["✓ T-449 · Evitar que el control de grupos del cuadro…"]:::done
+  T442 --> T443
+  T442 --> T444
+  T442 --> T445
+  T442 --> T446
+  T443 --> T447
+  T444 --> T447
+  T446 --> T448
+  T446 --> T449
+  classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
+  classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
+  classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
+  classDef blocked fill:#cf222e,stroke:#a40e26,color:#ffffff
+  classDef todo fill:#eaeef2,stroke:#8c959f,color:#24292f
+```
