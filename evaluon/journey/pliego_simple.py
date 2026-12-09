@@ -37,16 +37,36 @@ def frase_faltan(listados, faltan):
     return f"el Portal lista {listados}: faltan {faltan}" if faltan else ""
 
 
+def frase_normativa(n, faltan=0):
+    """Lo que lista el Portal del pliego general y su disposición aprobatoria: no son del caso y ya están
+    en la normativa del sistema (T-460). Con `faltan`, sigue a lo que falta de verdad."""
+    if not n:
+        return ""
+    cuales = ("el pliego general y su disposición" if n == 2
+              else "el pliego general o su disposición" if n == 1 else "documentos del pliego general")
+    if faltan:
+        return f"{cuales} {'ya está' if n == 1 else 'ya están'} en la normativa del sistema"
+    return (f"el Portal lista {n} más, {cuales}, {'que ya está' if n == 1 else 'que ya están'} en la "
+            "normativa del sistema")
+
+
 def frase_documentos(d):
     """«Pliego, 1 anexo, 2 circulares; el Portal lista 3: faltan 2» (lo último solo si falta algo). Sin
-    pliego cargado dice «Sin pliego cargado»."""
+    pliego cargado dice «Sin pliego cargado». Si el Portal lista además el pliego general y su disposición,
+    que ya están en la normativa, lo dice (T-460)."""
     if d.pliego:
         base = ", ".join(("Pliego", _plural(d.anexos, "anexo", "anexos"),
                           _plural(d.circulares, "circular", "circulares")))
     else:
         base = "Sin pliego cargado"
+    return base + frase_extra(d)
+
+
+def frase_extra(d):
+    """Lo que sigue a la cuenta de documentos: lo que falta y lo que está en la normativa."""
     faltan = frase_faltan(d.listados, d.faltan)
-    return base + (f"; {faltan}" if faltan else "")
+    normativa = frase_normativa(d.normativa, d.faltan)
+    return "".join(f"; {parte}" for parte in (faltan, normativa) if parte)
 
 
 @dataclass(frozen=True)

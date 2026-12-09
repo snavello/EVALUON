@@ -84,7 +84,7 @@
   </div>
   {% endif %}
 
-  {% if t.empty and not t.absent and not t.failed %}
+  {% if t.empty and not t.absent and not t.failed and not t.normativa %}
   <div class="estado-vacio">
     <h3>Todavía no hay pliego ni matriz</h3>
     <p>Falta el pliego, sus anexos y las especificaciones técnicas; sin ellos no hay matriz de requisitos. Súbalos como archivos o tómelos del Portal.</p>
@@ -142,6 +142,16 @@
         <td class="e">{% include "journey/_icono.html" with icon="nocumple" name="No se pudo bajar" %}</td>
         <td colspan="2">El Portal lo lista y no se pudo bajar: {{ miss.reason }}</td>
         <td>{% if t.can_load %}<a href="#s2-subir">Subir archivo</a>{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+      {% for name in t.normativa %}
+      <tr class="en-normativa" id="en-normativa-{{ forloop.counter }}">
+        <th scope="row">{{ name }}</th>
+        <td>—</td>
+        <td class="n">—</td>
+        <td class="e">—</td>
+        <td colspan="2">El Portal lo lista. Está en la normativa del sistema: no hace falta subirlo</td>
+        <td>—</td>
       </tr>
       {% endfor %}
     </tbody>
