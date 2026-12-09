@@ -83,9 +83,10 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 | T-416 | El comentario libre del modelo deja de ser filtro de las partes impuestas: decide la revisión dirigida, con un veto cerrado (vuelta extra, excepción de ADR-0024 aprobada por el responsable) | REQ-214, REQ-062 | T-415 | terminada |
 | T-417 | La parte «deberán incluir IVA» llega a la revisión dirigida cuando la oferta se leyó en grupos o el comentario termina en punto (dos defectos hallados con los datos reales) | REQ-214, REQ-062 | T-416 | terminada |
 | T-418 | Cumple con aviso cuando el contraste solo objeta que la firma no se puede comprobar: instrucción `contraste-v6` con campos cerrados | REQ-213 | T-412 | terminada |
-| T-420 | «No aplica» cuando el Portal muestra que la condición no se da, aunque la lectura haya citado un texto sin concluir (ADR-0098, decisión del responsable del 2026-12-08) | REQ-205 | T-411 | en curso |
+| T-420 | «No aplica» cuando el Portal muestra que la condición no se da, aunque la lectura haya citado un texto sin concluir (ADR-0098, decisión del responsable del 2026-12-08) | REQ-205 | T-411 | terminada |
 | T-421 | Las pantallas nombran por su causa los puntos sin dato y muestran el motivo guardado: tres frases aprobadas por el responsable (carril liviano) | REQ-222 | T-397 | terminada |
 | T-422 | En las listas de «Por hacer», cada punto en su recuadro, con su número de orden grande y foco en el que se mira (carril liviano) | REQ-223 | T-421 | terminada |
+| T-440 | Los puntos con una conclusión sin corroborar se muestran como «probablemente cumple» o «probablemente no cumple», en todas las pantallas y en la propuesta externa (carril liviano) | REQ-224 | T-421 | terminada |
 
 **Qué tareas se pueden hacer a la vez** (no dependen entre sí y no comparten archivos):
 

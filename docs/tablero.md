@@ -115,9 +115,9 @@ flowchart LR
 | [025 · Por hacer: un solo nombre y un solo número](#025) | Lo que falta hacer en la evaluación se llama y se cuenta igual en todas las pantallas: «punto» en lugar de «par», una sola lista «Por hacer» con puntos por decidir, informes técnicos por cargar y observaciones por decidir, y una sola ficha por punto, que incluye su pregunta o su subsanación (pedido del responsable del 2026-12-04, carril liviano) | 6 de 7 · Auditoría | 2/2 | ██████████ 100% |
 | [026 · La opinión del sistema, fundada y primero](#026) | Cada punto abre con la opinión del sistema: el resultado en lenguaje llano, por qué y con qué evidencia (la oración completa del pliego, el archivo y la página de la oferta o los archivos leídos sin encontrarlo); después el texto puro del pliego y de la oferta; el aviso de que decide la Comisión una sola vez y el mismo nombre de resultado en el Cuadro y en el detalle (pedido del responsable del 2026-12-05, carril liviano) | Terminada | 3/3 | ██████████ 100% |
 | [027 · Opiniones que orientan y confirmación en bloque](#027) | Toda opinión que no afirma dice qué documento o dato falta, con su nombre, qué punto del pliego lo pide, qué debería contener y en qué archivos se buscó; una consulta externa se nombra como consulta, con su registro; y la Comisión confirma varios puntos de una vez, con aviso de a cuántos se aplica (decisión del responsable del 2026-12-05, ADR-0084, P8 y P9) | Terminada | 2/2 | ██████████ 100% |
-| [028 · El sistema resuelve lo que puede leer](#028) | «No aplica» fundado para las cláusulas condicionales que la oferta no activó y clasificación de cada requisito en la matriz; cumplimiento por ausencia propuesto por el modelo y revisado; la página ilegible afecta solo a lo que su documento podía responder; citas ubicadas aunque difieran en la forma; cuentas hechas por código (decisión del responsable del 2026-12-05, ADR-0084, P2, P3, P4, P6 y P7; carril completo) | 4 de 7 · Desarrollo | 34/38 | █████████░ 89% |
+| [028 · El sistema resuelve lo que puede leer](#028) | «No aplica» fundado para las cláusulas condicionales que la oferta no activó y clasificación de cada requisito en la matriz; cumplimiento por ausencia propuesto por el modelo y revisado; la página ilegible afecta solo a lo que su documento podía responder; citas ubicadas aunque difieran en la forma; cuentas hechas por código (decisión del responsable del 2026-12-05, ADR-0084, P2, P3, P4, P6 y P7; carril completo) | 4 de 7 · Desarrollo | 36/39 | █████████░ 92% |
 | 029 · Proponer con dos niveles | El sistema propone en firme o como probable, diciendo qué lo sostiene y qué falta para confirmarlo; cuando la revisión rechaza una cita, recibe la página entera y se busca otra evidencia; y se mide un modelo externo leyendo ofertas públicas, sin datos tributarios del oferente y con aviso de confirmación (decisión del responsable del 2026-12-05, ADR-0084, P12, P5 y P10; carril completo) | No iniciada | — | — |
-| [030 · Segunda pasada con un modelo externo](#030) | Los puntos que la lectura local deja sin determinar se pueden consultar a un modelo externo, solo con documentos publicados de la oferta y solo si un evaluador lo autoriza en pantalla viendo qué sale; la respuesta vuelve como propuesta con su cita y queda registrado quién autorizó, qué salió y cuánto costó (ADR-0096; adelanta la medición de modelo externo prevista en la 029) | 4 de 7 · Desarrollo | 0/17 | ░░░░░░░░░░ 0% |
+| [030 · Segunda pasada con un modelo externo](#030) | Los puntos que la lectura local deja sin determinar se pueden consultar a un modelo externo, solo con documentos publicados de la oferta y solo si un evaluador lo autoriza en pantalla viendo qué sale; la respuesta vuelve como propuesta con su cita y queda registrado quién autorizó, qué salió y cuánto costó (ADR-0096; adelanta la medición de modelo externo prevista en la 029) | 4 de 7 · Desarrollo | 14/17 | ████████░░ 82% |
 
 <a id="001"></a>
 
@@ -2463,11 +2463,10 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Desarrollar: 4 tareas sin terminar.
+- **Próximo paso:** Desarrollar: 3 tareas sin terminar.
 - ✕ T-399 · Corte vertical: correr el caso inventado de punta a punta con el modelo local (bloqueada)
 - ✕ T-405 · Página ilegible: la lectura completa pasa a ser la de los documentos que pueden responder el requisito (parte b) (bloqueada)
 - ✕ T-406 · Medir el lote B (parte b de REQ-208) (bloqueada)
-- ▶ T-420 · «No aplica» cuando el Portal muestra que la condición no se da, aunque la lectura haya citado un texto sin concluir (ADR-0098, decisión del responsable del 2026-12-08) (en curso)
 
 ### Qué se hizo
 
@@ -2504,8 +2503,10 @@ flowchart LR
 - ✓ T-416 · El comentario libre del modelo deja de ser filtro de las partes impuestas: decide la revisión dirigida, con un veto cerrado (vuelta extra, excepción de ADR-0024 aprobada por el responsable) (`2ebebc1a` 2026-12-07, `d898c46f` 2026-12-07, `e421f8e4` 2026-12-07, `8096ed4e` 2026-12-07, `2cd83f1a` 2026-12-07, `4f746e5d` 2026-12-07)
 - ✓ T-417 · La parte «deberán incluir IVA» llega a la revisión dirigida cuando la oferta se leyó en grupos o el comentario termina en punto (dos defectos hallados con los datos reales) (`65c69765` 2026-12-07, `4ce5786a` 2026-12-07)
 - ✓ T-418 · Cumple con aviso cuando el contraste solo objeta que la firma no se puede comprobar: instrucción `contraste-v6` con campos cerrados (`1288369f` 2026-12-07, `2a3c6d66` 2026-12-07, `795af9db` 2026-12-07, `96c0bbea` 2026-12-07, `374fe923` 2026-12-07)
+- ✓ T-420 · «No aplica» cuando el Portal muestra que la condición no se da, aunque la lectura haya citado un texto sin concluir (ADR-0098, decisión del responsable del 2026-12-08) (`9a5f3754` 2026-12-08, `6d9860af` 2026-12-08, `3fd63434` 2026-12-08, `5cc23b98` 2026-12-08, `c79b365e` 2026-12-08)
 - ✓ T-421 · Las pantallas nombran por su causa los puntos sin dato y muestran el motivo guardado: tres frases aprobadas por el responsable (carril liviano) (`7b73c15a` 2026-12-08)
 - ✓ T-422 · En las listas de «Por hacer», cada punto en su recuadro, con su número de orden grande y foco en el que se mira (carril liviano) (`170a8a7d` 2026-12-08, `92ce494c` 2026-12-08)
+- ✓ T-440 · Los puntos con una conclusión sin corroborar se muestran como «probablemente cumple» o «probablemente no cumple», en todas las pantallas y en la propuesta externa (carril liviano) (`c822a7cf` 2026-12-08)
 
 ### Mapa de tareas
 
@@ -2546,9 +2547,10 @@ flowchart TD
   T416["✓ T-416 · El comentario libre del modelo deja de ser…"]:::done
   T417["✓ T-417 · La parte «deberán incluir IVA» llega a la r…"]:::done
   T418["✓ T-418 · Cumple con aviso cuando el contraste solo o…"]:::done
-  T420["▶ T-420 · «No aplica» cuando el Portal muestra que la…"]:::active
+  T420["✓ T-420 · «No aplica» cuando el Portal muestra que la…"]:::done
   T421["✓ T-421 · Las pantallas nombran por su causa los punt…"]:::done
   T422["✓ T-422 · En las listas de «Por hacer», cada punto en…"]:::done
+  T440["✓ T-440 · Los puntos con una conclusión sin corrobora…"]:::done
   T384 --> T385
   T386 --> T387
   T386 --> T388
@@ -2609,6 +2611,7 @@ flowchart TD
   T411 --> T420
   T397 --> T421
   T421 --> T422
+  T421 --> T440
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -2634,50 +2637,50 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Desarrollar: 17 tareas sin terminar.
-- ○ T-423 · Crear la app `second_pass` con su esquema, los hechos de auditoría, los tipos de pedido de la cola y la configuración compartida de la etapa `relectura` (pendiente)
-- ○ T-424 · Preparar la maqueta de las dos pantallas y sus textos como oraciones, para que el responsable la apruebe (pendiente)
-- ○ T-425 · Agregar a la puerta la regla de autorización y al libro el estimador por etapa y el número de la autorización (pendiente)
-- ○ T-426 · Clasificar con la IA local los documentos de la oferta en la lista cerrada, con segunda lectura de control (pendiente)
-- ○ T-427 · Elegir los puntos consultables, armar la lista de archivos y autorizar el envío (pendiente)
-- ○ T-429 · Dar el texto de la subcláusula a la que remite un requisito (pendiente)
-- ○ T-428 · Armar el pedido externo, interpretar la respuesta con sus citas y guardar la propuesta (pendiente)
-- ○ T-430 · Crear el servicio con salida a internet que atiende la segunda pasada y su archivo de compose (pendiente)
-- ○ T-431 · Hacer la pantalla «Segunda lectura» para ver qué saldría y autorizar (pendiente)
-- ○ T-432 · Mostrar la propuesta externa en el punto y permitir aceptarla o rechazarla (pendiente)
-- ○ T-433 · Probar de punta a punta, con el doble del proveedor, que nada sale sin autorización y que apagada la función no cambia nada (pendiente)
-- ○ T-434 · Crear el comando de medición de solo lectura con el escáner independiente de la puerta (pendiente)
-- ○ T-435 · Armar el caso inventado y público con los archivos plantados para el corte vertical (pendiente)
-- ○ T-436 · Medir el corte vertical con el caso inventado y calibrar el estimador (pendiente)
-- ○ T-437 · Medir con el caso real contra el criterio numérico de la spec (pendiente)
+- **Próximo paso:** Desarrollar: 3 tareas sin terminar.
+- ✕ T-435 · Armar el caso inventado y público con los archivos plantados para el corte vertical (bloqueada)
+- ✕ T-436 · Medir el corte vertical con el caso inventado y calibrar el estimador (bloqueada)
 - ○ T-438 · Auditar las fallas funcionales y la exposición de datos de la feature (pendiente)
-- ○ T-439 · Desplegar en el piloto con su runbook de habilitación, uso y apagado (pendiente)
 
 ### Qué se hizo
 
 - Etapas completas: Spec, Plan, Tareas.
+- ✓ T-423 · Crear la app `second_pass` con su esquema, los hechos de auditoría, los tipos de pedido de la cola y la configuración compartida de la etapa `relectura` (`a18c032a` 2026-12-08, `4b31ed2a` 2026-12-08, `b7bc4b4e` 2026-12-08, `b1364fd3` 2026-12-08, `14ea2d8e` 2026-12-08)
+- ✓ T-424 · Preparar la maqueta de las dos pantallas y sus textos como oraciones, para que el responsable la apruebe
+- ✓ T-425 · Agregar a la puerta la regla de autorización y al libro el estimador por etapa y el número de la autorización (`39e66686` 2026-12-08, `3723d758` 2026-12-08, `1c7bb1b7` 2026-12-08, `697b713d` 2026-12-08)
+- ✓ T-426 · Clasificar con la IA local los documentos de la oferta en la lista cerrada, con segunda lectura de control (`1a4638d1` 2026-12-08, `0b637302` 2026-12-08, `8efab393` 2026-12-08, `db380606` 2026-12-08)
+- ✓ T-427 · Elegir los puntos consultables, armar la lista de archivos y autorizar el envío (`ce7d22b8` 2026-12-08, `18feb725` 2026-12-08, `852441a0` 2026-12-08)
+- ✓ T-429 · Dar el texto de la subcláusula a la que remite un requisito (`66bbe2dd` 2026-12-08, `f61b205a` 2026-12-08, `3d2fd402` 2026-12-08)
+- ✓ T-428 · Armar el pedido externo, interpretar la respuesta con sus citas y guardar la propuesta (`e205e6b1` 2026-12-08, `0bb5ce62` 2026-12-08, `a0aa0e48` 2026-12-08)
+- ✓ T-430 · Crear el servicio con salida a internet que atiende la segunda pasada y su archivo de compose (`ec6cccc8` 2026-12-08)
+- ✓ T-431 · Hacer la pantalla «Segunda lectura» para ver qué saldría y autorizar (`3020b99d` 2026-12-08)
+- ✓ T-432 · Mostrar la propuesta externa en el punto y permitir aceptarla o rechazarla (`483d6e10` 2026-12-08)
+- ✓ T-433 · Probar de punta a punta, con el doble del proveedor, que nada sale sin autorización y que apagada la función no cambia nada (`00b364d5` 2026-12-08, `6f9c9826` 2026-12-08, `7bb6a810` 2026-12-08, `b9c027d4` 2026-12-08, `2b7d536c` 2026-12-08)
+- ✓ T-434 · Crear el comando de medición de solo lectura con el escáner independiente de la puerta (`50d94139` 2026-12-08, `7c35e39e` 2026-12-08, `3f685600` 2026-12-08)
+- ✓ T-437 · Medir con el caso real contra el criterio numérico de la spec
+- ✓ T-439 · Desplegar en el piloto con su runbook de habilitación, uso y apagado
 
 ### Mapa de tareas
 
 ```mermaid
 flowchart TD
-  T423["○ T-423 · Crear la app second_pass con su esquema, lo…"]:::todo
-  T424["○ T-424 · Preparar la maqueta de las dos pantallas y…"]:::todo
-  T425["○ T-425 · Agregar a la puerta la regla de autorizació…"]:::todo
-  T426["○ T-426 · Clasificar con la IA local los documentos d…"]:::todo
-  T427["○ T-427 · Elegir los puntos consultables, armar la li…"]:::todo
-  T429["○ T-429 · Dar el texto de la subcláusula a la que rem…"]:::todo
-  T428["○ T-428 · Armar el pedido externo, interpretar la res…"]:::todo
-  T430["○ T-430 · Crear el servicio con salida a internet que…"]:::todo
-  T431["○ T-431 · Hacer la pantalla «Segunda lectura» para ve…"]:::todo
-  T432["○ T-432 · Mostrar la propuesta externa en el punto y…"]:::todo
-  T433["○ T-433 · Probar de punta a punta, con el doble del p…"]:::todo
-  T434["○ T-434 · Crear el comando de medición de solo lectur…"]:::todo
-  T435["○ T-435 · Armar el caso inventado y público con los a…"]:::todo
-  T436["○ T-436 · Medir el corte vertical con el caso inventa…"]:::todo
-  T437["○ T-437 · Medir con el caso real contra el criterio n…"]:::todo
+  T423["✓ T-423 · Crear la app second_pass con su esquema, lo…"]:::done
+  T424["✓ T-424 · Preparar la maqueta de las dos pantallas y…"]:::done
+  T425["✓ T-425 · Agregar a la puerta la regla de autorizació…"]:::done
+  T426["✓ T-426 · Clasificar con la IA local los documentos d…"]:::done
+  T427["✓ T-427 · Elegir los puntos consultables, armar la li…"]:::done
+  T429["✓ T-429 · Dar el texto de la subcláusula a la que rem…"]:::done
+  T428["✓ T-428 · Armar el pedido externo, interpretar la res…"]:::done
+  T430["✓ T-430 · Crear el servicio con salida a internet que…"]:::done
+  T431["✓ T-431 · Hacer la pantalla «Segunda lectura» para ve…"]:::done
+  T432["✓ T-432 · Mostrar la propuesta externa en el punto y…"]:::done
+  T433["✓ T-433 · Probar de punta a punta, con el doble del p…"]:::done
+  T434["✓ T-434 · Crear el comando de medición de solo lectur…"]:::done
+  T435["✕ T-435 · Armar el caso inventado y público con los a…"]:::blocked
+  T436["✕ T-436 · Medir el corte vertical con el caso inventa…"]:::blocked
+  T437["✓ T-437 · Medir con el caso real contra el criterio n…"]:::done
   T438["○ T-438 · Auditar las fallas funcionales y la exposic…"]:::todo
-  T439["○ T-439 · Desplegar en el piloto con su runbook de ha…"]:::todo
+  T439["✓ T-439 · Desplegar en el piloto con su runbook de ha…"]:::done
   T423 --> T425
   T423 --> T426
   T423 --> T427
@@ -2719,10 +2722,10 @@ flowchart TD
 
 | Requisito | Descripción | Tareas | Estado |
 |---|---|---|---|
-| REQ-215 | El sistema debe ofrecer la segunda pasada solo para los puntos que la evaluación local dejó sin determinar por una causa de lectura. No la ofrece para los que esperan el informe técnico, los que dependen de una consulta externa ni los que ya tienen resultado. | T-424, T-427, T-431, T-435, T-436, T-437 | ○ pendiente |
-| REQ-216 | Antes de enviar, el sistema debe mostrar al evaluador, por oferta, la lista de archivos que saldrían y la de los que no salen con su motivo, los puntos a consultar, el servicio de destino y el costo estimado. Nada sale sin que el evaluador lo autorice en esa pantalla, para ese procedimiento y esa vez. | T-423, T-424, T-425, T-427, T-430, T-431, T-433, T-434, T-436, T-437, T-438, T-439 | ○ pendiente |
-| REQ-217 | Nunca salen: la hoja de compliance, los documentos que el sistema sugiere como compliance, las respuestas de la Comisión, el informe técnico, los documentos de cumplimiento tributario, previsional o de sanciones y los documentos de identidad de personas. A estos cuatro últimos los reconoce el sistema, que clasifica cada archivo de la oferta con su lectura local en una lista cerrada; un archivo de clasificación dudosa no sale. El evaluador puede quitar de la lista cualquier otro archivo antes de autorizar; no puede agregar uno excluido. | T-423, T-424, T-425, T-426, T-427, T-431, T-434, T-435, T-436, T-437, T-438 | ○ pendiente |
-| REQ-218 | La respuesta del modelo externo debe quedar en el punto como una propuesta marcada con su origen, con resultado, fundamento y citas. No cambia el resultado vigente: lo decide la Comisión. Una cita que no sea texto literal de un archivo enviado se descarta y el punto lo dice. | T-423, T-424, T-428, T-432, T-433, T-434, T-436, T-437 | ○ pendiente |
-| REQ-219 | Cuando el requisito remite a otra parte del pliego, el pedido debe llevar también ese texto. | T-429, T-428, T-436, T-437 | ○ pendiente |
-| REQ-220 | El sistema debe registrar cada envío: quién autorizó, cuándo, qué puntos y qué archivos salieron, a qué servicio, con qué modelo y cuánto costó. Un envío que pasaría el tope de gasto del procedimiento no sale. | T-423, T-424, T-425, T-427, T-428, T-431, T-434, T-436, T-437, T-438 | ○ pendiente |
-| REQ-221 | La función debe poder apagarse para todo el sistema. Apagada, no aparece en pantalla y la evaluación local no cambia. | T-423, T-424, T-430, T-431, T-432, T-433, T-438, T-439 | ○ pendiente |
+| REQ-215 | El sistema debe ofrecer la segunda pasada solo para los puntos que la evaluación local dejó sin determinar por una causa de lectura. No la ofrece para los que esperan el informe técnico, los que dependen de una consulta externa ni los que ya tienen resultado. | T-424, T-427, T-431, T-435, T-436, T-437 | ✕ bloqueado |
+| REQ-216 | Antes de enviar, el sistema debe mostrar al evaluador, por oferta, la lista de archivos que saldrían y la de los que no salen con su motivo, los puntos a consultar, el servicio de destino y el costo estimado. Nada sale sin que el evaluador lo autorice en esa pantalla, para ese procedimiento y esa vez. | T-423, T-424, T-425, T-427, T-430, T-431, T-433, T-434, T-436, T-437, T-438, T-439 | ✕ bloqueado |
+| REQ-217 | Nunca salen: la hoja de compliance, los documentos que el sistema sugiere como compliance, las respuestas de la Comisión, el informe técnico, los documentos de cumplimiento tributario, previsional o de sanciones y los documentos de identidad de personas. A estos cuatro últimos los reconoce el sistema, que clasifica cada archivo de la oferta con su lectura local en una lista cerrada; un archivo de clasificación dudosa no sale. El evaluador puede quitar de la lista cualquier otro archivo antes de autorizar; no puede agregar uno excluido. | T-423, T-424, T-425, T-426, T-427, T-431, T-434, T-435, T-436, T-437, T-438 | ✕ bloqueado |
+| REQ-218 | La respuesta del modelo externo debe quedar en el punto como una propuesta marcada con su origen, con resultado, fundamento y citas. No cambia el resultado vigente: lo decide la Comisión. Una cita que no sea texto literal de un archivo enviado se descarta y el punto lo dice. | T-423, T-424, T-428, T-432, T-433, T-434, T-436, T-437 | ✕ bloqueado |
+| REQ-219 | Cuando el requisito remite a otra parte del pliego, el pedido debe llevar también ese texto. | T-429, T-428, T-436, T-437 | ✕ bloqueado |
+| REQ-220 | El sistema debe registrar cada envío: quién autorizó, cuándo, qué puntos y qué archivos salieron, a qué servicio, con qué modelo y cuánto costó. Un envío que pasaría el tope de gasto del procedimiento no sale. | T-423, T-424, T-425, T-427, T-428, T-431, T-434, T-436, T-437, T-438 | ✕ bloqueado |
+| REQ-221 | La función debe poder apagarse para todo el sistema. Apagada, no aparece en pantalla y la evaluación local no cambia. | T-423, T-424, T-430, T-431, T-432, T-433, T-438, T-439 | ▶ en proceso |
