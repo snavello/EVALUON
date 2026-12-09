@@ -330,7 +330,7 @@ def test_la_lista_dice_a_cuantos_puntos_se_aplica_y_get_no_confirma(client, caso
     assert "La decisión es suya: el sistema no confirma nada solo." in texto
     assert html.count("ver el punto") == 5
     assert "Archivo «oferta.pdf», página 1: «" in texto            # la cita de la oferta
-    assert "Dato del Portal de Compras: «Garantía: tipo inventado, monto 1000.00»" in texto
+    assert "Dato del Portal de Compras: «Garantía: tipo inventado, monto $ 1.000,00»" in texto
     assert "No aplica" in texto and "la oferta eligió otra forma de garantía" in texto
     assert "ningún documento leído lo contradice" in texto           # la regla de la ausencia
     assert "punto " in texto                                         # el punto del pliego

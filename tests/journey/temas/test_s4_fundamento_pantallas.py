@@ -146,7 +146,7 @@ def test_a_question_gives_the_portal_page_and_the_date_of_its_datum(
     open_, _ = asked_with_sources
     line = ficha_of(questions_block(client, procedure), f"preg-{open_.pk}")
     # Feature 026: el dato va en la evidencia de la opinión del sistema.
-    assert "<b>Del Portal de Compras</b>: Garantía: tipo inventado, monto 1000.00" in line
+    assert "<b>Del Portal de Compras</b>: Garantía: tipo inventado, monto $ 1.000,00" in line
     assert f'<a href="{PAGE_URL}">página del Portal</a>' in line
     assert f"página consultada el {SHOWN}" in line
 

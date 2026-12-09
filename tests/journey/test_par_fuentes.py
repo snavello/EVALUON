@@ -144,7 +144,7 @@ def test_el_dato_del_portal_va_en_la_caja_de_la_oferta_con_su_fuente(client, cas
         text="Garantía: tipo inventado, monto 1000.00")
     for nombre, html in _pantallas(client, caso, offer, req).items():
         oferta = _opinion(html)
-        assert ("<b>Del Portal de Compras</b>: Garantía: tipo inventado, monto 1000.00"
+        assert ("<b>Del Portal de Compras</b>: Garantía: tipo inventado, monto $ 1.000,00"
                 in oferta), nombre
         assert f'<a href="{PAGE_URL}">página del Portal</a>' in oferta, nombre
         assert "Portal" not in _caja(html, "fte-pliego"), nombre

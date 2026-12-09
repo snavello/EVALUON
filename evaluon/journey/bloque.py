@@ -126,7 +126,8 @@ def _fundamento(item, grounds):
         page = f", página {cita.page}" if cita.page else ""
         return f"Archivo «{cita.document.title}»{page}: «{_one_line(cita.text)}»"
     if item.ground == review.GROUND_PORTAL and grounds.portal.get(pk):
-        return f"Dato del Portal de Compras: «{_one_line(grounds.portal[pk][0].text)}»"
+        return ("Dato del Portal de Compras: «"
+                f"{_one_line(opinion.local_format(grounds.portal[pk][0].text))}»")
     rule = (item.result.facts or {}).get("regla")
     if not_applicable.is_not_applicable(item.result):
         why = opinion.NOT_APPLICABLE_PHRASES.get(rule, "no aplica a la oferta")

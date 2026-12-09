@@ -209,7 +209,7 @@ def test_req228_cada_tarjeta_lleva_el_color_de_su_estado(client, caso):  # noqa:
     vistos = set()
     for estado, (icono, caja) in esperado.items():
         for t in tarjetas_de(pagina(client, caso, "evaluacion", f"?estado={estado}")):
-            assert f'data-estado="{estado}"' in t.split(">")[0]
+            assert f'<i class="rv-marca" data-estado="{estado}" hidden></i>' in t
             assert f'class="op {caja}"' in t
             assert t.count(f'class="est {icono}"') >= 2  # el de la cabecera y el de la caja
             for otro in ("nodet-ext", "nodet-mute"):

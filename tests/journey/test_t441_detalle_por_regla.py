@@ -90,10 +90,10 @@ def test_req200_que_hacer_dice_la_pregunta(caso):
     assert _con_pregunta(caso, "Indique el dato. Después confirme.") == "responda: Indique el dato."
 
 
-def test_req200_que_hacer_corta_la_pregunta_larga_y_sin_titulo_queda_la_frase_vieja(caso):
-    """REQ-200: tope de 200 caracteres cortando en palabra con «…»; sin título, `TODO_ANSWER`."""
+def test_req200_que_hacer_muestra_la_pregunta_larga_entera_y_sin_titulo_queda_la_frase_vieja(caso):
+    """REQ-200, T-455: la pregunta de «Qué hacer» va entera (es lo que la Comisión responde); sin título,
+    `TODO_ANSWER`."""
     largo = "¿" + "Qué dato falta en la oferta " * 12 + "?"
     todo = _con_pregunta(caso, largo)
-    assert todo.startswith("responda: ¿Qué dato") and todo.endswith("…")
-    assert len(todo) <= len("responda: ") + 201
+    assert todo == "responda: " + " ".join(largo.split())
     assert _con_pregunta(caso, "") == "responda la pregunta del punto."
