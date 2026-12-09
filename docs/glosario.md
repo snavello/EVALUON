@@ -72,7 +72,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (465)
+## Tareas (478)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -541,6 +541,19 @@ Qué significa cada prefijo:
 | **T-457** | 031 | Aclarar tres textos de pantalla: tarjeta sin propuesta, páginas leídas con dudas y partes para volver a mirar | terminada |
 | **T-458** | 031 | Dejar un solo nombre («Confirmar en conjunto») y ajustar cinco textos y cuentas de exposición | terminada |
 | **T-459** | 031 | Explicar las marcas de las celdas del Cuadro y estrechar el formato de montos sueltos | terminada |
+| **T-461** | 032 | Medir de qué causa viene cada diferencia entre ofertas del caso real, sin modificar nada, y dejar la lista de partida | en curso |
+| **T-462** | 032 | Agregar al esquema las dos columnas nuevas, subir la versión de las reglas y copiar los artículos citados a la versión… | en curso |
+| **T-463** | 032 | Leer de la página del Portal qué requisitos de participación se presentan en forma electrónica o en Mesa de Entrada, y… | pendiente |
+| **T-464** | 032 | Decidir el requisito de presentación en papel con el dato del Portal, igual para todas las ofertas, y pasarlo por la… | pendiente |
+| **T-465** | 032 | Tratar «no consta» con la oferta leída completa como condición que no se da, y dejar que la condición mande salvo… | en curso |
+| **T-466** | 032 | Hacer que un punto espere la hoja de compliance solo si el pliego nombra una consulta del catálogo, y guardar la… | en curso |
+| **T-467** | 032 | Reconocer los artículos que cita un requisito, buscarlos en la base de normativa y guardarlos en la matriz propuesta | pendiente |
+| **T-468** | 032 | Mostrar en la matriz los artículos asociados a cada requisito, con sus avisos, y permitir quitarlos | pendiente |
+| **T-469** | 032 | Dar al modelo primero los artículos que el requisito cita y registrar cuáles recibió | pendiente |
+| **T-470** | 032 | Mostrar en la ficha del punto qué confirmó y qué no la segunda lectura, las dos conclusiones y la nota del modelo | pendiente |
+| **T-471** | 032 | Probar que ningún «Cumple» nuevo se salta la segunda lectura y que ninguna regla nueva usa palabras del texto libre del… | pendiente |
+| **T-472** | 032 | Aplicar las reglas nuevas a las salidas guardadas del caso real, sin evaluar, y contar por causa qué puntos cambiarían | pendiente |
+| **T-473** | 032 | Completar el piloto, abrir la versión nueva de la matriz, evaluar las tres ofertas y medir una sola vez contra el umbral | pendiente |
 
 ## Requisitos (239)
 
@@ -786,7 +799,7 @@ Qué significa cada prefijo:
 | **REQ-238** | 032 | Cuando el texto de un requisito cita un artículo de una norma que está en la base de normativa, el sistema debe asociar… |  |
 | **REQ-239** | 032 | Ninguno de estos cambios puede proponer «Cumple» sin pasar por la segunda lectura cuando ella corresponde, ni apoyar… |  |
 
-## Decisiones (ADR) (104)
+## Decisiones (ADR) (105)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -894,6 +907,7 @@ Qué significa cada prefijo:
 | **ADR-0102** |  | La segunda pasada usa el modo directo, un envío por oferta, y un estimador de salida propio | aceptado |
 | **ADR-0103** |  | Segunda lectura externa: tope de 5 USD, medición directa con el caso real y primer paso de «probable» | aceptado |
 | **ADR-0104** |  | Seis decisiones para que el mismo requisito se trate igual en todas las ofertas | aceptado |
+| **ADR-0105** |  | El artículo citado y los requisitos del Portal se guardan en el dato que ya existe | aceptado |
 
 ## Decisiones y definiciones de las instrucciones (D-NN) (99)
 
