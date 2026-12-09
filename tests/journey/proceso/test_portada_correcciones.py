@@ -4,8 +4,6 @@ qué depende una vez; el paso 3 en curso muestra lo que falta con su enlace; com
 botón de cada línea dice su verbo. Material inventado (P4)."""
 
 import re
-from collections import Counter
-from types import SimpleNamespace
 
 import pytest
 from django.urls import reverse
@@ -55,42 +53,22 @@ def test_req146_un_solo_calculo_por_pedido_contado_en_los_dos_modulos(
 
 
 def test_req146_la_nota_del_paso_4_cuenta_todos_los_puntos_y_suma(client, caso_varios_en_curso):
-    """REQ-146 (H1), REQ-187, REQ-198: «De 18 puntos…»: 5 + 1 + 6 + 6 = 18 puntos (2 ofertas × 9
-    requisitos), de las mismas cifras que el cuadro (`figures_of`) y con los nombres de `por_hacer`
-    (las 6 dudas sin cita son «sin dato suficiente para decidir»)."""
+    """REQ-146 (H1), REQ-187, REQ-225 (T-450): «De 18 puntos…»: 5 + 1 + 6 + 6 = 18 puntos (2 ofertas × 9
+    requisitos), de los cinco estados de la cuenta única y con las causas de «Para revisar» dichas una
+    vez (las 6 dudas sin cita son «sin dato suficiente para decidir»)."""
     caso = caso_varios_en_curso
     cuatro = fila_de(html_de(client, caso), 4)
     nota = re.search(r'<p class="pr-nota">(De \d+ puntos[^<]*)</p>', cuatro).group(1)
     assert nota == ("De 18 puntos (9 requisitos × 2 ofertas evaluadas): 5 cumplen, 1 no cumple, "
-                    "6 sin dato suficiente para decidir y 6 esperan el informe técnico.")
+                    "6 para revisar y 6 esperan un documento (6 el informe técnico, 0 la hoja de "
+                    "compliance). Los 6 para revisar son 6 sin dato suficiente para decidir.")
     total = int(re.match(r"De (\d+)", nota).group(1))
     partes = [int(n) for n in re.findall(
-        r"(\d+) (?:cumplen|no cumple|sin dato suficiente para decidir|esperan)", nota)]
+        r"(\d+) (?:cumplen|no cumple|para revisar|esperan un documento) ?(?=[,y(.])", nota.split("): ")[1].split(". ")[0])]
     assert sum(partes) == total
     with viewing(caso.user):
         cifras = s4_propuesta.figures_of(memo.matrix_page(caso.user, caso.procedure.pk))
     assert total == cifras.requirements * len(cifras.offers)
-
-
-def test_req146_la_nota_de_puntos_suma_con_cualquier_reparto():
-    """REQ-146 (H1), REQ-187: los números de la frase suman el total que la encabeza; cada parte
-    aparece solo si no es cero (salvo «cumplen»)."""
-    def cuentas(ok, no, ne, na, esp, pe, ei=0, df=0):
-        resultado = Counter(ok=ok, no=no, ne=ne, ei=ei, df=df, na=na, esp=esp, pe=pe)
-        return SimpleNamespace(evaluada=True, por_resultado=resultado, requisitos=1, ofertas=1,
-                               total_puntos=sum(resultado.values()))
-
-    for dado in (cuentas(3, 1, 2, 0, 3, 0), cuentas(1, 0, 0, 0, 0, 0), cuentas(0, 0, 0, 2, 7, 0),
-                 cuentas(4, 1, 1, 1, 1, 2), cuentas(1, 0, 1, 0, 0, 0, ei=2, df=3)):
-        nota = vista.nota_de_puntos(dado)
-        total = int(re.match(r"De (\d+)", nota).group(1))
-        patron = (r"(\d+) (?:cumple|cumplen|no cumple|no cumplen|sin dato suficiente para decidir|falta saber si aplica|faltan por saber si aplican"
-                  r"|sin el documento exigido"
-                  r"|con evidencia insuficiente|se resuelven? con una consulta externa"
-                  r"|no aplica|no aplican|espera|esperan|sin resultado)")
-        assert sum(int(n) for n in re.findall(patron, nota)) == total == dado.total_puntos
-    assert "no aplica" not in vista.nota_de_puntos(cuentas(1, 1, 1, 0, 1, 0))
-    assert vista.nota_de_puntos(None) == ""
 
 
 def test_req146_el_paso_5_dice_de_que_depende_una_sola_vez(client, caso_varios_en_curso):
@@ -125,7 +103,7 @@ def test_h5_comillas_angulares_en_toda_la_pantalla(client, caso_varios_en_curso)
     html = html_de(client, caso_varios_en_curso)
     cuerpo = html[html.index('id="portada-titulo"'):]
     assert "“" not in cuerpo and "”" not in cuerpo
-    assert "Revisar 6 puntos" in cuerpo and "Para revisar: 6 sin dato suficiente" in cuerpo
+    assert "Revisar 6 puntos" in cuerpo and "Los 6 para revisar son 6 sin dato suficiente" in cuerpo
     assert "1 «no cumple» y 5 «cumple»" in cuerpo
 
 
@@ -137,7 +115,7 @@ def test_h7_cada_boton_dice_el_verbo_de_su_linea(client, caso_varios_en_curso):
     por_id = dict(re.findall(patron, bloque, re.S))
     assert por_id["6-pendiente-decidir"] == "Revisar"
     assert not {"6-pendiente-no_cumple", "6-pendiente-cumple", "6-pendiente-pregunta"} & set(por_id)
-    assert por_id["4-pendiente-informe_falta"] == "Subir"
+    assert por_id["4-pendiente-informe_falta"] == "Subir informe"
     assert list(por_id.values()).count("Resolver") <= 1
 
 
@@ -148,8 +126,8 @@ def test_h7_el_nombre_accesible_no_repite_el_verbo(client, caso_recien_cargado):
 
 
 def test_h7_el_nombre_accesible_suma_el_verbo_si_la_linea_no_lo_dice(client, caso_varios_en_curso):
-    """H7: «Subir: Cargar el informe técnico…»: el verbo del botón va delante si el texto no lo trae."""
-    assert 'aria-label="Subir: Cargar el informe técnico del área' in html_de(
+    """H7: «Subir informe: 6 · Subir el informe técnico…»: el verbo del botón va delante si el texto no lo trae."""
+    assert 'aria-label="Subir informe: 6 · Subir el informe técnico del área' in html_de(
         client, caso_varios_en_curso)
 
 

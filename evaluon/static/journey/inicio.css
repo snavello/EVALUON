@@ -55,7 +55,7 @@ body.pag-inicio .wrap { padding: 0 clamp(14px, 3vw, 36px); }  /* = --pad-x de se
 
 .ini-acciones { margin: 0 1rem 1rem 3rem; padding: 0; background: var(--bg); border-radius: var(--r-sm); overflow: hidden; }
 .ini-acciones .pr-accion:first-child { border-top: 0; }
-.ini-acciones .pr-accion .pr-paso-de { display: block; }
+.ini-acciones .pr-accion .pr-paso-de, .ini-acciones .pr-accion .pr-detalle { display: block; }
 .ini-acciones .pr-boton form { margin: 0; }
 .ini-sin-acciones { margin: 0 1.4rem 1.125rem 3rem; color: var(--ink-2); }
 

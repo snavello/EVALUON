@@ -405,8 +405,8 @@ def test_req168_los_numeros_del_caso_con_varios_pasos_en_curso(client, caso_vari
         assert frase in seis and frase in portada
     assert "Contestar" not in seis and "Confirmar 5 propuestas" not in seis
     cuatro = _texto(_seccion_de_paso(panel, 4))
-    assert "Cargar el informe técnico del área (falta en 2 ofertas)" in cuatro
-    assert "0 de 12 puntos decididos" in seis
+    assert "6 · Subir el informe técnico del área" in cuatro
+    assert "6 para revisar · 6 propuestos sin confirmar · 6 esperan un documento" in seis
 
 
 def test_req168_un_paso_sin_nada_pendiente_lo_dice(client, caso_todo_hecho):

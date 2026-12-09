@@ -14,6 +14,7 @@
 .pr-ahora { background: var(--tile); border-radius: var(--r); padding: 1.25rem 1.4rem; }
 .pr-ahora .pr-acciones { margin-top: .5rem; }
 .pr-ahora .pr-accion:first-child { border-top: 0; }
+.pr-detalle { display: block; margin-top: .125rem; font-size: .8125rem; font-weight: 400; color: var(--ink-2); }
 .pr-paso-de { display: block; margin-top: .125rem; font-size: .8125rem; font-weight: 400; color: var(--ink-2); }
 .pr-que .pr-hoy, .pr-que .pr-vencido { margin-left: .5rem; }
 .pr-boton form { margin: 0; }

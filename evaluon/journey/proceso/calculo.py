@@ -43,8 +43,9 @@ sus advertencias y su marca de vencimiento.
 
 from evaluon.accounts import permissions
 from evaluon.audit.models import Channel
+from evaluon.journey import cuenta as cuenta_unica
 from evaluon.journey import memo, por_hacer
-from evaluon.journey.proceso import acciones, pasos, vencimientos
+from evaluon.journey.proceso import acciones, frases, pasos, vencimientos
 from evaluon.journey.sections import sections_for
 from evaluon.journey.stages import base as stage_base
 from evaluon.journey.tablero import ingreso
@@ -88,6 +89,12 @@ class _Contexto:
         if self._cuentas is None:
             self._cuentas = por_hacer.de(self.pagina)
         return self._cuentas
+
+    @property
+    def cuenta(self):
+        """La cuenta única de la vista simple (`journey/cuenta.py`): de acá salen todos los números de
+        puntos del detalle del proceso (feature 031, T-450)."""
+        return cuenta_unica.of_procedure(self.user, self.procedure)
 
     def tareas(self, numero):
         return [a for a in self.todas if a.paso == numero]
@@ -247,23 +254,11 @@ def _paso4(c):
     paso = pasos.Paso.vacio(pasos.POR_NUMERO[4], c.procedure)
     etapa = c.etapas["evaluacion"]
     cifras = s4_propuesta.figures_of(c.pagina)
-    if cifras is None:
+    if cifras is None or not c.cuenta.ofertas_evaluadas:
         paso.dato = "Todavía sin evaluar"
     else:
-        # Las filas técnicas sin el ok del informe esperan el informe: no son ninguno de los sin
-        # determinar ni «cumplen» (la decisión de esas filas es el ok), igual que en el cuadro y el
-        # paso 6. Los nombres y las cuentas son los de `por_hacer`; los sin determinar, por causa
-        # (REQ-198).
-        vistos = c.cuentas.por_resultado
-        partes = [f"{vistos[por_hacer.OK]} cumplen"]
-        if vistos[por_hacer.NO]:
-            partes.append(f"{vistos[por_hacer.NO]} no cumple")
-        partes += [por_hacer.cuenta(clave, vistos[clave]) for clave in por_hacer.SIN_DETERMINAR
-                   if vistos[clave]]
-        partes += [f"{vistos[clave]} {texto}" for clave, texto in (
-            (por_hacer.NA, "no aplican"), (por_hacer.ESP, "esperan el informe técnico"),
-            (por_hacer.PE, "sin resultado")) if vistos[clave]]
-        paso.dato = " · ".join(partes)
+        # Los cinco estados de la cuenta única (REQ-225), los mismos que el resumen del evaluador.
+        paso.dato = frases.renglon_paso4(c.cuenta)
     if _con_error(paso, etapa):
         return paso
     abiertas = c.abiertas(4)
@@ -338,19 +333,11 @@ def _paso5(c, cuatro):
 # --- Paso 6 · Evaluación Comisión -----------------------------------------------------------------
 
 
-def _decididos(c):
-    """`(decididos, total)` de los puntos que no esperan el informe técnico: «D de T puntos
-    decididos». Los puntos de las filas técnicas se deciden con el ok del informe (paso 4). Son las
-    cuentas de `por_hacer`."""
-    return c.cuentas.decididos, c.cuentas.de_los_que_no_esperan
-
-
 def _paso6(c):
     paso = pasos.Paso.vacio(pasos.POR_NUMERO[6], c.procedure)
     cuentas = c.cuentas
     evaluada = any(s.evaluated for s in c.pagina.statuses)
-    decididos, total = _decididos(c)
-    paso.dato = f"{decididos} de {total} puntos decididos" if total else "Sin evaluación"
+    paso.dato = frases.renglon_paso6(c.cuenta) if evaluada else "Sin evaluación"
     abiertas = c.abiertas(6)
     if not evaluada:
         paso.espera = "depende de que se evalúe alguna oferta (paso 4)"
@@ -360,17 +347,11 @@ def _paso6(c):
         paso.resumen = "No quedan puntos para revisar ni propuestos sin confirmar, ni observaciones por decidir."
     else:
         paso.estado = E.EN_CURSO
-        partes = []
-        # REQ-226 (feature 031): lo que pide revisión y lo que el sistema propone no se mezclan.
-        if cuentas.para_revisar + cuentas.esperan_hoja:
-            partes.append(f"{cuentas.para_revisar + cuentas.esperan_hoja} para revisar")
-        if cuentas.propuestos:
-            partes.append(f"{_plural(cuentas.propuestos, 'propuesto', 'propuestos')} por el "
-                          "sistema, sin confirmar")
+        # REQ-226 (feature 031): los números están en el renglón del paso (la cuenta); acá, qué sigue.
+        partes = ["Falta que la Comisión revise y confirme."] if cuentas.por_decidir else []
         if cuentas.n_observaciones:
-            partes.append(_plural(cuentas.n_observaciones, "observación por decidir",
-                                  "observaciones por decidir"))
-        paso.resumen = ("Falta: " + "; ".join(partes) + ".") if partes else "Hay decisiones por tomar."
+            partes.append(f"Hay {_plural(cuentas.n_observaciones, 'observación', 'observaciones')} por decidir.")
+        paso.resumen = " ".join(partes) or "Hay decisiones por tomar."
     return paso
 
 

@@ -31,7 +31,7 @@ def test_req143_estados_con_su_texto():
 def test_req143_campos_del_contrato():
     """REQ-143: los tipos tienen los campos que fijan las Definiciones compartidas."""
     assert [f.name for f in fields(pasos.Accion)] == [
-        "paso", "tipo", "kind", "texto", "cuenta", "boton", "url", "post", "marca"]
+        "paso", "tipo", "kind", "texto", "cuenta", "boton", "url", "post", "marca", "detalle"]
     assert [f.name for f in fields(pasos.Paso)] == [
         "numero", "nombre", "estado", "dato", "resumen", "espera", "advertencias", "tareas",
         "marca", "destino"]

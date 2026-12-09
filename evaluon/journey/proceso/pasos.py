@@ -105,6 +105,7 @@ class Accion:
     url: str = ""
     post: tuple | None = None
     marca: str = ""
+    detalle: str = ""  # la aclaración corta de la línea (la misma que dice «Qué falta para dictaminar»)
 
     @property
     def id(self):
