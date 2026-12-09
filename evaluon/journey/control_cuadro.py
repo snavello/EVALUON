@@ -15,7 +15,14 @@ from evaluon.journey.control import Resultado, control
 
 PANTALLA = "Cuadro de cumplimiento"
 _CHIP = re.compile(r'<a class="rv-chip" href="[^"]*"[^>]*>(.*?) \((\d+)\)</a>', re.S)
-_GRUPO = re.compile(r'class="cu-gl">[^·<]+· (?:\d+ de )?(\d+) requisito')
+# Las cuatro formas de `views.cuadro.cuantos`: «14 requisitos», «5 de 14 requisitos», «14 de 15 (1 no se evalúa
+# contra las ofertas)» y «5 de 14 que se evalúan (…)». En todas se toma el total que se evalúa (T-456).
+_GRUPO = re.compile(r'class="cu-gl">[^·<]+· (?:\d+ de (\d+) que se eval|(\d+) de \d+ \(|(?:\d+ de )?(\d+) requisito)')
+
+
+def grupos_de(html):
+    """Los requisitos que se evalúan de cada grupo, leídos del rótulo del grupo en la página."""
+    return [int(next(n for n in found if n)) for found in _GRUPO.findall(html)]
 _NOMBRE_A_ESTADO = {**{n: e for e, n in cuentas.NOMBRES.items()},
                     cuentas.NOMBRES_EXTRA[cuentas.PROPUESTOS]: cuentas.PROPUESTOS}
 
@@ -74,5 +81,5 @@ def cuadro_grupos(c):
     """REQ-225, REQ-231: la suma de los requisitos de los grupos es la de los que se evalúan."""
     if not c.cuenta.ofertas:
         return  # sin ofertas el cuadro no dibuja la tabla: no hay grupos que controlar (T-449)
-    grupos = [int(n) for n in _GRUPO.findall(_html(c))]
+    grupos = grupos_de(_html(c))
     yield Resultado(PANTALLA, "Requisitos de los grupos", sum(grupos), c.cuenta.requisitos.se_evaluan)
