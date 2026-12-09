@@ -77,7 +77,16 @@ RULES = (
 
 def apply(pair, ctx):
     """Aplica la primera regla que corresponde y deja el resultado en `pair.combined`.
-    Devuelve el nombre de la regla (`facts["regla"]`) o `None` si ninguna rigió."""
+    Devuelve el nombre de la regla (`facts["regla"]`) o `None` si ninguna rigió. REQ-237: la marca
+    del modelo sobre una consulta externa que el catálogo no conoce queda como nota en `facts`."""
+    name = _apply(pair, ctx)
+    nota = externals.note(pair)
+    if nota and pair.combined is not None:
+        pair.combined.facts = {**pair.combined.facts, **nota}
+    return name
+
+
+def _apply(pair, ctx):
     for rule in RULES:
         decided = rule(pair, ctx)
         if decided is None:

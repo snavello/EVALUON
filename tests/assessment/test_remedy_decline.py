@@ -9,7 +9,7 @@ from evaluon.assessment.services import remedy, review
 from evaluon.audit.models import AuditEvent, EventType
 from evaluon.audit.models import Outcome as EventOutcome
 from tests.assessment.fakes import model  # noqa: F401 - fixture
-from tests.assessment.test_remedy import external, missing  # noqa: F401 - fixtures
+from tests.assessment.test_remedy import debt_in_catalog, external, missing  # noqa: F401 - fixtures
 
 pytestmark = pytest.mark.django_db
 

@@ -256,17 +256,17 @@ def test_an_external_is_never_a_missing_document_nor_a_doubt(
 
 
 @pytest.mark.decision_literal
-def test_the_model_mark_decides_when_the_catalog_does_not_know_the_requirement(
+def test_the_model_mark_does_not_decide_when_the_catalog_does_not_know_the_requirement(
         offer, operator_user, procedure, model):
-    """REQ-063: la marca `externo` del modelo es la segunda vía: la regla es `externo_modelo`
-    y la explicación no inventa qué consulta falta."""
+    """REQ-237: la marca `externo` del modelo ya no decide: sin entrada del catálogo el punto no
+    espera la hoja, sigue su lectura y la marca queda como nota."""
     model.evaluates(lambda call: says("cumple", call.quote(DECLARATION), external=True)
                     if DEBT in call.requirement else None)
     _, runs = run_all(operator_user, procedure)
     result = results_of(runs[0])[number_of(procedure, DEBT)]
-    assert (result.outcome, result.doubt) == ("no_determinado", "externo")
-    assert result.facts["regla"] == "externo_modelo" and result.facts["externo"]["tipos"] == []
-    assert result.explanation.startswith("Falta la hoja de compliance")
+    assert result.doubt != "externo"
+    assert "externo" not in result.facts
+    assert result.facts["externo_nota"] == {"marcado_por_el_modelo": True}
 
 
 @pytest.mark.decision_literal
@@ -294,9 +294,9 @@ def test_the_sheet_loaded_by_subsanation_is_read_and_cited(
 
 @pytest.mark.decision_literal
 def test_the_model_mark_does_not_rule_once_the_sheet_is_loaded(
-        offer, operator_user, evaluator_user, procedure, model):
+        offer, operator_user, evaluator_user, procedure, model, debt_in_catalog):
     """REQ-063: aunque el modelo siga marcando `externo`, con la hoja cargada no se vuelve a
-    "falta la hoja": la marca no rige y el requisito se evalúa por lectura."""
+    "falta la hoja": la marca no rige y el requisito (del catálogo) se evalúa por lectura."""
     model.evaluates(lambda call: says("cumple", call.quote(DECLARATION), external=True)
                     if DEBT in call.requirement else None)
     run_all(operator_user, procedure)

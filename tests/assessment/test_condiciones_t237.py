@@ -8,12 +8,13 @@ fila, cada una con su dato y su resultado visible por separado; «cumple» solo 
 """
 
 import hashlib
+import re
 import json
 
 import pytest
 from django.conf import settings
 
-from evaluon.assessment import citations, prompting
+from evaluon.assessment import citations, externals, prompting
 from evaluon.assessment import models as am
 from tests.assessment.fakes import first_user, model, says  # noqa: F401
 from tests.assessment.test_evaluate import (
@@ -350,9 +351,12 @@ def test_an_output_without_conditions_keeps_the_models_result(offer, operator_us
     assert result.outcome == "cumple" and "condiciones" not in result.facts
 
 
-def test_the_cell_shows_no_conditions_when_a_rule_decided(offer, operator_user, procedure, model):
-    """REQ-104: si decidió una regla (aquí, la externa) la celda dice la regla y no las
-    condiciones que escribió el modelo."""
+def test_the_cell_shows_no_conditions_when_a_rule_decided(offer, operator_user, procedure, model,
+                                                          monkeypatch):
+    """REQ-104: si decidió una regla (aquí, la externa del catálogo) la celda dice la regla y no
+    las condiciones que escribió el modelo."""
+    monkeypatch.setattr(externals, "CATALOG", (*externals.CATALOG, externals.ExternalCheck(
+        "declaracion", "declaración jurada", re.compile("declaracion jurada"))))
     def function(call):
         if declaration_call(call):
             return says("no_determinado", external=True, conditions=[
