@@ -497,29 +497,6 @@ def _count(fichas):
     return (sum(len(f.questions) for f in fichas), sum(1 for f in fichas if f.remedy))
 
 
-def _chips(found):
-    """El desglose de los puntos por decidir: `(antes, cuenta, después)` de cada etiqueta, solo las
-    que no son cero. Los sin determinar van por causa, con su nombre (REQ-198); «De ellos» abre la
-    primera de las dos que son de esos puntos."""
-    chips = []
-    for clave, n in found.sin_determinar(sin_decidir=True).items():
-        if n:
-            chips.append(("", n, por_hacer.EN_CUENTAS[clave][n != 1]))
-    inside = [(found.sin_determinar_con_pregunta, "con una pregunta del sistema"),
-              (found.sin_determinar_con_subsanacion, "con una subsanación por decidir")]
-    first = True
-    for count, text in inside:
-        if count:
-            chips.append(("de ellos, " if first else "y ", count, text))
-            first = False
-    for count, text in ((found.cumple_sin_confirmar, "«cumple» sin confirmar"),
-                        (found.no_cumple_sin_confirmar, "«no cumple» sin confirmar"),
-                        (found.no_aplica_sin_confirmar, "«no aplica» sin confirmar")):
-        if count:
-            chips.append(("", count, text))
-    return chips
-
-
 def _report_rows(found):
     """Una fila por oferta que espera su informe técnico: cuántos puntos esperan y adónde se sube;
     y una por oferta con el informe cargado y el ok pendiente."""
@@ -548,19 +525,25 @@ def context(user, procedure, request):
     first = len(answered.groups[0]) if len(answered) else 0
     aviso = propuesta.unpack(request.GET.get("aviso")) if request is not None else None
     from evaluon.journey import cuenta, resumen_evaluador  # se cargan al usarlos
+    from evaluon.journey.proceso import frases
     counted = cuenta.of_procedure(user, procedure)
     return {
         "para_revisar": counted.para_revisar, "propuestos": counted.propuestos,
+        # Todo número de puntos sale de la cuenta única (feature 031, T-453): las líneas son las de «Qué
+        # falta para dictaminar» y los totales los de la cuenta.
+        "requisitos": counted.requisitos.se_evaluan, "ofertas_evaluadas": counted.ofertas_evaluadas,
+        "total_puntos": sum(counted.totales.values()),
+        "faltan": resumen_evaluador.lineas(counted, procedure, is_evaluator),
+        "causas": frases.nota_revisar(counted),
         "lista_url": resumen_evaluador.lista_url(procedure, None, cuenta.REVISAR),
         "aviso": aviso, "aviso_id": acciones.AVISO, "evaluated": evaluated,
         "por_hacer": found, "pid": procedure.pk, "is_evaluator": is_evaluator,
         # El botón solo si el pedido no se va a rechazar; si no, el aviso dice qué hacer (D-2).
         "reevaluate_count": 0 if blocked else first, "reevaluate_blocked": blocked,
         "reevaluate_rest": len(answered) - first,
-        "fichas": fichas, "chips": _chips(found), "reports": _report_rows(found),
+        "fichas": fichas, "reports": _report_rows(found),
         "reports_ok": found.informes_sin_ok,
         "n_reports": found.n_informes_por_cargar + found.n_informes_sin_ok,
-        "waiting": found.por_resultado.get(por_hacer.ESP, 0),
         "decided": groups.decided, "closed": groups.closed, "other": groups.other,
         "sin_contexto": groups.decided + groups.closed + groups.other,
         # Cada resumen cuenta las fichas que su grupo muestra, por clase.

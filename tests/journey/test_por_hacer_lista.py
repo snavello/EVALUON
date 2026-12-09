@@ -105,18 +105,13 @@ def post_y_aviso(client, caso, respuesta):
 
 
 def test_req191_la_lista_muestra_las_tres_clases_con_la_cuenta_del_modulo(client, caso, cuentas):
-    """REQ-191: «Puntos por decidir», «Informes técnicos por cargar» y «Observaciones por decidir»,
-    cada una con su cuenta (la del módulo)."""
+    """REQ-191, T-453: «Qué falta para dictaminar» (las líneas de la cuenta única) y «Observaciones por
+    decidir» con su cuenta; los puntos ya no llevan una cifra propia distinta de la del resumen."""
     lista = lista_de(_pagina(client, caso, "evaluacion"))
-    clases = re.findall(r'<section class="ph-grupo"[^>]*>\s*<header><h3>(.*?)</h3>'
-                        r'<span class="ph-n[^"]*">(\d+)</span>', lista)
-    assert clases == [
-        ("Puntos para revisar", "4"),  # T-442: sin lo que el sistema propone
-        ("Informes técnicos por cargar",
-         str(cuentas.n_informes_por_cargar + cuentas.n_informes_sin_ok)),
-        ("Observaciones por decidir", str(cuentas.n_observaciones))]
-    assert [c[0] for c in clases] == list(por_hacer.CLASES)
-    assert sum(int(n) for _, n in clases) == cuentas.total - cuentas.propuestos == 7
+    clases = re.findall(r'<section class="ph-grupo"[^>]*>\s*<header><h3>(.*?)</h3>', lista)
+    assert clases[:1] == ["Qué falta para dictaminar"] and clases[-1] == "Observaciones por decidir"
+    assert re.search(r'<li data-falta="revisar">\s*<span class="rv-n[^"]*">4</span>', lista)
+    assert f'<span class="ph-n">{cuentas.n_observaciones}</span>' in lista
 
 
 def test_req191_una_linea_define_el_punto(client, caso, cuentas):
@@ -127,22 +122,24 @@ def test_req191_una_linea_define_el_punto(client, caso, cuentas):
 
 
 def test_req191_los_puntos_por_decidir_se_desglosan_con_las_cuentas_del_modulo(client, caso):
-    """REQ-191, REQ-198: los sin determinar, por causa; de ellos, con pregunta y con subsanación;
-    «cumple», «no cumple» y «no aplica» sin confirmar, solo los que no son cero."""
+    """REQ-191, REQ-198, T-453: los para revisar se desglosan por causa una sola vez y suman el total de
+    la cuenta; lo propuesto va en su línea («Confirmar lo que el sistema propone») y no en etiquetas."""
     lista = lista_de(_pagina(client, caso, "evaluacion"))
-    chips = [_texto(c) for c in re.findall(r'<span class="ph-chip">(.*?)</span>', lista, re.S)]
-    assert chips == ["1 sin dato suficiente para decidir", "1 sin el documento exigido",
-                     "2 se resuelven con una consulta externa",
-                     "de ellos, 2 con una pregunta del sistema",
-                     "y 3 con una subsanación por decidir", "1 «cumple» sin confirmar",
-                     "1 «no cumple» sin confirmar", "1 «no aplica» sin confirmar"]
+    assert 'class="ph-chip"' not in lista
+    causas = _texto(re.search(r'id="ph-causas">(.*?)</p>', lista, re.S).group(1))
+    assert causas == "Los 4 para revisar son 3 sin dato suficiente para decidir y 1 sin el documento exigido."
+    assert "Confirmar lo que el sistema propone: 1 «Cumple», 1 «No cumple», 1 «No aplica»" in _texto(lista)
 
 
 def test_req191_los_puntos_por_decidir_traen_su_explicacion(client, caso):
-    """REQ-191: la clase explica qué es un punto por decidir."""
-    lista = _texto(lista_de(_pagina(client, caso, "evaluacion")))
-    assert ("El sistema no pudo decidir estos puntos solo. Aparte, 3 propuestos por el sistema esperan "
-            "la confirmación de la Comisión, y 2 esperan la hoja de compliance." in lista)
+    """REQ-191, T-453: cada línea explica qué falta, con los nombres de la cuenta (para revisar, espera un
+    documento, propuestos sin confirmar)."""
+    html = lista_de(_pagina(client, caso, "evaluacion"))
+    lista = _texto(html[html.index('id="ph-puntos"'):html.index("</section>", html.index('id="ph-puntos"'))])
+    assert "Revisar los puntos que el sistema no pudo decidir" in lista
+    assert "Son propuestas: no están confirmadas hasta que la Comisión las confirme" in lista
+    assert "por decidir" not in lista.replace("observaciones por decidir", "").replace(
+        "Observaciones por decidir", "").replace("observación por decidir", "")
 
 
 def test_req191_una_clase_sin_cuenta_se_muestra_con_su_cero_y_su_frase(client, caso_completo):
@@ -173,7 +170,7 @@ def test_req191_cada_oferta_sin_informe_es_una_fila_con_sus_puntos_y_su_enlace(
     for oferta, fila in zip(caso.offers, filas):
         assert f"Oferta {oferta.number}" in _texto(fila) and "3 puntos esperan" in _texto(fila)
         assert f'href="#informe-oferta-{oferta.number}"' in fila and "Subir el informe" in fila
-    assert "6 puntos esperan el informe" in _texto(informes.group(0))
+    assert "6 puntos esperan ese informe" in _texto(lista)
 
 
 # --- Una ficha por punto ---------------------------------------------------------------------------
@@ -633,7 +630,9 @@ def test_req190_ninguno_de_esos_casos_suma_en_por_hacer(client, caso_grupos):
     from evaluon.journey import cuenta as cuenta_unica  # T-442: «Para revisar» es el de la cuenta única
     with __import__("evaluon.journey.memo", fromlist=["x"]).scope():
         revisar = cuenta_unica.of_procedure(c.user, c.procedure).para_revisar
-    assert cifras[:3] == [revisar, modulo.n_informes_por_cargar, modulo.n_observaciones]
+    # T-453: los puntos y los informes son las líneas de «Qué falta para dictaminar»; la cifra es la de las observaciones.
+    assert cifras[:1] == [modulo.n_observaciones]
+    assert re.search(rf'<li data-falta="revisar">\s*<span class="rv-n[^"]*">{revisar}</span>', lista_de(html))
     por_decidir = "".join(fichas_de(html))
     for ancla in (f"sub-{c.b3.pk}", f"sub-{c.b2.pk}", f"sub-{c.a1.pk}", f"preg-{c.rechazada.pk}"):
         assert f'id="{ancla}"' not in por_decidir
@@ -675,7 +674,8 @@ def test_req188_el_primer_panel_tiene_un_solo_por_hacer_y_nombra_los_puntos_por_
     assert "Preguntas a la Comisión" not in _texto(primero) and 'id="m-preguntas"' not in primero
     assert 'id="m-por-hacer-evaluacion"' not in primero
     general = _texto(_mosaicos(primero)["pendientes"])
-    assert "4 puntos para revisar" in general  # T-442 (REQ-226): sin lo que el sistema propone
+    # T-442 (REQ-226): sin lo que el sistema propone; T-453: lo que espera la hoja es «espera un documento».
+    assert "2 puntos para revisar · 2 puntos que esperan un documento" in general
     detalle = _detalle(primero, "d-pendientes")
     enlaces = re.findall(r'href="[^"]*evaluacion/\?oferta=\d+&amp;estado=\w+#(punto-\d+-\d+)"', detalle)
     assert len(enlaces) == cuentas.por_decidir - cuentas.propuestos  # cada punto, a su ficha en la lista

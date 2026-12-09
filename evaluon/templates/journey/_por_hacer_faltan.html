@@ -1,0 +1,12 @@
+{% load static %}{% comment %}Las líneas de «Por hacer» (feature 031, T-453; REQ-225, REQ-226, REQ-231): las mismas de «Qué falta para dictaminar» del resumen (`journey/resumen_evaluador.py`, `lineas`): mismos números, mismas palabras y mismos enlaces, todo de `journey/cuenta.py`. Variables: `faltan` (las `Linea`) y `causas` (de qué se componen los para revisar, una sola vez). Sin estilos ni scripts en línea.{% endcomment %}
+<link rel="stylesheet" href="{% static 'journey/resumen_evaluador.css' %}">
+<div class="rv" data-pieza="por-hacer-faltan">
+  {% if faltan %}<ul class="rv-falta">
+    {% for l in faltan %}<li data-falta="{{ l.clave }}">
+      <span class="rv-n rv-c-{{ l.clase }}">{{ l.n }}</span>
+      <span class="rv-q">{{ l.titulo }}<small>{{ l.detalle }}</small></span>
+      <a class="btn secundario chico" href="{{ l.url }}">{{ l.boton }}</a>
+    </li>{% endfor %}
+  </ul>{% if causas %}<p class="rv-nota" id="ph-causas">{{ causas }}</p>{% endif %}
+  {% else %}<p class="rv-vacio">No falta nada para dictaminar.</p>{% endif %}
+</div>

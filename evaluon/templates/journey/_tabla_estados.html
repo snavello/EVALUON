@@ -1,0 +1,28 @@
+{% load static %}{% comment %}La tabla de cinco estados por oferta (feature 031, T-453; REQ-225, REQ-226, REQ-231): la misma del resumen del evaluador (`journey/resumen_evaluador.py`), repetida en el detalle «Resultado por oferta». Variables: `r` (`journey/detalle_evaluacion.py`, `resultado_por_oferta`). Cada número enlaza al listado que lo explica. Debajo, el desglose por causa de «Para revisar» y de «Espera un documento», agrupado bajo su estado y sumando el número de la tabla. Sin estilos ni scripts en línea.{% endcomment %}
+<link rel="stylesheet" href="{% static 'journey/resumen_evaluador.css' %}">
+<div class="rv rv-tabla-detalle" data-pieza="tabla-estados">
+  {% if r.filas %}
+  <table class="rv-tabla">
+    <caption>Resultado por oferta, en puntos ({{ r.requisitos }} por oferta: uno por requisito)</caption>
+    <thead><tr>
+      <th scope="col">Oferta</th>
+      {% for estado, nombre in r.leyenda %}<th scope="col" class="rv-e-{{ estado }}">{{ nombre }}</th>{% endfor %}
+    </tr></thead>
+    <tbody>
+      {% for f in r.filas %}<tr data-oferta="{{ f.numero }}">
+        <th scope="row"><span class="rv-of">Oferta {{ f.numero }}</span><br><span class="rv-tot">{{ f.oferente }}</span></th>
+        {% if f.evaluada %}{% for c in f.celdas %}<td>{% if c.url %}<a class="rv-num rv-c-{{ c.estado }}" href="{{ c.url }}" aria-label="{{ c.nombre_accesible }}">{{ c.n }}</a>{% else %}<span class="rv-num rv-cero" aria-label="{{ c.nombre_accesible }}">{{ c.n }}</span>{% endif %}</td>{% endfor %}
+        {% else %}<td colspan="5" class="rv-sin">Sin evaluar</td>{% endif %}
+      </tr>{% endfor %}
+    </tbody>
+    {% if r.filas|length > 1 %}<tfoot><tr>
+      <th scope="row">Todas las ofertas</th>
+      {% for c in r.totales %}<td>{% if c.url %}<a class="rv-num rv-c-{{ c.estado }}" href="{{ c.url }}" aria-label="{{ c.nombre_accesible }}">{{ c.n }}</a>{% else %}<span class="rv-num rv-cero" aria-label="{{ c.nombre_accesible }}">{{ c.n }}</span>{% endif %}</td>{% endfor %}
+    </tr></tfoot>{% endif %}
+  </table>
+  {% if r.aclaraciones %}<ul class="rv-aclara">
+    {% for o in r.aclaraciones %}<li data-oferta="{{ o.numero }}"><b>Oferta {{ o.numero }}</b>{% for a in o.aclaraciones %} · {{ a.nombre }} {{ a.n }}{% if a.causas %}: {{ a.causas|join:", " }}{% endif %}{% endfor %}</li>{% endfor %}
+  </ul>{% endif %}
+  <p class="rv-nota">«Cumple», «No cumple» y «No aplica» incluyen lo que el sistema propone y la Comisión todavía no confirmó: esos van aparte, como «propuestos, sin confirmar».</p>
+  {% else %}<p class="rv-vacio">Todavía no hay ofertas.</p>{% endif %}
+</div>

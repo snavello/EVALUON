@@ -96,3 +96,7 @@ body.app .rv-caja a.btn.secundario, body.procedimientos .rv-caja a.btn.secundari
 .pr-mas[open] > summary { border-bottom: 1px solid var(--line); }
 .pr-mas > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .pr-mas > .pr-mas-cuerpo { padding: 12px 18px; }
+
+/* T-453: el desglose por causa de la tabla «Resultado por oferta», agrupado bajo su estado */
+.rv-aclara { list-style: none; margin: 10px 0 0; padding: 0; font-size: var(--ev-t-sm); color: var(--ink-2); }
+.rv-aclara li { padding: 3px 0; }

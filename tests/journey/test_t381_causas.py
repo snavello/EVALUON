@@ -346,17 +346,18 @@ def test_evaluacion_mosaicos_tabla_por_hacer_y_propuesta(client, procedure, caus
         tile = texto_de(tiles[key])
         n = EXPECTED[name]
         assert tile.startswith(f"{name} {n} punto{'' if n == 1 else 's'}"), tile
-    table = html[html.index('id="s4-resultado"'):]
+    table = html[html.index('data-pieza="tabla-estados"'):]
     table = table[:table.index("</table>")]
     head = [visible(th) for th in re.findall(r"<th scope=\"col\"[^>]*>(.*?)</th>", table, re.S)]
-    assert [NE, CS, FD, PC, PN, EI, DF] == head[3:10]
-    rows = [[visible(td) for td in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)]
-            for tr in re.findall(r"<tr><th scope=\"row\">.*?</tr>", table, re.S)]
-    assert [sum(int(r[2 + i]) for r in rows if len(r) > 7) for i in range(7)] == [
-        EXPECTED[NE], 0, EXPECTED[FD], 0, 0, EXPECTED[EI], EXPECTED[DF]]
-    chips = visible(html[html.index('class="ph-chips"'):].split("</p>", 1)[0])
-    for name, n in EXPECTED.items():
-        assert _numbers_in(chips, name) == [n], (name, chips)
+    assert head == ["Oferta", "Cumple", "No cumple", "No aplica", "Para revisar", "Espera un documento"]
+    # T-453: las causas van como aclaración agrupada bajo su estado y suman el número del estado.
+    aclaracion = visible(html[html.index('class="rv-aclara"'):].split("</ul>", 1)[0])
+    for name in (NE, FD, EI):
+        assert sum(_numbers_in(aclaracion, name)) == EXPECTED[name], (name, aclaracion)
+    assert re.findall(r"(\d+) la hoja de compliance", aclaracion) == [str(EXPECTED[DF])] or         sum(int(n) for n in re.findall(r"(\d+) la hoja de compliance", aclaracion)) == EXPECTED[DF]
+    causas = visible(html[html.index('id="ph-causas"'):].split("</p>", 1)[0])
+    for name in (NE, FD, EI):
+        assert _numbers_in(causas, name) == [EXPECTED[name]], (name, causas)
     legend = html[html.index('<div class="leyenda">'):]
     legend = legend[:legend.index("</div>")]
     for name in EXPECTED:  # la leyenda de «Propuesta del sistema»
@@ -476,10 +477,9 @@ def test_los_encabezados_largos_se_parten_y_la_tabla_no_ensancha_la_pagina(clien
     assert re.search(r"\.con-js \.inline-detail \{[^}]*grid-template-columns: minmax\(0, 1fr\)",
                      tablero)
     html = evaluation(client, procedure)
-    table = html[html.index('id="s4-resultado"'):]
+    table = html[html.index('data-pieza="tabla-estados"'):]
     table = table[:table.index("</thead>")]
-    for name in (NE, CS, FD, PC, PN, EI, DF, "Espera el informe técnico"):
-        assert f'<th scope="col" class="n partido">{name}</th>' in table, name
+    assert 'class="n partido"' not in table  # T-453: la tabla es la de los cinco estados
 
 
 def test_el_mosaico_de_pliego_y_matriz_da_los_tres_numeros(client, procedure, causas, evaluator):

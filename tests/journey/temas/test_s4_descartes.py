@@ -117,8 +117,9 @@ def test_the_economic_order_has_the_total_and_one_row_per_line(
     assert "Renglón 1" in per_line and "Renglón 2" in per_line
     assert f"Of. {b.number} · $ 5" in per_line
     assert "(con observación confirmada)" not in per_line
-    assert "Resultado propuesto por oferta" in resultado and "Decididos" in resultado
-    assert "Espera el informe técnico" in resultado and "Por decidir" in resultado
+    assert "Resultado por oferta, en puntos" in resultado and "Espera un documento" in resultado
+    assert "Para revisar" in resultado
+    assert "Decididos" not in resultado and "Por decidir" not in resultado
 
 
 def test_an_evaluator_sees_the_buttons_and_an_operator_only_the_state(

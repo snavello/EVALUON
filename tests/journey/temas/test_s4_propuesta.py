@@ -414,9 +414,11 @@ def test_the_pending_match_the_bar_one_by_one_or_grouped(
     start = html.index('<div class="inline-detail" id="d-pendientes"')
     lista = html[start:html.index('<div class="inline-detail"', start + 10)]
     cifras = [int(n) for n in re.findall(r'<span class="ph-n[^"]*">(\d+)</span>', lista)]
-    assert len(cifras) == 3
-    para_revisar = [i for i in section.pending_items if i.noun == "puntos para revisar"
-                    or i.text.endswith("puntos para revisar")]
+    assert len(cifras) == 1  # las observaciones; los puntos son las líneas de «Qué falta para dictaminar»
+    assert 'data-falta="revisar"' in lista
+    para_revisar = [i for i in section.pending_items
+                    if i.noun in ("puntos para revisar", "puntos que esperan un documento")
+                    or i.text.endswith(("puntos para revisar", "puntos que esperan un documento"))]
     propuestos = [i for i in section.suggestion_items if i.kind == "propuesto"
                   or i.text.endswith("sin confirmar")]
     # Los puntos por decidir son los que hay para revisar y los que el sistema propone, por separado.

@@ -15,24 +15,23 @@
   {% if not t.evaluated %}
   <p class="ayuda">Todavía no hay una evaluación: no hay puntos que decidir.</p>
   {% else %}
-  <p class="ph-def">Un <b>punto</b> es un requisito mirado en una oferta: {{ found.requisitos }} requisito{{ found.requisitos|pluralize }} × {{ found.ofertas }} oferta{{ found.ofertas|pluralize }} evaluada{{ found.ofertas|pluralize }} = {{ found.total_puntos }} punto{{ found.total_puntos|pluralize }}.</p>
+  <p class="ph-def">Un <b>punto</b> es un requisito mirado en una oferta: {{ t.requisitos }} requisito{{ t.requisitos|pluralize }} × {{ t.ofertas_evaluadas }} oferta{{ t.ofertas_evaluadas|pluralize }} evaluada{{ t.ofertas_evaluadas|pluralize }} = {{ t.total_puntos }} punto{{ t.total_puntos|pluralize }}.</p>
 
   <section class="ph-grupo" id="ph-puntos">
-    <header><h3>Puntos para revisar</h3><span class="ph-n{% if not t.para_revisar %} ph-cero{% endif %}">{{ t.para_revisar }}</span></header>
-    <p class="ph-que">El sistema no pudo decidir {% if t.para_revisar == 1 %}este punto{% else %}estos puntos{% endif %} solo. Aparte, {{ t.propuestos }} {% if t.propuestos == 1 %}propuesto por el sistema espera{% else %}propuestos por el sistema esperan{% endif %} la confirmación de la Comisión{% if found.esperan_hoja %}, y {{ found.esperan_hoja }} {% if found.esperan_hoja == 1 %}espera{% else %}esperan{% endif %} la hoja de compliance{% endif %}. Las tarjetas están en <a href="{{ t.lista_url }}">la lista de puntos</a>.</p>
-    {% if t.chips %}<p class="ph-chips">{% for before, n, text in t.chips %}<span class="ph-chip">{{ before }}<b>{{ n }}</b> {{ text }}</span>{% endfor %}</p>{% endif %}
+    <header><h3>Qué falta para dictaminar</h3></header>
+    {% include "journey/_por_hacer_faltan.html" with faltan=t.faltan causas=t.causas %}
+    <p class="ph-que">Las tarjetas de los puntos están en <a href="{{ t.lista_url }}">la lista de puntos</a>.</p>
   </section>
 
+  {% if t.reports or t.reports_ok %}
   <section class="ph-grupo" id="ph-informes">
-    <header><h3>Informes técnicos por cargar</h3><span class="ph-n{% if not t.n_reports %} ph-cero{% endif %}">{{ t.n_reports }}</span></header>
-    <p class="ph-que">{% if t.waiting %}{{ t.waiting }} punto{{ t.waiting|pluralize }} espera{{ t.waiting|pluralize:",n" }} el informe del área requirente. No se deciden uno por uno: se resuelven al cargar el informe de cada oferta.{% elif t.n_reports %}El informe técnico de cada oferta se resuelve con su ok.{% else %}Ninguna oferta espera el informe técnico del área.{% endif %}</p>
-    {% if t.reports or t.reports_ok %}
+    <header><h3>Informe técnico de cada oferta</h3></header>
     <ul class="ph-lista">
-      {% for offer, n in t.reports %}<li><span><b>Oferta {{ offer.number }}</b> · {{ offer.bidder }} · {{ n }} punto{{ n|pluralize }} espera{{ n|pluralize:",n" }}</span><a class="btn secundario chico" href="#informe-oferta-{{ offer.number }}">{% if t.is_evaluator %}Subir el informe{% else %}Ver el informe{% endif %}</a></li>{% endfor %}
+      {% for offer, n in t.reports %}<li><span><b>Oferta {{ offer.number }}</b> · {{ offer.bidder }} · {{ n }} punto{{ n|pluralize }} espera{{ n|pluralize:",n" }} ese informe</span><a class="btn secundario chico" href="#informe-oferta-{{ offer.number }}">{% if t.is_evaluator %}Subir el informe{% else %}Ver el informe{% endif %}</a></li>{% endfor %}
       {% for offer in t.reports_ok %}<li><span><b>Oferta {{ offer.number }}</b> · {{ offer.bidder }} · falta el ok del informe técnico</span><a class="btn secundario chico" href="#s4-informe">{% if t.is_evaluator %}Dar el ok{% else %}Ver el informe{% endif %}</a></li>{% endfor %}
     </ul>
-    {% endif %}
   </section>
+  {% endif %}
 
   <section class="ph-grupo" id="ph-observaciones">
     <header><h3>Observaciones por decidir</h3><span class="ph-n{% if not found.n_observaciones %} ph-cero{% endif %}">{{ found.n_observaciones }}</span></header>

@@ -110,8 +110,9 @@ def _groups_sub(total, rows, quiet):
     return "uno por uno"
 
 
-# El singular de lo que se nombra en «Por hacer» (la cuenta 1 no dice «1 puntos por decidir»).
-SINGULAR = {"puntos por decidir": "punto por decidir", "puntos para revisar": "punto para revisar",
+# El singular de lo que se nombra en «Por hacer» (la cuenta 1 no dice «1 puntos para revisar»).
+SINGULAR = {"puntos para revisar": "punto para revisar",
+            "puntos que esperan un documento": "punto que espera un documento",
             "propuestos por el sistema, sin confirmar": "propuesto por el sistema, sin confirmar",
             "informes técnicos por cargar": "informe técnico por cargar",
             "observaciones por decidir": "observación por decidir"}
@@ -119,7 +120,7 @@ NAMED_LIMIT = 3  # filas distintas que el mosaico nombra; el resto, «y N más»
 
 
 def _singular(noun):
-    """«puntos por decidir» → «punto por decidir»; para los demás, la primera palabra sin su «s»."""
+    """«puntos para revisar» → «punto para revisar»; para los demás, la primera palabra sin su «s»."""
     if noun in SINGULAR:
         return SINGULAR[noun]
     first, _, rest = noun.partition(" ")
@@ -129,7 +130,7 @@ def _singular(noun):
 def named_rows(rows):
     """Lo que hay por hacer, con su cuenta y los mismos textos que la lista: una frase por tipo de
     renglón (los renglones sueltos de un tipo se suman: «3 informes técnicos por cargar»; los ya
-    agrupados traen su texto, «34 puntos por decidir»). Hasta tres; si hay más, «y N más»."""
+    agrupados traen su texto, «34 puntos para revisar»). Hasta tres; si hay más, «y N más»."""
     found = {}
     for _, item in rows:
         key = item.kind or item.text

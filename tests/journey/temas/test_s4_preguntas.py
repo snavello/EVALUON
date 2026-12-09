@@ -148,7 +148,7 @@ def test_the_list_has_the_approved_titles_and_none_of_the_mockup_samples_or_old_
     log_in(client, evaluator_user)
     html = block(client, procedure)
     # Feature 026: la opinión del sistema (con lo que le pregunta a la Comisión) y la decisión.
-    for text in ("Puntos para revisar", "Qué le pregunta a la Comisión", "El pliego pide",
+    for text in ("Qué falta para dictaminar", "Qué le pregunta a la Comisión", "El pliego pide",
                  "La oferta dice", "Opinión del sistema", "Decisión de la Comisión",
                  "Respondidas y cerradas: 1 pregunta y 0 subsanaciones"):
         assert text in html

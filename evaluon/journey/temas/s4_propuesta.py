@@ -61,7 +61,7 @@ EXTERNAL_LABEL = "Requisitos que se cumplen con información externa"
 TYPE_OPTIONS = (("formal", "Formales"), ("economico", "Económicos"),
                 ("tecnico", "Técnicos por renglón"), (EXTERNAL, "Con información externa"))
 SHOW_OPTIONS = (("", "Todos los requisitos"),
-                ("sin-decidir", "Solo los puntos por decidir (los de «Por hacer»)"),
+                ("sin-decidir", "Solo los que falta atender: para revisar, propuestos sin confirmar o que esperan un documento"),
                 ("abiertas", "Solo lo abierto (sin decidir, rechazado o sin que el sistema afirme "
                              "si cumple)"),
                 ("nocumple", "Solo los que no cumplen"))
@@ -228,6 +228,7 @@ WHY_PAIR = ("Es una propuesta del sistema: no vale como resultado hasta que un e
 WHY_QUESTION = ("El sistema no pudo concluir este requisito y pide una respuesta de la Comisión; "
                 "mientras no se responda, el punto sigue abierto.")
 NOUN_POINTS = "puntos para revisar"
+NOUN_WAITING = "puntos que esperan un documento"  # la hoja de compliance (feature 031, T-453)
 NOUN_PROPOSED = "propuestos por el sistema, sin confirmar"
 PROPOSED = (por_hacer.OK, por_hacer.NO, por_hacer.NA)
 
@@ -264,6 +265,11 @@ def _items(page, procedure):
             # (feature 031, REQ-226): es una sugerencia, a confirmar en conjunto.
             if found.estado((offer.pk, requirement.pk)) in PROPOSED:
                 proposed.append(dataclasses.replace(item, kind="propuesto", noun=NOUN_PROPOSED))
+            elif cuenta.state_of_key(found.estado((offer.pk, requirement.pk))) == cuenta.ESPERA:
+                # Lo que espera la hoja no es «para revisar»: se nombra «espera un documento».
+                pending.append(dataclasses.replace(
+                    item, kind="par_espera", noun=NOUN_WAITING,
+                    group_url=f"{base}?estado={cuenta.ESPERA}#lista"))
             else:
                 pending.append(item)
     return pending, proposed
@@ -755,7 +761,7 @@ def tiles(user, procedure, ctx):
                     ("tipo", "Cuadro de cumplimiento (resumen por tipo)", 2))]  # sin tono: sin dato
     evaluated = len(fig.offers)
     sub = ("Puntos que cumple cada una, según el resultado vigente. «Sin resultado»: "
-           "puntos sin resultado vigente o que esperan el informe técnico.")
+           "los puntos para revisar que no tienen resultado vigente y los que esperan el informe técnico (un documento).")
     if fig.unevaluated:
         word = "oferta" if len(fig.unevaluated) == 1 else "ofertas"
         sub += f" Sin evaluar: {word} {', '.join(str(n) for n in fig.unevaluated)}."
