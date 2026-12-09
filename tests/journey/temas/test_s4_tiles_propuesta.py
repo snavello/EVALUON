@@ -134,14 +134,11 @@ def test_sin_evaluacion_cada_mosaico_dice_pendiente_y_no_muestra_valor(
 
 def test_sin_evaluacion_la_pagina_no_dibuja_cifras_ni_graficos(client, procedure, matrix, offer,
                                                                operator_user):
-    """REQ-141: de punta a punta, los mosaicos de la propuesta dicen «Pendiente»."""
+    """REQ-141, T-442: «Evaluación y dictamen» ya no dibuja mosaicos (feature 031): sin evaluación el
+    resumen del evaluador no inventa cifras y los mosaicos que declara el tema dicen «Pendiente»."""
     html = pagina(client, operator_user, procedure)
-    partes = html.split('<a class="tile')[1:]
-    mios = [p.split("</a>")[0] for p in partes if 'data-detail="d-s4-propuesta"' in p]
-    assert len(mios) == len(CLAVES)
-    for parte in mios:
-        assert 'class="missing">Pendiente<' in parte
-        assert 'class="big' not in parte and 'class="ch"' not in parte
+    assert '<a class="tile' not in html
+    assert 'id="rv-ofertas"' in html and "Todavía sin evaluar" in html
 
 
 def test_sin_ofertas_ni_matriz_tampoco_hay_cifras(client, procedure, operator_user, tableros):
@@ -330,9 +327,8 @@ def test_la_pagina_abre_con_el_tablero_y_el_detalle_conserva_el_fundamento(
     """REQ-126, REQ-141 (P3): los cuatro mosaicos abren `d-s4-propuesta`, que sigue trayendo la
     tabla con el fundamento y la cita de cada propuesta."""
     html = pagina(client, operator_user, procedure)
-    p = revisar(html)
-    mios = [t for t in p.tiles if t.get("data-detail") == DETALLE]
-    assert [t["id"] for t in mios] == [f"m-{k}" for k in CLAVES]
+    p = Pagina(html)  # T-442: sin mosaicos; el detalle sigue ahí, con los mismos ids
+    assert DETALLE in p.details
     assert "Lo dice el texto." in p.text_of(DETALLE)
     assert "Declaro ba" in p.text_of(DETALLE) and "página 1" in p.text_of(DETALLE)
     # Feature 026: lo del sistema es su opinión, y el aviso de que decide la Comisión va una vez,
@@ -343,17 +339,14 @@ def test_la_pagina_abre_con_el_tablero_y_el_detalle_conserva_el_fundamento(
 
 
 def test_la_pagina_muestra_las_cifras_de_las_celdas(client, evaluated, procedure,
-                                                    operator_user):
-    """REQ-126: lo que ve la persona en los mosaicos es lo que dicen las celdas."""
-    html = pagina(client, operator_user, procedure)
-    partes = {p.split('id="m-')[1].split('"')[0]: p.split("</a>")[0]
-              for p in html.split('<a class="tile')[1:] if 'id="m-' in p}
-    assert 'class="big">1<small>' in partes["nocumple"]
-    assert 'class="big">1<small>' in partes["noencontrado"]
-    assert 'class="big">1<small>' in partes["documentoexigido"]
-    assert 'class="big">3<small>de 3 ofertas evaluadas</small>' in partes["resultado"]
-    assert "Of. 1" in partes["resultado"] and "<svg" in partes["resultado"]
-    assert "<svg" in partes["tipo"]
+                                                    operator_user, tableros):
+    """REQ-126, T-442: los mosaicos que declara el tema dicen lo que dicen las celdas (la pantalla ya
+    no los dibuja: su resumen del evaluador dice lo mismo con los cinco estados)."""
+    mosaicos = tableros()
+    assert (mosaicos["nocumple"].big, mosaicos["nocumple"].unit) == (1, "punto")
+    assert mosaicos["noencontrado"].big == 1 and mosaicos["documentoexigido"].big == 1
+    assert (mosaicos["resultado"].big, mosaicos["resultado"].unit) == (3, "de 3 ofertas evaluadas")
+    assert mosaicos["resultado"].chart is not None and mosaicos["tipo"].chart is not None
 
 
 def test_los_mosaicos_no_usan_estilos_en_linea_ni_graficos_de_estado_en_tono_negro(
@@ -361,8 +354,8 @@ def test_los_mosaicos_no_usan_estilos_en_linea_ni_graficos_de_estado_en_tono_neg
     """Guía visual: sin `style=` ni scripts en línea y ningún mosaico negro con gráficos de
     estado (`g-ok`, `g-no`, `g-nd`, `g-pe`)."""
     html = pagina(client, operator_user, procedure)
-    tablero = html.split('class="tablero"')[1].split('class="detalles"')[0]
-    assert "style=" not in tablero and "<script" not in tablero
+    resumen = html[html.index('id="rv-cargado"'):html.index('id="rv-accesos"')]
+    assert "style=" not in resumen
     assert all(t.tone != "dark" for t in tableros().values())
 
 
@@ -374,14 +367,13 @@ def test_opens_abre_el_detalle_con_los_filtros_de_la_propuesta(rf, operator_user
     assert tema().opens(pedido(rf, operator_user, "?tipo=formal")) == DETALLE
     assert tema().opens(pedido(rf, operator_user, "?ver=inventado")) is None
     html = pagina(client, operator_user, procedure, "?ver=nocumple")
-    assert Pagina(html).root["data-abre"] == DETALLE
+    assert 'id="x-d-s4-propuesta" open' in html and 'id="mas-detalle" open' in html  # T-442
 
 
 def test_los_filtros_no_cambian_las_cifras(client, evaluated, procedure, operator_user):
     """P3: filtrar la tabla no cambia las cifras del tablero."""
-    def cifras(html):
-        return [p.split("</a>")[0] for p in html.split('<a class="tile')[1:]
-                if 'data-detail="d-s4-propuesta"' in p]
+    def cifras(html):  # T-442: las cifras ahora son las del resumen del evaluador
+        return html[html.index('id="rv-cargado"'):html.index('id="rv-falta"')]
     sin = cifras(pagina(client, operator_user, procedure))
     con = cifras(pagina(client, operator_user, procedure, "?ver=nocumple&tipo=formal"))
     assert sin == con

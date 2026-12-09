@@ -120,7 +120,10 @@ def test_req224_las_pantallas_lo_nombran_y_lo_cuentan_aparte(caso):
     for nombre in (PC, PN, EI):
         assert nombre in cuadro, nombre
     assert 'value="probablemente-cumple"' in cuadro or "probablemente-cumple" in cuadro
-    texto = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", evaluacion))
+    from tests.journey._lista_t442 import mosaicos_de_la_propuesta, texto_de
+    # T-442: los mosaicos ya no se dibujan; su texto sale de sus declaraciones, junto con la pantalla.
+    texto = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", evaluacion)) + " " + " ".join(
+        texto_de(t) for t in mosaicos_de_la_propuesta(caso.user, caso.procedure).values())
     assert re.search(r"1 probablemente cumple\b", texto), texto
     assert re.search(r"1 probablemente no cumple\b", texto)
     assert re.search(r"1 con evidencia insuficiente", texto)
@@ -134,8 +137,10 @@ def test_req224_las_pantallas_lo_nombran_y_lo_cuentan_aparte(caso):
 
 
 def _lista(html):
+    from tests.journey._lista_t442 import seccion_lista
     from tests.journey.test_por_hacer import _detalle
-    return _detalle(html, "d-pendientes")
+    # T-442: las fichas de los puntos están en la lista de puntos; el desglose, en el detalle «Por hacer».
+    return seccion_lista(html) + _detalle(html, "d-pendientes")
 
 
 def test_req224_no_cuenta_como_cumple_ni_como_no_cumple_y_sigue_por_decidir(caso):

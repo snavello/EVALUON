@@ -30,3 +30,18 @@ def todas_las_listas(client, url, *, ya=None):
         assert respuesta.status_code == 200
         partes.append(seccion_lista(respuesta.content.decode()))
     return "\n".join(partes)
+
+
+def mosaicos_de_la_propuesta(user, procedure):
+    """`{clave: Tile}` de los mosaicos de la propuesta del sistema. «Evaluación y dictamen» ya no los
+    dibuja (feature 031), pero el tema los sigue declarando: los tests que miraban su texto lo leen acá."""
+    from evaluon.journey import memo
+    from evaluon.journey.temas import s4_propuesta
+
+    with memo.scope():
+        return {tile.key: tile for tile in s4_propuesta.tiles(user, procedure, None)}
+
+
+def texto_de(tile):
+    """El texto de un mosaico, como lo diría la pantalla: título, cifra, unidad y renglón de apoyo."""
+    return " ".join(str(x) for x in (tile.title, tile.big, tile.unit, tile.sub) if x not in (None, ""))

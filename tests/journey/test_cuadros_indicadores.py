@@ -116,6 +116,13 @@ def test_cada_seccion_abre_con_los_tres_cuadros_antes_que_el_resto(client, proce
     """REQ-126, REQ-132: debajo del título, los tres cuadros son los primeros mosaicos; el
     detalle de cada uno existe y lleva los ids de la 014."""
     html = pedir(client, procedure, operator_user, key)
+    if key == "evaluacion":
+        # T-442 (feature 031): «Evaluación y dictamen» abre con el resumen del evaluador, sin mosaicos;
+        # los tres detalles siguen existiendo (en «Más detalle») con los mismos ids.
+        assert 'class="board"' not in html and html.index('id="seccion-titulo"') < html.index('id="rv-cargado"')
+        for detalle in ("d-hay-falta", "d-pendientes", "d-sugerencias"):
+            assert f'id="{detalle}"' in html
+        return
     tablero = html[html.index('class="board"'):html.index('class="detalles"')]
     mosaicos = re.findall(r'<a class="tile[^"]*" id="m-([\w-]+)"', tablero)
     assert mosaicos[:3] == ["hay-falta", "pendientes", "sugerencias"]
@@ -164,7 +171,7 @@ def test_el_usuario_de_lectura_no_ve_botones_de_decision(client, procedure, matr
         username="lector-337", password=TEST_PASSWORD, role=Role.READ,
         commission_role=CommissionRole.NONE)
     html = pedir(client, procedure, viewer, "evaluacion")
-    assert 'id="m-pendientes"' in html
+    assert 'id="rv-falta"' in html  # T-442: el resumen del evaluador
     assert 'class="accion-form"' not in html
 
 

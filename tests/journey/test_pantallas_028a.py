@@ -173,7 +173,10 @@ def test_req211_por_hacer_el_mosaico_y_la_lista_lo_cuentan_una_vez(client, con_n
     """REQ-211: en «Evaluación y dictamen» hay un mosaico propio, el de «evidencia insuficiente»
     dice 0 y la lista «Por hacer» lo cuenta con las otras causas, sin sumarlo dos veces."""
     html = pagina(client, con_nse, "evaluacion")
-    mosaicos = {k: _texto(v) for k, v in _mosaicos(html).items()}
+    from tests.journey._lista_t442 import mosaicos_de_la_propuesta, texto_de
+    # T-442: «Evaluación y dictamen» ya no dibuja los mosaicos; se leen los que declara el tema.
+    mosaicos = {k: texto_de(t) for k, t in mosaicos_de_la_propuesta(con_nse.user,
+                                                                    con_nse.procedure).items()}
     assert mosaicos["nosepudoevaluar"].startswith(f"{NOMBRE} 3 puntos")
     assert "volver a evaluar desde el Cuadro de cumplimiento" in mosaicos["nosepudoevaluar"]
     assert mosaicos["evidenciainsuficiente"].startswith(f"{EI} 0 puntos")

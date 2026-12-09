@@ -54,7 +54,7 @@ def post_upload(client, procedure, offer=None, **extra):
 
 def informe_block(html):
     """Solo el bloque del informe técnico de la pestaña."""
-    return html.split('id="s4-informe"', 1)[1]
+    return html.split('id="s4-informe"', 1)[1].split('<details class="rv-detalle"', 1)[0]
 
 
 def tab_view(client, procedure, user):

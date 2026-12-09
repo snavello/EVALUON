@@ -127,7 +127,8 @@ def test_pending_items_and_stage_say_observaciones(
     assert items[0].text.startswith("Observación propuesta por decidir: oferta")
     log_in(client, operator_user)
     html = page(client, procedure)
-    tile = html.split('id="m-descartes"', 1)[1].split("</a>", 1)[0].split(">", 1)[1]
+    # T-442: sin mosaicos, el bloque de observaciones (su detalle) dice lo mismo.
+    tile = html.split('id="d-s4-descartes"', 1)[1].split('<details class="rv-detalle"', 1)[0]
     assert "Observaciones" in visible(tile) and "descart" not in visible(tile).lower()
     assert "descart" not in visible(html).lower()
 

@@ -160,11 +160,13 @@ def test_the_polling_pauses_when_the_tab_is_hidden_and_resumes_when_it_is_shown(
 
 def test_suggestions_count_in_the_stages_and_reach_the_sections(case, operator_user):
     """013, aviso 2: `Stage.suggestions` llega a la sección; en el último momento las dos
-    ofertas sin ficha dan 2 sugerencias, aparte de lo pendiente (REQ-098)."""
+    ofertas sin ficha dan 2 sugerencias y los 3 puntos que el sistema propone (T-442, REQ-226), aparte
+    de lo pendiente (REQ-098)."""
     case.go_to("evaluacion_terminada")
     overview = sections.sections_for(operator_user, case.procedure)
-    assert sum(s.suggestions for s in overview.journey.stages) == overview.suggestions == 2
+    assert sum(s.suggestions for s in overview.journey.stages) == overview.suggestions == 5
     assert overview.get("ofertas").suggestions == 2 and overview.get("ofertas").pending == 0
+    assert overview.get("evaluacion").suggestions == 3
 
 
 def test_a_failure_shows_its_reason_in_plain_words_and_never_the_raw_error(

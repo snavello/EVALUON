@@ -185,7 +185,8 @@ def test_an_offer_with_a_missing_document_and_no_decision_is_not_without_observa
     assert "No cumple" not in text
     assert "Subsanación por decidir" in text
     text_a = situation_of(client, procedure, a)
-    assert "puntos por decidir" in text_a and "Observación" not in text_a
+    # T-442 (REQ-226): la situación cuenta lo que hay «para revisar», sin lo que el sistema propone.
+    assert "por decidir" not in text_a and "Observación" not in text_a
     assert "pregunta" not in text_a and "Subsanación" not in text_a
 
 
