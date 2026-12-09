@@ -393,7 +393,7 @@ def test_req210_un_tipo_de_cuenta_que_no_es_de_los_dos_activos_no_se_muestra(cli
     for bloque in _vistas(client, procedure, dos).values():
         visto = visible(bloque)
         assert "La cuenta" not in visto and "no se pudo hacer la cuenta" not in visto
-        assert "la oferta no trae lo que pide" in visto
+        assert "la oferta no trae lo que pide" not in visto  # T-441: con motivo propio, sin el genérico
     assert por_hacer.cause_of(dos, False) == por_hacer.NE
     roto = point(procedure, evaluator, c, GUARANTEE, Outcome.CUMPLE, quotes=1,
                  facts={"cuenta": "basura", "lectura": ["x"], "ausencia": [], "regla": 5})
@@ -569,8 +569,8 @@ def test_req208_la_pagina_sin_leer_que_no_podia_responder_lo_dice(client, nueve)
     el nombre es la común y el aviso queda en «Dónde se buscó»."""
     for pantalla, bloque in _vistas(client, nueve.procedure, nueve.sin_leer_no_responde).items():
         visto = visible(bloque)
-        assert ("Sin dato suficiente para decidir — la oferta no trae lo que pide el punto 2.2 del "
-                "pliego") in visto, pantalla
+        assert "Sin dato suficiente para decidir" in visto, pantalla
+        assert "la oferta no trae lo que pide" not in visto, pantalla  # T-441
         assert "quedó sin leer" not in visto, pantalla
         assert ("Dónde se buscó Una página de «ficha-tecnica.pdf» no se pudo leer y no podía "
                 "responderlo (la página 3).") in visto, pantalla

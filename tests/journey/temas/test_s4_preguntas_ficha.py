@@ -247,8 +247,7 @@ def test_the_system_box_has_the_notice_the_motive_by_name_and_the_whole_explanat
     sistema = opinion_of(mine)
     assert "decide la Comisión" not in sistema.lower()
     assert "<b>Sin dato suficiente para decidir</b>" in sistema and 'class="est nodet"' in sistema
-    assert re.search(r"— (?:falta «[^»]+» · punto [\d.]+ del pliego|la oferta no trae lo que pide "
-                     r"(?:el|este) punto)", sistema)  # T-382 (REQ-200)
+    assert "la oferta no trae lo que pide" not in sistema  # T-441: con motivo propio, sin el genérico
     assert "Falta un dato" not in sistema and "sin_dato" not in sistema
     assert EXPLANATION in sistema
     assert '<section class="op r-nodet"' in sistema
@@ -314,10 +313,8 @@ def test_a_reason_that_is_a_known_code_never_shows_raw_and_the_name_appears_once
     for code in am.Doubt.values:
         assert not re.search(rf"(?<![\w-]){code}(?![\w-])", visible), code
     assert "Falta un dato" not in visible
-    # T-382 (REQ-200): la frase dice qué falta («falta «…» · punto N del pliego» o «la oferta no trae
-    # lo que pide el punto N del pliego»), y la dice una sola vez.
-    assert len(re.findall(r"— (?:falta «[^»]+» · punto [\d.]+ del pliego|la oferta no trae lo que "
-                          r"pide (?:el|este) punto[^—]*?del pliego)", visible)) == 1
+    # T-441: con un motivo propio guardado, el genérico «la oferta no trae…» no se muestra.
+    assert "la oferta no trae lo que pide" not in visible
 
 
 def test_a_different_known_reason_is_a_second_label_by_its_name(
@@ -341,8 +338,7 @@ def test_a_free_text_reason_goes_as_is_in_the_system_box(
     log_in(client, evaluator_user)
     mine, sistema = sistema_of(client, procedure, question)
     assert "fte-motivo" not in mine and "No se pudo determinar" not in mine
-    assert re.search(r"— (?:falta «[^»]+» · punto [\d.]+ del pliego|la oferta no trae lo que pide "
-                     r"(?:el|este) punto)", sistema)  # T-382 (REQ-200)
+    assert "la oferta no trae lo que pide" not in sistema  # T-441: con motivo propio, sin el genérico
     assert "¿La garantía está vigente?" in sistema
 
 
