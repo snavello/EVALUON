@@ -232,7 +232,9 @@ def _doc_row(document):
         if row.unread:
             parts.append("pág. " + ", ".join(str(p["page"]) for p in row.unread) + " sin leer")
         if row.low_confidence:
-            parts.append(f"{len(row.low_confidence)} de baja confianza")
+            n = len(row.low_confidence)
+            parts.append(f"{n} {'página leída con dudas' if n == 1 else 'páginas leídas con dudas'}"
+                         " para volver a mirar en el original")
         text = "Leído; " + " · ".join(parts)
     report = row.reading.report if row.reading is not None else None
     return DocRow(document=document, kind_label=_kind_label(document), icon=icon,

@@ -60,7 +60,7 @@
   </ul>
   {% endif %}
   {% if page.low_confidence %}
-  <h3>Páginas leídas con baja confianza</h3>
+  <h3>Páginas leídas con dudas, para volver a mirar en el original</h3>
   <ul>
     {% for entry in page.low_confidence %}
     <li>{{ entry.title }} · <a href="{% url 'offers:document_original' entry.document %}#page={{ entry.page }}">página {{ entry.page }}</a>{% if entry.confidence is not None %} · confianza {{ entry.confidence }}{% endif %}</li>

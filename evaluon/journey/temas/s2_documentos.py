@@ -151,7 +151,7 @@ def _reading(document):
         pages = len(listed) if isinstance(listed, list) else None
         review = reading.segments.exclude(review_reason="").count()
         if review:
-            icon, name = "nodet", "Leído, con tramos a revisar"
+            icon, name = "nodet", "Leído, con partes para volver a mirar en el original"
             text = reading_review_text(review)
     return icon, name, text, pages
 
@@ -587,7 +587,7 @@ def _read_line(rows):
         parts.append(f"{waiting} en lectura")
     review = sum(1 for row in rows if row.icon == "nodet")
     if review:
-        parts.append(f"{review} con tramos a revisar")
+        parts.append(f"{review} con {'parte' if review == 1 else 'partes'} para volver a mirar en el original")
     failed = sum(1 for row in rows if row.icon == "nocumple")
     if failed:
         parts.append(f"{failed} sin poder leer")

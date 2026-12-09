@@ -199,6 +199,15 @@ class Ficha:
     estado: str = ""  # el estado de la cuenta única (`cuenta.ESTADOS`): el color de la tarjeta (T-455)
 
     @property
+    def con_propuesta(self):
+        """Si el sistema propone un resultado para el punto (Cumple, No cumple o No aplica). Sin estado de
+        la cuenta, se mira el resultado guardado (T-457, REQ-228)."""
+        if self.estado:
+            return self.estado in ("cumple", "no_cumple", "no_aplica")
+        outcome = getattr(self.result, "outcome", None)
+        return outcome not in ("no_determinado", "sin_documento")
+
+    @property
     def questions(self):
         return [line for line in self.lines if line.kind == "pregunta"]
 
