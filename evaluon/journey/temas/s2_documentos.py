@@ -203,16 +203,19 @@ def not_downloaded(procedure):
     `[(nombre, motivo)]`, de las anomalías de la última propuesta de cada enlace, sin los que ya
     tienen en el procedimiento un documento con el mismo título (subido a mano) y sin los que ya
     están en la normativa del sistema (`in_normativa`, T-460). Una vez por pedido (T-338)."""
-    return memo.once(("s2_not_downloaded", procedure.pk),
-                     lambda: _split_not_downloaded(procedure)[0])
+    return _split(procedure)[0]
 
 
 def in_normativa(procedure):
     """`[(nombre, motivo)]` de los documentos que el Portal lista y no dejó bajar, y que son el pliego
     general de bases y condiciones o su disposición aprobatoria, cuya norma ya está en la base de
     normativa del sistema: no son del caso y no hace falta subirlos (T-460, REQ-227)."""
-    return memo.once(("s2_in_normativa", procedure.pk),
-                     lambda: _split_not_downloaded(procedure)[1])
+    return _split(procedure)[1]
+
+
+def _split(procedure):
+    """Los que no se bajaron, partidos en `(faltan, ya_en_la_normativa)`: una vez por pedido."""
+    return memo.once(("s2_not_downloaded", procedure.pk), lambda: _split_not_downloaded(procedure))
 
 
 # La norma que aprueba el pliego único de bases y condiciones generales: sus datos de identidad en la
