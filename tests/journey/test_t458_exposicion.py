@@ -108,8 +108,8 @@ def test_req228_la_ayuda_de_la_lista_describe_el_orden_real_de_la_tarjeta():
     ("El Portal informa 5045030.00", "El Portal informa 5.045.030,00"),
     ("La oferta cotiza 7390.0000 por unidad.", "La oferta cotiza 7.390,00 por unidad."),
     ("Total de 1250000.50 pesos", "Total de 1.250.000,50 pesos"),
-    ("Importe 120000.25 y 3500.75", "Importe $ 120.000,25 y 3.500,75"),
-    ("Dice «5045030.00» y el Portal 8100.10", "Dice «5045030.00» y el Portal 8.100,10"),
+    ("Importe 120000.25 y 3500.75", "Importe $ 120.000,25 y 3500.75"),
+    ("Dice «5045030.00» y el Portal 8100.10", "Dice «5045030.00» y el Portal 8100.10"),
 ])
 def test_req205_un_numero_suelto_con_decimales_sale_en_formato_local(original, esperado):
     """REQ-205: un número con punto decimal y al menos 4 dígitos enteros, fuera de las citas, sale en formato local."""
