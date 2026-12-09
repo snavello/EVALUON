@@ -574,7 +574,9 @@ ASSESSMENT_ABSENCE_REVIEW_MAX_OUTPUT_TOKENS = 1200
 # documento está y qué le impide corroborar; si solo falta ver la firma, el punto queda «Cumple» con aviso.
 # T-420 (spec 028, REQ-205, ADR-0098): `reglas-v24`, con el Portal mostrando que la condición no se da, una cita
 # suelta de la lectura propia sin conclusión ya no impide el «No aplica».
-ASSESSMENT_RULES_VERSION = "reglas-v24"
+# T-462 (spec 032, REQ-233, REQ-238; ADR-0104, ADR-0105): `reglas-v25`, deciden las reglas nuevas de
+# presentación con el dato del Portal, la condición y los artículos citados por el requisito.
+ASSESSMENT_RULES_VERSION = "reglas-v25"
 # Versión de cada instrucción: archivo `evaluon/assessment/prompts/<versión>.md` (T-150). T-281
 # (spec 016, REQ-119; ADR-0070): instrucciones cortas, solo con las definiciones y las decisiones
 # vigentes y el esqueleto de la salida, sin ejemplos (tabla en specs/016-calidad-medible/

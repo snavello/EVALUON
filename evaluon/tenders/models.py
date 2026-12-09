@@ -875,6 +875,8 @@ class Requirement(models.Model):
         "clase", max_length=15, choices=Applicability.choices,
         default=Applicability.TODOS)
     depends_on = models.TextField("depende de", blank=True, default="")
+    # Artículos que el requisito cita, reconocidos y buscados en la normativa (spec 032, REQ-238).
+    norm_citations = models.JSONField("artículos citados", default=list)
     # La fila descartada de la que sale un requisito devuelto (REQ-033).
     restored_from = models.ForeignKey(
         "DiscardedRow",
