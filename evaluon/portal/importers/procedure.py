@@ -37,7 +37,8 @@ LINES_KEY = "renglones"
 
 # Datos de la página que van en el ítem `procedimiento`.
 _FIELDS = ("numero", "nombre", "objeto", "tipo", "expediente", "unidad_operativa",
-           "encuadre_legal", "moneda", "cronograma", "garantias")
+           "encuadre_legal", "moneda", "cronograma", "garantias",
+           "requisitos_participacion")
 
 
 def explore(context):
@@ -126,6 +127,8 @@ def _load_procedure(user, item, link, confirmation, channel):
         "legal_framework": data.get("encuadre_legal") or "",
         "schedule": data.get("cronograma") or {}, "guarantees": data.get("garantias") or [],
     }
+    if "requisitos_participacion" in data:  # un ítem anterior a REQ-233 no pisa lo completado
+        values["requirements"] = data["requisitos_participacion"] or {}
     existing = PortalProcedureData.objects.select_for_update().filter(procedure=procedure).first()
     if existing is None:
         PortalProcedureData.objects.create(procedure=procedure, item=item, **values)
