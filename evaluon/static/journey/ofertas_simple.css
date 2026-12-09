@@ -1,0 +1,25 @@
+/* «Ofertas» en la vista simple (feature 031, T-444; REQ-230). Solo tokens de `diseno/tokens.css` (tema
+   claro y oscuro) y las clases de `resumen_evaluador.css`. El color nunca va solo: «está» y «falta» van
+   escritos. Todo bajo `.os` o `.os-…`. */
+
+.os { --rv: var(--ink); display: grid; gap: 18px; margin: 0 0 18px; }
+.os .rv-caja { margin: 0; }
+.os-grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 16px; }
+.os-tarjeta { background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--ev-radio-panel); padding: 16px 18px; min-width: 0; display: flex; flex-direction: column; }
+.os-tarjeta h3 { margin: 0; font: 600 1.125rem/1.2 var(--f); }
+.os-oferente { margin: 2px 0 0; color: var(--ink-2); font-size: var(--ev-t-sm); overflow-wrap: anywhere; }
+.os-precio { margin: 8px 0 2px; font: 600 1.625rem/1.1 var(--f); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.os-datos { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; margin: 12px 0 0; }
+.os-datos dt { color: var(--ink-2); }
+.os-datos dd { margin: 0; font-weight: 600; text-align: right; }
+.os-esta { color: var(--ok-ink); }
+.os-falta { color: var(--nd-ink); }
+.os-puntos { display: grid; gap: 2px; }
+.os-puntos a { text-decoration: none; color: var(--rv, var(--ink)); }
+.os-puntos a:hover, .os-puntos a:focus-visible { text-decoration: underline; }
+.os-puntos a:focus-visible, .os-datos a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.os-sin { color: var(--ink-2); font-weight: 400; }
+.os-datos a { color: var(--ink); }
+.os-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 14px; }
+.os-precios p { margin: 0; }
+.os-p { white-space: nowrap; }

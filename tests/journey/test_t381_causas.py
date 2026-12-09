@@ -483,11 +483,8 @@ def test_los_encabezados_largos_se_parten_y_la_tabla_no_ensancha_la_pagina(clien
 def test_el_mosaico_de_pliego_y_matriz_da_los_tres_numeros(client, procedure, causas, evaluator):
     """REQ-198: el mosaico de cumplimiento de «Pliego y matriz» da las tres causas con los plurales
     de `por_hacer` y no dice «no determinado»."""
-    response = client.get(reverse("expedientes:pliego", args=[procedure.pk]))
-    assert response.status_code == 200
-    html = response.content.decode()
-    tile = html[html.index('id="m-cumplimiento"'):]
-    tile = visible(tile[tile.index(">") + 1:tile.index("</a>")])
+    from tests.journey._pliego_t443 import mosaicos_del_pliego, texto_de
+    tile = texto_de(mosaicos_del_pliego(evaluator, procedure)["cumplimiento"])  # T-443: ya no se dibuja
     assert not OLD.search(tile), tile
     assert ("1 no cumple · 1 sin dato suficiente para decidir · 0 faltan por saber si aplican · "
             "1 sin el documento exigido · 0 probablemente cumplen · 0 probablemente no cumplen · "

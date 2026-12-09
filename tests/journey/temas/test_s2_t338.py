@@ -73,11 +73,11 @@ def hay_falta(client, procedure):
 
 def test_hay_cuenta_los_documentos_del_pliego_contra_los_que_lista_el_portal(
         client, procedure, matrix, listed, operator_user):
-    """REQ-132: «Hay» dice «1 de 3 documentos del pliego (leído)» y la matriz, en la misma línea;
+    """REQ-132: «Hay» dice «1 documento cargado; el Portal lista 3: faltan 2 (leído)» y la matriz, en la misma línea;
     ya no afirma que «el documento del pliego está leído» como si fuera el único."""
     log_in(client, operator_user)
     _, hay, _ = hay_falta(client, procedure)
-    assert hay.startswith("1 de 3 documentos del pliego (leído)")
+    assert hay.startswith("1 documento cargado; el Portal lista 3: faltan 2 (leído)")  # T-443
     assert "matriz versión 1 validada" in hay
     assert "El documento del pliego está leído" not in hay
     assert "La versión 1 está validada" not in hay
@@ -119,7 +119,7 @@ def test_un_solo_no_bajado_se_escribe_en_singular(client, procedure, matrix, ope
                                                 "motivo": ERROR_SCREEN}])
     log_in(client, operator_user)
     _, hay, falta = hay_falta(client, procedure)
-    assert hay.startswith("1 de 2 documentos del pliego (leído)")
+    assert hay.startswith("1 documento cargado; el Portal lista 2: faltan 1 (leído)")  # T-443
     assert falta.startswith(f"1 documento que lista el Portal y no se pudo bajar: {GENERAL}")
 
 

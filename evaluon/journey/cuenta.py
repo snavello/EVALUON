@@ -25,8 +25,9 @@ aparte (`Cuenta.propuestos`); nunca se suman a «Para revisar».
 - `Cuenta.procedure`, `.ofertas` (tuple de `PorOferta`), `.puntos` (tuple de `Punto`), `.totales`
   (`{estado: n}`), `.para_revisar` (= `totales["revisar"]`), `.propuestos` y `.propuestos_por_estado`
   (`{estado: n}`), `.requisitos` (`Requisitos`: `total`, `se_evaluan`, `no_se_evaluan`, `por_tipo`
-  `{nombre del tipo: n}`, `version`, `validada`), `.docs_pliego` (`DocsPliego`: `pliego`, `anexos`,
-  `circulares`, `total`), `.docs_ofertas_cargados`, `.docs_ofertas_leidos`, `.faltan` (tuple de
+  `{nombre del tipo: n}` de los que se evalúan, `por_tipo_total` `{nombre del tipo: n}` sobre el total de
+  la matriz, `version`, `validada`), `.docs_pliego` (`DocsPliego`: `pliego`, `anexos`,
+  `circulares`, `listados` (los que lista el Portal), `total`, `faltan`), `.docs_ofertas_cargados`, `.docs_ofertas_leidos`, `.faltan` (tuple de
   `Falta`: `clave`, `cantidad`, `ofertas`; solo las que corresponden) y `.confirmables` (`{número de
   oferta: n}` que la confirmación en conjunto de `journey/bloque.py` ofrece a este usuario).
 - `PorOferta.oferta`, `.numero`, `.evaluada`, `.cantidades` (`{estado: n}`), `.total` (suma), `.puntos`,
@@ -144,6 +145,8 @@ class Requisitos:
     por_tipo: dict = field(default_factory=dict)
     version: object = None
     validada: bool = False
+    # El desglose por tipo sobre el total de la matriz (los que se evalúan y los que no): suma `total`.
+    por_tipo_total: dict = field(default_factory=dict)
 
     @property
     def no_se_evaluan(self):
@@ -155,10 +158,17 @@ class DocsPliego:
     pliego: int = 0
     anexos: int = 0
     circulares: int = 0
+    # Cuántos documentos del pliego y anexos lista el Portal (cargados, por tomar y no bajados).
+    listados: int = 0
 
     @property
     def total(self):
         return self.pliego + self.anexos + self.circulares
+
+    @property
+    def faltan(self):
+        """Cuántos documentos del pliego y anexos lista el Portal y todavía no están cargados."""
+        return max(0, self.listados - self.pliego - self.anexos)
 
 
 # Lo que falta para dictaminar (`Falta.clave`).
@@ -237,8 +247,9 @@ def _docs_pliego(procedure):
 
     documentos = s2_documentos.documents_of(procedure)
     pliego = sum(1 for d in documentos if d.kind == DocumentKind.PLIEGO)
+    listados, _ = s2_documentos.listed_count(procedure)
     return DocsPliego(pliego=pliego, anexos=len(documentos) - pliego,
-                      circulares=len(s3_circulares.states(procedure)))
+                      circulares=len(s3_circulares.states(procedure)), listados=listados)
 
 
 def _requisitos(page):
@@ -250,10 +261,12 @@ def _requisitos(page):
         return Requisitos()
     firmes = sheets.firm_requirements(version)
     tipos = Counter(r.category for r in page.requirements)
+    tipos_total = Counter(r.category for r in firmes)
     return Requisitos(
         total=len(firmes), se_evaluan=len(page.requirements),
         por_tipo={RequirementClass(clave).label: n for clave, n in tipos.items()},
-        version=version, validada=version.status == VersionStatus.VALIDATED)
+        version=version, validada=version.status == VersionStatus.VALIDATED,
+        por_tipo_total={RequirementClass(clave).label: n for clave, n in tipos_total.items()})
 
 
 def of_procedure(user, procedure):

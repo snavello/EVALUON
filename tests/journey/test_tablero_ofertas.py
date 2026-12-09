@@ -16,7 +16,9 @@ from tests.accounts.test_session import TEST_PASSWORD
 from tests.journey.test_economico import make, opening, portal  # noqa: F401  (fixtures)
 from tests.journey.test_tablero_secciones import Pagina, revisar
 
-pytestmark = pytest.mark.django_db
+from tests.journey._tablero_ofertas_t444 import tablero_de_ofertas  # noqa: E402,F401
+
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("tablero_de_ofertas")]
 
 ACTA = "d-s3-ofertas"
 ORDEN = "d-s3-orden"

@@ -604,6 +604,7 @@ def context(user, procedure, request):
 # --- Tablero (REQ-126, REQ-127, REQ-130, REQ-141; plan 017, T-315) ------------------------------------
 
 DETAIL_ORDER = "d-s3-orden"
+DETAIL_ACTA = "d-s3-ofertas"  # el detalle de la tabla de ofertas y sus documentos
 MODE_PARAMS = ("oferta", "historial", "borrador", "alta", PARAM, s3_anexos.PARAM)
 MILLION = Decimal("1000000")
 
