@@ -292,7 +292,7 @@ Lo primero que permite probar de punta a punta es la pieza A (la medición de pa
 
 ## Decisiones
 
-**ADR nuevo propuesto, sin escribir** (estado «propuesto»; número a confirmar por el Coordinador, el último es el 0104):
+**ADR-0105, escrito y aceptado** (`docs/adr/0105-articulo-citado-y-requisitos-del-portal-en-el-dato-existente.md`):
 - **ADR-0105 · El artículo citado y los requisitos del Portal se guardan en columnas JSON del dato que ya existe.** Decide: (a) `PortalProcedureData.requirements` y `Requirement.norm_citations` como columnas JSON, (b) la asociación del artículo por analizador determinista sobre el texto del pliego, (c) una versión nueva de la matriz para llevarla a una matriz validada. Alternativas: tablas propias (más estructura y migraciones, mejor consulta por unidad), reconocer la cita al evaluar y no guardarla (no cumple «mostrarlo en la matriz para confirmarlo», y no se registra), o ampliar `NormSupport` (le falta `step` y `score`). Las dos columnas no se pueden quitar sin otra migración: por eso un ADR.
 
 ## Riesgos
