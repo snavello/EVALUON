@@ -23,7 +23,11 @@ from evaluon.journey import basis, opinion, points, por_hacer
 LINE_CHARS = 140
 RULE_TEXT = {
     ABSENCE_RULE: "Regla de cumplimiento por ausencia: ningún documento leído lo contradice",
+    "cumple_con_partes_impuestas": ("Regla: el pliego lo impone a toda oferta y la oferta, leída completa, "
+                                    "no lo contradice"),
 }
+# Una regla sin frase propia no muestra su nombre interno (REQ-232): se remite a la ficha del punto.
+RULE_FALLBACK = "Regla del sistema: el fundamento está en la ficha del punto"
 
 
 @dataclass(frozen=True)
@@ -127,7 +131,7 @@ def _fundamento(item, grounds):
     if not_applicable.is_not_applicable(item.result):
         why = opinion.NOT_APPLICABLE_PHRASES.get(rule, "no aplica a la oferta")
         return f"Regla: {why}"
-    return RULE_TEXT.get(rule, f"Regla «{rule}»")
+    return RULE_TEXT.get(rule, RULE_FALLBACK)
 
 
 def for_offer(page, offer_id):
