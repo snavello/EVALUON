@@ -20,7 +20,7 @@
     {% for tarjeta in lista.tarjetas %}{% with f=tarjeta.ficha %}
     {% if f %}{% include "journey/_ph_ficha.html" %}
     {% else %}<article class="dec ph-item" id="punto-{{ tarjeta.punto.oferta.pk }}-{{ tarjeta.punto.requisito.pk }}" tabindex="0">
-      <header class="dec-cab"><span class="dec-tipo">Punto</span><span class="dec-donde"><b>Oferta {{ tarjeta.punto.numero_oferta }}</b> / <b>Requisito {{ tarjeta.punto.requisito.number }}</b></span><span class="dec-estado">{{ tarjeta.punto.estado_nombre }}</span><span class="dec-num" aria-hidden="true">{{ forloop.counter }}</span></header>
+      <header class="dec-cab"><span class="dec-tipo">Punto</span><span class="dec-donde"><b>Oferta {{ tarjeta.punto.numero_oferta }}</b> / <b>Requisito {{ tarjeta.punto.requisito.number }}</b></span><span class="dec-estado">{{ tarjeta.punto.estado_nombre }}</span><span class="dec-num" title="Lugar de este punto en la lista" aria-hidden="true">{{ forloop.counter }} de {{ forloop.counter|add:forloop.revcounter0 }}</span></header>
       <p class="ph-que">{{ tarjeta.punto.causa_nombre }}. Este punto todavía no tiene un resultado.</p>
     </article>{% endif %}
     {% endwith %}{% empty %}<p class="ayuda">No hay puntos con ese filtro.</p>{% endfor %}

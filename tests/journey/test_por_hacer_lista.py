@@ -729,7 +729,7 @@ def test_req223_cada_punto_trae_su_numero_grande_y_su_recuadro_propio(client, ca
     lista = seccion_lista(client.get(tab(caso) + "?estado=espera").content.decode())
     fichas = re.findall(r'<article class="dec [^"]*".*?</article>', lista, re.S)
     assert len(fichas) >= 3
-    numeros = [re.search(r'<span class="dec-num" aria-hidden="true">(\d+)</span>', f) for f in fichas]
+    numeros = [re.search(r'<span class="dec-num"[^>]*>(\d+) de %d</span>' % len(fichas), f) for f in fichas]
     assert all(numeros) and [int(m.group(1)) for m in numeros] == list(range(1, len(fichas) + 1))
     assert all(f.count("dec-num") == 1 for f in fichas)
     css = LISTA_CSS.read_text(encoding="utf-8")

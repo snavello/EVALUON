@@ -3,7 +3,7 @@
     <span class="dec-tipo">Punto</span>
     <span class="dec-donde"><b>Oferta {{ f.offer.number }}</b> · {{ f.offer.bidder }} <span class="dec-sep" aria-hidden="true">/</span> <b>Requisito {{ f.requirement.number }}</b>{% with first=f.sentences.0 %}{% if first.label %} · punto {{ first.label }} del pliego{% endif %}{% endwith %}</span>
     <span class="dec-estado">{% include "journey/_icono.html" with icon=f.icon name=f.name %} {{ f.name }}</span>
-    <span class="dec-num" aria-hidden="true">{{ forloop.counter }}</span>
+    <span class="dec-num" title="Lugar de este punto en la lista" aria-hidden="true">{{ forloop.counter }} de {{ forloop.counter|add:forloop.revcounter0 }}</span>
   </header>
   {% include "journey/_pliego_pide.html" with o=f.opinion %}
   {% include "journey/_opinion.html" with o=f.opinion %}{% propuesta_externa f.opinion "por-hacer" %}

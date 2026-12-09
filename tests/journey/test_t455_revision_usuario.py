@@ -267,3 +267,16 @@ def test_req205_la_pregunta_de_que_hacer_va_entera():
     assert len(pregunta) > 200
     view = SimpleNamespace(questions=[SimpleNamespace(title=pregunta + " Nota aparte.", done=False)])
     assert opinion_frases._todo_answer(view) == f"responda: {pregunta}"
+
+
+# --- 9 · Número de la tarjeta ------------------------------------------------------------------------------
+
+
+def test_req228_el_numero_de_la_tarjeta_dice_su_lugar_en_la_lista(client, caso):  # noqa: F811
+    """REQ-228: el número es «N de M», chico y con su explicación, no un número suelto."""
+    html = pagina(client, caso, "evaluacion", "?estado=espera")
+    lista = html[html.index('id="lista"'):html.index('id="rv-accesos"')]
+    rotulos = re.findall(r'<span class="dec-num" title="Lugar de este punto en la lista"[^>]*>(\d+) de (\d+)</span>',
+                         lista)
+    assert rotulos and [int(n) for n, _ in rotulos] == list(range(1, len(rotulos) + 1))
+    assert {int(m) for _, m in rotulos} == {len(rotulos)}
