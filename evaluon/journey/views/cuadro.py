@@ -288,8 +288,24 @@ def _grupos(page, cuenta, base_url, selected, filtro):
             rows.append({"number": requirement.number, "title": title, "cells": cells,
                          "sentences": points.limit(mine)})
         if rows:
-            groups.append({"kind": kind, "label": TIPO_TEXTO[kind], "rows": rows})
+            groups.append({"kind": kind, "label": TIPO_TEXTO[kind], "rows": rows,
+                           "en_matriz": cuenta.requisitos.por_tipo_total.get(
+                               RequirementClass(kind).label, 0)})
     return groups
+
+
+def cuantos(total, mostradas, en_matriz):
+    """«14 requisitos», «5 de 14 requisitos» o, si el grupo tiene requisitos que no se evalúan contra las
+    ofertas, «14 de 15 (1 no se evalúa contra las ofertas)»: el mismo número que «Pliego y matriz» (T-455).
+    `total` son los que se evalúan, `mostradas` las filas que deja el filtro y `en_matriz` los de la matriz."""
+    fuera = max(0, en_matriz - total)
+    if not fuera:
+        return (f"{mostradas} de {total} requisitos" if mostradas != total
+                else f"{total} requisito{'' if total == 1 else 's'}")
+    nota = f"{fuera} no se evalúa" if fuera == 1 else f"{fuera} no se evalúan"
+    if mostradas != total:
+        return f"{mostradas} de {total} que se evalúan ({nota} contra las ofertas)"
+    return f"{total} de {en_matriz} ({nota} contra las ofertas)"
 
 
 def _filtrar(groups, filtro):
@@ -308,7 +324,8 @@ def _filtrar(groups, filtro):
                                               and c["nota"] == "confirmado por la Comisión"
                                               and not c["selected"] for c in cells))
         shown.append({**group, "rows": rows, "total": len(group["rows"]), "mostradas": len(rows),
-                      "resumido": resumido})
+                      "resumido": resumido,
+                      "cuantos": cuantos(len(group["rows"]), len(rows), group["en_matriz"])})
     return shown
 
 

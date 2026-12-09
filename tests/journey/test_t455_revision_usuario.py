@@ -341,3 +341,50 @@ def test_req228_sin_saber_que_se_compra_no_se_inventa_el_titulo():
 
     assert renglones.titulo(SimpleNamespace(items=[1]), ["1. RENGLÓN N° 1 - texto suelto"], -1) is None
     assert renglones.titulo(SimpleNamespace(items=[1, 2]), [], -1) is None
+
+
+# --- 11 · Cuadro de cumplimiento, grupos, y los filtros de «Pliego y matriz» -----------------------------------
+
+
+def test_req229_el_grupo_del_cuadro_dice_cuantos_no_se_evaluan():
+    """REQ-229: «Formales · 14 de 15 (1 no se evalúa contra las ofertas)»; sin requisitos fuera, como siempre."""
+    from evaluon.journey.views.cuadro import cuantos
+
+    assert cuantos(14, 14, 15) == "14 de 15 (1 no se evalúa contra las ofertas)"
+    assert cuantos(12, 12, 15) == "12 de 15 (3 no se evalúan contra las ofertas)"
+    assert cuantos(14, 14, 14) == "14 requisitos" and cuantos(1, 1, 1) == "1 requisito"
+    assert cuantos(14, 5, 14) == "5 de 14 requisitos"
+    assert cuantos(14, 5, 15) == "5 de 14 que se evalúan (1 no se evalúa contra las ofertas)"
+
+
+def test_req229_el_cuadro_usa_el_numero_de_pliego_y_matriz(client, caso, monkeypatch):  # noqa: F811
+    """REQ-229: si la matriz tiene un formal más que los que se evalúan, el grupo del Cuadro lo dice."""
+    from dataclasses import replace
+
+    original = cuenta._requisitos
+
+    def con_uno_mas(page):
+        r = original(page)
+        return replace(r, total=r.total + 1,
+                       por_tipo_total={**r.por_tipo_total, "Formal": r.por_tipo_total.get("Formal", 0) + 1})
+
+    monkeypatch.setattr(cuenta, "_requisitos", con_uno_mas)
+    c = cuenta_de(caso)
+    formales = c.requisitos.por_tipo_total["Formal"]
+    html = texto(pagina(client, caso, "cuadro"))
+    assert f"Formales · {formales - 1} de {formales} (1 no se evalúa contra las ofertas)" in html
+
+
+def test_req229_cada_boton_de_filtro_abre_la_cantidad_que_dice(client, caso):  # noqa: F811
+    """REQ-229: con el tipo elegido, «Todos» y los demás botones dicen lo que abren, no el total de la matriz."""
+    base = reverse("expedientes:pliego", args=[caso.procedure.pk])
+    entrar(client, caso.user)
+    html = client.get(base + "?tipo=tecnico").content.decode()
+    botones = re.findall(r'<button type="submit" name="filtro" value="([^"]*)" aria-pressed="[a-z]+">[^<]*<b>(\d+)</b>',
+                         html)
+    assert {v for v, _ in botones} == {"", "falta", "conf", "circ"}
+    for valor, cantidad in botones:
+        abierto = client.get(base + f"?tipo=tecnico&filtro={valor}").content.decode()
+        mostradas = int(re.search(r"Se muestran (\d+) de", abierto).group(1))
+        assert mostradas == int(cantidad), valor
+    assert int(dict(botones)[""]) == len(caso.tecnicas)

@@ -64,9 +64,9 @@
           {% for group in groups %}
           <tbody>
             {% if group.resumido %}
-            <tr class="cu-resumen"><td colspan="{{ columns|length|add:1 }}"><details><summary class="cu-gl">{{ group.label }} · {{ group.total }} requisito{{ group.total|pluralize }} · todas las ofertas cumplen todo</summary><ol class="cu-lista">{% for row in group.rows %}<li value="{{ row.number }}">{% include "journey/_requisito.html" with sentences=row.sentences fallback=row.title %}</li>{% endfor %}</ol></details></td></tr>
+            <tr class="cu-resumen"><td colspan="{{ columns|length|add:1 }}"><details><summary class="cu-gl">{{ group.label }} · {{ group.cuantos }} · todas las ofertas cumplen todo</summary><ol class="cu-lista">{% for row in group.rows %}<li value="{{ row.number }}">{% include "journey/_requisito.html" with sentences=row.sentences fallback=row.title %}</li>{% endfor %}</ol></details></td></tr>
             {% else %}
-            <tr class="cu-grupo"><th scope="colgroup" colspan="{{ columns|length|add:1 }}"><span class="cu-gl">{{ group.label }} · {% if group.mostradas != group.total %}{{ group.mostradas }} de {% endif %}{{ group.total }} requisito{{ group.total|pluralize }}</span></th></tr>
+            <tr class="cu-grupo"><th scope="colgroup" colspan="{{ columns|length|add:1 }}"><span class="cu-gl">{{ group.label }} · {{ group.cuantos }}</span></th></tr>
             {% for row in group.rows %}
             <tr>
               <th scope="row" class="cu-req"><span class="cu-num">{{ row.number }}.</span> {% include "journey/_requisito.html" with sentences=row.sentences fallback=row.title %}</th>
