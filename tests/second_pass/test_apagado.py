@@ -16,8 +16,8 @@ def test_the_stage_is_off_by_default_with_the_decided_values():
     assert settings.EXTERNAL_EFFORT["relectura"] == "medium"
     assert settings.EXTERNAL_THINKING["relectura"] == "adaptive"
     assert settings.EXTERNAL_STAGE_ESTIMATE_USD["relectura"] == Decimal("1.00")
-    assert settings.EXTERNAL_OUTPUT_TOKENS_ESTIMATE == {"relectura": 3000}
-    assert settings.EXTERNAL_CASE_CAP_USD == Decimal("2.00")
+    assert settings.EXTERNAL_OUTPUT_TOKENS_ESTIMATE == {"relectura": 1200}
+    assert settings.EXTERNAL_CASE_CAP_USD == Decimal("5.00")
 
 
 def test_the_external_client_refuses_the_stage_while_it_is_off(monkeypatch):

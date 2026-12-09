@@ -362,7 +362,7 @@ def test_external_defaults_are_the_ones_the_responsible_decided(monkeypatch):
     for name in EXTERNAL_VARIABLES:
         monkeypatch.delenv(name, raising=False)
     fresh = runpy.run_path(str(Path(settings.BASE_DIR) / "evaluon" / "settings.py"))
-    assert fresh["EXTERNAL_CASE_CAP_USD"] == Decimal("2.00")
+    assert fresh["EXTERNAL_CASE_CAP_USD"] == Decimal("5.00")
     assert fresh["EXTERNAL_MONTH_CAP_USD"] == Decimal("10.00")
     assert fresh["EXTERNAL_STAGE_ESTIMATE_USD"] == {
         "matriz": Decimal("0.30"), "verificador": Decimal("0.30"), "relectura": Decimal("1.00")}
@@ -376,7 +376,7 @@ def test_external_defaults_are_the_ones_the_responsible_decided(monkeypatch):
         "matriz": "medium", "verificador": "low", "relectura": "medium"}
     assert fresh["EXTERNAL_THINKING"]["verificador"] == "between_tools"
     assert fresh["EXTERNAL_THINKING"]["relectura"] == "adaptive"
-    assert fresh["EXTERNAL_OUTPUT_TOKENS_ESTIMATE"] == {"relectura": 3000}
+    assert fresh["EXTERNAL_OUTPUT_TOKENS_ESTIMATE"] == {"relectura": 1200}
 
 
 def test_the_price_table_is_versioned_with_date_and_source(monkeypatch):

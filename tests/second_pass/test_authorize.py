@@ -110,7 +110,7 @@ def test_authorizing_saves_the_list_the_fact_and_the_job(classified_case):
     assert authorization.parameters == {"effort": "medium", "thinking": "adaptive",
                                         "max_tokens": 6000}
     assert authorization.estimate_usd == listing.estimate_usd
-    assert authorization.case_cap_usd == Decimal("2") and authorization.spent_before_usd == 0
+    assert authorization.case_cap_usd == settings.EXTERNAL_CASE_CAP_USD == Decimal("5") and authorization.spent_before_usd == 0
     assert authorization.list_sha256 == listing.list_sha256
     assert authorization.plan == listing.plan
     saved = next(e for e in authorization.plan["ofertas"] if e["oferta"] == case.a.pk)
@@ -169,9 +169,10 @@ def test_a_hash_that_is_not_the_list_is_rejected(classified_case):
 
 
 def test_an_estimate_over_the_cap_is_rejected_and_says_so(classified_case, monkeypatch):
-    """REQ-220: si el estimado más lo ya gastado pasa el tope de 2 USD, no se puede autorizar
+    """REQ-220: si el estimado más lo ya gastado pasa el tope (aquí de 2 USD), no se puede autorizar
     (`tope_superado`), la excepción trae la lista con las cuentas y queda el hecho de rechazo."""
     case = classified_case
+    monkeypatch.setattr(settings, "EXTERNAL_CASE_CAP_USD", Decimal("2"))  # el tope de estos pasos
     sha = plan.build(case.user, case.procedure).list_sha256
     monkeypatch.setattr(ledger, "spent_case", lambda procedure_id: Decimal("1.99999"))
     with pytest.raises(AuthorizationRefused) as refused:

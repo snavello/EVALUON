@@ -725,19 +725,21 @@ EXTERNAL_MODE = env_choice("EXTERNAL_MODE", "lotes", ("lotes", "directo"))
 # Segundos entre consultas a un lote y espera máxima antes de darlo por vencido.
 EXTERNAL_BATCH_POLL_SECONDS = int(env_str("EXTERNAL_BATCH_POLL_SECONDS", "30"))
 EXTERNAL_BATCH_MAX_WAIT_SECONDS = int(env_str("EXTERNAL_BATCH_MAX_WAIT_SECONDS", "7200"))
-# Topes de gasto del responsable (2026-10-15), en USD: por caso completo y por mes calendario.
+# Topes de gasto del responsable, en USD: por caso completo y por mes calendario. El del caso era de 2 USD
+# (2026-10-15); el 2026-12-08 el responsable lo subió: «pasa el tope a 5 dolares». El del mes no cambió.
 # El libro (ADR-0068) no deja salir un lote que los haría pasar.
-EXTERNAL_CASE_CAP_USD = env_decimal("EXTERNAL_CASE_CAP_USD", "2.00")
+EXTERNAL_CASE_CAP_USD = env_decimal("EXTERNAL_CASE_CAP_USD", "5.00")
 EXTERNAL_MONTH_CAP_USD = env_decimal("EXTERNAL_MONTH_CAP_USD", "10.00")
 # Estimado por etapa en lotes (USD) y factor a partir del cual se frena la etapa (el doble).
 EXTERNAL_STAGE_ESTIMATE_USD = {
     stage: env_decimal(f"EXTERNAL_STAGE_ESTIMATE_{stage.upper()}_USD", default)
     for stage, default in (("matriz", "0.30"), ("verificador", "0.30"), ("relectura", "1.00"))}
 # Tokens de salida que supone el estimador del libro por pedido, por etapa (ADR-0102). Una etapa
-# sin valor acá conserva el de `ledger.OUTPUT_TOKENS_ESTIMATE`. `relectura` parte de 3.000 (supuesto
-# sin medición: el corte vertical lo calibra).
+# sin valor acá conserva el de `ledger.OUTPUT_TOKENS_ESTIMATE`. `relectura` vale 1.200: la medición real
+# del 2026-12-08 (26 puntos) costó 0,96 USD contra 2,27 estimados (razón 2,36 con 3.000); el criterio
+# es un estimado de entre 1,0 y 1,5 veces el real.
 EXTERNAL_OUTPUT_TOKENS_ESTIMATE = {
-    "relectura": int(env_str("EXTERNAL_OUTPUT_TOKENS_ESTIMATE_RELECTURA", "3000"))}
+    "relectura": int(env_str("EXTERNAL_OUTPUT_TOKENS_ESTIMATE_RELECTURA", "1200"))}
 EXTERNAL_STAGE_STOP_FACTOR = env_decimal("EXTERNAL_STAGE_STOP_FACTOR", "2")
 # Tabla de precios versionada (ADR-0068, punto 3). USD por millón de tokens; `lotes` es el
 # factor del precio en la API de lotes; `cache_lectura` y `cache_escritura_1h` son factores del

@@ -227,7 +227,7 @@ def test_the_estimate_is_the_one_of_the_ledger(classified_case):
     assert listing.estimate_usd > 0
     assert listing.estimate_usd == sum(Decimal(e["estimado_usd"]) for e in listing.plan["ofertas"])
     assert listing.points == 6 and listing.files == 3
-    assert listing.cap_usd == Decimal("2.00") and listing.spent_usd == 0
+    assert listing.cap_usd == Decimal("5.00") and listing.spent_usd == 0
     assert listing.can_authorize and not listing.exceeds_cap
     fewer = plan.build(case.user, case.procedure, [d.pk for d in case.documents.values()])
     assert fewer.estimate_usd < listing.estimate_usd
@@ -237,13 +237,14 @@ def test_the_cap_counts_what_is_already_spent(classified_case, monkeypatch):
     """REQ-220: si el estimado más lo ya gastado pasa el tope, la lista lo dice (`exceeds_cap`)."""
     from evaluon.ai.external import ledger
     case = classified_case
+    cap = settings.EXTERNAL_CASE_CAP_USD
     plain = plan.build(case.user, case.procedure)
     monkeypatch.setattr(ledger, "spent_case",
-                        lambda procedure_id: Decimal("2") - plain.estimate_usd + Decimal("0.0001"))
+                        lambda procedure_id: cap - plain.estimate_usd + Decimal("0.0001"))
     listing = plan.build(case.user, case.procedure)
     assert listing.exceeds_cap and not listing.can_authorize
     monkeypatch.setattr(ledger, "spent_case",
-                        lambda procedure_id: Decimal("2") - plain.estimate_usd)
+                        lambda procedure_id: cap - plain.estimate_usd)
     assert not plan.build(case.user, case.procedure).exceeds_cap
 
 

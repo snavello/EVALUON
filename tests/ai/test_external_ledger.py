@@ -216,11 +216,12 @@ def test_the_sums_are_exact_decimals_per_case_and_per_month(case):
 # --- Tope (umbral 21) -------------------------------------------------------------------------
 
 
-def test_a_batch_that_would_pass_the_case_cap_does_not_go_out(case, fake_external):
+def test_a_batch_that_would_pass_the_case_cap_does_not_go_out(case, fake_external, settings):
     """REQ-122 (umbral 21): si el estimado del lote pasa lo que queda de los 2 USD del caso, el
     lote no sale: cada pedido queda `bloqueado` con motivo `tope`, sin texto, y la etapa recibe
     `externo_bloqueado` para seguir en local."""
     fake_external.enable()
+    settings.EXTERNAL_CASE_CAP_USD = Decimal("2")  # estos pasos cuentan con el tope de 2 USD (hoy es 5)
     past_spend("1.999", procedure_id=case.procedure.pk)
     sent = ledger.send([economic(case), technical(case)], measurement=MEASUREMENT)
     assert fake_external.batches == [] and fake_external.messages == []
@@ -610,10 +611,11 @@ def test_the_stage_brake_counts_only_its_procedure(case, fake_external):
     assert sent.answers["pedido-1"].ok and not sent.stage_stopped
 
 
-def test_the_cap_adds_the_estimate_of_every_request_of_the_batch(case, fake_external):
+def test_the_cap_adds_the_estimate_of_every_request_of_the_batch(case, fake_external, settings):
     """REQ-122 (H-290-4, alteración M25): el tope suma el estimado de todos los pedidos del lote:
     si el primero solo entra pero los dos juntos no, el lote no sale."""
     fake_external.enable()
+    settings.EXTERNAL_CASE_CAP_USD = Decimal("2")  # estos pasos cuentan con el tope de 2 USD (hoy es 5)
     first, second = economic(case), technical(case)
     one, two = ledger.estimate_batch([first.payload, second.payload], "lotes")
     past = Decimal("2") - one - (two / 2).quantize(Decimal("0.00000001"))

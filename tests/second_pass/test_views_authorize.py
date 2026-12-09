@@ -231,8 +231,22 @@ def test_the_destination_and_the_cost_are_the_ones_of_the_service(classified_cas
             "Salen tal cual, sin ocultar datos. El proveedor los borra dentro de los 30 días y "
             "no los usa para entrenar.") in sl
     estimate = views_authorize.usd(listing.estimate_usd)
-    assert (f"Costo estimado: hasta {estimate}. Ya se gastó US$ 0,00 de los US$ 2,00 de este "
-            "procedimiento.") in sl
+    cap = views_authorize.usd(settings.EXTERNAL_CASE_CAP_USD)  # el tope sale de la configuración
+    assert cap == "US$ 5,00"
+    assert (f"Costo estimado: hasta {estimate}. Ya se gastó US$ 0,00 de los {cap} "
+            "de este procedimiento.") in sl
+
+
+def test_the_cap_shown_is_the_configured_one_not_a_fixed_text(classified_case, client, monkeypatch):
+    """REQ-220: el tope que se lee en la pantalla sale de la configuración (hoy 5 USD): cambiarlo cambia
+    el texto, y no queda un «2,00» fijo."""
+    case = classified_case
+    classified(case)
+    log_in(client, case.user)
+    assert "de los US$ 5,00 de este procedimiento" in plain(detail(page(client, case)))
+    monkeypatch.setattr(settings, "EXTERNAL_CASE_CAP_USD", Decimal("7.5"))
+    sl = plain(detail(page(client, case)))
+    assert "de los US$ 7,50 de este procedimiento" in sl and "2,00" not in sl
 
 
 def test_taking_a_file_off_and_putting_it_back(classified_case, client):
@@ -382,7 +396,8 @@ def test_the_summary_when_it_finished(classified_case, client):
             status=status, outcome_model="", outcome="", citations=[], discarded=[])
     sl = plain(detail(page(client, case)))
     assert ("La segunda lectura terminó. El modelo externo hizo 2 propuestas. A 1 punto no se pudo "
-            "responder. Costo: US$ 0,00 de los US$ 2,00 de este procedimiento.") in sl
+            f"responder. Costo: US$ 0,00 de los {views_authorize.usd(settings.EXTERNAL_CASE_CAP_USD)} de este "
+            "procedimiento.") in sl
     assert ("Cada propuesta está en su punto, marcada como del modelo externo. No cambia ningún "
             "resultado: decide la Comisión.") in sl
     assert "Ir a los puntos" in sl and requirement is not None
