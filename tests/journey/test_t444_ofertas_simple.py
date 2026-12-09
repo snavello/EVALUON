@@ -125,9 +125,12 @@ def test_req230_las_acciones_de_cada_tarjeta(client, caso):  # noqa: F811
     por_oferta = tarjetas(ofertas(client, caso))
     pid, pk = caso.procedure.pk, caso.offers[1].pk
     acciones = re.findall(r'<a class="btn [^"]*" href="([^"]*)">([^<]*)</a>', por_oferta[2])
-    assert [t for _, t in acciones] == ["Ver documentos", "Subir la hoja", "Subir más documentos"]
-    assert all(f"oferta={pk}" in u and u.startswith(f"/") for u, _ in acciones)
+    assert [t for _, t in acciones] == ["Ver documentos", "Subir la hoja", "Subir el informe",
+                                        "Subir más documentos"]
+    # «Subir el informe» (T-455) va a «Evaluación y dictamen», el mismo destino de «Qué falta para dictaminar».
+    assert all(f"oferta={pk}" in u and u.startswith("/") for u, t in acciones if t != "Subir el informe")
     assert all(str(pid) in u for u, _ in acciones)
+    assert dict((t, u) for u, t in acciones)["Subir el informe"] == resumen_evaluador.informe_url(caso.procedure)
 
 
 def test_req230_una_oferta_sin_evaluar_lo_dice(client, caso):  # noqa: F811

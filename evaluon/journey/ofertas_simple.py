@@ -89,6 +89,9 @@ def _tarjeta(procedure, o, montos, puede_hoja, puede_cargar):
     acciones = [("Ver documentos", _hash_of(procedure, o.oferta, "s3-documentos"), False)]
     if puede_hoja and not o.tiene_hoja:
         acciones.append(("Subir la hoja", _hash_of(procedure, o.oferta, "s3-anexos-detalle"), True))
+    if puede_hoja and not o.tiene_informe:
+        # Mismo destino que «Subir el informe técnico del área» de «Qué falta para dictaminar» (T-455).
+        acciones.append(("Subir el informe", resumen_evaluador.informe_url(procedure), True))
     if puede_cargar:
         acciones.append(("Subir más documentos", _hash_of(procedure, o.oferta, "s3-subir-documentos"),
                          False))

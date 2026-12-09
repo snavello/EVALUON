@@ -124,6 +124,11 @@ def lista_url(procedure, oferta=None, estado=None):
     return f"{base}?{query}#{LISTA}" if query else f"{base}#{LISTA}"
 
 
+def informe_url(procedure):
+    """Dónde se sube el informe técnico del área: el de «Qué falta para dictaminar» y el de las tarjetas."""
+    return reverse("expedientes:evaluacion", args=[procedure.pk]) + "#d-s4-informe"
+
+
 def _cargado(cuenta, procedure):
     from evaluon.journey import pliego_simple  # importa este módulo: se carga al usarlo
 
@@ -209,8 +214,7 @@ def lineas(cuenta, procedure, evaluador):
             lineas.append(Linea(
                 f.clave, f.cantidad, cuentas.ESPERA, "Subir el informe técnico del área",
                 f"{_plural(f.cantidad, 'punto espera', 'puntos esperan')} ese informe ({de})",
-                "Subir informe" if evaluador else "Ver el informe",
-                evaluacion + "#d-s4-informe"))
+                "Subir informe" if evaluador else "Ver el informe", informe_url(procedure)))
         elif f.clave == cuentas.F_OK_INFORME:
             lineas.append(Linea(
                 f.clave, f.cantidad, cuentas.ESPERA,

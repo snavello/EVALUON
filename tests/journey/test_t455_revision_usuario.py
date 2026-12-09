@@ -130,3 +130,19 @@ def test_req231_el_comando_controla_confirmados_y_propuestos(caso, monkeypatch):
         call_command("controlar_numeros", str(caso.procedure.pk), "--usuario", caso.user.username,
                      stdout=salida)
     assert "DIFERENCIA" in salida.getvalue()
+
+
+# --- 6 · «Informe técnico: falta» en la tarjeta de «Ofertas» -----------------------------------------------
+
+
+def test_req230_la_tarjeta_sin_informe_ofrece_subirlo_donde_lo_ofrece_que_falta(client, caso):  # noqa: F811
+    """REQ-230: «Subir el informe» en la tarjeta, al mismo destino que el botón de «Qué falta para
+    dictaminar»."""
+    from evaluon.journey import resumen_evaluador
+
+    destino = resumen_evaluador.informe_url(caso.procedure)
+    falta = pagina(client, caso, "evaluacion")
+    assert re.search(r'data-falta="informe".*?href="%s"' % re.escape(destino), falta, re.S)
+    tarjeta = pagina(client, caso, "ofertas")
+    assert len(re.findall(r'<a class="btn [^"]*" href="%s">Subir el informe</a>' % re.escape(destino),
+                          tarjeta)) == 2  # una por oferta sin informe
