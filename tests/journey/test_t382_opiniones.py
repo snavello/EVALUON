@@ -300,13 +300,14 @@ def test_el_registro_de_la_consulta_va_antes_del_estado_en_la_celda_del_cuadro(
                           facts={"externo": {"consultas": ["Registro de Proveedores"]}})
     without = point(procedure, evaluator, b, REGISTRY, Outcome.NO_DETERMINADO, Doubt.EXTERNO)
     html = cuadro(client, procedure)
-    for result, note in ((with_registry, "Registro de Proveedores · por decidir"),
-                         (without, "por decidir")):
+    for result, note in ((with_registry, "Registro de Proveedores · Se resuelve con una consulta externa"),
+                         (without, "Se resuelve con una consulta externa")):
         cell = re.search(rf'id="c-{result.offer_id}-{result.requirement_id}"[^>]*>(.*?)</a>', html,
                          re.S).group(1)
         text = " ".join(re.sub(r"<[^>]+>", " ", cell).split())
-        assert text.endswith(f"Se resuelve con una consulta externa {note}"), text
-    assert "Se resuelven con una consulta externa" in visible(html)
+        assert "Espera un documento " in text and text.endswith(note), text
+    espera = client.get(reverse("expedientes:cuadro", args=[procedure.pk]) + "?estado=espera")
+    assert "Se resuelve con una consulta externa" in visible(espera.content.decode())
 
 
 # --- Todo punto que no afirma tiene su «Qué falta» y su «Dónde se buscó» -----------------------------------
@@ -383,7 +384,7 @@ def test_ninguna_pantalla_dice_documento_que_falta(client, procedure, causas, ev
     for name, text in pages.items():
         for old in OLD_NAMES:
             assert old not in text, (name, old)
-    assert "Se resuelven con una consulta externa" in pages["cuadro"]
+    assert "Se resuelve con una consulta externa" in pages["cuadro-filtro"]
     assert "consulta externa" in pages["evaluacion"]
 
 

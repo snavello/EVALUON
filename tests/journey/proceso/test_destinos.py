@@ -159,7 +159,7 @@ def test_req154_decidir_lleva_en_un_clic_al_panel_de_la_primera_celda_a_decidir(
     # De los 18 puntos del caso, 6 son filas técnicas (esperan el informe): quedan 12 por decidir
     # (6 sin dato suficiente para decidir, 1 «no cumple» y 5 «cumple»).
     assert accion.texto == "Revisar 6 puntos"  # T-442: sin lo que el sistema propone
-    oferta, req = primera_celda_del_cuadro(client, caso, "Sin dato suficiente para decidir")
+    oferta, req = primera_celda_del_cuadro(client, caso, "Para revisar")
     assert accion.url == (f"/expedientes/{caso.procedure.pk}/cuadro/"
                           f"?filtro=pendiente&celda={oferta}-{req}#c-{oferta}-{req}")
     # El enlace está en la portada (la acción y, dentro del mapa, la tarea del paso 6).
@@ -193,7 +193,7 @@ def test_req154_la_linea_del_paso_6_lleva_al_cuadro_con_su_filtro_y_su_celda(
     assert partes.fragment == f"c-{celda.group(1)}-{celda.group(2)}"
     assert 'id="cu-panel"' in cuerpo  # el panel de la celda abierta
     visto = re.search(rf'id="{partes.fragment}"[^>]*>(.*?)</(?:a|span)>\s*</td>', cuerpo, re.S)
-    assert "por decidir" in " ".join(re.sub(r"<[^>]+>", " ", visto.group(1)).split())
+    assert "Para revisar" in " ".join(re.sub(r"<[^>]+>", " ", visto.group(1)).split())
 
 
 def test_req154_el_paso_6_y_el_4_enlazan_al_cuadro_desde_la_portada(client, caso_varios_en_curso):

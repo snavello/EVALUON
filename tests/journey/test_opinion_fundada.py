@@ -595,7 +595,10 @@ def test_la_celda_y_el_detalle_dicen_el_mismo_resultado(client, procedure, every
         expected = expected.strip()
         assert expected in names
         html = cuadro(client, procedure, result)
-        assert cell_text(html, result).startswith(expected), (expected, cell_text(html, result))
+        celda = cell_text(html, result)  # T-446: el estado y, debajo, la causa
+        assert celda.startswith(expected) or (
+            celda.startswith(("Para revisar ", "Espera un documento ")) and expected in celda), (
+            expected, celda)
         for detail in (panel(html), par_page(client, procedure, result)):
             text = visible(detail)
             if expected == "Sin resultado":
@@ -607,8 +610,8 @@ def test_la_celda_y_el_detalle_dicen_el_mismo_resultado(client, procedure, every
             assert "No se encontró el documento" not in text
     missing = every_result["Falta el documento"]
     html = cuadro(client, procedure, missing)
-    assert cell_text(html, missing) == "Falta el documento por decidir"
-    assert '<small class="cu-nota">por decidir</small>' in html
+    assert cell_text(html, missing) == "Para revisar Falta el documento"
+    assert '<small class="cu-nota">Falta el documento</small>' in html
     # T-382 (REQ-200): la frase dice qué falta y de qué punto del pliego.
     assert re.search(r"Falta el documento — (?:falta «[^»]+» · punto [\d.]+ del pliego"
                      r"|la oferta no trae lo que pide el punto [\d.]+ del pliego)",

@@ -20,6 +20,7 @@ from django.urls import reverse
 from evaluon.assessment import not_applicable
 from evaluon.assessment import models as am
 from evaluon.assessment.models import Doubt, Outcome
+from evaluon.journey import cuenta as cuenta_unica
 from evaluon.journey import memo, opinion, por_hacer
 from tests.assessment.test_matrix import decide, three  # noqa: F401  (fixture)
 from tests.journey.test_opinion_fundada import (  # noqa: F401  (fixture)
@@ -217,60 +218,75 @@ def _nav(html):
     return html[start:html.index("</nav>", start)]
 
 
+CINCO = ("Cumple", "No cumple", "No aplica", "Para revisar", "Espera un documento")
+
+
+def _nav_causas(html):
+    """La barra de filtros por causa del Cuadro (con «Para revisar» o «Espera un documento» elegido)."""
+    start = html.index('class="cu-causas"')
+    return html[start:html.index("</nav>", start)]
+
+
 def _name(text):
-    """El nombre de la celda, sin las notas de debajo."""
-    return text.split(" falta el documento")[0].split(" por decidir")[0].split(" sin confirmar")[0]
+    """La causa de la celda (T-446: debajo del nombre de su estado), sin el estado, el registro ni las
+    notas de debajo."""
+    for estado in CINCO:
+        if text.startswith(estado + " "):
+            text = text[len(estado) + 1:]
+            break
+    return text.split(" falta el documento")[0].split(" · ")[-1]
 
 
-def test_el_cuadro_celdas_filtros_y_pie_dan_los_tres_numeros(client, procedure, causas):
-    """REQ-198: la celda dice el nombre de la causa (con «por decidir» debajo); los filtros, uno por
-    causa con su número; el pie de cada oferta, los tres números."""
+def test_el_cuadro_celdas_filtros_y_pie_dan_los_tres_numeros(client, procedure, causas, evaluator):
+    """REQ-198, REQ-225: la celda dice su estado y, debajo, el nombre de la causa; los filtros de causa (en
+    «Para revisar» y «Espera un documento») dan cada número; el pie de cada oferta, los cinco estados."""
     html = cuadro(client, procedure)
-    assert cell_text(html, causas.no_encontrado) == f"{NE} por decidir"
-    assert cell_text(html, causas.insuficiente) == f"{EI} por decidir"
-    assert cell_text(html, causas.documento) == f"{DF} por decidir"
-    assert cell_text(html, causas.falta) == f"{FD} por decidir"
-    assert cell_text(html, causas.no_cumple) == "No cumple sin confirmar"
-    nav = _nav(html)
-    filters = {visible(m.group(1)).rsplit(" ", 1)[0]: int(visible(m.group(1)).rsplit(" ", 1)[1])
-               for m in re.finditer(r"<a [^>]*>(.*?)</a>", nav, re.S)}
+    assert cell_text(html, causas.no_encontrado) == f"Para revisar {NE}"
+    assert cell_text(html, causas.insuficiente) == f"Para revisar {EI}"
+    assert cell_text(html, causas.documento) == f"Espera un documento {DF}"
+    assert cell_text(html, causas.falta) == f"Para revisar {FD}"
+    assert cell_text(html, causas.no_cumple) == "No cumple propuesto por el sistema, sin confirmar"
+    url = reverse("expedientes:cuadro", args=[procedure.pk])
+    filters = {}
+    for estado in ("revisar", "espera"):
+        nav = _nav_causas(client.get(url + f"?estado={estado}").content.decode())
+        filters.update({visible(m.group(1)).rsplit(" (", 1)[0]: int(m.group(2))
+                        for m in re.finditer(r"<a [^>]*>(.*?) \((\d+)\)</a>", nav, re.S)})
     assert filters["Sin dato suficiente para decidir"] == EXPECTED[NE]
     assert filters["Falta el documento"] == EXPECTED[FD]
     assert filters["Evidencia insuficiente en la oferta"] == EXPECTED[EI]
-    assert filters["Se resuelven con una consulta externa"] == EXPECTED[DF]
-    assert filters["No cumple"] == 1
-    foot = visible(html[html.index("<tfoot>"):html.index("</tfoot>")])
-    sums = Counter()
-    for name in EXPECTED:
-        for n in re.findall(rf"{name} (\d+)", foot):
-            sums[name] += int(n)
-    assert dict(sums) == EXPECTED
-    assert sum(int(n) for n in re.findall(r"No cumple (\d+)", foot)) == 1
+    assert filters[DF] == EXPECTED[DF]
+    estados = {visible(m.group(1)): int(m.group(2))
+               for m in re.finditer(r"<a [^>]*>(.*?) \((\d+)\)</a>", _nav(html), re.S)}
+    assert estados["No cumple"] == 1
+    with memo.scope():
+        unica = cuenta_unica.of_procedure(evaluator, procedure)
+    for o in unica.ofertas:  # el pie de cada oferta dice los cinco estados de la cuenta
+        otros = " · ".join(f"{cuenta_unica.NOMBRES[e]} {o.n(e)}" for e in cuenta_unica.ESTADOS[1:])
+        assert f"<b>Cumple {o.n('cumple')} de {o.total}</b><small>{otros}</small>" in html, o.numero
 
 
 @pytest.mark.parametrize("clave, names", [
     ("no-encontrado", {NE}), ("documento-exigido", {FD}), ("evidencia-insuficiente", {EI}),
-    ("falta-documento", {DF}), ("a-decidir", {NE, FD, EI, DF})])
+    ("falta-documento", {DF}), ("a-decidir", {NE, FD, EI})])
 def test_cada_filtro_deja_su_causa_y_la_clave_vieja_los_tres(client, procedure, causas, clave,
                                                             names):
     """REQ-198: el filtro de cada causa deja las filas que la tienen; la clave vieja `a-decidir`
-    (enlaces que ya circulan) sigue andando y muestra las tres juntas, con los tres marcados."""
+    (enlaces que ya circulan) sigue andando y es «Para revisar» (T-446): muestra las causas de ese estado
+    juntas; la consulta externa espera un documento y está en su propio estado."""
     response = client.get(reverse("expedientes:cuadro", args=[procedure.pk]) + f"?filtro={clave}")
     assert response.status_code == 200
     html = response.content.decode()
     shown = {_name(cell_text(html, r))
              for r in vars(causas).values() if f'id="c-{r.offer_id}-{r.requirement_id}"' in html}
     assert names <= shown
-    nav = _nav(html)
-    marked = {visible(a).rsplit(" ", 1)[0] for a in re.findall(r'<a [^>]*class="act"[^>]*>(.*?)</a>',
-                                                                nav, re.S)}
-    wanted = {"Sin dato suficiente para decidir": NE, "Falta saber si este punto aplica": CS,
-              "Falta el documento": FD, PC: PC, PN: PN,
-              "Evidencia insuficiente en la oferta": EI,
-              "Se resuelven con una consulta externa": DF, "No se pudieron evaluar": NSE}
-    # La clave vieja marca también el filtro de «No se pudieron evaluar» (T-408); este procedimiento
-    # no tiene puntos de ese nombre y se prueba con ellos en el test que sigue.
-    assert {wanted[m] for m in marked} - {NSE, CS, PC, PN} == names
+    # T-446: la clave vieja se traduce al estado y la causa nuevos; los chips marcados son esos.
+    navs = [_nav(html)] + ([_nav_causas(html)] if 'class="cu-causas"' in html else [])
+    marked = {visible(a).rsplit(" (", 1)[0] for nav in navs
+              for a in re.findall(r'<a [^>]*aria-current="true"[^>]*>(.*?)</a>', nav, re.S)}
+    assert marked == {"no-encontrado": {NE}, "documento-exigido": {FD}, "evidencia-insuficiente": {EI},
+                      "falta-documento": {DF},
+                      "a-decidir": {"Para revisar", "Todas las causas de «Para revisar»"}}[clave]
 
 
 @pytest.mark.parametrize("clave", ["no-se-pudo-evaluar", "a-decidir"])
@@ -287,15 +303,13 @@ def test_el_filtro_de_los_que_no_se_pudieron_evaluar_con_puntos_reales(
     response = client.get(reverse("expedientes:cuadro", args=[procedure.pk]) + f"?filtro={clave}")
     html = response.content.decode()
     for result in pedidos:
-        assert cell_text(html, result) == f"{NSE} por decidir"
-    assert f'id="c-{otro.offer_id}-{otro.requirement_id}"' not in html
-    nav = _nav(html)
-    marcados = {visible(x).rsplit(" ", 1)[0] for x in re.findall(
-        r'<a [^>]*class="act"[^>]*>(.*?)</a>', nav, re.S)}
-    assert "No se pudieron evaluar" in marcados
-    cuenta = {visible(x).rsplit(" ", 1)[0]: int(visible(x).rsplit(" ", 1)[1])
-              for x in re.findall(r"<a [^>]*>(.*?)</a>", nav, re.S)}
-    assert cuenta["No se pudieron evaluar"] == 2
+        assert cell_text(html, result) == f"Para revisar {NSE}"
+    if clave == "no-se-pudo-evaluar":  # la fila de otro resultado no entra...
+        assert f'id="c-{otro.offer_id}-{otro.requirement_id}"' not in html
+    # ...y con «Para revisar» su celda («Cumple») aparece en una fila ajena, pero no cuenta para el filtro.
+    assert not re.search(rf'coincide[^>]*id="c-{otro.offer_id}-{otro.requirement_id}"', html)
+    chips = {visible(x): int(n) for x, n in re.findall(r"<a [^>]*>(.*?) \((\d+)\)</a>", _nav_causas(html), re.S)}
+    assert chips[NSE] == 2 <= chips["Todas las causas de «Para revisar»"]
 
 
 def test_la_clave_vieja_sigue_al_siguiente_sin_determinar(client, procedure, causas):
@@ -537,7 +551,7 @@ def test_el_tono_se_define_una_vez_y_vale_en_todas_partes(client, procedure, cau
     for key, tone in (("noencontrado", "nd"), ("documentoexigido", "nd"),
                       ("evidenciainsuficiente", "mute"), ("documentofalta", "ext")):
         assert tiles[key].classes == f"tile w1 acento-{tone}", key
-    ayuda = cuadro(client, procedure)
-    ayuda = ayuda[ayuda.index('class="cu-ayuda"'):]
-    for name, tone in ((NE, "nd"), (CS, "nd"), (FD, "nd"), (EI, "mute"), (DF, "nd")):
-        assert f'<span class="cu-cel {tone} cu-muestra">{name}</span>' in ayuda
+    html = cuadro(client, procedure)  # el tono de cada celda es el de su causa (el lila queda reservado)
+    for result, tone in ((causas.no_encontrado, "nd"), (causas.falta, "nd"), (causas.insuficiente, "mute"),
+                         (causas.documento, "nd")):
+        assert re.search(rf'class="cu-cel {tone}[ "][^>]*id="c-{result.offer_id}-{result.requirement_id}"', html)

@@ -845,18 +845,16 @@ def test_adr0083_el_nombre_cambia_igual_en_toda_pantalla_y_las_cuentas_suman(cli
     tres = [nueve.cuenta_no_hecha, nueve.contradicha]
     dos = [nueve.sin_leer_responde, nueve.sin_leer_no_responde]
     html = cuadro(client, nueve.procedure)
+    revisar = client.get(reverse("expedientes:cuadro", args=[nueve.procedure.pk]) + "?estado=revisar")
     filtros = {a.group(1): int(a.group(2)) for a in re.finditer(
-        r'<a href="[^"]*filtro=[^"]*"[^>]*>([^<]*?) <b>(\d+)</b>', html)}
+        r'<a class="rv-chip" href="[^"]*"[^>]*>([^<]*?) \((\d+)\)</a>', revisar.content.decode())}
     assert filtros[EI] == 2 and filtros["Sin dato suficiente para decidir"] == 2
     assert filtros["Falta saber si este punto aplica"] == 1
-    assert cell_text(html, nueve.sin_saber).startswith("Falta saber si este punto aplica")
+    assert cell_text(html, nueve.sin_saber).startswith("Para revisar Falta saber si este punto aplica")
     for result in tres:
-        assert cell_text(html, result).startswith(EI), result.pk
+        assert cell_text(html, result).startswith(f"Para revisar {EI}"), result.pk
     for result in dos:
-        assert cell_text(html, result).startswith(NE), result.pk
-    texto = visible(html[html.index('<div class="cu-dos'):])
-    for contados in cuentas.por_oferta.values():
-        assert f"{EI} {contados[por_hacer.EI]} · " in texto
+        assert cell_text(html, result).startswith(f"Para revisar {NE}"), result.pk
     pk = nueve.procedure.pk
     evaluacion = client.get(reverse("expedientes:evaluacion", args=[pk])).content.decode()
     from tests.journey._lista_t442 import mosaicos_de_la_propuesta, texto_de

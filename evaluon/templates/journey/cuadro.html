@@ -3,7 +3,7 @@
 {% comment %}Cuadro de cumplimiento con el panel lado a lado (018, T-352; REQ-152 a REQ-154, REQ-156): los requisitos del pliego en filas, las ofertas en columnas, el estado de cada celda escrito con todas sus letras y, con ?celda=, el panel del punto a la derecha (debajo bajo 1000 px). El resultado, los totales y los números de los filtros salen de `journey/por_hacer.py` (feature 025); los nombres de los pasos, de pasos.py. Sin JavaScript.{% endcomment %}
 
 {% block title %}Cuadro de cumplimiento · {{ procedure.number }} · EVALUON{% endblock %}
-{% block section_css %}<link rel="stylesheet" href="{% static section.css %}"><link rel="stylesheet" href="{% static 'journey/fuentes.css' %}"><link rel="stylesheet" href="{% static 'journey/s4_propuesta.css' %}"><link rel="stylesheet" href="{% static 'journey/punto.css' %}"><link rel="stylesheet" href="{% static 'journey/requisito.css' %}"><link rel="stylesheet" href="{% static 'journey/cuadro.css' %}"><link rel="stylesheet" href="{% static 'journey/opinion.css' %}">{% endblock %}
+{% block section_css %}<link rel="stylesheet" href="{% static section.css %}"><link rel="stylesheet" href="{% static 'journey/fuentes.css' %}"><link rel="stylesheet" href="{% static 'journey/s4_propuesta.css' %}"><link rel="stylesheet" href="{% static 'journey/punto.css' %}"><link rel="stylesheet" href="{% static 'journey/requisito.css' %}"><link rel="stylesheet" href="{% static 'journey/resumen_evaluador.css' %}"><link rel="stylesheet" href="{% static 'journey/cuadro.css' %}"><link rel="stylesheet" href="{% static 'journey/opinion.css' %}">{% endblock %}
 
 {% block cuerpo %}
 <div class="seccion seccion-evaluacion cuadro">
@@ -14,18 +14,28 @@
 
   {% if aviso %}<p class="aviso {% if aviso.ok %}aviso-ok{% else %}aviso-error{% endif %}" id="bl-aviso" role="{% if aviso.ok %}status{% else %}alert{% endif %}">{{ aviso.text }}</p>{% endif %}
 
-  <ol class="cu-hilo" aria-label="Los siete pasos del proceso">
-    {% for paso in pasos %}<li{% if paso.numero in pasos_aqui %} class="aca"{% endif %}>Paso {{ paso.numero }} · {{ paso.nombre }}{% if paso.numero in pasos_aqui %}<span class="cu-sr"> (se resuelve en este cuadro)</span>{% endif %}</li>{% endfor %}
-  </ol>
+  <details class="cu-mas">
+    <summary>Más detalle</summary>
+    <ol class="cu-hilo" aria-label="Los siete pasos del proceso">
+      {% for paso in pasos %}<li{% if paso.numero in pasos_aqui %} class="aca"{% endif %}>Paso {{ paso.numero }} · {{ paso.nombre }}{% if paso.numero in pasos_aqui %}<span class="cu-sr"> (se resuelve en este cuadro)</span>{% endif %}</li>{% endfor %}
+    </ol>
+  </details>
 
   {% if not total_rows or not columns %}
   <p class="cu-vacio">Todavía no hay {% if not total_rows %}una matriz de requisitos validada{% else %}ofertas cargadas{% endif %}: el cuadro se arma cuando están el pliego y las ofertas.</p>
   {% else %}
   <div class="cu-dos{% if panel %} con-panel{% endif %}">
     <section class="cu-tabla" aria-label="Requisitos por oferta">
-      <nav class="cu-filtros" aria-label="Filtrar el cuadro">
-        {% for f in filtros %}<a href="{{ f.url }}"{% if f.act %} class="act" aria-current="true"{% endif %}>{{ f.texto }} <b>{{ f.n }}</b></a>{% endfor %}
+      <nav class="cu-filtros" aria-label="Filtrar el cuadro por estado">
+        <span class="rv-filtro-rot">Estado:</span>
+        {% for f in filtros %}<a class="rv-chip" href="{{ f.url }}"{% if f.act %} aria-current="true"{% endif %}>{{ f.texto }} ({{ f.n }})</a>{% endfor %}
       </nav>
+      {% if causas %}
+      <nav class="cu-causas" aria-label="Filtrar el cuadro por causa">
+        <span class="rv-filtro-rot">Causa:</span>
+        {% for f in causas %}<a class="rv-chip" href="{{ f.url }}"{% if f.act %} aria-current="true"{% endif %}>{{ f.texto }} ({{ f.n }})</a>{% endfor %}
+      </nav>
+      {% endif %}
       {% if bloque %}
       <div class="cu-bloque">
         <p><b>Confirmar en bloque.</b> Los puntos que el sistema propone «Cumple» o «No aplica» con fundamento y todavía no tienen su decisión:</p>
@@ -54,14 +64,14 @@
           {% for group in groups %}
           <tbody>
             {% if group.resumido %}
-            <tr class="cu-resumen"><td colspan="{{ columns|length|add:1 }}"><details><summary class="cu-gl">{{ group.label }} · {{ group.rows|length }} requisito{{ group.rows|length|pluralize }} · todas las ofertas cumplen todo</summary><ol class="cu-lista">{% for row in group.rows %}<li value="{{ row.number }}">{% include "journey/_requisito.html" with sentences=row.sentences fallback=row.title %}</li>{% endfor %}</ol></details></td></tr>
+            <tr class="cu-resumen"><td colspan="{{ columns|length|add:1 }}"><details><summary class="cu-gl">{{ group.label }} · {{ group.total }} requisito{{ group.total|pluralize }} · todas las ofertas cumplen todo</summary><ol class="cu-lista">{% for row in group.rows %}<li value="{{ row.number }}">{% include "journey/_requisito.html" with sentences=row.sentences fallback=row.title %}</li>{% endfor %}</ol></details></td></tr>
             {% else %}
-            <tr class="cu-grupo"><th scope="colgroup" colspan="{{ columns|length|add:1 }}"><span class="cu-gl">{{ group.label }} · {{ group.rows|length }} requisito{{ group.rows|length|pluralize }}</span></th></tr>
+            <tr class="cu-grupo"><th scope="colgroup" colspan="{{ columns|length|add:1 }}"><span class="cu-gl">{{ group.label }} · {% if group.mostradas != group.total %}{{ group.mostradas }} de {% endif %}{{ group.total }} requisito{{ group.total|pluralize }}</span></th></tr>
             {% for row in group.rows %}
             <tr>
               <th scope="row" class="cu-req"><span class="cu-num">{{ row.number }}.</span> {% include "journey/_requisito.html" with sentences=row.sentences fallback=row.title %}</th>
               {% for cell in row.cells %}
-              <td class="cu-c">{% if cell.url %}<a class="cu-cel {{ cell.css }}{% if cell.selected %} sel{% endif %}" id="{{ cell.id }}" href="{{ cell.url }}"{% if cell.selected %} aria-current="true"{% endif %}><span class="cu-sr">{{ cell.label }}: </span>{{ cell.text }}{% if cell.falta %}<small class="cu-nota">{{ cell.falta }}</small>{% endif %}{% if cell.nota %}<small class="cu-nota{% if cell.registro %} cu-nota-reg{% endif %}">{{ cell.nota }}</small>{% endif %}</a>{% else %}<span class="cu-cel {{ cell.css }}" id="{{ cell.id }}"><span class="cu-sr">{{ cell.label }}: </span>{{ cell.text }}</span>{% endif %}</td>
+              <td class="cu-c">{% if cell.url %}<a class="cu-cel {{ cell.css }}{% if cell.selected %} sel{% endif %}{% if cell.coincide %} coincide{% endif %}"{% if cell.coincide %} data-coincide="1"{% endif %} id="{{ cell.id }}" href="{{ cell.url }}"{% if cell.selected %} aria-current="true"{% endif %}><span class="cu-sr">{{ cell.label }}: </span>{{ cell.text }}{% if cell.nota %}<small class="cu-nota{% if cell.registro %} cu-nota-reg{% endif %}">{{ cell.nota }}</small>{% endif %}{% if cell.falta %}<small class="cu-nota">{{ cell.falta }}</small>{% endif %}</a>{% else %}<span class="cu-cel {{ cell.css }}{% if cell.coincide %} coincide{% endif %}"{% if cell.coincide %} data-coincide="1"{% endif %} id="{{ cell.id }}"><span class="cu-sr">{{ cell.label }}: </span>{{ cell.text }}{% if cell.nota %}<small class="cu-nota">{{ cell.nota }}</small>{% endif %}</span>{% endif %}</td>
               {% endfor %}
             </tr>
             {% endfor %}
@@ -69,12 +79,13 @@
           </tbody>
           {% endfor %}
           <tfoot><tr>
-            <th scope="row" class="cu-req">Cumple hasta ahora</th>
-            {% for col in columns %}<td class="cu-pie">{% if col.figures %}<b>{{ col.ok }} de {{ col.count }}</b><small>No cumple {{ col.no }}{% for nombre, n in col.sin_determinar %} · {{ nombre }} {{ n }}{% endfor %} · Espera el informe técnico {{ col.waiting }}{% if col.without %} · Sin resultado {{ col.without }}{% endif %}</small>{% else %}<span class="cu-sin">Sin evaluar</span>{% endif %}</td>{% endfor %}
+            <th scope="row" class="cu-req">Resumen de la oferta</th>
+            {% for col in columns %}<td class="cu-pie">{% if col.evaluada %}<b>Cumple {{ col.cumple }} de {{ col.puntos }}</b><small>{% for nombre, n in col.estados %}{% if not forloop.first %} · {% endif %}{{ nombre }} {{ n }}{% endfor %}</small>{% else %}<span class="cu-sin">Sin evaluar</span>{% endif %}</td>{% endfor %}
           </tr></tfoot>
         </table>
       </div>
-      <p class="cu-ayuda">Cada celda abre el detalle del punto a la derecha. Un punto es un requisito en una oferta. «No aplica» no se cuenta en los totales; «sin confirmar» es una propuesta del sistema que nadie confirmó todavía y «por decidir», un punto en que el sistema no afirma que cumple ni que no cumple ({% for nombre, tono in leyenda %}<span class="cu-cel {{ tono }} cu-muestra">{{ nombre }}</span>{% if forloop.revcounter == 2 %} o {% elif not forloop.last %}, {% endif %}{% endfor %}, cada uno con su tono) y la Comisión todavía no decidió. Las filas técnicas se deciden con el ok del informe técnico: hasta entonces dicen «Espera el informe técnico» (la propuesta del sistema se ve en el panel), y no se cuentan en ningún otro resultado. Los números de los filtros cuentan <b>puntos</b> de las ofertas evaluadas, los mismos que las acciones («Decidir N puntos»); la tabla muestra las filas que tienen alguno.</p>
+      {% if no_se_evaluan %}<p class="cu-no-evalua">{{ no_se_evaluan }} requisito{{ no_se_evaluan|pluralize }} de la matriz no se evalúa{{ no_se_evaluan|pluralize:"n" }} contra las ofertas.</p>{% endif %}
+      <p class="cu-ayuda">Cada celda abre el detalle del punto a la derecha. Un punto es un requisito en una oferta. Los números de los filtros cuentan <b>puntos</b> de las ofertas evaluadas, los mismos que el resumen de «Evaluación y dictamen»; la tabla muestra las filas que tienen alguno. «Propuesto por el sistema, sin confirmar» es lo que el sistema propone y la Comisión todavía no confirmó. Las filas técnicas se deciden con el ok del informe técnico: hasta entonces dicen «Espera un documento» (la propuesta del sistema se ve en el panel).</p>
     </section>
 
     {% if panel %}

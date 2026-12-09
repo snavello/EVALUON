@@ -20,6 +20,7 @@ from evaluon.assessment.absence import RULE as ABSENCE_RULE
 from evaluon.assessment.services import review
 from evaluon.audit.models import AuditEvent, EventType
 from evaluon.audit.models import Outcome as EventOutcome
+from evaluon.journey import cuenta as cuentas
 from evaluon.journey import memo, por_hacer
 from tests.accounts.test_session import TEST_PASSWORD
 from tests.assessment.test_matrix import add_run
@@ -341,6 +342,7 @@ def test_post_confirma_los_tildados_y_el_destildado_queda_por_decidir(client, ca
     cuentas (por decidir, filtros, botón) reflejan el cambio."""
     entrar(client, caso.user)
     antes = _por_decidir(caso)
+    propuestos = _propuestos(caso)
     tildados = caso.a_cumple[:2]
     response = client.post(_bloque_url(caso, caso.a), {"resultado": _ids(*tildados)}, follow=True)
     assert response.status_code == 200
@@ -355,7 +357,13 @@ def test_post_confirma_los_tildados_y_el_destildado_queda_por_decidir(client, ca
             "quedó registrado por separado y se puede corregir.") in texto
     assert _por_decidir(caso) == antes - 2
     assert _botones(html) == ["Oferta 1 · 1 punto", "Oferta 2 · 5 puntos"]
-    assert f"Con puntos por decidir <b>{antes - 2}" in html.replace("\n", "")
+    assert f"Propuestos por el sistema, sin confirmar ({propuestos - 2})" in html
+
+
+def _propuestos(caso):
+    """Los puntos que el sistema propone y la Comisión no confirmó, de la cuenta única."""
+    with memo.scope():
+        return cuentas.of_procedure(caso.user, caso.procedure).propuestos
 
 
 def _por_decidir(caso):
