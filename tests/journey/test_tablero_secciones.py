@@ -18,7 +18,9 @@ from evaluon.journey.tablero import charts, economico
 from evaluon.journey.tablero.tiles import Detail, Tile
 from tests.accounts.test_session import TEST_PASSWORD
 
-pytestmark = pytest.mark.django_db
+from tests.journey._tablero_ofertas_t444 import tablero_de_ofertas  # noqa: E402,F401
+
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("tablero_de_ofertas")]
 
 DETALLES = "d-s3-ofertas"
 
