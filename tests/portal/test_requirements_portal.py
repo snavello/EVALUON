@@ -106,6 +106,16 @@ def test_a_missing_part_is_reported_and_the_section_is_not_complete():
     assert len([i for i in page.issues if i["seccion"] == "requisitos_participacion"]) == 1
 
 
+def test_a_part_with_a_title_but_no_table_nor_notice_is_not_read():
+    """REQ-233: sin tabla ni «No se ingresaron requisitos» no hay dato: no se da por leída."""
+    raw = html(tec=[(1, "x", ELECTRONICA)]).decode().replace(
+        f'<strong><span id="{P}vacio">No se ingresaron requisitos.</span></strong>', "", 1)
+    page = pagina.parse_page(raw.encode())
+    got = page.data["requisitos_participacion"]
+    assert got["leida"] is False
+    assert len([i for i in page.issues if i["seccion"] == "requisitos_participacion"]) == 1
+
+
 def test_the_public_sample_page_is_read():
     """REQ-233: la página pública de ejemplo (portal-chico) trae dos requisitos electrónicos."""
     from pathlib import Path
@@ -197,3 +207,23 @@ def test_the_command_does_not_complete_a_procedure_without_a_saved_page(read_wri
     assert data.requirements == {}
     assert not hechos().exists()
     assert "PROC-032-C-1" in text and "no se completa nada" in text
+
+
+@pytest.mark.django_db
+def test_an_update_without_the_key_keeps_the_requirements_and_records_the_update(
+        loaded, evaluator_user):
+    """REQ-233: un ítem anterior (sin `requisitos_participacion`) actualiza lo cargado sin
+    pisar `requirements`, y el hecho de actualización deja el antes y el después."""
+    from evaluon.portal.importers import procedure as importer
+    before = loaded.requirements
+    assert before["items"]
+    item = loaded.item
+    item.payload = {k: v for k, v in item.payload.items() if k != "requisitos_participacion"}
+    importer.load(evaluator_user, item)
+    loaded.refresh_from_db()
+    assert loaded.requirements == before
+    event = AuditEvent.objects.get(event_type=EventType.PORTAL_DECISION,
+                                   detail__action="actualizar_cargado")
+    assert "requirements" not in event.detail["before"]
+    assert "requirements" not in event.detail["after"]
+    assert event.detail["before"]["file_number"] == event.detail["after"]["file_number"]

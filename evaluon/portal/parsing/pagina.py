@@ -295,6 +295,10 @@ def _read_requirements(soup, page):
         for key, stem in _REQUIREMENT_PARTS:
             if stem in name and key not in parts:
                 parts[key] = block
+    # Una parte con título pero sin tabla ni el aviso «No se ingresaron…» no se dio por leída.
+    unreadable = [
+        key for key, block in parts.items()
+        if block.find("table") is None and "no se ingresaron" not in _fold(block.get_text())]
     items = []
     for key, _ in _REQUIREMENT_PARTS:
         if key not in parts:
@@ -318,8 +322,11 @@ def _read_requirements(soup, page):
         if key not in parts:
             _issue(page, "requisitos_participacion",
                    f"no se encontró la parte de requisitos {key}")
+        elif key in unreadable:
+            _issue(page, "requisitos_participacion",
+                   f"la parte de requisitos {key} no trae tabla ni el aviso de que no hay")
     page.data["requisitos_participacion"] = {
-        "leida": len(parts) == len(_REQUIREMENT_PARTS), "items": items}
+        "leida": len(parts) == len(_REQUIREMENT_PARTS) and not unreadable, "items": items}
 
 
 def _read_offers_summary(soup, page):
