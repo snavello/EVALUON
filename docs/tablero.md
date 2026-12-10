@@ -128,7 +128,7 @@ flowchart LR
 | [030 · Segunda pasada con un modelo externo](#030) | Los puntos que la lectura local deja sin determinar se pueden consultar a un modelo externo, solo con documentos publicados de la oferta y solo si un evaluador lo autoriza en pantalla viendo qué sale; la respuesta vuelve como propuesta con su cita y queda registrado quién autorizó, qué salió y cuánto costó (ADR-0096; adelanta la medición de modelo externo prevista en la 029) | 4 de 7 · Desarrollo | 14/17 | ████████░░ 82% |
 | [031 · Vista simple del evaluador](#031) | Cada sección abre con un resumen simple en vez de mosaicos: qué hay cargado, cómo está cada oferta en cinco estados con una sola cuenta para todas las pantallas, qué falta para dictaminar y la lista de puntos a la vista; todo número lleva a su detalle y coincide con él | 2 de 7 · Plan | 20/20 | ██████████ 100% |
 | [032 · El mismo requisito, tratado igual en todas las ofertas](#032) | Seis decisiones (ADR-0104): la marca de presentación sale del Portal, «no consta» se decide por la respuesta cerrada, manda la condición, consulta externa solo por el texto del pliego, el artículo citado se asocia solo, y «probablemente cumple» dice qué se confirmó | 4 de 7 · Desarrollo | 15/16 | █████████░ 94% |
-| [033 · Segunda lectura externa de los «Cumple», con las protecciones de la relectura](#033) | La segunda lectura externa de los «Cumple» no envía documentos de clases reservadas, exige la autorización del evaluador en pantalla y se puede pedir sobre una evaluación ya guardada (ADR-0107) | 4 de 7 · Desarrollo | 0/11 | ░░░░░░░░░░ 0% |
+| [033 · Segunda lectura externa de los «Cumple», con las protecciones de la relectura](#033) | La segunda lectura externa de los «Cumple» no envía documentos de clases reservadas, exige la autorización del evaluador en pantalla y se puede pedir sobre una evaluación ya guardada (ADR-0107) | 4 de 7 · Desarrollo | 10/11 | █████████░ 91% |
 | [034 · «Probablemente cumple» y «Probablemente no cumple», a la vista](#034) | Con evidencia para cumple y ninguna para no cumple, el punto es «Probablemente cumple»; los probables se muestran y cuentan como resultados propios en todas las pantallas, sobre la evaluación ya guardada (ADR-0109) | 6 de 7 · Auditoría | 10/10 | ██████████ 100% |
 
 <a id="001"></a>
@@ -2961,38 +2961,38 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Desarrollar: 11 tareas sin terminar.
-- ▶ T-479 · Agregar al esquema la etapa de la autorización y el pedido de cola de la segunda lectura (en curso)
-- ◐ T-478 · Contar, sin modificar nada ni enviar nada, cuántos «Cumple» del caso real son candidatos, cuáles se descartan y por qué causa, cuántos documentos citados ya tienen clase y cuántas decisiones de la Comisión hay (en verificación)
-- ○ T-480 · Hacer que la puerta exija la autorización también a esta etapa, la deje solo en modo directo y excluya los documentos de clase reservada o sin clasificar (pendiente)
-- ○ T-481 · Hacer que el verificador use la decisión previa y la autorización, guarde solo los puntos enviados sin pisar decisiones de la Comisión y no envíe dentro de una evaluación completa (pendiente)
-- ○ T-482 · Armar la lista de lo que saldría, con su costo estimado, y la autorización del evaluador para esta etapa (pendiente)
-- ○ T-483 · Hacer que el servicio con salida atienda el pedido: enviar punto por punto, guardar todo en una transacción y permitir reintentar sin pagar de nuevo (pendiente)
-- ○ T-484 · Mostrar en la sección «Evaluación y dictamen» el mosaico de la segunda lectura, con la lista, el aviso, el costo y el botón para autorizar (pendiente)
-- ○ T-485 · Probar que no queda un tercer camino por el que esta etapa envíe algo sin autorización ni protección por clase (pendiente)
-- ○ T-486 · Poner al día los comentarios del servicio de envío y el instructivo para que nombren las dos etapas (pendiente)
-- ○ T-487 · Calcular, sin enviar nada, lo que saldría de los 8 puntos del caso real y comprobar que el mensaje de cada uno no cambió (pendiente)
-- ○ T-488 · Desplegar al piloto, dejar que un evaluador autorice y haga el envío real desde la pantalla y medir una sola vez contra el umbral (pendiente)
+- **Próximo paso:** Desarrollar: 1 tarea sin terminar.
+- ▶ T-488 · Desplegar al piloto, dejar que un evaluador autorice y haga el envío real desde la pantalla y medir una sola vez contra el umbral (en curso)
 
 ### Qué se hizo
 
 - Etapas completas: Spec, Plan, Tareas.
+- ✓ T-478 · Contar, sin modificar nada ni enviar nada, cuántos «Cumple» del caso real son candidatos, cuáles se descartan y por qué causa, cuántos documentos citados ya tienen clase y cuántas decisiones de la Comisión hay
+- ✓ T-479 · Agregar al esquema la etapa de la autorización y el pedido de cola de la segunda lectura (`467a86e3` 2026-12-10)
+- ✓ T-480 · Hacer que la puerta exija la autorización también a esta etapa, la deje solo en modo directo y excluya los documentos de clase reservada o sin clasificar (`28d47e54` 2026-12-10)
+- ✓ T-481 · Hacer que el verificador use la decisión previa y la autorización, guarde solo los puntos enviados sin pisar decisiones de la Comisión y no envíe dentro de una evaluación completa (`dd01ca2e` 2026-12-10, `fbfe81c5` 2026-12-10, `c29b32b3` 2026-12-10)
+- ✓ T-482 · Armar la lista de lo que saldría, con su costo estimado, y la autorización del evaluador para esta etapa (`bf8aca76` 2026-12-10, `4b2bb31e` 2026-12-10)
+- ✓ T-483 · Hacer que el servicio con salida atienda el pedido: enviar punto por punto, guardar todo en una transacción y permitir reintentar sin pagar de nuevo (`a9fcba46` 2026-12-10, `c8436416` 2026-12-10, `51e13b61` 2026-12-10, `5eaddd96` 2026-12-10)
+- ✓ T-484 · Mostrar en la sección «Evaluación y dictamen» el mosaico de la segunda lectura, con la lista, el aviso, el costo y el botón para autorizar (`7daf72cc` 2026-12-10, `688e0761` 2026-12-10, `7f74979c` 2026-12-10)
+- ✓ T-485 · Probar que no queda un tercer camino por el que esta etapa envíe algo sin autorización ni protección por clase (`16f2a444` 2026-12-10)
+- ✓ T-486 · Poner al día los comentarios del servicio de envío y el instructivo para que nombren las dos etapas (`69986873` 2026-12-10, `34bc0a02` 2026-12-10)
+- ✓ T-487 · Calcular, sin enviar nada, lo que saldría de los 8 puntos del caso real y comprobar que el mensaje de cada uno no cambió
 
 ### Mapa de tareas
 
 ```mermaid
 flowchart TD
-  T478["◐ T-478 · Contar, sin modificar nada ni enviar nada,…"]:::review
-  T479["▶ T-479 · Agregar al esquema la etapa de la autorizac…"]:::active
-  T480["○ T-480 · Hacer que la puerta exija la autorización t…"]:::todo
-  T481["○ T-481 · Hacer que el verificador use la decisión pr…"]:::todo
-  T482["○ T-482 · Armar la lista de lo que saldría, con su co…"]:::todo
-  T483["○ T-483 · Hacer que el servicio con salida atienda el…"]:::todo
-  T484["○ T-484 · Mostrar en la sección «Evaluación y dictame…"]:::todo
-  T485["○ T-485 · Probar que no queda un tercer camino por el…"]:::todo
-  T486["○ T-486 · Poner al día los comentarios del servicio d…"]:::todo
-  T487["○ T-487 · Calcular, sin enviar nada, lo que saldría d…"]:::todo
-  T488["○ T-488 · Desplegar al piloto, dejar que un evaluador…"]:::todo
+  T478["✓ T-478 · Contar, sin modificar nada ni enviar nada,…"]:::done
+  T479["✓ T-479 · Agregar al esquema la etapa de la autorizac…"]:::done
+  T480["✓ T-480 · Hacer que la puerta exija la autorización t…"]:::done
+  T481["✓ T-481 · Hacer que el verificador use la decisión pr…"]:::done
+  T482["✓ T-482 · Armar la lista de lo que saldría, con su co…"]:::done
+  T483["✓ T-483 · Hacer que el servicio con salida atienda el…"]:::done
+  T484["✓ T-484 · Mostrar en la sección «Evaluación y dictame…"]:::done
+  T485["✓ T-485 · Probar que no queda un tercer camino por el…"]:::done
+  T486["✓ T-486 · Poner al día los comentarios del servicio d…"]:::done
+  T487["✓ T-487 · Calcular, sin enviar nada, lo que saldría d…"]:::done
+  T488["▶ T-488 · Desplegar al piloto, dejar que un evaluador…"]:::active
   T479 --> T480
   T480 --> T481
   T479 --> T482
@@ -3026,7 +3026,7 @@ flowchart TD
 | REQ-242 | El evaluador debe poder pedir esta segunda lectura desde la pantalla sobre una evaluación ya guardada, sin volver a evaluar. Corre en el proceso del sistema que ya tiene permitida la salida externa, no en el que lee las ofertas. | T-479, T-483, T-484, T-486, T-488 | ▶ en proceso |
 | REQ-243 | El resultado se agrega sin borrar nada: cada punto enviado queda con la respuesta de la segunda lectura; el que no se confirma pasa a «Probablemente cumple, a verificar» con lo que faltó (REQ-236). Las decisiones que la Comisión ya haya tomado sobre un punto no se pierden ni se pisan. | T-478, T-481, T-483, T-488 | ▶ en proceso |
 | REQ-244 | La etapa respeta los topes de gasto vigentes y se detiene sin enviar si el costo estimado los supera. Si una respuesta falla, no queda un resultado a medias: o se guarda todo el lote del procedimiento o no se guarda nada, y se puede reintentar sin pagar de nuevo lo ya respondido. | T-478, T-480, T-481, T-482, T-483, T-484, T-487, T-488 | ▶ en proceso |
-| REQ-245 | La misma protección por clase de documento rige si la etapa corre dentro de una evaluación completa. No puede quedar un camino de esta etapa que salga sin REQ-240 y REQ-241. | T-480, T-481, T-485, T-488 | ○ pendiente |
+| REQ-245 | La misma protección por clase de documento rige si la etapa corre dentro de una evaluación completa. No puede quedar un camino de esta etapa que salga sin REQ-240 y REQ-241. | T-480, T-481, T-485, T-488 | ▶ en proceso |
 
 <a id="034"></a>
 

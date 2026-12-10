@@ -52,17 +52,17 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 
 | Tarea | Qué | Requisitos | Depende de | Estado |
 |---|---|---|---|---|
-| T-478 | Contar, sin modificar nada ni enviar nada, cuántos «Cumple» del caso real son candidatos, cuáles se descartan y por qué causa, cuántos documentos citados ya tienen clase y cuántas decisiones de la Comisión hay | REQ-240, REQ-243, REQ-244 | — | en verificación |
-| T-479 | Agregar al esquema la etapa de la autorización y el pedido de cola de la segunda lectura | REQ-241, REQ-242 | — | en curso |
-| T-480 | Hacer que la puerta exija la autorización también a esta etapa, la deje solo en modo directo y excluya los documentos de clase reservada o sin clasificar | REQ-240, REQ-241, REQ-244, REQ-245 | T-479 | pendiente |
-| T-481 | Hacer que el verificador use la decisión previa y la autorización, guarde solo los puntos enviados sin pisar decisiones de la Comisión y no envíe dentro de una evaluación completa | REQ-240, REQ-243, REQ-244, REQ-245 | T-480 | pendiente |
-| T-482 | Armar la lista de lo que saldría, con su costo estimado, y la autorización del evaluador para esta etapa | REQ-240, REQ-241, REQ-244 | T-479, T-480 | pendiente |
-| T-483 | Hacer que el servicio con salida atienda el pedido: enviar punto por punto, guardar todo en una transacción y permitir reintentar sin pagar de nuevo | REQ-242, REQ-243, REQ-244 | T-481, T-482 | pendiente |
-| T-484 | Mostrar en la sección «Evaluación y dictamen» el mosaico de la segunda lectura, con la lista, el aviso, el costo y el botón para autorizar | REQ-240, REQ-241, REQ-242, REQ-244 | T-482, T-483 | pendiente |
-| T-485 | Probar que no queda un tercer camino por el que esta etapa envíe algo sin autorización ni protección por clase | REQ-245, REQ-240, REQ-241 | T-481, T-483 | pendiente |
-| T-486 | Poner al día los comentarios del servicio de envío y el instructivo para que nombren las dos etapas | REQ-241, REQ-242 | T-483 | pendiente |
-| T-487 | Calcular, sin enviar nada, lo que saldría de los 8 puntos del caso real y comprobar que el mensaje de cada uno no cambió | REQ-240, REQ-241, REQ-244 | T-482, T-483 | pendiente |
-| T-488 | Desplegar al piloto, dejar que un evaluador autorice y haga el envío real desde la pantalla y medir una sola vez contra el umbral | REQ-240, REQ-241, REQ-242, REQ-243, REQ-244, REQ-245 | T-484, T-485, T-486, T-487 | pendiente |
+| T-478 | Contar, sin modificar nada ni enviar nada, cuántos «Cumple» del caso real son candidatos, cuáles se descartan y por qué causa, cuántos documentos citados ya tienen clase y cuántas decisiones de la Comisión hay | REQ-240, REQ-243, REQ-244 | — | terminada |
+| T-479 | Agregar al esquema la etapa de la autorización y el pedido de cola de la segunda lectura | REQ-241, REQ-242 | — | terminada |
+| T-480 | Hacer que la puerta exija la autorización también a esta etapa, la deje solo en modo directo y excluya los documentos de clase reservada o sin clasificar | REQ-240, REQ-241, REQ-244, REQ-245 | T-479 | terminada |
+| T-481 | Hacer que el verificador use la decisión previa y la autorización, guarde solo los puntos enviados sin pisar decisiones de la Comisión y no envíe dentro de una evaluación completa | REQ-240, REQ-243, REQ-244, REQ-245 | T-480 | terminada |
+| T-482 | Armar la lista de lo que saldría, con su costo estimado, y la autorización del evaluador para esta etapa | REQ-240, REQ-241, REQ-244 | T-479, T-480 | terminada |
+| T-483 | Hacer que el servicio con salida atienda el pedido: enviar punto por punto, guardar todo en una transacción y permitir reintentar sin pagar de nuevo | REQ-242, REQ-243, REQ-244 | T-481, T-482 | terminada |
+| T-484 | Mostrar en la sección «Evaluación y dictamen» el mosaico de la segunda lectura, con la lista, el aviso, el costo y el botón para autorizar | REQ-240, REQ-241, REQ-242, REQ-244 | T-482, T-483 | terminada |
+| T-485 | Probar que no queda un tercer camino por el que esta etapa envíe algo sin autorización ni protección por clase | REQ-245, REQ-240, REQ-241 | T-481, T-483 | terminada |
+| T-486 | Poner al día los comentarios del servicio de envío y el instructivo para que nombren las dos etapas | REQ-241, REQ-242 | T-483 | terminada |
+| T-487 | Calcular, sin enviar nada, lo que saldría de los 8 puntos del caso real y comprobar que el mensaje de cada uno no cambió | REQ-240, REQ-241, REQ-244 | T-482, T-483 | terminada |
+| T-488 | Desplegar al piloto, dejar que un evaluador autorice y haga el envío real desde la pantalla y medir una sola vez contra el umbral | REQ-240, REQ-241, REQ-242, REQ-243, REQ-244, REQ-245 | T-484, T-485, T-486, T-487 | en curso |
 
 **Qué se puede hacer en paralelo** (sin dependencia entre sí y sin archivos compartidos):
 
