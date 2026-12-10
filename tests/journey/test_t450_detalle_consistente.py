@@ -203,7 +203,8 @@ def test_la_nota_del_paso_4_suma_con_cualquier_reparto():
         puntos = ([SimpleNamespace(estado="revisar", causa="ne")] * revisar
                   + [SimpleNamespace(estado="espera", causa="esp")] * esp
                   + [SimpleNamespace(estado="espera", causa="df")] * df)
-        totales = {"cumple": ok, "no_cumple": no, "no_aplica": na, "revisar": revisar, "espera": esp + df}
+        totales = {"cumple": ok, "prob_cumple": 0, "no_cumple": no, "prob_no_cumple": 0, "no_aplica": na,
+                   "revisar": revisar, "espera": esp + df}
         return SimpleNamespace(totales=totales, puntos=puntos, ofertas_evaluadas=1,
                                requisitos=SimpleNamespace(se_evaluan=sum(totales.values())))
 

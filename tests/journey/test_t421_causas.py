@@ -17,6 +17,7 @@ import pytest
 from evaluon.assessment import combine, condition
 from evaluon.assessment.models import Doubt, Outcome
 from evaluon.journey import opinion, por_hacer
+from tests.journey._evidencia import evidencia
 from tests.journey.test_opinion_028 import (  # noqa: F401  (fixture y ayudas del mismo caso)
     ARCHIVOS,
     caso,
@@ -120,9 +121,10 @@ def test_req222_los_tres_se_cuentan_por_separado_y_cargue_o_intime_es_solo_de_c(
     b = punto(caso, "constancia de inscripción", Outcome.NO_DETERMINADO, Doubt.SIN_DATO,
               explanation="No hay constancia de que se haya cargado.")
     c = punto(caso, "garantía de mantenimiento", Outcome.SIN_DOCUMENTO, explanation="Inventado.")
-    nombres = [opinion.name_of(x) for x in (a, b, c)]
+    nombres = [opinion.name_of(x, evidence=evidencia(x)) for x in (a, b, c)]
     assert nombres == [CS, NE, FD]
-    claves = [por_hacer.cause_of(a, False), por_hacer.cause_of(b, False), por_hacer.FD]
+    claves = [por_hacer.cause_of(a, False, evidencia(a)), por_hacer.cause_of(b, False, evidencia(b)),
+              por_hacer.FD]
     assert claves == [por_hacer.CS, por_hacer.NE, por_hacer.FD]
     vistas = opinion.build([a, b, c])
     todos = {x.pk: vistas[x.pk].summary for x in (a, b, c)}
@@ -132,7 +134,8 @@ def test_req222_los_tres_se_cuentan_por_separado_y_cargue_o_intime_es_solo_de_c(
         resumen = todos[x.pk]
         assert VIEJO not in " ".join([resumen.name, resumen.sentence, resumen.note, resumen.todo])
     # Las opciones de «Corregir» llevan el mismo valor interno con el rótulo nuevo.
-    etiquetas = dict(opinion.options([("sin_documento", ""), ("no_determinado", "")], b))
+    etiquetas = dict(opinion.options([("sin_documento", ""), ("no_determinado", "")], b,
+                                     evidence=evidencia(b)))
     assert etiquetas == {"sin_documento": FD, "no_determinado": NE}
 
 

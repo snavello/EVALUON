@@ -65,13 +65,14 @@ TIPO_TEXTO = {RequirementClass.FORMAL: "Formales", RequirementClass.ECONOMICO: "
               RequirementClass.TECNICO: "Técnicos"}
 
 
-def estado_de(cell, waiting=False, quoted=frozenset()):
+def estado_de(cell, waiting, quoted, evidence):
     """La clave de `TEXTO_CELDA` de una celda: `_bucket` (la única definición) y «esp» para lo que
     espera el informe técnico. `waiting`: el punto es de una fila técnica de una oferta sin el ok del
     informe; la decisión de esas filas es ese ok, así que se ven «Espera el informe técnico» aunque
     el sistema ya tenga una propuesta (que se sigue viendo en el panel). `quoted`: los resultados
-    con una cita de la oferta. Ver `por_hacer.visible_state`."""
-    return por_hacer.visible_state(cell, waiting, quoted)
+    con una cita de la oferta; `evidence`: la evidencia de cada punto (`PorHacer.evidencias`). Ver
+    `por_hacer.visible_state`."""
+    return por_hacer.visible_state(cell, waiting, quoted, evidence)
 
 
 # Las causas de cada estado que se desdobla (REQ-198, REQ-211): la clave de la dirección (`?causa=`) y la

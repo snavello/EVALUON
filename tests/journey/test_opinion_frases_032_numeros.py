@@ -77,5 +77,7 @@ def test_req239_nombrar_la_causa_no_mueve_los_cinco_estados(caso):  # noqa: F811
     estados_a, motivos_a, dif_a = _de(caso, a)
     estados_b, motivos_b, dif_b = _de(caso, b)
     assert estados_a == estados_b and dif_a == dif_b == []
+    # T-492 (REQ-246): `verificador.antes` ya no decide si un punto es «Probablemente cumple»: lo decide la
+    # evidencia guardada (`inclination`). Con o sin ese dato, el desglose es el mismo.
     assert motivos_a[por_hacer.EI] == 1 and motivos_a.get(por_hacer.PC, 0) == 0
-    assert motivos_b[por_hacer.PC] == 1 and motivos_b.get(por_hacer.EI, 0) == 0
+    assert motivos_b[por_hacer.EI] == 1 and motivos_b.get(por_hacer.PC, 0) == 0

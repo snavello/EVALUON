@@ -614,7 +614,7 @@ def _heat(user, procedure):
     if figures is None:
         return None
     evaluated = [status.evaluated for status in page.statuses]
-    waiting_cells = por_hacer.waiting_cells(page)
+    estados = por_hacer.de(page).estados  # la clasificación de cada punto, la de todas las pantallas
     rows = []
     for category, label in HEAT_TYPES:
         mine = [r for r in page.requirements if r.category == category]
@@ -623,8 +623,7 @@ def _heat(user, procedure):
             if not done or not mine:
                 cells.append(None)
                 continue
-            found = [por_hacer.visible_state(page.cells[(offer.pk, r.pk)],
-                                             (offer.pk, r.pk) in waiting_cells) for r in mine]
+            found = [estados[(offer.pk, r.pk)] for r in mine]
             total = sum(1 for key in found if key != por_hacer.NA)
             value = sum(1 for key in found if key == por_hacer.OK)
             cells.append(charts.HeatCell(value, total))

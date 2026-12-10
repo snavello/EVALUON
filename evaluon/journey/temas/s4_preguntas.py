@@ -387,17 +387,22 @@ def _closed_lines(procedure, live):
 # --- Las fichas ------------------------------------------------------------------------------------
 
 
-def _outcomes_of(result):
+def _outcomes_of(result, evidence):
     """Los resultados a los que se puede corregir: todos menos el propuesto (como el panel del
     punto, `review.pair_review`)."""
-    return opinion.corrected_options(result)
+    return opinion.corrected_options(result, evidence=evidence)
 
 
-def _ficha(anchor, offer, requirement, result, state, lines, *, por_decidir, is_evaluator):
+def _ficha(anchor, offer, requirement, result, state, lines, *, por_decidir, is_evaluator,
+           evidence=None):
+    """`evidence` (`PorHacer.evidencia`) es obligatoria para la ficha de un punto por decidir de un
+    evaluador, la única que ofrece «Corregir» (T-492)."""
+    if por_decidir and is_evaluator and evidence is None:
+        raise ValueError("La ficha de un punto por decidir necesita su evidencia")
     return Ficha(anchor=anchor, offer=offer, requirement=requirement, result=result,
                  icon=state[0], name=state[1], por_decidir=por_decidir,
                  can_decide=por_decidir and is_evaluator,
-                 outcomes=_outcomes_of(result) if por_decidir and is_evaluator else [],
+                 outcomes=_outcomes_of(result, evidence) if por_decidir and is_evaluator else [],
                  lines=lines)
 
 
@@ -418,7 +423,7 @@ def _group(page, found, question_lines, remedy_lines, is_evaluator):
     to_decide = found.claves_por_decidir
     # Decidido es lo mismo que cuenta `por_hacer`: con resultado, sin esperar el informe y sin estar
     # por decidir. Un punto rechazado o a la espera del informe no es ni una cosa ni la otra.
-    state_of = {key: por_hacer.visible_state(cell, key in waiting)
+    state_of = {key: por_hacer.holds(cell, key in waiting) or "decidible"
                 for key, cell in page.cells.items()}
     decided = {key for key, state in state_of.items()
                if state not in (por_hacer.ESP, por_hacer.PE)} - to_decide
@@ -437,7 +442,8 @@ def _group(page, found, question_lines, remedy_lines, is_evaluator):
         used.update(id(line) for line in lines)
         ficha = _ficha(f"punto-{point.offer.pk}-{point.requirement.pk}", point.offer,
                        point.requirement, point.cell.result, POINT_TO_DECIDE, lines,
-                       por_decidir=True, is_evaluator=is_evaluator)
+                       por_decidir=True, is_evaluator=is_evaluator,
+                       evidence=found.evidencia(point.key))
         ficha.answered = [line for line in mine if line.kind == "pregunta" and line.done]
         fichas.append(ficha)
 
@@ -505,7 +511,8 @@ def _add_context(fichas, user, procedure, page):
         view = dataclasses.replace(base, questions=_question_views(ficha.lines, base.say))
         ficha.opinion = view
         if ficha.outcomes:  # «Corregir»: el «no determinado», con el nombre de su causa (REQ-198)
-            ficha.outcomes = opinion.corrected_options(result, bool(view.quotes))
+            ficha.outcomes = opinion.corrected_options(result, bool(view.quotes),
+                                                       evidence=view.evidence)
         ficha.citations = [q.citation for q in view.quotes]
         ficha.read = view.read
         ficha.portal_groups = view.portal
@@ -615,12 +622,14 @@ class Tarjeta:
 
 
 # El estado de cada punto en el encabezado de su ficha, con los nombres de la cuenta única.
+# T-492: los dos probables se ven como «para revisar» (ícono y caja ocre) hasta que la pieza de las
+# pantallas de detalle (C3) les ponga su color y su marca.
 _ICONO = {"cumple": "cumple", "no_cumple": "nocumple", "no_aplica": "na", "revisar": "nodet",
-          "espera": "pend"}
+          "espera": "pend", "prob_cumple": "nodet", "prob_no_cumple": "nodet"}
 # La clase de la caja «Opinión del sistema» de cada estado (T-455): un color por estado, el mismo de la
 # tabla del resumen y del Cuadro (`journey/opinion.css`).
 _CAJA = {"cumple": "r-cumple", "no_cumple": "r-nocumple", "no_aplica": "r-na", "revisar": "r-nodet",
-         "espera": "r-espera"}
+         "espera": "r-espera", "prob_cumple": "r-nodet", "prob_no_cumple": "r-nodet"}
 
 
 def fichas_de(user, procedure, page, puntos, *, por_decidir=None, ademas=()):

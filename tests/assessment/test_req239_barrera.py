@@ -234,9 +234,11 @@ def test_the_portal_cumple_carries_the_second_reading_when_the_stage_is_active(
 def test_a_second_reading_that_does_not_hold_the_portal_cumple_is_not_a_cumple(
         reply, offer, operator_user, procedure, model, fake_external, portal_presentation):
     """REQ-239: si la segunda lectura responde `parcial` o `no`, el punto deja de ser «Cumple»: queda sin
-    determinar por `sin_corroborar`, con lo que dijo el verificador guardado. La pantalla lo nombra
-    «Probablemente cumple, a verificar» porque `por_hacer.first_conclusion` lee `verificador.antes.resultado`
-    (T-470), un campo cerrado."""
+    determinar por `sin_corroborar`, con lo que dijo el verificador guardado. Con la definición única de
+    «probable» (T-492, `inclination`) este punto no trae una lectura «cumple» con cita ni un dato del Portal
+    con su cita (la presentación por el Portal no es una regla de las que cuentan): la pantalla lo nombra
+    «Evidencia insuficiente en la oferta» y la Comisión lo revisa."""
+    from evaluon.assessment import inclination
     from evaluon.journey import por_hacer
 
     result = _evaluate(operator_user, procedure, model, fake_external, answer(reply, "el dato del Portal"),
@@ -246,8 +248,8 @@ def test_a_second_reading_that_does_not_hold_the_portal_cumple_is_not_a_cumple(
     assert result.facts["verificador"]["respuesta"] == reply
     # Lo que cuenta es el campo cerrado: antes era «Cumple» y el verificador no lo sostuvo.
     assert result.facts["verificador"]["antes"]["resultado"] == "cumple"
-    # La regla del Portal no guarda `facts.condiciones`: la primera conclusión sale de `verificador.antes`.
-    assert por_hacer.cause_of(result, True) == por_hacer.PC
+    # Sin evidencia guardada que lo incline (REQ-246): sigue «Para revisar», como cualquier sin corroborar.
+    assert por_hacer.cause_of(result, True, inclination.of_results([result])[result.pk]) == por_hacer.EI
 
 
 def test_with_the_stage_off_the_portal_cumple_stays_without_second_reading(

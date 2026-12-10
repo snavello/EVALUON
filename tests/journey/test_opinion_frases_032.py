@@ -28,6 +28,7 @@ from tests.journey.test_opinion_028 import (  # noqa: F401  (fixture y ayudas de
     verdicto,
     _vistas,
 )
+from tests.journey._evidencia import evidencia
 from tests.journey.test_opinion_fundada import visible
 
 pytestmark = pytest.mark.django_db
@@ -469,8 +470,8 @@ def test_req239_la_presentacion_por_el_portal_sin_corroborar_se_nombra_por_su_pr
     result = punto(caso, "garantía de mantenimiento", Outcome.NO_DETERMINADO, Doubt.SIN_CORROBORAR,
                    explanation="Inventado.",
                    facts={"regla": RULE_PORTAL_ELECTRONIC, "verificador": verificador})
-    assert por_hacer.cause_of(result, False) == clave
-    assert opinion.name_of(result) == nombre
+    assert por_hacer.cause_of(result, False, evidencia(result)) == clave
+    assert opinion.name_of(result, evidence=evidencia(result)) == nombre
     assert cuenta_estado(clave) == "revisar"
 
 

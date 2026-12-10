@@ -25,6 +25,7 @@ from evaluon.journey import reevaluar as datos
 from evaluon.tenders import models as m
 from evaluon.tenders.services import review
 from tests.accounts.test_session import TEST_PASSWORD
+from tests.journey._evidencia import evidencia
 from tests.assessment.test_matrix import decide, open_matrix
 from tests.journey.proceso.conftest import (
     DUDA,
@@ -239,7 +240,7 @@ def test_req211_la_opinion_del_punto_dice_su_nombre_su_frase_y_su_pregunta_sin_j
     cuerpo = texto[texto.index("Opinión del sistema"):]
     cuerpo = cuerpo[:cuerpo.index("Decisión de la Comisión")]
     assert not JERGA.search(cuerpo), JERGA.search(cuerpo)
-    assert opinion.name_of(result) == NOMBRE
+    assert opinion.name_of(result, evidence=evidencia(result)) == NOMBRE
     # El panel del Cuadro dice lo mismo.
     panel = client.get(reverse("expedientes:cuadro", args=[con_nse.procedure.pk])
                        + f"?celda={a.pk}-{con_nse.formal[0].pk}").content.decode()

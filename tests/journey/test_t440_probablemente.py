@@ -12,8 +12,9 @@ import re
 import pytest
 from django.urls import reverse
 
-from evaluon.assessment.models import Doubt, Outcome
+from evaluon.assessment.models import Doubt, Outcome, Step
 from evaluon.journey import bloque, memo, opinion, por_hacer
+from tests.journey._evidencia import evidencia
 from tests.journey.test_opinion_028 import (  # noqa: F401  (fixture y ayudas del mismo caso)
     caso,
     punto,
@@ -37,14 +38,23 @@ def hechos(dijo):
 
 
 def uno(caso, needle, explicacion, dijo):
-    return punto(caso, needle, Outcome.NO_DETERMINADO, Doubt.SIN_CORROBORAR,
-                 explanation=explicacion, facts=hechos(dijo) if dijo else {})
+    """El punto sin corroborar. T-492: el nombre sale de la evidencia guardada (`inclination`), así que
+    la primera lectura que «concluyó» se guarda como un paso de grupo con su cita ubicada."""
+    result = punto(caso, needle, Outcome.NO_DETERMINADO, Doubt.SIN_CORROBORAR,
+                   explanation=explicacion, facts=hechos(dijo) if dijo else {})
+    if dijo:
+        Step.objects.create(
+            run=result.run, offer=result.offer, requirement=result.requirement, purpose="grupo",
+            group_index=0, parsed={"resultado": dijo, "resultado_derivado": dijo,
+                                   "citas_ubicadas": [{"documento": 1, "pagina": 1}],
+                                   "citas_portal": []})
+    return result
 
 
 def test_req224_los_nombres_son_los_aprobados_y_cada_uno_tiene_su_cuenta():
     """REQ-224: nombres y cuentas propias; no son «Cumple» ni «No cumple»."""
-    assert PC == "Probablemente cumple, a verificar"
-    assert PN == "Probablemente no cumple, a verificar"
+    assert PC == "Probablemente cumple"
+    assert PN == "Probablemente no cumple"
     assert {por_hacer.PC, por_hacer.PN} <= set(por_hacer.SIN_DETERMINAR)
     assert por_hacer.cuenta(por_hacer.PC, 3) == "3 probablemente cumplen"
     assert por_hacer.cuenta(por_hacer.PN, 1) == "1 probablemente no cumple"
@@ -52,16 +62,17 @@ def test_req224_los_nombres_son_los_aprobados_y_cada_uno_tiene_su_cuenta():
 
 
 def test_req224_la_causa_sale_del_dato_estructurado_no_del_texto(caso):
-    """REQ-224: la conclusión de la primera lectura es `facts.condiciones[].resultado_modelo`; sin ella,
-    aunque el texto diga «cumple», el punto sigue siendo «Evidencia insuficiente»."""
+    """REQ-224, REQ-246: la clasificación sale de la evidencia guardada (`inclination`), no del texto; sin
+    ella, aunque el texto diga «cumple», el punto sigue siendo «Evidencia insuficiente»."""
     a = uno(caso, "constancia de inscripción", CUMPLE, "cumple")
     b = uno(caso, "declaración jurada", NO_CUMPLE, "no_cumple")
     c = uno(caso, "garantía de mantenimiento", CUMPLE, "")  # sin conclusión guardada
     d = punto(caso, "validez de la oferta", Outcome.NO_DETERMINADO, Doubt.SIN_CORROBORAR, explanation=CUMPLE,
               facts={"condiciones": [{"condicion": "x", "resultado_modelo": "no_determinado"}]})
-    claves = [por_hacer.cause_of(x, False) for x in (a, b, c, d)]
+    ev = {x.pk: evidencia(x) for x in (a, b, c, d)}
+    claves = [por_hacer.cause_of(x, False, ev[x.pk]) for x in (a, b, c, d)]
     assert claves == [por_hacer.PC, por_hacer.PN, por_hacer.EI, por_hacer.EI]
-    assert [opinion.name_of(x) for x in (a, b, c, d)] == [PC, PN, EI, EI]
+    assert [opinion.name_of(x, evidence=ev[x.pk]) for x in (a, b, c, d)] == [PC, PN, EI, EI]
     assert opinion.first_conclusion(a.facts) == "cumple"
 
 
@@ -125,8 +136,8 @@ def test_req224_las_pantallas_lo_nombran_y_lo_cuentan_aparte(caso):
     # T-442: los mosaicos ya no se dibujan; su texto sale de sus declaraciones, junto con la pantalla.
     texto = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", evaluacion)) + " " + " ".join(
         texto_de(t) for t in mosaicos_de_la_propuesta(caso.user, caso.procedure).values())
-    assert re.search(r"1 probablemente cumple\b", texto), texto
-    assert re.search(r"1 probablemente no cumple\b", texto)
+    # T-492: son dos estados propios de la cuenta (columna y mosaico), ya no una causa de «Para revisar».
+    assert "Probablemente cumple 1 punto" in texto and "Probablemente no cumple 1 punto" in texto, texto
     assert re.search(r"1 con evidencia insuficiente", texto)
     assert re.search(r"Puntos en .*la lectura concluyó que cumple y la revisión no pudo corroborarlo "
                      r"entero; cada uno dice qué falta verificar; los resuelve la Comisión", texto)

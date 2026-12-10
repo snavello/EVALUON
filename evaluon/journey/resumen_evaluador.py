@@ -255,6 +255,7 @@ def _menu(user, procedure):
     with permissions.viewing(user):
         found = por_hacer.de(memo.matrix_page(user, procedure.pk, channel=Channel.SCREEN))
     partes = [(found.para_revisar, "punto para revisar", "puntos para revisar"),
+              (found.probables, "probable por verificar", "probables por verificar"),
               (found.esperan_hoja, "punto que espera un documento (la hoja de compliance)",
                "puntos que esperan un documento (la hoja de compliance)"),
               (found.n_informes_por_cargar, "informe técnico por subir",

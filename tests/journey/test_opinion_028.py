@@ -38,6 +38,7 @@ from django.urls import reverse
 from evaluon.assessment import absence, calculations as calc, combine, condition, criteria, reach
 from evaluon.assessment import models as am
 from evaluon.assessment import not_applicable
+from evaluon.assessment.inclination import Evidence
 from evaluon.assessment.models import Doubt, Outcome
 from evaluon.assessment.signature import RULE as SIGNATURE_RULE
 from evaluon.assessment.services import export as export_service
@@ -45,6 +46,7 @@ from evaluon.assessment.services import matrix as matrix_service
 from evaluon.tenders import models as tm
 from evaluon.journey import memo, opinion, opinion_frases, points, por_hacer
 from tests.assessment.test_export import read_xlsx
+from tests.journey._evidencia import evidencia
 from tests.offers.conftest import make_offer
 from tests.journey.test_por_hacer import _detalle, _mosaicos, _texto  # noqa: F401
 from tests.assessment.test_matrix import open_matrix, requirement, three  # noqa: F401  (fixture)
@@ -394,7 +396,7 @@ def test_req210_un_tipo_de_cuenta_que_no_es_de_los_dos_activos_no_se_muestra(cli
         visto = visible(bloque)
         assert "La cuenta" not in visto and "no se pudo hacer la cuenta" not in visto
         assert "la oferta no trae lo que pide" not in visto  # T-441: con motivo propio, sin el genérico
-    assert por_hacer.cause_of(dos, False) == por_hacer.NE
+    assert por_hacer.cause_of(dos, False, Evidence()) == por_hacer.NE
     roto = point(procedure, evaluator, c, GUARANTEE, Outcome.CUMPLE, quotes=1,
                  facts={"cuenta": "basura", "lectura": ["x"], "ausencia": [], "regla": 5})
     for bloque in _vistas(client, procedure, roto).values():
@@ -671,10 +673,10 @@ def test_el_cuadro_dice_no_aplica_en_la_celda_y_el_nombre_completo_en_el_detalle
     assert cell_text(html, nueve.na_cita).startswith("No aplica")
     assert celda is not None
     assert "No aplica (condición que no se da)" in visible(opinion_block(panel(html)))
-    assert opinion.name_of(nueve.na_cita) == "No aplica (condición que no se da)"
+    assert opinion.name_of(nueve.na_cita, evidence=evidencia(nueve.na_cita)) == "No aplica (condición que no se da)"
     garantia = SimpleNamespace(outcome=Outcome.CUMPLE, doubt="", facts={
         "aplica": False, "regla": not_applicable.GUARANTEE_RULE})
-    assert opinion.name_of(garantia) == "No aplica"
+    assert opinion.name_of(garantia, evidence=Evidence()) == "No aplica"
 
 
 # --- La exportación nombra la causa ------------------------------------------------------------------
@@ -816,17 +818,17 @@ def test_adr0083_los_tres_casos_nuevos_son_evidencia_insuficiente_y_lo_demas_no_
           condicion("si_sin_cita"), condicion("citas_sin_ubicar"),
           condicion("contradiccion", [{"tipo": "oferta", "texto": ""}])]
     for facts in cs:
-        assert por_hacer.cause_of(_resultado(Doubt.SIN_DATO, facts), False) == por_hacer.CS, facts
-        assert por_hacer.cause_of(_resultado(Doubt.DUDA, facts), True) == por_hacer.CS, facts
+        assert por_hacer.cause_of(_resultado(Doubt.SIN_DATO, facts), False, Evidence()) == por_hacer.CS, facts
+        assert por_hacer.cause_of(_resultado(Doubt.DUDA, facts), True, Evidence()) == por_hacer.CS, facts
     for facts in ei:
-        assert por_hacer.cause_of(_resultado(Doubt.SIN_DATO, facts), False) == por_hacer.EI, facts
+        assert por_hacer.cause_of(_resultado(Doubt.SIN_DATO, facts), False, Evidence()) == por_hacer.EI, facts
     for facts in ne:
-        assert por_hacer.cause_of(_resultado(Doubt.SIN_DATO, facts), False) == por_hacer.NE, facts
+        assert por_hacer.cause_of(_resultado(Doubt.SIN_DATO, facts), False, Evidence()) == por_hacer.NE, facts
     # Solo cambia el «falta un dato»: los demás motivos se nombran como siempre.
-    assert por_hacer.cause_of(_resultado(Doubt.EXTERNO, ei[0]), True) == por_hacer.DF
-    assert por_hacer.cause_of(_resultado(Doubt.NO_SE_PUDO_EVALUAR, ei[0]), True) == por_hacer.NSE
-    assert por_hacer.cause_of(_resultado(Doubt.NO_SE_PUDO_LEER, ei[0]), False) == por_hacer.NE
-    assert por_hacer.cause_of(_resultado(Doubt.LECTURA_INCOMPLETA, ei[0]), False) == por_hacer.NE
+    assert por_hacer.cause_of(_resultado(Doubt.EXTERNO, ei[0]), True, Evidence()) == por_hacer.DF
+    assert por_hacer.cause_of(_resultado(Doubt.NO_SE_PUDO_EVALUAR, ei[0]), True, Evidence()) == por_hacer.NSE
+    assert por_hacer.cause_of(_resultado(Doubt.NO_SE_PUDO_LEER, ei[0]), False, Evidence()) == por_hacer.NE
+    assert por_hacer.cause_of(_resultado(Doubt.LECTURA_INCOMPLETA, ei[0]), False, Evidence()) == por_hacer.NE
 
 
 def test_adr0083_el_nombre_cambia_igual_en_toda_pantalla_y_las_cuentas_suman(client, nueve):

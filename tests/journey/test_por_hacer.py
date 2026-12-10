@@ -321,8 +321,9 @@ def test_req189_el_cuadro_da_los_numeros_del_modulo(client, caso, cuentas):
     filtros = {a.group(1): int(a.group(2)) for a in re.finditer(
         r'<a class="rv-chip" href="[^"]*"[^>]*>([^<]*?) \((\d+)\)</a>', html)}
     r = cuentas.por_resultado
-    revisar = sum(r.get(k, 0) for k in ("ne", "cs", "fd", "pc", "pn", "ei", "nse", "pe"))
+    revisar = sum(r.get(k, 0) for k in ("ne", "cs", "fd", "ei", "nse", "pe"))
     assert filtros == {"Todos": cuentas.total_puntos, "Cumple": r["ok"], "No cumple": r["no"],
+                       "Probablemente cumple": r.get("pc", 0), "Probablemente no cumple": r.get("pn", 0),
                        "No aplica": r.get("na", 0), "Para revisar": revisar,
                        "Espera un documento": r["esp"] + r["df"],
                        "Propuestos por el sistema, sin confirmar": (
@@ -432,8 +433,8 @@ def test_req188_los_once_resultados_tienen_un_solo_nombre():
     causa)."""
     assert list(por_hacer.RESULTADOS.values()) == [
         "Cumple", "No cumple", "Sin dato suficiente para decidir", "Falta saber si este punto aplica",
-        "Falta el documento", "Probablemente cumple, a verificar",
-        "Probablemente no cumple, a verificar", "Evidencia insuficiente en la oferta",
+        "Falta el documento", "Probablemente cumple",
+        "Probablemente no cumple", "Evidencia insuficiente en la oferta",
         "Se resuelve con una consulta externa", "No se pudo evaluar", "No aplica",
         "Espera el informe técnico", "Sin resultado"]
     assert por_hacer.POR_HACER == "Por hacer"

@@ -248,22 +248,22 @@ def test_los_nueve_textos_y_su_clave():
     assert {k: v[0] for k, v in vista.TEXTO_CELDA.items()} == {
         "ok": "Cumple", "no": "No cumple", "ne": "Sin dato suficiente para decidir",
         "cs": "Falta saber si este punto aplica", "fd": "Falta el documento",
-        "pc": "Probablemente cumple, a verificar", "pn": "Probablemente no cumple, a verificar",
+        "pc": "Probablemente cumple", "pn": "Probablemente no cumple",
         "ei": "Evidencia insuficiente en la oferta", "df": "Se resuelve con una consulta externa",
         "nse": "No se pudo evaluar",
         "esp": "Espera el informe técnico", "pe": "Sin resultado", "na": "No aplica"}
     # Cada sin determinar con el tono de su causa; sin el lila de lo externo (REQ-157).
     assert [vista.TEXTO_CELDA[k][1] for k in ("ne", "cs", "fd", "pc", "pn", "ei", "df", "nse")] == [
-        "nd", "nd", "nd", "nd", "nd", "mute", "nd", "nd"]
+        "nd", "nd", "nd", "okp", "nop", "mute", "nd", "nd"]
     na = SimpleNamespace(result=object(), effective_outcome=am.Outcome.CUMPLE,
                          effective_key=not_applicable.KEY, reason="")
-    assert vista.estado_de(na) == "na"
+    assert vista.estado_de(na, False, frozenset(), {}) == "na"
     sin = SimpleNamespace(result=None, effective_outcome=None, effective_key=None, reason="")
-    assert vista.estado_de(sin) == "pe"
+    assert vista.estado_de(sin, False, frozenset(), {}) == "pe"
     espera = SimpleNamespace(result=object(), effective_outcome=am.Outcome.NO_DETERMINADO,
                              effective_key=am.Outcome.NO_DETERMINADO,
                              reason=am.Doubt.PENDIENTE_INFORME_TECNICO)
-    assert vista.estado_de(espera) == "esp"
+    assert vista.estado_de(espera, False, frozenset(), {}) == "esp"
 
 
 def test_cada_celda_lleva_uno_de_los_cinco_nombres_y_los_siete_pasos_quedan_en_mas_detalle(client, caso_varios_en_curso):

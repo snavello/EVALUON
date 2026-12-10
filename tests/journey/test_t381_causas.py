@@ -23,6 +23,7 @@ from evaluon.assessment.models import Doubt, Outcome
 from evaluon.journey import cuenta as cuenta_unica
 from evaluon.journey import memo, opinion, por_hacer
 from tests.assessment.test_matrix import decide, three  # noqa: F401  (fixture)
+from tests.journey._evidencia import evidencia
 from tests.journey.test_opinion_fundada import (  # noqa: F401  (fixture)
     DECLARATION,
     GUARANTEE,
@@ -43,8 +44,8 @@ pytestmark = pytest.mark.django_db
 NE = "Sin dato suficiente para decidir"
 CS = "Falta saber si este punto aplica"
 FD = "Falta el documento"  # T-421 (REQ-222): «no se encontró el documento»
-PC = "Probablemente cumple, a verificar"  # T-440 (REQ-224)
-PN = "Probablemente no cumple, a verificar"
+PC = "Probablemente cumple"  # T-440 (REQ-224); T-492: un solo nombre, sin «, a verificar»
+PN = "Probablemente no cumple"
 EI = "Evidencia insuficiente en la oferta"
 DF = "Se resuelve con una consulta externa"
 NSE = "No se pudo evaluar"
@@ -99,8 +100,9 @@ def test_por_hacer_nombra_cada_causa_con_la_regla_del_adr(outcome, doubt, quoted
     Cuadro y todas las cuentas salen de acá)."""
     result = fake(outcome, doubt)
     cell = SimpleNamespace(result=result, effective_outcome=outcome, effective_key=outcome,
-                           reason=doubt)
-    found = por_hacer.bucket(cell, frozenset({1}) if quoted else frozenset())
+                           reason=doubt, state="propuesto")
+    found = por_hacer.bucket(cell, frozenset({1}) if quoted else frozenset(),
+                             {result.pk: evidencia(result)})
     assert por_hacer.RESULTADOS[found] == name
     assert found in por_hacer.SIN_DETERMINAR
 
@@ -111,19 +113,21 @@ def test_la_opinion_dice_el_nombre_de_la_causa_y_la_frase_de_la_enmienda(outcome
     """REQ-198: el encabezado de la opinión, letra por letra, el de la tabla de la enmienda: el
     nombre de la causa y una frase que no la repite."""
     result = fake(outcome, doubt)
-    assert (f"{opinion.name_of(result, quoted)} — {opinion.phrase_of(result, quoted=quoted)}"
-            == f"{name} — {phrase}")
+    assert (f"{opinion.name_of(result, quoted, evidence=evidencia(result))} — "
+            f"{opinion.phrase_of(result, quoted=quoted)}" == f"{name} — {phrase}")
 
 
 def test_espera_el_informe_y_no_aplica_no_cambian_y_no_cumple_es_solo_el_guardado():
     """REQ-198: «Espera el informe técnico» y «No aplica» siguen aparte; «No cumple» es solo el «no
     cumple» guardado (ADR-0083, punto 4)."""
     waiting = fake(Outcome.NO_DETERMINADO, Doubt.PENDIENTE_INFORME_TECNICO)
-    assert opinion.name_of(waiting) == "Espera el informe técnico"
+    assert opinion.name_of(waiting, evidence=evidencia(waiting)) == "Espera el informe técnico"
     na = fake(Outcome.CUMPLE, facts={"aplica": False, "regla": not_applicable.GUARANTEE_RULE})
-    assert opinion.name_of(na) == "No aplica"
-    assert opinion.name_of(fake(Outcome.NO_CUMPLE)) == "No cumple"
-    assert opinion.look_of(fake(Outcome.SIN_DOCUMENTO)) == ("nodet", "r-nodet")
+    assert opinion.name_of(na, evidence=evidencia(na)) == "No aplica"
+    no = fake(Outcome.NO_CUMPLE)
+    assert opinion.name_of(no, evidence=evidencia(no)) == "No cumple"
+    sd = fake(Outcome.SIN_DOCUMENTO)
+    assert opinion.look_of(sd, evidence=evidencia(sd)) == ("nodet", "r-nodet")
 
 
 def test_once_resultados_y_sus_cuentas_en_plural():
@@ -150,11 +154,12 @@ def test_corregir_nombra_el_no_determinado_por_la_causa_que_tendria_su_celda():
     celda (un resultado corregido no tiene motivo: según tenga cita); «no se encontró el documento»
     se lee «Falta el documento»."""
     met = fake(Outcome.CUMPLE)
-    assert dict(opinion.corrected_options(met, quoted=True))[Outcome.NO_DETERMINADO] == EI
-    assert dict(opinion.corrected_options(met, quoted=False))[Outcome.NO_DETERMINADO] == NE
-    assert dict(opinion.corrected_options(met))[Outcome.SIN_DOCUMENTO] == FD
+    ev = evidencia(met)
+    assert dict(opinion.corrected_options(met, quoted=True, evidence=ev))[Outcome.NO_DETERMINADO] == EI
+    assert dict(opinion.corrected_options(met, quoted=False, evidence=ev))[Outcome.NO_DETERMINADO] == NE
+    assert dict(opinion.corrected_options(met, evidence=ev))[Outcome.SIN_DOCUMENTO] == FD
     external = fake(Outcome.NO_DETERMINADO, Doubt.EXTERNO)
-    assert opinion.outcome_name(Outcome.NO_DETERMINADO, external) == DF
+    assert opinion.outcome_name(Outcome.NO_DETERMINADO, external, evidence=evidencia(external)) == DF
 
 
 # --- Un procedimiento con las tres causas a la vez ---------------------------------------------------
@@ -349,7 +354,8 @@ def test_evaluacion_mosaicos_tabla_por_hacer_y_propuesta(client, procedure, caus
     table = html[html.index('data-pieza="tabla-estados"'):]
     table = table[:table.index("</table>")]
     head = [visible(th) for th in re.findall(r"<th scope=\"col\"[^>]*>(.*?)</th>", table, re.S)]
-    assert head == ["Oferta", "Cumple", "No cumple", "No aplica", "Para revisar", "Espera un documento"]
+    assert head == ["Oferta", "Cumple", "Probablemente cumple", "No cumple", "Probablemente no cumple",
+                    "No aplica", "Para revisar", "Espera un documento"]
     # T-453: las causas van como aclaración agrupada bajo su estado y suman el número del estado.
     aclaracion = visible(html[html.index('class="rv-aclara"'):].split("</ul>", 1)[0])
     for name in (NE, FD, EI):
@@ -530,7 +536,7 @@ def test_el_tono_se_define_una_vez_y_vale_en_todas_partes(client, procedure, cau
     Cuadro muestra los tres nombres con su tono."""
     from evaluon.journey.tablero import charts
     from evaluon.journey.views import cuadro as vista
-    assert por_hacer.TONOS == {"ne": "nd", "cs": "nd", "fd": "nd", "pc": "nd", "pn": "nd", "ei": "mute", "df": "ext",
+    assert por_hacer.TONOS == {"ne": "nd", "cs": "nd", "fd": "nd", "pc": "okp", "pn": "nop", "ei": "mute", "df": "ext",
                                "nse": "nd"}
     for clave, tone in por_hacer.TONOS.items():
         assert charts.DONUT_TONES[clave] == tone

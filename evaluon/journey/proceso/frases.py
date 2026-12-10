@@ -8,6 +8,8 @@ from evaluon.journey import cuenta as cuentas
 from evaluon.journey import por_hacer
 
 _VERBOS = {cuentas.CUMPLE: ("cumple", "cumplen"), cuentas.NO_CUMPLE: ("no cumple", "no cumplen"),
+           cuentas.PROB_CUMPLE: ("probablemente cumple", "probablemente cumplen"),
+           cuentas.PROB_NO_CUMPLE: ("probablemente no cumple", "probablemente no cumplen"),
            cuentas.NO_APLICA: ("no aplica", "no aplican"),
            cuentas.REVISAR: ("para revisar", "para revisar"),
            cuentas.ESPERA: ("espera un documento", "esperan un documento")}
@@ -19,8 +21,11 @@ def _de(estado, n):
 
 
 def renglon_paso4(cuenta):
-    """«28 cumplen · 0 no cumplen · 21 no aplican · 20 para revisar · 27 esperan un documento»."""
-    return " · ".join(_de(e, cuenta.totales[e]) for e in cuentas.ESTADOS)
+    """«28 cumplen · 0 no cumplen · 21 no aplican · 20 para revisar · 27 esperan un documento». Los dos
+    probables (T-492) se nombran solo cuando hay alguno: la pieza de las frases de la portada (C1) decide
+    cómo se dicen; hasta entonces, sin ellos esta línea es la de siempre."""
+    return " · ".join(_de(e, cuenta.totales[e]) for e in cuentas.ESTADOS
+                      if cuenta.totales[e] or e not in cuentas.PROBABLES_ESTADOS)
 
 
 def renglon_paso6(cuenta):
