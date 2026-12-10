@@ -84,13 +84,7 @@ def notes_for(results):
                if not (r.outcome == Outcome.NO_DETERMINADO and r.doubt == Doubt.EXTERNO)]
     if not results:
         return {}
-    steps = defaultdict(list)
-    for run_id, requirement_id, documents in (
-            Step.objects.filter(run_id__in={r.run_id for r in results},
-                                requirement_id__in={r.requirement_id for r in results},
-                                purpose=Purpose.GRUPO)
-            .order_by("pk").values_list("run_id", "requirement_id", "documents")):
-        steps[(run_id, requirement_id)].append(documents)
+    steps = steps_for(results)
     return {r.pk: note_for(r.run, steps.get((r.run_id, r.requirement_id), [])) for r in results}
 
 
@@ -118,19 +112,39 @@ class ReadDocuments:
     partial: list = field(default_factory=list)  # títulos de los archivos leídos solo en parte
 
 
+def _is_derived(result):
+    """La corrida del resultado es una evaluación derivada (segunda lectura externa, REQ-243): lo dice su
+    `parameters["derivada_de"]`, ya cargado con la corrida (sin consultas)."""
+    parameters = getattr(result.run, "parameters", None)
+    return isinstance(parameters, dict) and parameters.get("derivada_de") is not None
+
+
 def steps_for(results):
     """`{(corrida, requisito): [documentos de cada pedido de lectura]}` de los `results` dados, con
-    una sola consulta a los pedidos al modelo (en el orden en que se hicieron)."""
+    una sola consulta a los pedidos al modelo (en el orden en que se hicieron). Una evaluación derivada no
+    tiene pedidos propios: se leen de su evaluación de origen (`inclination.origin_run_ids`, una consulta
+    más por nivel, solo si hay alguna derivada) y se guardan bajo la clave de la corrida del resultado."""
+    from evaluon.assessment.inclination import origin_run_ids
+
     steps = defaultdict(list)
     results = list(results)
     if not results:
         return steps
+    derived = {r.run_id for r in results if _is_derived(r)}
+    origins = origin_run_ids(derived) if derived else {}
+    # id de la corrida que tiene los pedidos -> corridas de los resultados que los leen
+    readers = defaultdict(set)
+    for r in results:
+        source = origins.get(r.run_id) if r.run_id in derived else r.run_id
+        if source is not None:
+            readers[source].add(r.run_id)
     for run_id, requirement_id, documents in (
-            Step.objects.filter(run_id__in={r.run_id for r in results},
+            Step.objects.filter(run_id__in=set(readers),
                                 requirement_id__in={r.requirement_id for r in results},
                                 purpose=Purpose.GRUPO)
             .order_by("pk").values_list("run_id", "requirement_id", "documents")):
-        steps[(run_id, requirement_id)].append(documents)
+        for reader in readers[run_id]:
+            steps[(reader, requirement_id)].append(documents)
     return steps
 
 
