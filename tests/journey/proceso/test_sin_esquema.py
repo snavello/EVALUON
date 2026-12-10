@@ -14,7 +14,7 @@ import evaluon
 # T-462 (spec 032) agregó la 0005 de `portal` y la 0014 de `tenders`.
 ULTIMAS = {
     "accounts": ("0003_tema_y_fotos", 3),
-    "assessment": ("0006_clase_del_requisito_y_pasadas", 6),
+    "assessment": ("0007_requisito_de_participacion_del_portal", 7),
     "audit": ("0010_segunda_pasada", 10),
     "norms": ("0008_normas_subidas", 8),
     "offers": ("0007_historial_y_alta_desde_los_archivos", 7),

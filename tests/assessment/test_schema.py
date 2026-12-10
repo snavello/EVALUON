@@ -396,6 +396,20 @@ def test_a_portal_citation_needs_item_kind_and_text(rows, portal_item):
         _portal_citation(rows, 9, portal_item, answer=rows.answer)
 
 
+def test_a_portal_citation_of_kind_requisito_is_accepted(rows, portal_item):
+    """REQ-233 (T-474): la cita del Portal de clase `requisito` (requisito de participación) lleva
+    ítem y texto como las demás clases; una clase desconocida sigue rechazada."""
+    assert am.PortalKind.REQUISITO.label == "requisito de participación"
+    cite = _portal_citation(rows, 2, portal_item, portal_kind="requisito",
+                            text="Requisitos de participación: Nota inventada (documentación electrónica)")
+    cite.refresh_from_db()
+    assert cite.portal_kind == "requisito"
+    with pytest.raises(IntegrityError), transaction.atomic():
+        _portal_citation(rows, 3, portal_item, portal_kind="requisitos")
+    with pytest.raises(IntegrityError), transaction.atomic():
+        _portal_citation(rows, 4, portal_item, portal_kind="requisito", text="")
+
+
 @pytest.mark.decision_literal
 def test_the_other_citation_kinds_refuse_the_portal_fields(rows, portal_item):
     """REQ-053: las citas de la oferta, del pliego y de una respuesta no llevan datos del
