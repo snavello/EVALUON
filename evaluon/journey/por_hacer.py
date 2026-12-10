@@ -210,7 +210,11 @@ def first_conclusion(facts):
     said = [c.get("resultado_modelo") for c in (_dict(facts).get("condiciones") or [])
             if isinstance(c, dict)]
     if not said:
-        return ""
+        # T-470: una regla por código («Cumple» de la presentación por el Portal) no guarda condiciones: la
+        # conclusión que la segunda lectura revisó es `facts.verificador.antes.resultado` (campo cerrado).
+        before = _dict(_dict(_dict(facts).get("verificador")).get("antes")).get("resultado")
+        return {"cumple": "cumple", "no_cumple": "no cumple"}.get(before, "") if isinstance(
+            before, str) else ""
     if "no_cumple" in said:
         return "no cumple"
     return "cumple" if all(s == "cumple" for s in said) else ""

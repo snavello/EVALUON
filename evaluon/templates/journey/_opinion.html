@@ -4,8 +4,11 @@
   <p class="op-linea op-l1">{% include "journey/_icono.html" with icon=o.icon name=s.name %} <b class="op-nombre">{{ s.name }}.</b> {{ s.sentence }}</p>
   {% if s.cites or s.note %}<p class="op-linea op-l2">{% for c in s.cites %}{% if not forloop.first %} &nbsp; {% endif %}<span class="op-cita">«{{ c.head }}»</span>{% if c.file %} · {{ c.file }}{% if c.page %}, pág. {{ c.page }}{% endif %}{% endif %}{% if c.document_id and not sin_original %} · <a href="{% url 'offers:document_original' c.document_id %}{% if c.page %}#page={{ c.page }}{% endif %}" target="_blank" rel="noopener">ver</a>{% endif %}{% endfor %}{{ s.note }}</p>{% endif %}
   {% if s.todo %}<p class="op-linea op-l3"><b>Qué hacer:</b> {{ s.todo }}{% if s.todo_link and not sin_original %} · <a href="{% url 'offers:document_original' s.todo_link.0 %}{% if s.todo_link.1 %}#page={{ s.todo_link.1 }}{% endif %}" target="_blank" rel="noopener">ver</a>{% endif %}</p>{% endif %}
+  {% if s.looked %}<p class="op-linea op-mirado">Lo que el sistema miró: «{{ s.looked.head }}»{% if s.looked.file %}, {{ s.looked.file }}{% if s.looked.page %} y página {{ s.looked.page }}{% endif %}{% endif %}.{% if s.looked.document_id and not sin_original %} · <a href="{% url 'offers:document_original' s.looked.document_id %}{% if s.looked.page %}#page={{ s.looked.page }}{% endif %}" target="_blank" rel="noopener">ver</a>{% endif %}</p>{% endif %}
+  {% for n in s.notes %}<p class="op-linea op-nota">{{ n }}</p>{% endfor %}
   {% endwith %}
   <details class="op-detalle"><summary>Ver el detalle</summary>
+  {% if o.norms_seen %}<p class="op-normas">{{ o.norms_seen }}</p>{% endif %}
   <p class="op-res">{% include "journey/_icono.html" with icon=o.icon name=o.name %} <b>{{ o.name }}</b>{% if o.phrase %} <span class="op-llano">— {{ o.phrase }}</span>{% endif %}</p>
   {% if o.layout %}
   {% if not sin_pliego %}<div class="op-fila op-pliego"><span class="op-et">El pliego pide</span><div class="op-cuerpo">
