@@ -70,6 +70,9 @@ HANDLERS = {
     # y T-428 y hasta entonces los manejadores levantan `NotImplementedError` al ejecutarse.
     JobKind.CLASSIFY_DOCUMENTS: "evaluon.second_pass.handlers.run_classify_documents",
     JobKind.SECOND_PASS: "evaluon.second_pass.handlers.run_second_pass",
+    # Feature 033 (ADR-0107, T-479): el manejador lo escribe T-483; hasta entonces el pedido
+    # falla con el motivo «manejador roto» y no tira al servicio.
+    JobKind.SECOND_READING: "evaluon.second_pass.handlers.run_second_reading",
 }
 
 # Qué hacer cuando un pedido de este tipo terminó bien (ya marcado `done`): función (o su ruta),

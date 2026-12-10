@@ -67,7 +67,9 @@ NO_ENGINE_KINDS = {tenders.JobKind.READ_DOCUMENT, tenders.JobKind.READ_OFFER_DOC
                    tenders.JobKind.PORTAL_EXPLORE, tenders.JobKind.PORTAL_REVIEW,
                    # Feature 030 (T-423): la segunda lectura va a un servicio externo con su propio
                    # proceso; no usa el motor de lotes local.
-                   tenders.JobKind.SECOND_PASS}
+                   tenders.JobKind.SECOND_PASS,
+                   # Feature 033 (T-479): lo mismo para la segunda lectura de los «Cumple».
+                   tenders.JobKind.SECOND_READING}
 
 
 # --- Armado -----------------------------------------------------------------------------------

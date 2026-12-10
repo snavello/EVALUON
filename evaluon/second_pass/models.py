@@ -92,6 +92,13 @@ class Mode(models.TextChoices):
     LOTES = "lotes", "Por lotes"
 
 
+class Stage(models.TextChoices):
+    """De qué etapa es una autorización (spec 033, T-479). Las filas anteriores son «relectura»."""
+
+    RELECTURA = "relectura", "Relectura de los puntos"
+    VERIFICADOR = "verificador", "Segunda lectura de los «Cumple»"
+
+
 class Authorization(models.Model):
     """Lo que autorizó un evaluador: una copia de la lista que vio (ADR-0100). Una por pedido."""
 
@@ -105,6 +112,8 @@ class Authorization(models.Model):
     host = models.CharField("servidor", max_length=120)
     model = models.CharField("modelo", max_length=120)
     mode = models.CharField("modo", max_length=10, choices=Mode.choices)
+    stage = models.CharField("etapa", max_length=12, choices=Stage.choices,
+                             default=Stage.RELECTURA)
     # Esfuerzo, pensamiento y `max_tokens`.
     parameters = models.JSONField("parámetros", default=dict)
     estimate_usd = models.DecimalField("estimado (USD)", max_digits=10, decimal_places=4)
@@ -124,6 +133,7 @@ class Authorization(models.Model):
         verbose_name_plural = "autorizaciones de segunda lectura"
         constraints = [
             _valid("mode", Mode, "second_pass_authorization_mode_valid"),
+            _valid("stage", Stage, "second_pass_authorization_stage_valid"),
         ]
 
     def __str__(self):

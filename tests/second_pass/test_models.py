@@ -108,3 +108,28 @@ def test_the_audit_event_with_a_new_type_is_stored(rows):
     """REQ-216: el hecho de una autorización se guarda con su tipo nuevo."""
     assert rows.event.event_type == EventType.SECOND_PASS_AUTH
     assert rows.decision_event.event_type == EventType.SECOND_PASS_DECIDE
+
+
+# --- T-479 (spec 033): la etapa de la autorización ---------------------------------------
+
+
+def _new_authorization(rows, **extra):
+    return sp.Authorization.objects.create(
+        procedure=rows.authorization.procedure, user=rows.evaluator, provider="anthropic",
+        host="api.anthropic.com", model="claude-sonnet-5-5", mode=sp.Mode.DIRECTO,
+        estimate_usd=0, case_cap_usd=5, spent_before_usd=0, list_sha256="4" * 64,
+        plan={}, event=rows.event, **extra)
+
+
+def test_an_authorization_has_a_stage_and_the_default_is_the_reread(rows):
+    """REQ-241: la autorización dice de qué etapa es; sin decirlo es la relectura de la 030."""
+    assert sp.Stage.RELECTURA == "relectura" and sp.Stage.VERIFICADOR == "verificador"
+    assert rows.authorization.stage == "relectura"
+    assert _new_authorization(rows, stage=sp.Stage.VERIFICADOR).stage == "verificador"
+    assert sp.Authorization.objects.get(pk=rows.authorization.pk).stage == "relectura"
+
+
+def test_a_stage_outside_the_two_is_rejected(rows):
+    """REQ-241: la etapa es de una lista cerrada de dos valores."""
+    with pytest.raises(IntegrityError), transaction.atomic():
+        _new_authorization(rows, stage="otra")

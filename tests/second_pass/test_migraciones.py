@@ -59,3 +59,59 @@ def test_the_migrations_go_back_and_forward_and_leave_nothing_behind():
         executor.migrate(executor.loader.graph.leaf_nodes())
     assert not MigrationExecutor(connection).migration_plan(
         MigrationExecutor(connection).loader.graph.leaf_nodes())
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_stage_column_applies_over_stored_authorizations_and_goes_back():
+    """REQ-241 (T-479, [A CONFIRMAR] de la 033): agregar `stage` con valor por omisión sobre una
+    tabla de solo inserción con filas ya guardadas no dispara el disparador `*_append_only`: la
+    fila queda como «relectura»; el deshacer y volver a aplicar también pasan."""
+    from django.contrib.auth import get_user_model
+    from evaluon.audit.models import Channel, EventType, Outcome
+    from evaluon.audit.services import record
+
+    def stage_column():
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT column_name FROM information_schema.columns WHERE "
+                           "table_name = 'second_pass_authorization' AND column_name = 'stage'")
+            return cursor.fetchone()
+
+    try:
+        _migrate(("second_pass", "0001_initial"))
+        assert stage_column() is None
+        user = get_user_model().objects.create_user(
+            username="evaluadora-t479", password="x", role="read_write")
+        event = record(EventType.SECOND_PASS_AUTH, outcome=Outcome.OK, channel=Channel.SCREEN,
+                       user=user)
+        _insert_old_authorization(user, event)
+        _migrate(("second_pass", "0002_etapa_de_la_autorizacion"))
+        assert stage_column() is not None
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT stage FROM second_pass_authorization")
+            assert cursor.fetchall() == [("relectura",)]
+        assert "verificador" in _definition("second_pass_authorization_stage_valid")
+        assert "second_pass_authorization_append_only" in _triggers_present()
+        _migrate(("second_pass", "0001_initial"))
+        assert stage_column() is None
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT count(*) FROM second_pass_authorization")
+            assert cursor.fetchone() == (1,)
+    finally:
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+def _insert_old_authorization(user, event):
+    """Una autorización guardada con el esquema de la 0001 (sin `stage`), por SQL."""
+    from evaluon.tenders.models import Procedure
+
+    procedure = Procedure.objects.create(
+        number="T479-INVENTADO", procedure_type="Inventado", subject="Objeto inventado",
+        authorization_date="2026-01-05", created_by=user)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO second_pass_authorization (procedure_id, user_id, at, provider, host, "
+            "model, mode, parameters, estimate_usd, case_cap_usd, spent_before_usd, list_sha256, "
+            "plan, event_id) VALUES (%s, %s, now(), 'anthropic', 'api.anthropic.com', 'm', "
+            "'directo', '{}', 0, 2, 0, %s, '{}', %s)",
+            [procedure.pk, user.pk, "5" * 64, event.pk])

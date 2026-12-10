@@ -18,7 +18,8 @@ def test_the_new_job_kinds_exist_and_second_pass_is_not_for_the_worker():
     nombra solo el que atiende el servicio con clave."""
     assert m.JobKind.CLASSIFY_DOCUMENTS == "classify_documents"
     assert m.JobKind.SECOND_PASS == "second_pass"
-    assert m.SECOND_PASS_JOB_KINDS == (m.JobKind.SECOND_PASS,)
+    # Feature 033 (T-479): suma `second_reading`, que también atiende solo ese servicio.
+    assert m.SECOND_PASS_JOB_KINDS == (m.JobKind.SECOND_PASS, m.JobKind.SECOND_READING)
     assert max(len(k) for k in m.JobKind.values) <= 20
 
 
@@ -66,3 +67,66 @@ def test_the_worker_does_not_mark_a_running_second_pass_job_as_interrupted(
     call_command("procesar_pedidos", "--hasta-vaciar", stdout=StringIO())
     job.refresh_from_db()
     assert job.status == m.JobStatus.RUNNING
+
+
+# --- T-479 (spec 033): el pedido de la segunda lectura de los «Cumple» ------------------------
+
+
+def test_second_reading_is_a_valid_job_kind_for_the_service_with_exit():
+    """REQ-242: `second_reading` es un tipo de pedido válido y lo atiende solo el servicio con
+    salida; `second_pass` sigue siendo otro tipo."""
+    assert m.JobKind.SECOND_READING == "second_reading"
+    assert m.JobKind.SECOND_PASS == "second_pass"
+    assert m.SECOND_PASS_JOB_KINDS == (m.JobKind.SECOND_PASS, m.JobKind.SECOND_READING)
+    assert max(len(k) for k in m.JobKind.values) <= 20
+
+
+def test_second_reading_is_registered_by_path_and_a_missing_handler_fails_the_job_cleanly(
+        procedure, evaluator_user):
+    """REQ-242: `HANDLERS` apunta a `second_pass.handlers.run_second_reading` (lo escribe T-483);
+    mientras no exista, el pedido queda `failed` con su motivo y no tira al servicio."""
+    assert jobs.HANDLERS[m.JobKind.SECOND_READING] == \
+        "evaluon.second_pass.handlers.run_second_reading"
+    job = jobs.enqueue(m.JobKind.SECOND_READING, procedure=procedure, requested_by=evaluator_user)
+    assert job.status == m.JobStatus.QUEUED and job.kind == "second_reading"
+    from evaluon.second_pass import handlers
+
+    if hasattr(handlers, "run_second_reading"):
+        pytest.skip("el manejador ya existe (T-483)")
+    jobs.run(job)
+    job.refresh_from_db()
+    assert job.status == m.JobStatus.FAILED and "second_reading" in job.error
+
+
+def test_the_registered_second_reading_handler_is_called_with_the_job(
+        procedure, evaluator_user, monkeypatch, settings):
+    """REQ-242: con un doble del manejador, el pedido llega con el `Job` y termina `done`."""
+    settings.EXTERNAL_ENABLED = True
+    settings.EXTERNAL_STAGES = {**settings.EXTERNAL_STAGES, "relectura": "externo"}
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "clave-de-prueba-no-real")
+    seen = []
+    monkeypatch.setitem(jobs.HANDLERS, m.JobKind.SECOND_READING, seen.append)
+    job = jobs.enqueue(m.JobKind.SECOND_READING, procedure=procedure, requested_by=evaluator_user)
+    call_command("procesar_segunda_pasada", "--hasta-vaciar", stdout=StringIO())
+    job.refresh_from_db()
+    assert seen == [job] or [j.pk for j in seen] == [job.pk]
+    assert job.status == m.JobStatus.DONE
+
+
+def test_the_common_worker_never_takes_second_reading(procedure, evaluator_user, monkeypatch):
+    """REQ-242: `procesar_pedidos` (el `worker` que lee ofertas) no toma `second_reading`, ni lo
+    marca «interrumpido» si está en curso; solo lo toma `procesar_segunda_pasada`."""
+    called = []
+    monkeypatch.setitem(jobs.HANDLERS, m.JobKind.SECOND_READING, called.append)
+    waiting = jobs.enqueue(m.JobKind.SECOND_READING, procedure=procedure,
+                           requested_by=evaluator_user)
+    running = jobs.enqueue(m.JobKind.SECOND_READING, procedure=procedure,
+                           requested_by=evaluator_user)
+    running.status = m.JobStatus.RUNNING
+    running.save(update_fields=["status"])
+    call_command("procesar_pedidos", "--hasta-vaciar", stdout=StringIO())
+    waiting.refresh_from_db()
+    running.refresh_from_db()
+    assert called == []
+    assert waiting.status == m.JobStatus.QUEUED and running.status == m.JobStatus.RUNNING
+    assert jobs.claim(exclude=(*m.PORTAL_JOB_KINDS, *m.SECOND_PASS_JOB_KINDS)) is None

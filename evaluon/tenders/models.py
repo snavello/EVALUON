@@ -343,6 +343,9 @@ class JobKind(models.TextChoices):
     # para lo que cada manejador necesite (T-427: la autorización).
     CLASSIFY_DOCUMENTS = "classify_documents", "Clasificar los documentos de las ofertas"
     SECOND_PASS = "second_pass", "Segunda lectura con un modelo externo"
+    # Feature 033 (ADR-0107 y ADR-0108): la segunda lectura de los «Cumple»; también la atiende
+    # solo `segunda_pasada_worker`. `target_id` es la autorización de esa etapa.
+    SECOND_READING = "second_reading", "Segunda lectura de los «Cumple»"
 
 
 # Tipos que atiende el servicio `portal_worker` y no el `worker` (ADR-0031).
@@ -351,7 +354,7 @@ PORTAL_JOB_KINDS = (JobKind.PORTAL_EXPLORE, JobKind.PORTAL_REVIEW)
 # Tipo que atiende solo el servicio `segunda_pasada_worker` (ADR-0099): el `worker` no lo toma,
 # porque es el único con clave y salida a internet. `classify_documents` es local y lo atiende
 # el `worker`.
-SECOND_PASS_JOB_KINDS = (JobKind.SECOND_PASS,)
+SECOND_PASS_JOB_KINDS = (JobKind.SECOND_PASS, JobKind.SECOND_READING)
 
 # Pedidos que nombran un borrador (feature 014). Solo `propose_procedure` puede no tener
 # procedimiento: el borrador de una oferta ya cuelga de uno.

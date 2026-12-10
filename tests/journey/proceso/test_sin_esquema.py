@@ -12,6 +12,7 @@ import evaluon
 # la 0012 de `tenders` y la 0006 de `assessment`: la 018 no agregó ninguna. T-423 (spec 030) agregó
 # la 0010 de `audit`, la 0013 de `tenders` y la 0001 de la app nueva `second_pass`.
 # T-462 (spec 032) agregó la 0005 de `portal` y la 0014 de `tenders`.
+# T-479 (spec 033) agregó la 0002 de `second_pass` y la 0015 de `tenders`.
 ULTIMAS = {
     "accounts": ("0003_tema_y_fotos", 3),
     "assessment": ("0007_requisito_de_participacion_del_portal", 7),
@@ -20,8 +21,8 @@ ULTIMAS = {
     "offers": ("0007_historial_y_alta_desde_los_archivos", 7),
     "portal": ("0005_requisitos_de_participacion", 5),
     "queries": ("0002_insert_only", 2),
-    "second_pass": ("0001_initial", 1),
-    "tenders": ("0014_articulos_citados", 14),
+    "second_pass": ("0002_etapa_de_la_autorizacion", 2),
+    "tenders": ("0015_segunda_lectura", 15),
 }
 
 
