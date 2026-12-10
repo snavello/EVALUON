@@ -26,7 +26,7 @@ mismo que los puntos con causa):
    (`facts.aplica` no es falso, `facts.regla` no es `condicion_no_se_da`) ni quedó con la lectura
    incompleta (`Result.doubt` distinto de `lectura_incompleta`): lo frenó una conclusión propia.
 5. `segunda_lectura` (decisión 4): `Result.doubt == "sin_corroborar"` («probablemente cumple» o
-   «probablemente no cumple, a verificar»).
+   «probablemente no cumple»).
 6. `articulo_citado` (decisión 6): ningún dato de la respuesta; el texto del pliego del requisito
    cita un artículo de una norma con número y año (`article_citations`), y el punto no tiene
    otra causa de las anteriores.
