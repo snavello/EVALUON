@@ -347,8 +347,7 @@ def test_req249_la_medicion_informa_los_siete_estados_y_suman_el_total(caso):
         "cumple": 3, "prob_cumple": 1, "no_cumple": 1, "prob_no_cumple": 1, "no_aplica": 1,
         "revisar": 4, "espera": 7}
     assert informe["puntos_para_revisar"] == 4 and len(puntos) == 18
-    texto = "
-".join(consistency.render(informe))
+    texto = " ".join(consistency.render(informe))
     assert ("puntos por estado de pantalla (los siete, suman 18): cumple 3, prob_cumple 1, no_cumple 1, "
             "prob_no_cumple 1, no_aplica 1, revisar 4, espera 7") in texto
     assert [p.inclination for p in puntos if p.screen == "prob_cumple"] == ["cumple"]
