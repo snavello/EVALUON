@@ -102,6 +102,14 @@ MISSING_MAX = 300  # `verifier.MISSING_MAX_CHARS`: lo que falta ya viene recorta
 WHY_NO_CONSTA_MIRADO = "no_consta_con_texto_mirado"
 PENDING_NO_CONSTA_MIRADO = ("La lectura no encontró que se dé la condición, pero copió un párrafo de la "
                             "oferta que conviene mirar. Indique si el punto rige para esta oferta.")
+# PENDIENTE DE APROBACIÓN DEL RESPONSABLE (T-476, causa `no_consta_con_cita_sin_ubicar` de la regla
+# `condicion_sin_determinar`: la lectura escribió un párrafo y el sistema no lo ubicó): no hay frase aprobada;
+# este texto es provisorio y se reemplaza por la que apruebe.
+WHY_NO_CONSTA_SIN_UBICAR = "no_consta_con_cita_sin_ubicar"
+# El nombre del punto («Falta saber si este punto aplica.») lo pone la ficha antes de la frase.
+PENDING_NO_CONSTA_SIN_UBICAR = ("La lectura no encontró que se dé la condición, pero escribió un párrafo que "
+                                "el sistema no pudo ubicar en los archivos de la oferta. Indique si el "
+                                "punto rige para esta oferta.")
 ALIAS = re.compile(r"\bD\d{1,3}\b")
 SENTENCE_MAX = 220  # una sola oración: más larga se corta
 
@@ -338,6 +346,10 @@ def _second_reading(view):
     """Frases 11 y 12: lo que concluyó la primera lectura y lo que dijo la segunda (`facts.verificador`,
     `respuesta` `parcial` o `no`). Vacío si el punto no pasó por ahí. Lo que falta se muestra tal cual."""
     verified = op._dict(_facts(view).get("verificador"))
+    if verified.get("respuesta") not in ("parcial", "no"):
+        # T-476 (REQ-236): sin la segunda lectura externa, la del contraste local (`facts.contraste`, mismos
+        # campos cerrados); si están las dos, manda el verificador externo.
+        verified = op._dict(_facts(view).get("contraste")) or verified
     answer = verified.get("respuesta")
     said = por_hacer.first_conclusion(_facts(view))
     if answer not in ("parcial", "no") or not said:
@@ -389,6 +401,8 @@ def situation_of(view):
             return 24
         if why == WHY_NO_CONSTA_MIRADO:
             return 25
+        if why == WHY_NO_CONSTA_SIN_UBICAR:
+            return 26
     if view.clash:
         return 12
     if rule == condition_rule.RULE_UNSURE or result.doubt == Doubt.CONTRADICCION:
@@ -738,6 +752,8 @@ def summary_of(view):
         cites = _condition_cites(view, ids)
     elif number == 25:
         sentence = PENDING_NO_CONSTA_MIRADO
+    elif number == 26:
+        sentence = PENDING_NO_CONSTA_SIN_UBICAR
     elif number in (7, 8):
         name = NOT_APPLICABLE_NAME
         sentence = _not_applicable_condition(view, number == 7)
