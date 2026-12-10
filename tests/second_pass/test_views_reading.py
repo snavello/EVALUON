@@ -681,3 +681,82 @@ def test_the_screen_is_reached_from_the_evaluation_tab(case, client):  # noqa: F
     log_in(client, case.user)
     text = page(client, case)
     assert 'id="d-segunda-lectura-cumple"' in text and "Segunda lectura de los «Cumple»" in text
+
+
+# --- Ajustes de la verificación (033-ajustes) ----------------------------------------------------
+
+
+def test_a_cut_send_says_how_many_points_went_out(case, client, monkeypatch):  # noqa: F811
+    """REQ-244: si el envío se corta con algo ya enviado, la pantalla lo cuenta («El envío se cortó. Salieron N
+    de M puntos y no se guardó ningún resultado. Al reintentar no se vuelve a pagar lo que ya salió.»); sin
+    nada enviado queda la frase de siempre; el guardado fallido con todo enviado conserva la frase 12."""
+    from evaluon.assessment import verifier
+    log_in(client, case.user)
+    authorize(client, case)
+    real = verifier.verify_many
+
+    def cut_after_the_first_offer(work, **kwargs):
+        real(work[:1], **kwargs)
+        raise RuntimeError("corte simulado")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(verifier, "verify_many", cut_after_the_first_offer)
+        job = serve()
+    assert job.error == "ReadingFailed: fallo_el_envio"
+    authorization = sp.Authorization.objects.get()
+    sent = reading_run.external_requests(authorization)
+    assert sent == 2
+    text = screen(client, case)
+    assert (f"El envío se cortó. Salieron {sent} de 3 puntos y no se guardó ningún resultado. Al reintentar "
+            "no se vuelve a pagar lo que ya salió.") in text
+    assert "No salió nada" not in text and "Reintentar" in text
+
+
+def test_the_text_of_a_cut_send_in_singular_and_the_other_cases():
+    """REQ-244: «Salió 1 de M puntos…»; sin nada enviado, la frase de siempre; guardado fallido con todo enviado,
+    la frase 12."""
+    one = views_reading.cut_text("fallo_el_envio", views_reading.P11_SIN_RESPUESTA, 1, 3)
+    assert one.startswith("El envío se cortó. Salió 1 de 3 puntos y no se guardó ningún resultado.")
+    assert views_reading.cut_text("fallo_el_envio", views_reading.P11_SIN_RESPUESTA, 0, 3) == \
+        views_reading.P11_SIN_RESPUESTA
+    assert views_reading.cut_text("fallo_el_guardado", views_reading.P12_GUARDADO, 3, 3) == \
+        views_reading.P12_GUARDADO
+    assert "Salieron 2 de 3" in views_reading.cut_text("fallo_el_guardado", views_reading.P12_GUARDADO, 2, 3)
+
+
+def test_a_post_without_the_hash_is_refused_as_a_changed_list(case, client):  # noqa: F811
+    """REQ-241: autorizar sin el campo `huella` se rechaza como `lista_cambiada`: ni autorización ni pedido."""
+    log_in(client, case.user)
+    response = client.post(url("lectura_autorizar", case))
+    assert response.status_code == 302 and "slc_motivo=lista_cambiada" in response["Location"]
+    assert not authorizations() and not reading_jobs().exists()
+
+
+def test_the_refusals_when_authorizing_have_their_sentences(case, client, monkeypatch):  # noqa: F811
+    """REQ-241, REQ-244: sin puntos, sin precio o configuración inválida, y tope superado al autorizar, cada
+    rechazo vuelve a la pantalla con su oración."""
+    log_in(client, case.user)
+    config = ("No puede salir: falta configurar el servicio de envío. Avise a quien administra el sistema.")
+    for reason, sentence in (("sin_puntos", "No hay puntos para enviar."), ("sin_precio", config),
+                             ("configuracion", config)):
+        assert sentence in screen(client, case, f"?slc_motivo={reason}"), reason
+    with monkeypatch.context() as patched:
+        patched.setattr(settings, "EXTERNAL_CASE_CAP_USD", Decimal("0.0001"))
+        response = authorize(client, case)
+        assert "slc_motivo=tope_superado" in response["Location"]
+        assert ("Este envío pasaría el tope de US$ 0,01 de este procedimiento. No puede salir."
+                in screen(client, case, "?slc_motivo=tope_superado"))
+    assert not authorizations()
+
+
+def test_a_finished_reading_with_nothing_left_shows_only_the_finished_sentence(case, client):  # noqa: F811
+    """REQ-243: terminada y sin nada más por enviar, no se dice «No hay puntos «Cumple»…» arriba de «La
+    segunda lectura terminó…»."""
+    case.fake.respond(NO)
+    log_in(client, case.user)
+    authorize(client, case)
+    serve()
+    assert listing(case).points == 0
+    text = screen(client, case)
+    assert "La segunda lectura terminó." in text
+    assert "No hay puntos «Cumple» para una segunda lectura." not in text

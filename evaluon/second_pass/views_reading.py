@@ -102,6 +102,8 @@ FAILED = {
     reading_run.INTERRUMPIDO: P11_SIN_RESPUESTA,
     reading_run.ERROR_INESPERADO: P11_SIN_RESPUESTA,
 }
+P_SIN_PUNTOS = "No hay puntos para enviar."
+P_CONFIGURAR = "No puede salir: falta configurar el servicio de envío. Avise a quien administra el sistema."
 FAILED_BEFORE_SENDING = "No salió nada y la evaluación local quedó como estaba."
 
 
@@ -245,8 +247,25 @@ def status_of(procedure):
         return Status(TERMINO, finished_text(state.counts or {}))
     if state.status == reading_run.FALLIDA:
         text = FAILED.get(state.reason, FAILED_BEFORE_SENDING)
+        if state.reason in CUT_REASONS:
+            text = cut_text(state.reason, text, reading_run.external_requests(authorization),
+                            _points_of(authorization))
         return Status(FALLO, text, can_retry=state.can_retry)
     return Status(FALLO, FAILED_BEFORE_SENDING, can_retry=state.can_retry)   # sin pedido
+
+
+CUT_REASONS = (reading_run.FALLO_EL_ENVIO, reading_run.INTERRUMPIDO, reading_run.ERROR_INESPERADO,
+               reading_run.FALLO_EL_GUARDADO)
+
+
+def cut_text(reason, default, sent, total):
+    """Lo que dice un envío que falló cuando ya salió algo: cuántos puntos salieron de cuántos. Si no salió
+    ninguno, la frase de siempre; si falló el guardado con todo enviado, la frase 12."""
+    if not sent or (reason == reading_run.FALLO_EL_GUARDADO and sent >= total):
+        return default
+    out = (f"{'Salió' if sent == 1 else 'Salieron'} {num(sent)} de {num(total)} puntos")
+    return (f"El envío se cortó. {out} y no se guardó ningún resultado. Al reintentar no se vuelve a pagar "
+            "lo que ya salió.")
 
 
 def finished_text(counts):
@@ -422,6 +441,8 @@ def build_screen(user, procedure, *, reason=""):
     if in_flight:
         screen.lead = ""   # lo que pasa con el envío lo dice su estado
         return screen
+    if status is not None and status.kind == TERMINO and not listing.points:
+        screen.lead = ""   # va solo la frase de terminada
     screen.show_list = True
     job = _classify_job(procedure)
     if job is not None:
@@ -450,16 +471,31 @@ def build_screen(user, procedure, *, reason=""):
             if listing.cap_usd is not None:
                 screen.cost_rest = (f"Ya se gastó {usd(listing.spent_usd)} de los {usd(listing.cap_usd)} "
                                     "de este procedimiento.")
-    # Lo que se avisa (cada aviso una vez): la lista que cambió y lo que impide autorizar.
+    # Lo que se avisa (cada aviso una vez): la lista que cambió, el rechazo al autorizar y lo que impide autorizar.
+    shown = []
+
+    def warn(tone, text):
+        if text not in shown:
+            shown.append(text)
+            screen.alerts.append((tone, text))
+
+    cap_text = (f"Este envío pasaría el tope de {usd(listing.cap_usd)} de este procedimiento. {P8_NO_SALE}"
+                if listing.cap_usd is not None else P8_NO_SALE)
     if reason == reading_authorize.LISTA_CAMBIADA:
-        screen.alerts.append(("nd", P8_LISTA_CAMBIO))
+        warn("nd", P8_LISTA_CAMBIO)
+    elif reason == reading_authorize.SIN_PUNTOS:
+        warn("nd", P_SIN_PUNTOS)
+    elif reason == reading_authorize.TOPE_SUPERADO:
+        warn("no", cap_text)
+    elif reason in (reading_authorize.SIN_PRECIO, reading_authorize.CONFIGURACION):
+        warn("no", P_CONFIGURAR)
     if listing.points:
-        if listing.exceeds_case_cap and listing.cap_usd is not None:
-            screen.alerts.append((
-                "no", f"Este envío pasaría el tope de {usd(listing.cap_usd)} de este procedimiento. "
-                      f"{P8_NO_SALE}"))
+        if listing.misconfigured or not listing.priced:
+            warn("no", P_CONFIGURAR)
+        elif listing.exceeds_case_cap:
+            warn("no", cap_text)
         elif not listing.can_authorize:
-            screen.alerts.append(("no", P8_NO_SALE))
+            warn("no", P8_NO_SALE)
     screen.sha = listing.list_sha256
     screen.can_authorize = bool(listing.can_authorize and not screen.classifying)
     return screen

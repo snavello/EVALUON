@@ -27,7 +27,7 @@
   {% endif %}
 
   {% if lc.show_list %}
-  {% for tone, text in lc.alerts %}{% if tone == "nd" %}<div class="sl-alerta sl-alerta-nd" role="alert"><p><b>{{ text }}</b></p></div>{% endif %}{% endfor %}
+  {% for tone, text in lc.alerts %}{% if tone == "nd" or not lc.points %}<div class="sl-alerta sl-alerta-{{ tone }}" role="alert"><p><b>{{ text }}</b></p></div>{% endif %}{% endfor %}
 
   {% for o in lc.offers %}
   <article class="dec sl-oferta slc-oferta">
