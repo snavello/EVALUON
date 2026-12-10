@@ -369,12 +369,14 @@ def _economic(page, found, counted):
 # --- Los descartes --------------------------------------------------------------------------------
 
 
-def _rows(found, procedure, is_evaluator, sentences):
+def _rows(found, procedure, is_evaluator, sentences, hacer=None):
     results = {ground.result.pk: ground.result for unit in found for ground in unit.grounds}
     fallbacks = {ground.requirement.pk: _excerpt(ground.requirement_text)
                  for unit in found for ground in unit.grounds}
     opinions = opinion.build(results.values(), sentences=sentences, fallbacks=fallbacks,
-                             conditions=condition_views)
+                             conditions=condition_views,
+                             estados=hacer.estados_de_resultados if hacer else None,
+                             sin_inclinar=hacer.sin_inclinar if hacer else ())
     rows = []
     for unit in found:
         icon, name = STATE_VIEW[unit.state]
@@ -407,7 +409,8 @@ def context(user, procedure, request):
     if not evaluated:
         return empty
     found = service.units(page)
-    rows = _rows(found, procedure, is_evaluator, points.sentences_of_page(page))
+    rows = _rows(found, procedure, is_evaluator, points.sentences_of_page(page),
+                 por_hacer.de(page))
     to_decide = sum(1 for r in rows if r.state == service.PROPOSED)
     counted = cuenta.of_procedure(user, procedure)  # la cuenta única (feature 031, T-453)
     return {**empty, "rows": rows, "to_decide": to_decide,

@@ -26,7 +26,7 @@ from django.test.utils import CaptureQueriesContext
 from evaluon.assessment import consistency
 from evaluon.assessment import inclination
 from evaluon.assessment import models as am
-from evaluon.journey import bloque, cuenta, memo, por_hacer, resumen_evaluador
+from evaluon.journey import bloque, cuenta, memo, opinion, por_hacer, resumen_evaluador
 from evaluon.journey.stages import matriz_evaluacion
 from tests.assessment.test_matrix import decide, open_matrix
 from tests.journey.proceso.conftest import (
@@ -43,14 +43,14 @@ FACTS_NO_CUMPLE = {"condiciones": [{"condicion": "x", "resultado_modelo": "no_cu
 SIETE = ("cumple", "prob_cumple", "no_cumple", "prob_no_cumple", "no_aplica", "revisar", "espera")
 
 
-def _crear(user, procedure, offer, resultados):
+def _crear(user, procedure, offer, resultados, numero=1):
     """Guarda una evaluación de `offer`: `{requisito: (resultado, duda, facts)}`."""
     version = procedure.matrix_versions.get(number=1)
     request = am.Request.objects.create(
         procedure=procedure, matrix_version=version, offers=[offer.pk], requirements=None,
         cause=am.Cause.MATRIZ, requested_by=user)
     run = am.Run.objects.create(
-        request=request, offer=offer, matrix_version=version, number=1, channel=am.Channel.SCREEN,
+        request=request, offer=offer, matrix_version=version, number=numero, channel=am.Channel.SCREEN,
         documents=[], norms={}, models_used={}, parameters={}, prompt_versions={})
     return {requisito.pk: am.Result.objects.create(
         run=run, offer=offer, requirement=requisito, outcome=outcome, doubt=doubt,
@@ -351,3 +351,51 @@ def test_req249_la_medicion_informa_los_siete_estados_y_suman_el_total(caso):
     assert ("puntos por estado de pantalla (los siete, suman 18): cumple 3, prob_cumple 1, no_cumple 1, "
             "prob_no_cumple 1, no_aplica 1, revisar 4, espera 7") in texto
     assert [p.inclination for p in puntos if p.screen == "prob_cumple"] == ["cumple"]
+
+
+# --- T-492: pruebas que faltaban (hallazgos H-1 y H-2 de la verificación) ----------------------------------
+
+
+def test_req252_una_fila_tecnica_sin_informe_espera_aunque_su_resultado_no_sea_pendiente(caso):
+    """REQ-252: una fila técnica sin el ok del informe, con resultado «sin determinar» y una lectura «cumple»
+    con cita (no «pendiente de informe»), sigue en «Espera un documento»; y su ficha tampoco la nombra probable."""
+    tecnica = caso.tecnicas[0]
+    # El resultado guardado no se puede modificar: se evalúa de nuevo ese punto con una duda y una lectura «cumple».
+    resultado = _crear(caso.user, caso.procedure, caso.offers[0], {tecnica: (ND, DUDA, {})},
+                       numero=2)[tecnica.pk]
+    _paso(resultado)
+    with memo.scope():
+        propios = cuenta.of_procedure(caso.user, caso.procedure)
+        estados = {p.key: p.estado for p in propios.puntos}
+        assert estados[(caso.offers[0].pk, tecnica.pk)] == "espera"
+        assert propios.totales["espera"] == 7 and cuenta.diferencias(propios) == []
+        page = memo.matrix_page(caso.user, caso.procedure.pk, channel=am.Channel.SCREEN)
+        hacer = por_hacer.de(page)
+        vista = opinion.build([resultado], estados=hacer.estados_de_resultados,
+                              sin_inclinar=hacer.sin_inclinar)[resultado.pk]
+    assert vista.name == opinion.WAITING and "Probablemente" not in vista.name
+
+
+def test_req249_diferencias_detecta_que_los_siete_no_suman_el_total(c):
+    """REQ-249: `diferencias` avisa si los siete estados de una oferta no suman lo que se evalúa, o si un total
+    no es la suma de las ofertas."""
+    import dataclasses
+    assert cuenta.diferencias(c) == []
+    roto = dataclasses.replace(c, requisitos=dataclasses.replace(c.requisitos, se_evaluan=c.requisitos.se_evaluan + 1))
+    assert any("suman 9" in d for d in cuenta.diferencias(roto))
+    otros = dict(c.totales, cumple=c.totales["cumple"] + 1)
+    assert any("Cumple" in d and "no es la suma" in d
+               for d in cuenta.diferencias(dataclasses.replace(c, totales=otros)))
+
+
+def test_req249_faltan_trae_verificar_solo_si_hay_probables(c, caso):
+    """REQ-249: con probables, `faltan` trae «verificar» con su cantidad y sus ofertas; sin ellos, no."""
+    faltas = {f.clave: f for f in c.faltan}
+    assert faltas[cuenta.F_VERIFICAR].cantidad == 2 == c.probables
+    assert faltas[cuenta.F_VERIFICAR].ofertas == (1,)
+    for requisito in caso.formal[:2]:  # la Comisión decide los dos probables
+        decide(caso.user, caso.ra[requisito.pk], am.Action.RECHAZAR, note="No corresponde.")
+    with memo.scope():
+        despues = cuenta.of_procedure(caso.user, caso.procedure)
+    assert despues.probables == 0
+    assert cuenta.F_VERIFICAR not in {f.clave for f in despues.faltan}

@@ -509,6 +509,20 @@ class PorHacer:
         return self.estados.get(key, PE)
 
     @cached_property
+    def sin_inclinar(self):
+        """Los ids de los resultados que la ficha no inclina a «probable»: el punto con decisión de la Comisión
+        o que espera un documento (REQ-250, REQ-252); manda eso, no la lectura guardada."""
+        return {cell.result.pk for key, cell in self.page.cells.items()
+                if cell.result is not None
+                and (cell.state != matrix_service.PENDING or self.estados[key] == ESP)}
+
+    @cached_property
+    def estados_de_resultados(self):
+        """`{id del resultado: clave de RESULTADOS}`: el estado visible de cada punto con resultado (REQ-250)."""
+        return {cell.result.pk: self.estados[key]
+                for key, cell in self.page.cells.items() if cell.result is not None}
+
+    @cached_property
     def _reparto(self):
         estados = self.estados
         por_oferta = {number: Counter() for number in sorted(self.shown)}

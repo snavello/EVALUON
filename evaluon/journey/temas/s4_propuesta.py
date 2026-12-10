@@ -360,7 +360,9 @@ def _cell_views(page, user, sentences=None):
     ids = [result.pk for result in results]
     # La opinión de todos los pares de una vez (citas, lo leído y la oración del pliego):
     # `journey/opinion.py`.
-    opinions = opinion.build(results, sentences=sentences, conditions=condition_views)
+    opinions = opinion.build(results, sentences=sentences, conditions=condition_views,
+                             estados=por_hacer_now.estados_de_resultados,
+                             sin_inclinar=por_hacer_now.sin_inclinar)
     last = {}
     for decision in (Decision.objects.filter(result_id__in=ids, action__in=review.STATE_ACTIONS)
                      .select_related("user").order_by("at", "pk")):
@@ -864,7 +866,9 @@ def par_context(request, procedure, offer_id, requirement_id, *, desde="par", fi
     # pregunta a la Comisión, de la misma definición que las demás pantallas.
     found = opinion.build([page.result], sentences={page.requirement.pk: sentences},
                           fallbacks={page.requirement.pk: _excerpt(cited[0].text) if cited else ""},
-                          conditions=condition_views)
+                          conditions=condition_views,
+                          estados=por_hacer.de(matrix).estados_de_resultados,
+                          sin_inclinar=por_hacer.de(matrix).sin_inclinar)
     view = found[page.result.pk]
     quoted = bool(view.quotes)
     if page.question:

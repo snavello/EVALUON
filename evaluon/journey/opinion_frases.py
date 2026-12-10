@@ -40,7 +40,7 @@ oración de esa explicación. Solo presentación: nada se decide acá (P3).
 | 17 | El sistema falló al evaluar | motivo «no se pudo evaluar» |
 | 18 | Requisito técnico | espera el informe técnico |
 | 19 | Hay lectura pero no alcanza el dato | `sin_dato` que no es la 13: «Sin dato suficiente para decidir» |
-| 20 | La lectura concluyó y la revisión no lo corroboró entero | `sin_corroborar` con conclusión de la primera lectura: «Probablemente cumple, a verificar» o «Probablemente no cumple, a verificar» |
+| 20 | La lectura concluyó y la revisión no lo corroboró entero | `sin_corroborar` con conclusión de la primera lectura: «Probablemente cumple» o «Probablemente no cumple» |
 
 T-421 (REQ-222): las tres causas que antes se llamaban «No encontrado en la oferta» (10, 13 y 19) se
 distinguen solo por datos estructurados (`Result.outcome`, `Result.doubt`, `facts.regla`), nunca por
@@ -737,19 +737,6 @@ def _todo_answer(view):
         title = re.split(r"(?<=\.)\s", title, 1)[0]
     # La pregunta va entera: es lo que la Comisión tiene que responder (T-455).
     return f"responda: {title}"
-
-
-def _clip(text, sentences=2, limit=SENTENCE_MAX):
-    """`text` en hasta `sentences` oraciones y `limit` caracteres; lo que sobra se corta en una palabra
-    con «…» (el texto entero está en el detalle)."""
-    text = " ".join((text or "").split())
-    parts = _SENTENCE_END.split(text)
-    short = " ".join(parts[:sentences])
-    if len(short) > limit:
-        short = cut_text(short, limit)
-    elif len(parts) > sentences:
-        short = short.rstrip(" ,;:.") + "…"
-    return short
 
 
 def _missing_document(view):

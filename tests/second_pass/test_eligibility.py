@@ -119,6 +119,11 @@ def test_a_probably_point_is_still_consultable_and_the_count_does_not_change(poi
         doubt=am.Doubt.SIN_CORROBORAR, exigence=am.Exigence.CONDICION, explanation="Lo dice el texto.",
         facts={"condiciones": [{"condicion": "Presentar los anexos", "resultado": "no_consta",
                                 "resultado_modelo": "cumple"}]})
+    # Feature 034: «probable» exige evidencia guardada: el paso de lectura que concluyó «cumple» con su cita.
+    am.Step.objects.create(
+        run=run, offer=case.a, requirement=case.f[5], purpose="grupo", group_index=0, documents=[],
+        parsed={"resultado": "cumple", "resultado_derivado": "cumple", "citas_portal": [], "condiciones": [],
+                "citas_ubicadas": [{"documento": 1, "pagina": 1, "inicio": 0, "fin": 5}]})
     after = found(case)
     assert after[(case.a.pk, case.f[5].pk)] == "pc"
     assert len(after) == 6 and set(after) == set(before)

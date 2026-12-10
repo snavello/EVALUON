@@ -1747,17 +1747,22 @@ def _steps_of(results):
     return {key: store[key] for key in keys}
 
 
-def build(results, *, sentences=None, fallbacks=None, conditions=None):
+def build(results, *, sentences=None, fallbacks=None, conditions=None, estados=None, sin_inclinar=()):
     """`{id del resultado: Opinion}` de los `results` dados, con un número fijo de consultas: las
     citas (`basis.grounds_of`), los pedidos de lectura (`reading_note.steps_for`) y, si falta, la
     corrida. `sentences` es `{id del requisito: [Sentence]}` (`points.sentences_of_page`); sin él,
     se buscan juntas las de todos los requisitos. `fallbacks` es `{id del requisito: cita}` para el que
-    no tiene punto guardado. `conditions` arma las condiciones del requisito desde `facts`."""
+    no tiene punto guardado. `conditions` arma las condiciones del requisito desde `facts`. `sin_inclinar` son los
+    ids (`PorHacer.sin_inclinar`) de los puntos con decisión de la Comisión o a la espera de un documento: su
+    opinión no se inclina a «probable»; `estados` (`PorHacer.estados_de_resultados`) dice cuáles esperan (REQ-250)."""
     results = [r for r in results if r is not None]
     if not results:
         return {}
     _ensure_runs(results)
     evidences = inclination.of_results(results)  # una consulta para todos; la misma función de todo
+    if sin_inclinar:
+        evidences = {pk: (inclination.Evidence() if pk in sin_inclinar else found)
+                     for pk, found in evidences.items()}
     grounds = basis.grounds_of([r.pk for r in results])
     # Los pedidos de lectura hacen falta para decir qué se leyó (sin cita de la oferta) y para
     # nombrar los archivos del porqué; si ningún resultado los necesita, no se consultan.
@@ -1784,6 +1789,10 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
         evidence = evidences[result.pk]
         cause = point_cause(result, bool(offer_quotes), evidence=evidence)
         icon, css = look_of(result, bool(offer_quotes), evidence=evidence)
+        name = name_of(result, quoted=bool(offer_quotes), evidence=evidence)
+        if (estados and estados.get(result.pk) == por_hacer.ESP
+                and result.outcome == Outcome.NO_DETERMINADO):
+            name, (icon, css) = WAITING, WAITING_LOOK  # espera un documento: no se nombra por su lectura (REQ-250)
         external = result.outcome == Outcome.NO_DETERMINADO and result.doubt == Doubt.EXTERNO
         concluded = result.outcome == Outcome.CUMPLE
         titles = alias_titles(result.run, steps.get((result.run_id, result.requirement_id), []))
@@ -1792,7 +1801,7 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
         gaps = (reach.relevant if reach is not None
                 else read.gaps if read is not None else None)
         found[result.pk] = view = Opinion(
-            result=result, icon=icon, css=css, name=name_of(result, quoted=bool(offer_quotes), evidence=evidence),
+            result=result, icon=icon, css=css, name=name,
             phrase=phrase_of(result, quoted=bool(offer_quotes), portal=bool(portal), where=where,
                              gaps=gaps),
             why=why_of(result.explanation, titles,
