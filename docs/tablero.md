@@ -3046,7 +3046,7 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** El planificador entrega `plan.md` (en el carril liviano, el «Plan corto» de la spec); lo aprueba el responsable.
+- **Próximo paso:** Aprobar el plan (compuerta del responsable).
 
 ### Qué se hizo
 
@@ -3056,7 +3056,7 @@ flowchart LR
 
 | Requisito | Descripción | Tareas | Estado |
 |---|---|---|---|
-| REQ-246 | Un punto es «Probablemente cumple» cuando el sistema no puede darlo por «Cumple», hay evidencia para cumple (alguna lectura concluyó «cumple» y encontró una cita en la oferta, o hay un dato del Portal que lo apoya) y no hay evidencia para no cumple (ninguna lectura ni condición dio «no cumple»). | — | — |
+| REQ-246 | Un punto es «Probablemente cumple» cuando el sistema no puede darlo por «Cumple», hay evidencia para cumple (alguna lectura concluyó «cumple» y encontró una cita en la oferta, o hay un dato del Portal que lo apoya) y no hay evidencia para no cumple (ninguna lectura ni condición dio «no cumple», y no hay una contradicción registrada entre lecturas ni entre la lectura y la condición del requisito). | — | — |
 | REQ-247 | Un punto es «Probablemente no cumple» cuando el sistema no puede darlo por «No cumple», hay evidencia para no cumple y no hay evidencia para cumple. | — | — |
 | REQ-248 | Con evidencia en los dos sentidos, o sin ninguna, el punto sigue «Para revisar» con su motivo de hoy. Cuando hay evidencia en los dos sentidos, la ficha muestra las dos. | — | — |
 | REQ-249 | «Probablemente cumple» y «Probablemente no cumple» se muestran y se cuentan como resultados propios, junto a «Cumple», «No cumple», «No aplica», «Para revisar» y «Espera un documento», en todas las pantallas donde hoy se ven los cinco: resumen del procedimiento, tabla por oferta, tarjetas de «Ofertas», listas de puntos y sus filtros, Cuadro de cumplimiento y «Qué falta para dictaminar». Los siete suman el total de puntos, igual en todas las pantallas. | — | — |
