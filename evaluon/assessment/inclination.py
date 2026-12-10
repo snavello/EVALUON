@@ -31,7 +31,7 @@ la Comisión (los resultados que no son candidatos dan una `Evidence` con `candi
 
 **Contrato para las pantallas.**
 
-    evidence = inclination.of_results(results)      # {result.pk: Evidence}; 2 consultas como máximo
+    evidence = inclination.of_results(results)      # {result.pk: Evidence}; 2 consultas más una por nivel de derivación
     kind = inclination.inclination(evidence[pk])    # "cumple" | "no_cumple" | ""
 
 `of_results` pide una sola consulta con los pasos de grupo de todos los resultados (claves del JSON, sin

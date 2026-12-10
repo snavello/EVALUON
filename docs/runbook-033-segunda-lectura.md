@@ -104,7 +104,7 @@ abrir `.env`.
    gastado. Si falta clasificar algún documento citado, dice que está revisando; esperar.
 4. «Ver qué saldría» solo arma la lista: no autoriza ni envía.
 5. Después: la cuenta de `external_request` tiene que ser la misma (**0 pedidos nuevos**).
-6. `ver_pantallas.py` sin pantallas en error.
+6. Abrir la pantalla como evaluador y comprobar que no queda ninguna pantalla en error.
 
 ## 6. Cómo se usa
 
@@ -159,13 +159,13 @@ Gasto real por etapa: `python manage.py gasto_externo --por-etapa` (corrido por 
 ## 10. Si algo falla
 
 El pedido queda `fallida` con uno de estos motivos (`reading_run.FAILURES`). Todos se reintentan desde la pantalla
-cuando se resuelve la causa, salvo `ya_guardada`.
+cuando se resuelve la causa, salvo `ya_guardada` y `autorizacion_vencida`, que no se reintentan.
 
 | Motivo | Qué significa |
 |---|---|
 | `funcion_apagada` | El interruptor general o la etapa están apagados, o el servicio no tiene la clave. Revisar las variables y el archivo de la clave (sin abrirlo). |
 | `autorizacion_invalida` | La autorización no existe, es de otro procedimiento o de otra etapa. |
-| `autorizacion_vencida` | Hay una autorización más nueva para el procedimiento; esta ya no se usa. |
+| `autorizacion_vencida` | Hay una autorización más nueva para el procedimiento; esta ya no se usa y no se reintenta: se autoriza de nuevo desde la pantalla. |
 | `ya_guardada` | La autorización ya tiene su guardado: no hay nada más que enviar ni guardar. |
 | `otro_en_curso` | Hay otro pedido corriendo para la misma autorización; esperar a que termine. |
 | `lista_vacia` | Ningún punto autorizado puede salir ahora (cambiaron, se decidieron o ya no cumplen las reglas). Volver a mirar la lista. |

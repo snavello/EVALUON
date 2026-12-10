@@ -1,5 +1,7 @@
 # Runbook · Segunda pasada con un modelo externo (feature 030)
 
+Para la segunda lectura externa de los «Cumple» (feature 033), ver `docs/runbook-033-segunda-lectura.md`.
+
 Qué es: un servicio aparte, `segunda_pasada_worker`, que atiende en segundo plano los pedidos de la segunda
 lectura externa (ADR-0099). Es el único con la clave del proveedor y, junto con `portal_worker`, el único con
 salida a internet. `app` y `worker` no reciben la clave ni la red de salida. Apagada la función, nada de esto
