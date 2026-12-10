@@ -35,7 +35,7 @@ Qué significa cada prefijo:
 | **P10** |  | Simplicidad |  |
 | **P11** |  | Compuertas humanas |  |
 
-## Features (33)
+## Features (34)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -64,6 +64,7 @@ Qué significa cada prefijo:
 | **031** | 031 | Vista simple del evaluador: Cada sección abre con un resumen simple en vez de mosaicos: qué hay cargado, cómo está cada oferta en cinco… |  |
 | **032** | 032 | El mismo requisito, tratado igual en todas las ofertas: Seis decisiones (ADR-0104): la marca de presentación sale del Portal, «no consta» se decide por la respuesta… |  |
 | **033** | 033 | Segunda lectura externa de los «Cumple», con las protecciones de la relectura: La segunda lectura externa de los «Cumple» no envía documentos de clases reservadas, exige la autorización… |  |
+| **034** | 034 | «Probablemente cumple» y «Probablemente no cumple», a la vista: Con evidencia para cumple y ninguna para no cumple, el punto es «Probablemente cumple»; los probables se… |  |
 | **004** | 004 | Evaluación asistida de ofertas: Por cada oferta y cada requisito de la matriz, una propuesta de cumple, no cumple o no determinado con su… |  |
 | **005** | 005 | Hojas de compliance: La carga, por la Comisión, del documento de compliance de cada oferta: lo verificado en sistemas no… |  |
 | **009** | 009 | Validación continua con la Comisión: Un circuito único para que la Comisión responda y valide preguntas y respuestas del sistema, y registre sus… |  |
@@ -73,7 +74,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (483)
+## Tareas (494)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -560,8 +561,19 @@ Qué significa cada prefijo:
 | **T-474** | 032 | Admitir en la base la cita del Portal de clase «requisito de participación», que la regla de presentación necesita… | terminada |
 | **T-475** | 032 | Mandar a «Para revisar» el punto cuya condición quedó «no se da» por un «no consta» con párrafo copiado y sin nada del… | terminada |
 | **T-476** | 032 | Mandar a revisión el «no consta» con párrafo escrito y no encontrado, guardar en campos cerrados la respuesta del… | terminada |
+| **T-478** | 033 | Contar, sin modificar nada ni enviar nada, cuántos «Cumple» del caso real son candidatos, cuáles se descartan y por qué… | en verificación |
+| **T-479** | 033 | Agregar al esquema la etapa de la autorización y el pedido de cola de la segunda lectura | en curso |
+| **T-480** | 033 | Hacer que la puerta exija la autorización también a esta etapa, la deje solo en modo directo y excluya los documentos… | pendiente |
+| **T-481** | 033 | Hacer que el verificador use la decisión previa y la autorización, guarde solo los puntos enviados sin pisar decisiones… | pendiente |
+| **T-482** | 033 | Armar la lista de lo que saldría, con su costo estimado, y la autorización del evaluador para esta etapa | pendiente |
+| **T-483** | 033 | Hacer que el servicio con salida atienda el pedido: enviar punto por punto, guardar todo en una transacción y permitir… | pendiente |
+| **T-484** | 033 | Mostrar en la sección «Evaluación y dictamen» el mosaico de la segunda lectura, con la lista, el aviso, el costo y el… | pendiente |
+| **T-485** | 033 | Probar que no queda un tercer camino por el que esta etapa envíe algo sin autorización ni protección por clase | pendiente |
+| **T-486** | 033 | Poner al día los comentarios del servicio de envío y el instructivo para que nombren las dos etapas | pendiente |
+| **T-487** | 033 | Calcular, sin enviar nada, lo que saldría de los 8 puntos del caso real y comprobar que el mensaje de cada uno no cambió | pendiente |
+| **T-488** | 033 | Desplegar al piloto, dejar que un evaluador autorice y haga el envío real desde la pantalla y medir una sola vez contra… | pendiente |
 
-## Requisitos (245)
+## Requisitos (252)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -810,8 +822,15 @@ Qué significa cada prefijo:
 | **REQ-243** | 033 | El resultado se agrega sin borrar nada: cada punto enviado queda con la respuesta de la segunda lectura; el que no se… |  |
 | **REQ-244** | 033 | La etapa respeta los topes de gasto vigentes y se detiene sin enviar si el costo estimado los supera. Si una respuesta… |  |
 | **REQ-245** | 033 | La misma protección por clase de documento rige si la etapa corre dentro de una evaluación completa. No puede quedar un… |  |
+| **REQ-246** | 034 | Un punto es «Probablemente cumple» cuando el sistema no puede darlo por «Cumple», hay evidencia para cumple (alguna… |  |
+| **REQ-247** | 034 | Un punto es «Probablemente no cumple» cuando el sistema no puede darlo por «No cumple», hay evidencia para no cumple y… |  |
+| **REQ-248** | 034 | Con evidencia en los dos sentidos, o sin ninguna, el punto sigue «Para revisar» con su motivo de hoy. Cuando hay… |  |
+| **REQ-249** | 034 | «Probablemente cumple» y «Probablemente no cumple» se muestran y se cuentan como resultados propios, junto a «Cumple»… |  |
+| **REQ-250** | 034 | Un «probable» no cuenta como «Cumple» ni como «No cumple», no entra en la confirmación en conjunto y queda pendiente de… |  |
+| **REQ-251** | 034 | La ficha de un «probable» dice en una oración qué evidencia hay y cuál es la duda. |  |
+| **REQ-252** | 034 | La clasificación sale de campos cerrados de lo ya guardado y se aplica a la evaluación existente sin volver a evaluar.… |  |
 
-## Decisiones (ADR) (107)
+## Decisiones (ADR) (109)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -922,6 +941,8 @@ Qué significa cada prefijo:
 | **ADR-0105** |  | El artículo citado y los requisitos del Portal se guardan en el dato que ya existe | aceptado |
 | **ADR-0106** |  | Cierre de la feature 032: el responsable delega las decisiones que faltan y aprueba el despliegue | aceptado |
 | **ADR-0107** |  | La segunda lectura externa de los «Cumple» no se corre hasta que tenga las protecciones de la relectura | aceptado |
+| **ADR-0108** |  | La segunda lectura de los «Cumple» es una etapa con autorización: la puerta la exige, corre solo directa y… | aceptado |
+| **ADR-0109** |  | «Probablemente cumple» y «Probablemente no cumple» son resultados a la vista, y se llega a ellos por evidencia | aceptado |
 
 ## Decisiones y definiciones de las instrucciones (D-NN) (99)
 
