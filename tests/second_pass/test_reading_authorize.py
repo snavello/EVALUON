@@ -95,15 +95,17 @@ def test_the_function_off_rejects(case, monkeypatch):
     """REQ-241: con la función apagada (el interruptor o la etapa en `local`) se rechaza con el
     motivo, queda el hecho `rejected` y no se guarda ni se encola nada."""
     wanted = sha(case)
-    for turn_off in (lambda: monkeypatch.setattr(settings, "EXTERNAL_ENABLED", False),
-                     lambda: (monkeypatch.setattr(settings, "EXTERNAL_ENABLED", True),
-                              monkeypatch.setitem(settings.EXTERNAL_STAGES, "verificador",
-                                                  "local"))):
-        turn_off()
-        assert not reading_authorize.enabled()
-        with pytest.raises(AuthorizationRefused) as refused:
-            reading_authorize.authorize(case.user, case.procedure, wanted)
-        assert refused.value.reason == "funcion_apagada"
+    # Con un contexto propio: lo que se cambia acá se deshace antes de que termine el test, y no
+    # después de que se restaure la configuración de la prueba (quedaría el interruptor encendido).
+    for turn_off in (lambda patch: patch.setattr(settings, "EXTERNAL_ENABLED", False),
+                     lambda patch: patch.setitem(settings.EXTERNAL_STAGES, "verificador",
+                                                 "local")):
+        with monkeypatch.context() as patch:
+            turn_off(patch)
+            assert not reading_authorize.enabled()
+            with pytest.raises(AuthorizationRefused) as refused:
+                reading_authorize.authorize(case.user, case.procedure, wanted)
+            assert refused.value.reason == "funcion_apagada"
     assert len(rejection("funcion_apagada")) == 2
     assert all(e.detail["etapa"] == "verificador" for e in rejection("funcion_apagada"))
     assert sp.Authorization.objects.count() == 0 and tm.Job.objects.count() == case.jobs0
