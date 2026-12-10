@@ -38,9 +38,9 @@ Además, tres requisitos que citan un artículo de una norma general se evaluaro
 
 Criterio numérico de la feature, medido una vez con el caso del piloto después de volver a evaluar (umbral escrito antes de medir, ADR-0024):
 
-- Requisitos cuyo resultado difiere entre ofertas por la forma de decidir del sistema: de 8 a 3 o menos (quedan los dos de «probablemente cumple», que no cambian por decisión, y se admite uno más).
+- Requisitos cuyo resultado difiere entre ofertas por la forma de decidir del sistema: de 10 a 4 o menos. La línea de base medida con el comando dio 10 (no 8, que era un conteo a mano); 4 son los de «probablemente cumple», que no cambian por decisión (umbral corregido antes de medir, ADR-0106, punto 3).
 - Puntos «Para revisar»: de 20 a 18 o menos.
-- Puntos que pasan a «Cumple» sin segunda lectura cuando correspondía: 0.
+- Puntos que pasan a «Cumple» sin segunda lectura cuando correspondía: 0. Se mide en el paso aparte en que se activa la segunda lectura externa (ADR-0104, punto 10; ADR-0106, punto 4).
 - Control de números: 0 diferencias.
 
 Por requisito:

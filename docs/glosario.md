@@ -552,11 +552,11 @@ Qué significa cada prefijo:
 | **T-469** | 032 | Dar al modelo primero los artículos que el requisito cita y registrar cuáles recibió | terminada |
 | **T-470** | 032 | Mostrar en la ficha del punto qué confirmó y qué no la segunda lectura, las dos conclusiones y la nota del modelo | terminada |
 | **T-471** | 032 | Probar que ningún «Cumple» nuevo se salta la segunda lectura y que ninguna regla nueva usa palabras del texto libre del… | terminada |
-| **T-472** | 032 | Aplicar las reglas nuevas a las salidas guardadas del caso real, sin evaluar, y contar por causa qué puntos cambiarían | pendiente |
-| **T-473** | 032 | Completar el piloto, abrir la versión nueva de la matriz, evaluar las tres ofertas y medir una sola vez contra el umbral | pendiente |
+| **T-472** | 032 | Aplicar las reglas nuevas a las salidas guardadas del caso real, sin evaluar, y contar por causa qué puntos cambiarían | bloqueada |
+| **T-473** | 032 | Completar el piloto, abrir la versión nueva de la matriz, evaluar las tres ofertas y medir una sola vez contra el umbral | en curso |
 | **T-474** | 032 | Admitir en la base la cita del Portal de clase «requisito de participación», que la regla de presentación necesita… | terminada |
 | **T-475** | 032 | Mandar a «Para revisar» el punto cuya condición quedó «no se da» por un «no consta» con párrafo copiado y sin nada del… | terminada |
-| **T-476** | 032 | Mandar a revisión el «no consta» con párrafo escrito y no encontrado, guardar en campos cerrados la respuesta del… | en curso |
+| **T-476** | 032 | Mandar a revisión el «no consta» con párrafo escrito y no encontrado, guardar en campos cerrados la respuesta del… | terminada |
 
 ## Requisitos (239)
 
@@ -802,7 +802,7 @@ Qué significa cada prefijo:
 | **REQ-238** | 032 | Cuando el texto de un requisito cita un artículo de una norma que está en la base de normativa, el sistema debe asociar… |  |
 | **REQ-239** | 032 | Ninguno de estos cambios puede proponer «Cumple» sin pasar por la segunda lectura cuando ella corresponde, ni apoyar… |  |
 
-## Decisiones (ADR) (105)
+## Decisiones (ADR) (106)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -911,6 +911,7 @@ Qué significa cada prefijo:
 | **ADR-0103** |  | Segunda lectura externa: tope de 5 USD, medición directa con el caso real y primer paso de «probable» | aceptado |
 | **ADR-0104** |  | Seis decisiones para que el mismo requisito se trate igual en todas las ofertas | aceptado |
 | **ADR-0105** |  | El artículo citado y los requisitos del Portal se guardan en el dato que ya existe | aceptado |
+| **ADR-0106** |  | Cierre de la feature 032: el responsable delega las decisiones que faltan y aprueba el despliegue | aceptado |
 
 ## Decisiones y definiciones de las instrucciones (D-NN) (99)
 
@@ -1016,7 +1017,7 @@ Qué significa cada prefijo:
 | **D-98** | 030 | ADR-0095, punto 2 y ADR-0070: la salida es de esquema cerrado (resultado, fundamento, citas, falta) y el código decide por el campo resultado y por… | decisión literal |
 | **D-99** | 030 | Definición derivada (decidida por el Coordinador el 2026-12-08 con lo probado ese día), pendiente de confirmación del responsable: «cumple» cuando… | derivada, pendiente de confirmación |
 
-## Hallazgos de verificación (190)
+## Hallazgos de verificación (196)
 
 | Código | Feature | Qué es | Dónde |
 |---|---|---|---|
@@ -1210,6 +1211,12 @@ Qué significa cada prefijo:
 | **H-475-2** | 032 | (media, de T-472) | T-475 |
 | **H-475-3** | 032 | (baja) | T-475 |
 | **H-475-4** | 032 | (baja) | T-475 |
+| **H-476-1** | 032 | (media) | T-476 |
+| **H-476-2** | 032 | (baja) | T-476 |
+| **H-476-3** | 032 | (baja) | T-476 |
+| **H-476-4** | 032 | (baja) | T-476 |
+| **H-476-5** | 032 | (baja) | T-476 |
+| **H-476-6** | 032 | (baja) | T-476 |
 
 ## Observaciones de verificación (293)
 
