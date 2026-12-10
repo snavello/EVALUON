@@ -15,7 +15,7 @@ con el modelo (P3):
 | algún grupo dice `si` con una cita ubicada (y ninguno dice `no` con cita ubicada) | **se da** |
 | un grupo dice `si` y otro `no`, los dos con cita ubicada | no se sabe (se contradicen) |
 | algún grupo dice `no` con cita ubicada (de la oferta o del Portal), ninguno dice `si`, ninguno señaló una contradicción y se leyó toda la oferta | **no se da**, con la cita |
-| ningún grupo dice `si` ni `no` con cita ubicada y se leyó toda la oferta (`criteria.complete`): todos `no_consta`, con o sin un párrafo copiado al lado (T-465, REQ-234) | **no se da**, con los documentos leídos nombrados; el párrafo ubicado se guarda como `texto_mirado` y no decide la condición. Si hay `texto_mirado` y la lectura del requisito no muestra su tema, el punto no sale «No aplica»: «Para revisar» por `no_consta_con_texto_mirado` (T-475, ADR-0104, punto 9) |
+| ningún grupo dice `si` ni `no` con cita ubicada y se leyó toda la oferta (`criteria.complete`): todos `no_consta`, con o sin un párrafo copiado al lado (T-465, REQ-234) | **no se da**, con los documentos leídos nombrados; el párrafo ubicado se guarda como `texto_mirado` y no decide la condición. Si hay `texto_mirado` y la lectura del requisito no muestra su tema, el punto no sale «No aplica»: «Para revisar» por `no_consta_con_texto_mirado` (T-475, ADR-0104, punto 9); igual si el párrafo se escribió y no se ubicó: `no_consta_con_cita_sin_ubicar` (T-476) |
 | un `si` sin cita ubicada, un `no_consta` que cita dos textos (se contradicen), una cita de un `no` que no se ubicó | no se sabe |
 | un `no_consta` con un párrafo y la lectura incompleta o un `no` con cita ubicada al lado | no se sabe |
 | lectura incompleta, un grupo con la salida inválida o sin respuesta | no se sabe |
@@ -140,10 +140,16 @@ WHY = {
 # T-475 (REQ-234, ADR-0104 punto 9): la condición «no se da» por un «no consta» con un párrafo ubicado y la
 # lectura del requisito no muestra su tema.
 WHY_LOOKED = "no_consta_con_texto_mirado"
+# T-476 (REQ-234; ADR-0104, punto 9): lo mismo con un párrafo que la lectura escribió y el sistema no ubicó
+# en los archivos (`citas_escritas > citas_ubicadas`); no hay párrafo que mostrar.
+WHY_UNLOCATED = "no_consta_con_cita_sin_ubicar"
 WHY_OWN = {WHY_CONTRADICTS: ("la oferta muestra que la condición no se da, pero la lectura del requisito "
                               "concluyó que no se cumple"),
            WHY_LOOKED: ("la lectura no encontró que la condición se dé, pero copió un párrafo de la oferta "
-                        "que conviene mirar, y la lectura del requisito no muestra nada sobre el tema")}
+                        "que conviene mirar, y la lectura del requisito no muestra nada sobre el tema"),
+           WHY_UNLOCATED: ("la lectura no encontró que la condición se dé, pero escribió un párrafo que el "
+                           "sistema no pudo ubicar en los archivos de la oferta, y la lectura del requisito "
+                           "no muestra nada sobre el tema")}
 # La causa que cuenta como lectura incompleta (la duda se llama así) y las demás.
 INCOMPLETE_WHY = ("lectura_incompleta",)
 # Los motivos con que otra regla o el flujo ya decidió el punto: no se pisan.
@@ -677,6 +683,11 @@ def _may_override(pair):
     return combined.doubt not in _OTHER_DOUBTS + (combine.DOUBT,)
 
 
+def _wrote_unlocated(verdict):
+    """Algún grupo respondió «no consta» y escribió más citas de las que el sistema ubicó."""
+    return any(g.raw == "no_consta" and g.wrote > len(g.quotes) for g in verdict.groups)
+
+
 def _keeps_its_cumple(combined):
     """La lectura propia concluyó «cumple» con una cita de la oferta ubicada: queda aunque la condición
     no se sepa (si el requisito aplica se cumple; si no aplica, da igual)."""
@@ -718,6 +729,10 @@ def rule(pair, ctx):
                 # la lectura propia nunca termina «No aplica»: queda para revisar con el párrafo a la vista.
                 # Si otra regla o causa ya decidió el par, no se pisa (tampoco queda «No aplica»).
                 return _unsure(pair, verdict, WHY_LOOKED) if _may_override(pair) else None
+            if verdict.basis == BASIS_READING and _wrote_unlocated(verdict):
+                # T-476 (REQ-234; punto 9): el párrafo escrito y no ubicado va también a revisión. Solo cuenta
+                # citas escritas y ubicadas por grupo (campos cerrados), nunca el texto.
+                return _unsure(pair, verdict, WHY_UNLOCATED) if _may_override(pair) else None
             return _not_applicable(pair, ctx, verdict, ignored, aside)
         why = "lectura_incompleta"
     if not _may_override(pair):
