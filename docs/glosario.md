@@ -74,7 +74,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (494)
+## Tareas (504)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -572,6 +572,16 @@ Qué significa cada prefijo:
 | **T-486** | 033 | Poner al día los comentarios del servicio de envío y el instructivo para que nombren las dos etapas | pendiente |
 | **T-487** | 033 | Calcular, sin enviar nada, lo que saldría de los 8 puntos del caso real y comprobar que el mensaje de cada uno no cambió | pendiente |
 | **T-488** | 033 | Desplegar al piloto, dejar que un evaluador autorice y haga el envío real desde la pantalla y medir una sola vez contra… | pendiente |
+| **T-490** | 034 | Escribir la función única que clasifica un punto como probable a partir de lo ya guardado, y sumar su conteo al comando… | en curso |
+| **T-491** | 034 | Ensayar la función, solo lectura, sobre la evaluación guardada del caso real y comparar con los diez puntos de la spec | pendiente |
+| **T-492** | 034 | Llevar la cuenta única de cinco a siete resultados y hacer que todas las pantallas lean la clasificación de la misma… | pendiente |
+| **T-493** | 034 | Mostrar los siete resultados en el resumen, la tabla por oferta, «Ofertas», las listas, «Qué falta para dictaminar», la… | pendiente |
+| **T-494** | 034 | Mostrar los dos resultados probables en el Cuadro de cumplimiento, con sus filtros, marcas y resumen por oferta | pendiente |
+| **T-495** | 034 | Mostrar los dos resultados probables en las pantallas de detalle, los mosaicos y las donas | pendiente |
+| **T-496** | 034 | Decir en la ficha de un probable qué evidencia hay y cuál es la duda, y registrar la decisión de la Comisión cuando lo… | pendiente |
+| **T-497** | 034 | Dar color y marca propios a los dos resultados probables en todas las pantallas | pendiente |
+| **T-498** | 034 | Hacer que los controles de números comparen los siete resultados entre pantallas | pendiente |
+| **T-499** | 034 | Desplegar sin volver a evaluar, medir una vez contra el umbral y mirar las pantallas en el piloto | pendiente |
 
 ## Requisitos (252)
 
@@ -830,7 +840,7 @@ Qué significa cada prefijo:
 | **REQ-251** | 034 | La ficha de un «probable» dice en una oración qué evidencia hay y cuál es la duda. |  |
 | **REQ-252** | 034 | La clasificación sale de campos cerrados de lo ya guardado y se aplica a la evaluación existente sin volver a evaluar.… |  |
 
-## Decisiones (ADR) (109)
+## Decisiones (ADR) (110)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -943,6 +953,7 @@ Qué significa cada prefijo:
 | **ADR-0107** |  | La segunda lectura externa de los «Cumple» no se corre hasta que tenga las protecciones de la relectura | aceptado |
 | **ADR-0108** |  | La segunda lectura de los «Cumple» es una etapa con autorización: la puerta la exige, corre solo directa y… | aceptado |
 | **ADR-0109** |  | «Probablemente cumple» y «Probablemente no cumple» son resultados a la vista, y se llega a ellos por evidencia | aceptado |
+| **ADR-0110** |  | La clasificación de «probable» se calcula al leer, y «Confirmar» un probable registra la decisión de la… | aceptado |
 
 ## Decisiones y definiciones de las instrucciones (D-NN) (99)
 

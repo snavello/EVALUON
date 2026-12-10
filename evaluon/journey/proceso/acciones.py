@@ -413,6 +413,7 @@ _DE_LA_CUENTA = {
     cuenta.F_INFORME: (4, K_INFORME_FALTA, pasos.PENDIENTE),
     cuenta.F_OK_INFORME: (4, K_INFORME_OK, pasos.PENDIENTE),
     cuenta.F_HOJA: (3, K_COMPLIANCE, pasos.FALTANTE),
+    cuenta.F_VERIFICAR: (6, "verificar", pasos.PENDIENTE),
     cuenta.F_REVISAR: (6, K_DECIDIR, pasos.PENDIENTE),
     cuenta.F_PROPUESTOS: (6, "propuestos", pasos.PENDIENTE),
 }

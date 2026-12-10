@@ -13,8 +13,8 @@ from tests.journey.test_opinion_028 import caso, punto, requisito  # noqa: F401 
 from tests.journey.test_opinion_frases_032 import _no_aplica
 from tests.journey.test_opinion_028 import PERSONAL, de_oferta
 
-DECISION = ("Falta su decisión: confirme, corrija o rechace la conclusión que la segunda lectura no pudo "
-            "confirmar.")
+# T-496 (REQ-250): el renglón de un probable dice lo que el sistema ve probable (anexo del plan 034).
+DECISION = "Falta su decisión: confirme, corrija o rechace lo que el sistema ve probable."
 SIN = "Falta su decisión: el sistema no propone un resultado para este punto."
 CON = "Falta su decisión: confirmar, corregir o rechazar la propuesta."
 
@@ -155,8 +155,10 @@ def test_req205_un_alias_suelto_se_dice_con_el_nombre_del_archivo():
 # --- La cuenta única no cambia ----------------------------------------------------------------------
 
 
-def test_req231_los_cinco_estados_de_la_cuenta_no_cambian():
-    """REQ-231: claves y nombres fijos de la cuenta única."""
-    assert cuenta.ESTADOS == (cuenta.CUMPLE, cuenta.NO_CUMPLE, cuenta.NO_APLICA, cuenta.REVISAR, cuenta.ESPERA)
+def test_req231_los_siete_estados_de_la_cuenta_no_cambian():
+    """REQ-231, REQ-249: claves y nombres fijos de la cuenta única."""
+    assert cuenta.ESTADOS == (cuenta.CUMPLE, cuenta.PROB_CUMPLE, cuenta.NO_CUMPLE, cuenta.PROB_NO_CUMPLE,
+                              cuenta.NO_APLICA, cuenta.REVISAR, cuenta.ESPERA)
     assert [cuenta.NOMBRES[e] for e in cuenta.ESTADOS] == [
-        "Cumple", "No cumple", "No aplica", "Para revisar", "Espera un documento"]
+        "Cumple", "Probablemente cumple", "No cumple", "Probablemente no cumple", "No aplica",
+        "Para revisar", "Espera un documento"]

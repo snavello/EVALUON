@@ -49,7 +49,7 @@ def _technical_pending_offers(page):
 class Counts(NamedTuple):
     """Lo que espera una decisión en la matriz, por clase de «Por hacer» (T-342, REQ-145; T-377)."""
 
-    points: int  # para revisar y los que esperan la hoja de compliance (sin los propuestos)
+    points: int  # para revisar, probables y los que esperan la hoja de compliance (sin los propuestos)
     reports: int
     discards: int
 
@@ -62,7 +62,8 @@ def counts(page):
     """Puntos por decidir, ofertas con el informe técnico por cargar o su ok pendiente y
     observaciones propuestas: las cuentas de `compute`, tomadas de `por_hacer`."""
     found = por_hacer.de(page)
-    return Counts(points=found.para_revisar + found.esperan_hoja,
+    # T-492 (REQ-249, D-4): los probables hay que verificarlos: suman a lo que hay por hacer.
+    return Counts(points=found.para_revisar + found.probables + found.esperan_hoja,
                   reports=found.n_informes_por_cargar + found.n_informes_sin_ok,
                   discards=found.n_observaciones)
 
@@ -93,6 +94,8 @@ def compute(user, procedure):
     # menú (`por_hacer`), que no cambia.
     if todo.para_revisar:
         parts.append(f"{todo.para_revisar} para revisar")
+    if todo.probables:
+        parts.append(f"{por_hacer.plural(todo.probables, 'probable', 'probables')} por verificar")
     if todo.esperan_hoja:
         parts.append(f"{por_hacer.plural(todo.esperan_hoja, 'espera', 'esperan')} un documento "
                      "(la hoja de compliance)")

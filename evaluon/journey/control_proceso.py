@@ -47,17 +47,25 @@ def _numero_antes_de(texto, palabra):
     return int(hallado.group(1)) if hallado else 0
 
 
+PALABRAS_PASO_4 = ((cuentas.CUMPLE, r"cumpl"), (cuentas.PROB_CUMPLE, r"probablemente cumpl"),
+                   (cuentas.NO_CUMPLE, r"no cumpl"), (cuentas.PROB_NO_CUMPLE, r"probablemente no cumpl"),
+                   (cuentas.NO_APLICA, r"no aplic"), (cuentas.REVISAR, r"para revisar"),
+                   (cuentas.ESPERA, r"espera"))
+
+
 @control
 def detalle_paso_4(c):
-    """REQ-225: el renglón del paso 4 dice los cinco estados con los números de la cuenta."""
+    """REQ-225, REQ-249: el renglón del paso 4 dice los siete estados con los números de la cuenta (los dos
+    probables solo cuando los hay: sin ellos el renglón no los nombra, y el control espera cero)."""
     if not c.cuenta.ofertas_evaluadas:
         return
     dato = _dato_del_paso(_portada(c), 4)
-    for estado, palabra in ((cuentas.CUMPLE, r"cumpl"), (cuentas.NO_CUMPLE, r"no cumpl"),
-                            (cuentas.NO_APLICA, r"no aplic"), (cuentas.REVISAR, r"para revisar"),
-                            (cuentas.ESPERA, r"espera")):
+    for estado, palabra in PALABRAS_PASO_4:
         yield Resultado(PANTALLA, f"Paso 4: {cuentas.NOMBRES[estado]}", _numero_antes_de(dato, palabra),
                         c.cuenta.totales[estado])
+    yield Resultado(PANTALLA, "Paso 4: suma de los siete estados",
+                    sum(_numero_antes_de(dato, palabra) for _, palabra in PALABRAS_PASO_4),
+                    sum(c.cuenta.totales[e] for e in cuentas.ESTADOS))
 
 
 @control
@@ -69,12 +77,14 @@ def detalle_paso_6(c):
     dato = _dato_del_paso(_portada(c), 6)
     yield Resultado(PANTALLA, "Paso 6: Para revisar", _numero_antes_de(dato, "para revisar"),
                     c.cuenta.totales[cuentas.REVISAR])
+    yield Resultado(PANTALLA, "Paso 6: Probables a verificar", _numero_antes_de(dato, "probable"),
+                    c.cuenta.probables)
     yield Resultado(PANTALLA, "Paso 6: propuestos sin confirmar", _numero_antes_de(dato, "propuest"),
                     c.cuenta.propuestos)
     yield Resultado(PANTALLA, "Paso 6: Espera un documento", _numero_antes_de(dato, "espera"),
                     c.cuenta.totales[cuentas.ESPERA])
     extra = len(re.findall(r"\d+", dato)) - sum(
-        1 for n in (c.cuenta.totales[cuentas.REVISAR], c.cuenta.propuestos,
+        1 for n in (c.cuenta.totales[cuentas.REVISAR], c.cuenta.probables, c.cuenta.propuestos,
                     c.cuenta.totales[cuentas.ESPERA]) if n)
     yield Resultado(PANTALLA, "Paso 6: números de más en el renglón", extra, 0)
 

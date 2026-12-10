@@ -42,7 +42,7 @@ from functools import cached_property
 
 from django.utils import timezone
 
-from evaluon.assessment import calculations, combine, condition as condition_rule, not_applicable
+from evaluon.assessment import calculations, combine, condition as condition_rule, inclination, not_applicable
 from evaluon.assessment import presentation
 from evaluon.assessment.absence import CONTRADICTED as ABSENCE_CONTRADICTED
 from evaluon.assessment.absence import RULE as ABSENCE_RULE
@@ -83,7 +83,9 @@ NOT_APPLICABLE_LOOK = ("na", "r-nodet")
 # Un punto sin determinar (y «no se encontró el documento») lleva el tono de su causa
 # (`por_hacer.TONOS`, REQ-198): el ícono (el «?» de siempre, en ese color) y la clase que tiñe la caja.
 TONE_LOOK = {"nd": ("nodet", "r-nodet"), "mute": ("nodet-mute", "r-mute"),
-             "ext": ("nodet-ext", "r-ext")}
+             "ext": ("nodet-ext", "r-ext"),
+             # T-496: los dos probables, con la caja de su estado (`r-prob-cumple`, `r-prob-nocumple`).
+             "okp": ("prob-cumple", "r-prob-cumple"), "nop": ("prob-nocumple", "r-prob-nocumple")}
 
 
 def undetermined_look(clave):
@@ -495,15 +497,18 @@ def is_waiting_report(result):
     return result.outcome == Outcome.NO_DETERMINADO and result.doubt == Doubt.PENDIENTE_INFORME_TECNICO
 
 
-def undetermined_name(result, quoted=False):
+def undetermined_name(result, quoted=False, *, evidence):
     """El nombre de un «no determinado» de `result`: el de su causa (`por_hacer.cause_of`, REQ-198).
-    `quoted`: el resultado tiene una cita de la oferta."""
-    return por_hacer.RESULTADOS[por_hacer.cause_of(result, quoted)]
+    `quoted`: el resultado tiene una cita de la oferta. `evidence`: su `inclination.Evidence`
+    (obligatoria, T-492: es de donde sale «Probablemente cumple» o «no cumple»; ver `Opinion.evidence`
+    y `por_hacer.evidence_of_page`)."""
+    return por_hacer.RESULTADOS[por_hacer.cause_of(result, quoted, evidence)]
 
 
-def name_of(result, quoted=False):
+def name_of(result, quoted=False, *, evidence):
     """El nombre del resultado que propuso el sistema, el de `por_hacer.RESULTADOS`; el de un «no
-    determinado», el de su causa. `quoted`: el resultado tiene una cita de la oferta."""
+    determinado», el de su causa. `quoted`: el resultado tiene una cita de la oferta; `evidence`, como
+    en `undetermined_name`."""
     if not_applicable.shows_not_applicable(result):
         # T-397 (REQ-205): el «No aplica» por una condición que no se da lleva su nombre completo.
         if (result.facts or {}).get("regla") == not_applicable.CONDITION_RULE:
@@ -514,13 +519,13 @@ def name_of(result, quoted=False):
     if por_hacer.is_signature_pending(result):
         return por_hacer.NOMBRE_FIRMA  # T-413 (REQ-213): «Cumple, falta mirar la firma»
     if result.outcome == Outcome.NO_DETERMINADO:
-        return undetermined_name(result, quoted)
+        return undetermined_name(result, quoted, evidence=evidence)
     return NAMES[result.outcome]
 
 
-def look_of(result, quoted=False):
+def look_of(result, quoted=False, *, evidence):
     """`(ícono, clase)` del resultado que propuso el sistema; el de un sin determinar, el tono de su
-    causa. `quoted`: el resultado tiene una cita de la oferta."""
+    causa. `quoted`: el resultado tiene una cita de la oferta; `evidence`, como en `undetermined_name`."""
     if not_applicable.shows_not_applicable(result):
         return NOT_APPLICABLE_LOOK
     if is_waiting_report(result):
@@ -528,7 +533,7 @@ def look_of(result, quoted=False):
     if result.outcome == Outcome.SIN_DOCUMENTO:
         return undetermined_look(por_hacer.FD)
     if result.outcome == Outcome.NO_DETERMINADO:
-        return undetermined_look(por_hacer.cause_of(result, quoted))
+        return undetermined_look(por_hacer.cause_of(result, quoted, evidence))
     return LOOK[result.outcome]
 
 
@@ -657,34 +662,36 @@ def phrase_of(result, quoted=False, portal=False, where=None, gaps=None):
     return phrases[0] if quoted else phrases[1]
 
 
-def outcome_name(value, result=None, quoted=False):
+def outcome_name(value, result=None, quoted=False, *, evidence):
     """El nombre de un resultado guardado (`Outcome`) para la lista de «Corregir» y la línea de una
     decisión: «Falta el documento» para `sin_documento` (T-421); el «no determinado» de `result` con el nombre de su causa (el que tendría su celda:
-    REQ-197, REQ-198); si no, el de `RESULTADOS`. `quoted`: `result` tiene una cita de la oferta."""
+    REQ-197, REQ-198); si no, el de `RESULTADOS`. `quoted`: `result` tiene una cita de la oferta;
+    `evidence`: la de `result` (obligatoria, como en `undetermined_name`)."""
     if value == Outcome.SIN_DOCUMENTO:
         return NAMES[value]
     if value == Outcome.NO_DETERMINADO:
         return por_hacer.RESULTADOS[
-            por_hacer.cause_of(result, quoted) if result is not None
+            por_hacer.cause_of(result, quoted, evidence) if result is not None
             else por_hacer.cause("", quoted)]
     return NAMES.get(value, "")
 
 
-def options(choices, result=None, quoted=False):
+def options(choices, result=None, quoted=False, *, evidence):
     """Las opciones de «Corregir» (`(valor, etiqueta)` de `Outcome`) con los nombres de arriba."""
-    return [(value, outcome_name(value, result, quoted)) for value, _ in choices]
+    return [(value, outcome_name(value, result, quoted, evidence=evidence)) for value, _ in choices]
 
 
-def corrected_options(result, quoted=False):
+def corrected_options(result, quoted=False, *, evidence):
     """Los resultados a los que se puede corregir: todos menos el propuesto."""
     return options([(v, label) for v, label in Outcome.choices if v != result.outcome],
-                   result, quoted)
+                   result, quoted, evidence=evidence)
 
 
-def cell_name(cell, waiting=False, quoted=frozenset()):
+def cell_name(cell, waiting, quoted, evidence):
     """El nombre del resultado vigente de una celda de la matriz, el de la celda del Cuadro.
-    `quoted`: los ids de los resultados con una cita de la oferta (`por_hacer.PorHacer.citados`)."""
-    return por_hacer.RESULTADOS[por_hacer.visible_state(cell, waiting, quoted)]
+    `quoted`: los ids de los resultados con una cita de la oferta (`por_hacer.PorHacer.citados`);
+    `evidence`: `{id del resultado: Evidence}` (`por_hacer.PorHacer.evidencias`)."""
+    return por_hacer.RESULTADOS[por_hacer.visible_state(cell, waiting, quoted, evidence)]
 
 
 def cell_note(cell):
@@ -852,6 +859,40 @@ class Opinion:
     account: object = None  # `Account`: la cuenta que hizo el código (REQ-210), o que no pudo hacer
     ground: object = None  # `Ground`: el «No aplica» fundado por una condición que no se da (REQ-205)
     reach: object = None  # `Reach`: las páginas sin leer de este punto y si podían responderlo (REQ-208)
+    # Feature 034 (T-492): la evidencia guardada (`inclination.Evidence`) de la que sale el nombre del punto.
+    evidence: object = None
+
+    @property
+    def probable(self):
+        """Hacia dónde se inclina el punto si es «Probablemente cumple» (`"cumple"`) o «Probablemente no
+        cumple» (`"no_cumple"`); vacío si no es un probable (T-496)."""
+        return {por_hacer.PC: inclination.CUMPLE, por_hacer.PN: inclination.NO_CUMPLE}.get(self.cause, "")
+
+    @property
+    def both_senses(self):
+        """Hay evidencia en los dos sentidos y el punto sigue «Para revisar» (REQ-248, T-496)."""
+        found = self.evidence
+        against = found is not None and (found.for_no_cumple or getattr(found, "blocked", ""))
+        return bool(found is not None and found.candidate and found.for_cumple and against)
+
+    @cached_property
+    def reads(self):
+        """Lo que la ficha dice de la evidencia de un probable o de un punto con los dos sentidos (el
+        archivo con su nombre, la página y el fragmento literal): se lee del paso guardado solo si hace
+        falta (T-496)."""
+        from evaluon.journey import opinion_evidencia  # importa este módulo: se carga al usarlo
+        if not (self.probable or self.both_senses):
+            return opinion_evidencia.Reads()
+        return opinion_evidencia.reads_of(self.result, self.evidence)
+
+    @cached_property
+    def read_fragments(self):
+        """Los fragmentos literales de lo que encontró el sistema (P3) que la lista «Qué encontró en la
+        oferta» todavía no muestra: los del paso de lectura que no están entre las citas del resultado."""
+        shown = {(q.citation.document_id, q.citation.page) for q in self.quotes}
+        found = [item for item in (self.reads.cumple, self.reads.no_cumple)
+                 if item.fragment and (item.document_id, item.page) not in shown]
+        return [item for i, item in enumerate(found) if item not in found[:i]]
 
     @cached_property
     def norms_seen(self):
@@ -1655,7 +1696,7 @@ def _ensure_offers(results):
             result.offer = offers[result.offer_id]
 
 
-def point_cause(result, quoted=False):
+def point_cause(result, quoted=False, *, evidence):
     """`por_hacer.NE`, `CS`, `FD`, `EI` o `DF` si el sistema no afirma este punto (y no espera el informe técnico
     ni es «No aplica»); si no, vacío."""
     if not_applicable.shows_not_applicable(result) or is_waiting_report(result):
@@ -1663,7 +1704,7 @@ def point_cause(result, quoted=False):
     if result.outcome == Outcome.SIN_DOCUMENTO:
         return por_hacer.FD
     if result.outcome == Outcome.NO_DETERMINADO:
-        return por_hacer.cause_of(result, quoted)
+        return por_hacer.cause_of(result, quoted, evidence)
     return ""
 
 
@@ -1716,6 +1757,7 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
     if not results:
         return {}
     _ensure_runs(results)
+    evidences = inclination.of_results(results)  # una consulta para todos; la misma función de todo
     grounds = basis.grounds_of([r.pk for r in results])
     # Los pedidos de lectura hacen falta para decir qué se leyó (sin cita de la oferta) y para
     # nombrar los archivos del porqué; si ningún resultado los necesita, no se consultan.
@@ -1739,8 +1781,9 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
         # La oración se corta una sola vez, acá, con el tope de T-379 (`points.limit`).
         shown_sentences = points.limit(sentences.get(result.requirement_id, []))
         where = where_of(shown_sentences)
-        cause = point_cause(result, bool(offer_quotes))
-        icon, css = look_of(result, bool(offer_quotes))
+        evidence = evidences[result.pk]
+        cause = point_cause(result, bool(offer_quotes), evidence=evidence)
+        icon, css = look_of(result, bool(offer_quotes), evidence=evidence)
         external = result.outcome == Outcome.NO_DETERMINADO and result.doubt == Doubt.EXTERNO
         concluded = result.outcome == Outcome.CUMPLE
         titles = alias_titles(result.run, steps.get((result.run_id, result.requirement_id), []))
@@ -1749,7 +1792,7 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
         gaps = (reach.relevant if reach is not None
                 else read.gaps if read is not None else None)
         found[result.pk] = view = Opinion(
-            result=result, icon=icon, css=css, name=name_of(result, quoted=bool(offer_quotes)),
+            result=result, icon=icon, css=css, name=name_of(result, quoted=bool(offer_quotes), evidence=evidence),
             phrase=phrase_of(result, quoted=bool(offer_quotes), portal=bool(portal), where=where,
                              gaps=gaps),
             why=why_of(result.explanation, titles,
@@ -1767,7 +1810,7 @@ def build(results, *, sentences=None, fallbacks=None, conditions=None):
             unread=unread_line(read.gaps if read is not None else [],
                                missing=not concluded),
             external_line=external_stages.line([result.run]),
-            version=getattr(result.run, "matrix_version", None))
+            version=getattr(result.run, "matrix_version", None), evidence=evidence)
         facts = result.facts or {}
         view.account = account_of(facts.get("cuenta"))
         if view.account is not None and view.account.done:

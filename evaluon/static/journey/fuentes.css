@@ -25,6 +25,8 @@
 .fte.fte-sistema.r-nodet { background: var(--nd-bg); outline-color: var(--nd); }
 .fte.fte-sistema.r-mute { background: var(--tile-h); outline-color: var(--s2); }
 .fte.fte-sistema.r-ext { background: var(--ext-bg); outline-color: var(--ext); }
+.fte.fte-sistema.r-prob-cumple { background: var(--okp-bg); outline: 2px dotted var(--ok); outline-offset: -2px; }
+.fte.fte-sistema.r-prob-nocumple { background: var(--nop-bg); outline: 2px dotted var(--no); outline-offset: -2px; }
 
 /* Lo que va dentro de las cajas. */
 .fte .fte-aclara { font-size: var(--ev-t-xs); color: var(--ink); }

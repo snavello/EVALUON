@@ -188,6 +188,6 @@ def test_req231_cada_numero_es_un_enlace_o_dice_su_nombre(client, caso):  # noqa
     html = evaluacion(client, caso)
     tabla = html[html.index('class="rv-tabla"'):html.index("</table>")]
     numeros = re.findall(r'<(?:a|span) class="rv-num[^"]*"[^>]*aria-label="([^"]+)"', tabla)
-    assert len(numeros) == (2 + 1) * 5
+    assert len(numeros) == (2 + 1) * 7
     assert all(re.match(r"\d+ [\w ]+, (oferta \d+|todas las ofertas)$", n) for n in numeros)
     assert cuenta.NOMBRES["revisar"] in " ".join(numeros)

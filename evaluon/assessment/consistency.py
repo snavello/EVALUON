@@ -59,6 +59,8 @@ SEGUNDA_LECTURA = "segunda_lectura"
 ARTICULO = "articulo_citado"
 CAUSES = (EXTERNO_MODELO, PRESENTACION, NO_CONSTA, CONDICION_FRENADA, SEGUNDA_LECTURA, ARTICULO)
 NO_CAUSE = "sin_causa"
+# T-490: por qué un punto «Para revisar» no se inclina a ningún lado.
+INCLINATION_WHY = ("sin_evidencia", "dos_sentidos", "formato_anterior", "contradiccion_sin_evidencia")
 
 _RULE_EXTERNAL_MODEL = "externo_modelo"
 _RULE_PRESENTATION_MARK = "presentacion_fisica_sin_marca"
@@ -95,6 +97,10 @@ class Point:
     # (la clave `externo.verificador` guardada en `Run.parameters`).
     stage: str = ""
     quote_key: str = ""
+    # T-490 (spec 034): hacia dónde se inclina (`cumple`, `no_cumple` o vacío) y, si no se inclina, por qué
+    # (`dos_sentidos`, `formato_anterior` o `sin_evidencia`). Lo calcula `snapshot` con `inclination`.
+    inclination: str = ""
+    incl_why: str = ""
 
     @property
     def state(self):
@@ -114,7 +120,7 @@ def _wrote_unlocated(verified):
 
 
 def point_of(result, requirement_number, offer_number, *, screen="", second="", stage="",
-             quote_key=""):
+             quote_key="", evidence=None):
     """El `Point` de un `Result` guardado, con el estado de pantalla y lo de la segunda lectura ya
     calculados por `snapshot`."""
     facts = _dict(result.facts)
@@ -126,7 +132,32 @@ def point_of(result, requirement_number, offer_number, *, screen="", second="", 
         condition_answer=str(verified.get("respuesta") or ""),
         condition_why=str(verified.get("por_que_no_se_sabe") or ""),
         unlocated=_wrote_unlocated(verified),
-        screen=screen, second=second, stage=stage, quote_key=quote_key)
+        screen=screen, second=second, stage=stage, quote_key=quote_key,
+        **_inclination_fields(screen, evidence))
+
+
+_SCREENS_TO_REVIEW = ("revisar", "prob_cumple", "prob_no_cumple")
+
+
+def _inclination_fields(screen, evidence):
+    """`inclination` e `incl_why` de un punto que hoy se ve «Para revisar» (o ya probable)."""
+    from evaluon.assessment import inclination
+
+    if evidence is None or screen not in _SCREENS_TO_REVIEW:
+        return {}
+    kind = inclination.inclination(evidence)
+    if kind:
+        return {"inclination": kind}
+    if evidence.blocked:
+        # Una contradicción registrada bloquea; es «dos sentidos» solo si además hay evidencia a favor.
+        why = "dos_sentidos" if evidence.for_cumple else "contradiccion_sin_evidencia"
+    elif evidence.for_cumple and evidence.for_no_cumple:
+        why = "dos_sentidos"
+    elif evidence.old_format and not evidence.for_no_cumple:
+        why = "formato_anterior"
+    else:
+        why = "sin_evidencia"
+    return {"incl_why": why}
 
 
 def cause_of(point, cites_article=False):
@@ -255,6 +286,13 @@ def quote_key(texts):
 # --- Informe ----------------------------------------------------------------------------------
 
 
+def _seven_states(points):
+    """`{estado de la cuenta única: cuántos puntos}` en el orden de `journey.cuenta.ESTADOS`."""
+    from evaluon.journey import cuenta
+
+    return {state: sum(1 for p in points if p.screen == state) for state in cuenta.ESTADOS}
+
+
 def build_report(points, article_requirements=frozenset()):
     """El conteo sobre una corrida. `points` son los `Point` de todas las ofertas y requisitos;
     `article_requirements` son los números de los requisitos cuyo texto cita un artículo con norma de
@@ -304,6 +342,15 @@ def build_report(points, article_requirements=frozenset()):
         "puntos_de_requisitos_que_citan_articulo": sum(
             1 for p in points if p.requirement in cites),
         "puntos_para_revisar": sum(1 for p in points if p.screen == "revisar"),
+        # T-492 (REQ-249): los siete estados de la cuenta única, en su orden, y su suma (el total de puntos).
+        "puntos_por_estado_de_pantalla": _seven_states(points),
+        "puntos_probablemente_cumple": sorted(
+            (p.requirement, p.offer) for p in points if p.inclination == "cumple"),
+        "puntos_probablemente_no_cumple": sorted(
+            (p.requirement, p.offer) for p in points if p.inclination == "no_cumple"),
+        "puntos_sin_inclinacion": {
+            why: sorted((p.requirement, p.offer) for p in points if p.incl_why == why)
+            for why in INCLINATION_WHY},
         "cumple_sin_segunda_lectura": sorted(
             (p.requirement, p.offer) for p in points if is_unverified_cumple(p)),
         "cumple_candidatos_etapa_apagada": sorted(
@@ -367,6 +414,10 @@ def render(report, *, label="corrida"):
                  f"{report['requisitos_que_citan_articulo']}, "
                  f"puntos {report['puntos_de_requisitos_que_citan_articulo']}")
     lines.append(f"[{label}] puntos «Para revisar» (la cuenta de la pantalla): {report['puntos_para_revisar']}")
+    states = report["puntos_por_estado_de_pantalla"]
+    lines.append(f"[{label}] puntos por estado de pantalla (los siete, suman {sum(states.values())}): "
+                 + ", ".join(f"{state} {n}" for state, n in states.items()))
+    lines += _render_probables(report, label)
     unverified = report["cumple_sin_segunda_lectura"]
     lines.append(f"[{label}] «Cumple» que debían pasar por la segunda lectura y no pasaron "
                  f"(umbral 0): {len(unverified)} (requisito, oferta) {unverified}")
@@ -380,6 +431,23 @@ def render(report, *, label="corrida"):
     for reason, keys in report["cumple_exceptuados_por_la_puerta"].items():
         lines.append(f"[{label}] «Cumple» exceptuados por la puerta, motivo {reason}: {len(keys)} "
                      f"(requisito, oferta) {keys}")
+    return lines
+
+
+def _render_probables(report, label):
+    """Las líneas de la inclinación de los puntos (T-490): solo cifras y claves (requisito, oferta)."""
+    from evaluon.assessment.inclination import INCLINATION_VERSION
+
+    up, down = report["puntos_probablemente_cumple"], report["puntos_probablemente_no_cumple"]
+    apart = report["puntos_sin_inclinacion"]
+    lines = [f"[{label}] puntos Probablemente cumple: {len(up)} (requisito, oferta) {up} "
+             f"(regla {INCLINATION_VERSION})",
+             f"[{label}] puntos Probablemente no cumple: {len(down)} (requisito, oferta) {down}",
+             f"[{label}] puntos Para revisar sin inclinación: {sum(len(k) for k in apart.values())}"]
+    for why, text in (("sin_evidencia", "sin evidencia"), ("dos_sentidos", "evidencia en los dos sentidos"),
+                      ("formato_anterior", "de formato anterior (corrida sin la forma actual)"),
+                      ("contradiccion_sin_evidencia", "contradicción registrada, sin evidencia")):
+        lines.append(f"[{label}]   {text}: {len(apart[why])} (requisito, oferta) {apart[why]}")
     return lines
 
 
@@ -412,20 +480,31 @@ def _waiting_for_report(offer, requirement):
 
 def screen_states(latest):
     """`{id del resultado: estado de pantalla}` de los resultados vigentes `latest` (`Result`), con la
-    misma cuenta de `journey.cuenta` (los cinco estados) y la decisión de la Comisión ya aplicada: arma la
-    celda de la matriz y le pide el estado a `por_hacer.visible_state` y a `cuenta.state_of_key`."""
+    misma cuenta de `journey.cuenta` (los siete estados) y la decisión de la Comisión ya aplicada: arma la
+    celda de la matriz y le pide el estado a `por_hacer.visible_state` y a `cuenta.state_of_key`. La
+    clasificación de «probable» sale de `inclination.of_results`, la misma función de las pantallas
+    (T-492, REQ-249)."""
+    from evaluon.assessment import inclination
     from evaluon.assessment.services import matrix, review
     from evaluon.journey import basis, cuenta, por_hacer
 
     results = list(latest)
     decisions = review.current_decisions(results)
     quoted = basis.offer_quoted([r.pk for r in results if r.outcome == "no_determinado"])
+    cells = {}
+    for result in results:
+        decision = decisions.get(result.pk)
+        cells[result.pk] = matrix.Cell(
+            result.offer, result.requirement, result, review.state_from(decision),
+            review.outcome_from(result, decision))
+    evidence = inclination.of_results(
+        c.result for c in cells.values()
+        if c.result.outcome == "no_determinado" and c.state == matrix.PENDING)
     states = {}
     for result in results:
-        outcome = review.outcome_from(result, decisions.get(result.pk))
-        cell = matrix.Cell(result.offer, result.requirement, result, effective_outcome=outcome)
         waiting = _waiting_for_report(result.offer, result.requirement)
-        states[result.pk] = cuenta.state_of_key(por_hacer.visible_state(cell, waiting, quoted))
+        states[result.pk] = cuenta.state_of_key(
+            por_hacer.visible_state(cells[result.pk], waiting, quoted, evidence))
     return states
 
 
@@ -486,9 +565,13 @@ def snapshot(procedure, request_id=None):
             texts[number] = [q.text for q in result.requirement.quotes.order_by("order")]
     screens = screen_states(latest.values())
     seconds = second_readings(latest.values())
+    from evaluon.assessment import inclination
+
+    evidences = inclination.of_results(
+        [r for r in latest.values() if screens[r.pk] in _SCREENS_TO_REVIEW])
     points = [point_of(result, req, off, screen=screens[result.pk],
                        second=seconds.get(result.pk, ""), stage=stage_of(result.run),
-                       quote_key=quote_key(texts[req]))
+                       quote_key=quote_key(texts[req]), evidence=evidences.get(result.pk))
               for (req, off), result in sorted(latest.items())]
     return points, texts
 

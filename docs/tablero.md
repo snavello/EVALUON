@@ -129,7 +129,7 @@ flowchart LR
 | [031 · Vista simple del evaluador](#031) | Cada sección abre con un resumen simple en vez de mosaicos: qué hay cargado, cómo está cada oferta en cinco estados con una sola cuenta para todas las pantallas, qué falta para dictaminar y la lista de puntos a la vista; todo número lleva a su detalle y coincide con él | 2 de 7 · Plan | 20/20 | ██████████ 100% |
 | [032 · El mismo requisito, tratado igual en todas las ofertas](#032) | Seis decisiones (ADR-0104): la marca de presentación sale del Portal, «no consta» se decide por la respuesta cerrada, manda la condición, consulta externa solo por el texto del pliego, el artículo citado se asocia solo, y «probablemente cumple» dice qué se confirmó | 4 de 7 · Desarrollo | 15/16 | █████████░ 94% |
 | [033 · Segunda lectura externa de los «Cumple», con las protecciones de la relectura](#033) | La segunda lectura externa de los «Cumple» no envía documentos de clases reservadas, exige la autorización del evaluador en pantalla y se puede pedir sobre una evaluación ya guardada (ADR-0107) | 4 de 7 · Desarrollo | 0/11 | ░░░░░░░░░░ 0% |
-| [034 · «Probablemente cumple» y «Probablemente no cumple», a la vista](#034) | Con evidencia para cumple y ninguna para no cumple, el punto es «Probablemente cumple»; los probables se muestran y cuentan como resultados propios en todas las pantallas, sobre la evaluación ya guardada (ADR-0109) | 2 de 7 · Plan | — | — |
+| [034 · «Probablemente cumple» y «Probablemente no cumple», a la vista](#034) | Con evidencia para cumple y ninguna para no cumple, el punto es «Probablemente cumple»; los probables se muestran y cuentan como resultados propios en todas las pantallas, sobre la evaluación ya guardada (ADR-0109) | 4 de 7 · Desarrollo | 0/10 | ░░░░░░░░░░ 0% |
 
 <a id="001"></a>
 
@@ -3032,11 +3032,11 @@ flowchart TD
 
 ## 034 · «Probablemente cumple» y «Probablemente no cumple», a la vista
 
-**Etapa actual:** 2 de 7 · Plan · [carpeta](../specs/034-probables-a-la-vista)
+**Etapa actual:** 4 de 7 · Desarrollo · [carpeta](../specs/034-probables-a-la-vista)
 
 ```mermaid
 flowchart LR
-  E0["✓ 1. Spec"]:::done --> E1["▶ 2. Plan"]:::active --> E2["○ 3. Tareas"]:::todo --> E3["○ 4. Desarrollo"]:::todo --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["▶ 4. Desarrollo"]:::active --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -3046,20 +3046,65 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** El planificador entrega `plan.md` (en el carril liviano, el «Plan corto» de la spec); lo aprueba el responsable.
+- **Próximo paso:** Desarrollar: 10 tareas sin terminar.
+- ▶ T-490 · Escribir la función única que clasifica un punto como probable a partir de lo ya guardado, y sumar su conteo al comando de medición (en curso)
+- ○ T-491 · Ensayar la función, solo lectura, sobre la evaluación guardada del caso real y comparar con los diez puntos de la spec (pendiente)
+- ○ T-492 · Llevar la cuenta única de cinco a siete resultados y hacer que todas las pantallas lean la clasificación de la misma función (pendiente)
+- ○ T-493 · Mostrar los siete resultados en el resumen, la tabla por oferta, «Ofertas», las listas, «Qué falta para dictaminar», la portada y el menú (pendiente)
+- ○ T-494 · Mostrar los dos resultados probables en el Cuadro de cumplimiento, con sus filtros, marcas y resumen por oferta (pendiente)
+- ○ T-495 · Mostrar los dos resultados probables en las pantallas de detalle, los mosaicos y las donas (pendiente)
+- ○ T-496 · Decir en la ficha de un probable qué evidencia hay y cuál es la duda, y registrar la decisión de la Comisión cuando lo confirma (pendiente)
+- ○ T-497 · Dar color y marca propios a los dos resultados probables en todas las pantallas (pendiente)
+- ○ T-498 · Hacer que los controles de números comparen los siete resultados entre pantallas (pendiente)
+- ○ T-499 · Desplegar sin volver a evaluar, medir una vez contra el umbral y mirar las pantallas en el piloto (pendiente)
 
 ### Qué se hizo
 
-- Etapas completas: Spec.
+- Etapas completas: Spec, Plan, Tareas.
+
+### Mapa de tareas
+
+```mermaid
+flowchart TD
+  T490["▶ T-490 · Escribir la función única que clasifica un…"]:::active
+  T491["○ T-491 · Ensayar la función, solo lectura, sobre la…"]:::todo
+  T492["○ T-492 · Llevar la cuenta única de cinco a siete res…"]:::todo
+  T493["○ T-493 · Mostrar los siete resultados en el resumen,…"]:::todo
+  T494["○ T-494 · Mostrar los dos resultados probables en el…"]:::todo
+  T495["○ T-495 · Mostrar los dos resultados probables en las…"]:::todo
+  T496["○ T-496 · Decir en la ficha de un probable qué eviden…"]:::todo
+  T497["○ T-497 · Dar color y marca propios a los dos resulta…"]:::todo
+  T498["○ T-498 · Hacer que los controles de números comparen…"]:::todo
+  T499["○ T-499 · Desplegar sin volver a evaluar, medir una v…"]:::todo
+  T490 --> T491
+  T490 --> T492
+  T491 --> T492
+  T492 --> T493
+  T492 --> T494
+  T492 --> T495
+  T492 --> T496
+  T492 --> T497
+  T493 --> T498
+  T494 --> T498
+  T495 --> T498
+  T496 --> T499
+  T497 --> T499
+  T498 --> T499
+  classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
+  classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
+  classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
+  classDef blocked fill:#cf222e,stroke:#a40e26,color:#ffffff
+  classDef todo fill:#eaeef2,stroke:#8c959f,color:#24292f
+```
 
 ### Requisitos
 
 | Requisito | Descripción | Tareas | Estado |
 |---|---|---|---|
-| REQ-246 | Un punto es «Probablemente cumple» cuando el sistema no puede darlo por «Cumple», hay evidencia para cumple (alguna lectura concluyó «cumple» y encontró una cita en la oferta, o hay un dato del Portal que lo apoya) y no hay evidencia para no cumple (ninguna lectura ni condición dio «no cumple»). | — | — |
-| REQ-247 | Un punto es «Probablemente no cumple» cuando el sistema no puede darlo por «No cumple», hay evidencia para no cumple y no hay evidencia para cumple. | — | — |
-| REQ-248 | Con evidencia en los dos sentidos, o sin ninguna, el punto sigue «Para revisar» con su motivo de hoy. Cuando hay evidencia en los dos sentidos, la ficha muestra las dos. | — | — |
-| REQ-249 | «Probablemente cumple» y «Probablemente no cumple» se muestran y se cuentan como resultados propios, junto a «Cumple», «No cumple», «No aplica», «Para revisar» y «Espera un documento», en todas las pantallas donde hoy se ven los cinco: resumen del procedimiento, tabla por oferta, tarjetas de «Ofertas», listas de puntos y sus filtros, Cuadro de cumplimiento y «Qué falta para dictaminar». Los siete suman el total de puntos, igual en todas las pantallas. | — | — |
-| REQ-250 | Un «probable» no cuenta como «Cumple» ni como «No cumple», no entra en la confirmación en conjunto y queda pendiente de la decisión de la Comisión, que lo confirma, lo corrige o lo rechaza desde su ficha. | — | — |
-| REQ-251 | La ficha de un «probable» dice en una oración qué evidencia hay y cuál es la duda. | — | — |
-| REQ-252 | La clasificación sale de campos cerrados de lo ya guardado y se aplica a la evaluación existente sin volver a evaluar. Los puntos que esperan el informe técnico o la hoja de compliance no cambian. Ninguna regla se apoya en palabras del texto libre del modelo. | — | — |
+| REQ-246 | Un punto es «Probablemente cumple» cuando el sistema no puede darlo por «Cumple», hay evidencia para cumple (alguna lectura concluyó «cumple» y encontró una cita en la oferta, o hay un dato del Portal que lo apoya) y no hay evidencia para no cumple (ninguna lectura ni condición dio «no cumple», y no hay una contradicción registrada entre lecturas ni entre la lectura y la condición del requisito). | T-490 | ▶ en proceso |
+| REQ-247 | Un punto es «Probablemente no cumple» cuando el sistema no puede darlo por «No cumple», hay evidencia para no cumple y no hay evidencia para cumple. | T-490 | ▶ en proceso |
+| REQ-248 | Con evidencia en los dos sentidos, o sin ninguna, el punto sigue «Para revisar» con su motivo de hoy. Cuando hay evidencia en los dos sentidos, la ficha muestra las dos. | T-490, T-496 | ▶ en proceso |
+| REQ-249 | «Probablemente cumple» y «Probablemente no cumple» se muestran y se cuentan como resultados propios, junto a «Cumple», «No cumple», «No aplica», «Para revisar» y «Espera un documento», en todas las pantallas donde hoy se ven los cinco: resumen del procedimiento, tabla por oferta, tarjetas de «Ofertas», listas de puntos y sus filtros, Cuadro de cumplimiento y «Qué falta para dictaminar». Los siete suman el total de puntos, igual en todas las pantallas. | T-492, T-493, T-494, T-495, T-497, T-498, T-499 | ○ pendiente |
+| REQ-250 | Un «probable» no cuenta como «Cumple» ni como «No cumple», no entra en la confirmación en conjunto y queda pendiente de la decisión de la Comisión, que lo confirma, lo corrige o lo rechaza desde su ficha. | T-492, T-496 | ○ pendiente |
+| REQ-251 | La ficha de un «probable» dice en una oración qué evidencia hay y cuál es la duda. | T-496 | ○ pendiente |
+| REQ-252 | La clasificación sale de campos cerrados de lo ya guardado y se aplica a la evaluación existente sin volver a evaluar. Los puntos que esperan el informe técnico o la hoja de compliance no cambian. Ninguna regla se apoya en palabras del texto libre del modelo. | T-490, T-491, T-492, T-499 | ▶ en proceso |

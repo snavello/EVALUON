@@ -29,6 +29,14 @@ espera el informe técnico. **Punto decidido:** el que la Comisión confirmó o 
 fila técnica cuyo informe ya tiene el ok (lo decidió ese ok). Un punto que la Comisión rechazó queda
 «Sin resultado» hasta una evaluación nueva: no está ni decidido ni por decidir.
 
+**Probables** (feature 034, T-492; REQ-246 a REQ-249): `pc` «Probablemente cumple» y `pn` «Probablemente no
+cumple» son el punto sin determinar y sin decisión de la Comisión hacia el que se inclina la evidencia
+guardada; salen solo de `assessment.inclination` (`cause_of`, con la evidencia que dan `evidence_of_page` y
+`PorHacer.evidencias`: una consulta para todos los puntos, memorizada por pedido). `bucket` y
+`visible_state` piden la evidencia sin valor por defecto: ninguna pantalla nombra un punto sin ella. Un
+punto que espera un documento (`holds`) no se clasifica. En las cuentas son trabajo por hacer
+(`PorHacer.probables`), no «propuestos» ni «para revisar».
+
 **Invariantes** (para cualquier procedimiento; los prueba `tests/journey/test_por_hacer.py`):
 1. total de puntos = la suma de los once resultados: cumple + no cumple + sin dato suficiente + falta saber si
    aplica + falta el documento + evidencia insuficiente + se resuelve con una consulta externa + no se pudo evaluar + no aplica + espera el
@@ -49,7 +57,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 
 from evaluon.assessment import absence as absence_rule
-from evaluon.assessment import calculations, condition as condition_rule, not_applicable
+from evaluon.assessment import calculations, condition as condition_rule, inclination, not_applicable
 from evaluon.assessment.models import Action, Doubt, Outcome
 from evaluon.assessment.signature import RULE as SIGNATURE_RULE
 from evaluon.assessment.services import discards as discards_service
@@ -67,11 +75,11 @@ OK, NO, NE, EI, DF, NSE, NA, ESP, PE = ("ok", "no", "ne", "ei", "df", "nse", "na
 # con lectura pero sin el dato (`sin_dato`), con el nombre «Sin dato suficiente para decidir»; `cs` es
 # el punto condicional cuya condición no se pudo saber y `fd` el documento que el pliego exige y no está.
 CS, FD = "cs", "fd"
-# T-440 (REQ-224, ADR-0084 punto 1): `ei` («Evidencia insuficiente») se partió por lo que concluyó la
-# primera lectura. Con la primera lectura concluida «cumple» o «no cumple» y la revisión sin
-# corroborarla, el punto es `pc` («Probablemente cumple, a verificar») o `pn` («Probablemente no
-# cumple, a verificar»); sin esa conclusión guardada sigue siendo `ei`. Solo cambia el nombre: el
-# resultado guardado sigue siendo «no determinado» y el punto se decide uno por uno.
+# T-440 (REQ-224) y T-492 (REQ-246 a REQ-249, ADR-0109): `pc` («Probablemente cumple») y `pn`
+# («Probablemente no cumple») son el punto sin determinar hacia el que se inclina la evidencia guardada.
+# La única definición es `assessment.inclination` (campos cerrados; ninguna palabra del texto libre):
+# `cause_of` la lee y ninguna otra parte decide. Solo cambia el nombre: el resultado guardado sigue
+# siendo «no determinado» y el punto se decide uno por uno; en la cuenta única son dos estados propios.
 PC, PN = "pc", "pn"
 # El punto sin determinar (el «no determinado» guardado), nombrado por su causa (ADR-0083). `nse`
 # (T-408, REQ-206): el punto cuya lectura no obtuvo respuesta; su causa no es la oferta sino la
@@ -82,7 +90,7 @@ CAUSAS_DE_FALTA = (NE, CS, FD, PC, PN, EI)
 # El orden en que se listan los nueve resultados y el nombre de cada uno.
 RESULTADOS = {OK: "Cumple", NO: "No cumple", NE: "Sin dato suficiente para decidir",
               CS: "Falta saber si este punto aplica", FD: "Falta el documento",
-              PC: "Probablemente cumple, a verificar", PN: "Probablemente no cumple, a verificar",
+              PC: "Probablemente cumple", PN: "Probablemente no cumple",
               EI: "Evidencia insuficiente en la oferta", DF: "Se resuelve con una consulta externa",
               NSE: "No se pudo evaluar",
               NA: "No aplica", ESP: "Espera el informe técnico", PE: "Sin resultado"}
@@ -92,7 +100,8 @@ NOMBRE_FIRMA = "Cumple, falta mirar la firma"
 # El tono de cada sin determinar (REQ-198), definido una sola vez: el mismo en la celda del Cuadro,
 # el mosaico de su causa, la dona, la caja «Opinión del sistema» y el ícono. Son tonos que ya existen
 # en `diseno/tokens.css`: `nd` (--nd), `mute` (--s2, la serie neutra) y `ext` (--ext, lo externo).
-TONOS = {NE: "nd", CS: "nd", FD: "nd", PC: "nd", PN: "nd", EI: "mute", DF: "ext", NSE: "nd"}
+# `okp` y `nop` (T-492): el verde y el rojo claros de los dos probables (los estilos son de otra tarea).
+TONOS = {NE: "nd", CS: "nd", FD: "nd", PC: "okp", PN: "nop", EI: "mute", DF: "ext", NSE: "nd"}
 # En las cuentas, en singular y en plural: «1 no encontrado en la oferta», «3 con evidencia
 # insuficiente», «2 se resuelven con una consulta externa».
 EN_CUENTAS = {NE: ("sin dato suficiente para decidir", "sin dato suficiente para decidir"),
@@ -220,18 +229,19 @@ def first_conclusion(facts):
     return "cumple" if all(s == "cumple" for s in said) else ""
 
 
-def cause_of(result, quoted):
-    """`cause` de un resultado: `quoted` dice si tiene una cita de la oferta. Un «falta un dato» con un
+def cause_of(result, quoted, evidence):
+    """`cause` de un resultado: `quoted` dice si tiene una cita de la oferta y `evidence` es su
+    `inclination.Evidence` (obligatoria: sin ella una pantalla podría nombrar el punto por su cuenta).
+    `PC`/`PN` salen solo de `inclination.inclination` (REQ-246 a REQ-248); un «falta un dato» con un
     texto o una cifra de la oferta a la vista es «Evidencia insuficiente» (T-397, ADR-0083)."""
     named = cause(doubt_of(result), quoted)
+    if result is not None and result.outcome == Outcome.NO_DETERMINADO:
+        kind = inclination.inclination(evidence)
+        if kind:
+            return PC if kind == inclination.CUMPLE else PN
     if (named in (NE, EI) and result is not None and result.outcome == Outcome.NO_DETERMINADO
             and _dict(result.facts).get("regla") == condition_rule.RULE_UNSURE):
         return CS  # T-421: la condición no se pudo saber (dato estructurado, no el texto)
-    if named == EI and doubt_of(result) == Doubt.SIN_CORROBORAR:
-        # T-440 (REQ-224): la primera lectura concluyó y la revisión no lo corroboró.
-        said = first_conclusion(_dict(result.facts))
-        if said:
-            return PC if said == "cumple" else PN
     if named == NE and doubt_of(result) == Doubt.SIN_DATO and finds_text(result):
         return EI
     return named
@@ -253,12 +263,23 @@ def waiting_cells(page):
             for status in page.statuses for row in status.technical if not row.approved}
 
 
-def bucket(cell, quoted=frozenset()):
+def _evidence_of_cell(cell, evidence):
+    """La `Evidence` de la celda dentro de `evidence` (`{id del resultado: Evidence}`, ver
+    `evidence_of_page`): solo se clasifica el punto sin decisión de la Comisión. Un resultado por
+    clasificar que falta en `evidence` es un error (KeyError), no una diferencia silenciosa."""
+    result = cell.result
+    if (result is None or result.outcome != Outcome.NO_DETERMINADO
+            or cell.state != matrix_service.PENDING):
+        return inclination.Evidence()
+    return evidence[result.pk]
+
+
+def bucket(cell, quoted, evidence):
     """En qué estado cuenta una celda: `ok`, `no`, uno de `SIN_DETERMINAR`, `pe` o `na`. Sin
     resultado, rechazada o a la espera del informe técnico es `pe`; un requisito que no aplica nunca
     es «cumple» (T-240). `quoted` son los ids de los resultados con una cita de la oferta
-    (`PorHacer.citados`); sin él, un sin determinar que depende de la cita se toma como sin cita:
-    sirve solo para quien cuenta cumple, no cumple, no aplica o espera."""
+    (`PorHacer.citados`); `evidence` es `{id del resultado: Evidence}` (`PorHacer.evidencias`): los dos
+    son obligatorios (T-492), así ninguna pantalla nombra un punto sin ellos."""
     if cell.result is None or cell.effective_outcome is None:
         return PE
     if cell.effective_key == not_applicable.KEY:
@@ -272,19 +293,29 @@ def bucket(cell, quoted=frozenset()):
     if cell.effective_outcome == Outcome.SIN_DOCUMENTO:
         # «No se encontró el documento» es «Falta el documento» (T-421; antes ADR-0083, punto 4).
         return FD
-    return cause_of(cell.result, cell.result.pk in quoted)
+    return cause_of(cell.result, cell.result.pk in quoted, _evidence_of_cell(cell, evidence))
 
 
-def visible_state(cell, waiting, quoted=frozenset()):
+def holds(cell, waiting):
+    """`ESP` o `PE` si la celda no tiene resultado, está rechazada o espera el informe técnico; si no,
+    `None`: el punto se nombra por `bucket`. No necesita ni citas ni evidencia: sirve para saber qué
+    puntos se deciden («T») sin nombrar la causa de cada uno."""
+    result = cell.result
+    if result is None or cell.effective_outcome is None:
+        return PE
+    if cell.effective_key == not_applicable.KEY:
+        return None
+    if cell.reason == Doubt.PENDIENTE_INFORME_TECNICO:
+        return ESP
+    return ESP if waiting else None
+
+
+def visible_state(cell, waiting, quoted, evidence):
     """La clave de `RESULTADOS` de un punto, la que ven todas las pantallas: `bucket` y `esp` para
     lo que espera el informe técnico. `waiting` es `True` si el punto es de una fila técnica sin el
-    ok del informe; `quoted`, como en `bucket` (las pantallas usan `PorHacer.estados`)."""
-    found = bucket(cell, quoted)
-    if found in (OK, NO, *SIN_DETERMINAR) and cell.result is not None and waiting:
-        return ESP
-    if found == PE and cell.result is not None and cell.reason == Doubt.PENDIENTE_INFORME_TECNICO:
-        return ESP
-    return found
+    ok del informe; `quoted` y `evidence`, como en `bucket` (las pantallas usan `PorHacer.estados`).
+    Un punto que espera un documento no se clasifica (REQ-252)."""
+    return holds(cell, waiting) or bucket(cell, quoted, evidence)
 
 
 def visible_counts(page):
@@ -300,6 +331,20 @@ def quoted_of(page, cells=None):
            if cell.result is not None and cell.effective_outcome == Outcome.NO_DETERMINADO
            and needs_quote(cell.result)]
     return basis.offer_quoted(ids)
+
+
+def evidence_of_page(page):
+    """`{id del resultado: Evidence}` de los puntos de `page` que el sistema dejó sin determinar y la
+    Comisión no decidió: la única lectura de la clasificación de «probable» (`inclination.of_results`,
+    una consulta para todos, ninguna si no hay), memorizada por pedido. Las pantallas piden la
+    evidencia de un punto con `evidence_of_page(page)[resultado.pk]`."""
+    def compute():
+        return page, inclination.of_results(
+            cell.result for cell in page.cells.values()
+            if cell.result is not None and cell.result.outcome == Outcome.NO_DETERMINADO
+            and cell.state == matrix_service.PENDING)
+    cached_page, found = memo.once(("evidencia", id(page)), compute)
+    return found if cached_page is page else compute()[1]
 
 
 def is_signature_pending(result):
@@ -319,8 +364,10 @@ def export_names(page):
         cell.result.pk for cell in cells
         if cell.result is not None and needs_quote(cell.result)
         and Outcome.NO_DETERMINADO in (cell.result.outcome, cell.effective_outcome))
+    evidence = evidence_of_page(page)
     waiting = waiting_cells(page)
     sin_resultado = (Outcome.NO_DETERMINADO, Outcome.SIN_DOCUMENTO)
+    proposed_evidence, loaded = {}, []
 
     def name(cell, proposed=False):
         result = cell.result
@@ -336,14 +383,22 @@ def export_names(page):
         if not proposed:
             if cell.effective_outcome not in sin_resultado:
                 return None
-            return RESULTADOS[visible_state(cell, key in waiting, quoted)]
+            return RESULTADOS[visible_state(cell, key in waiting, quoted, evidence)]
         if result.outcome not in sin_resultado:
             return None
         if key in waiting or doubt_of(result) == Doubt.PENDIENTE_INFORME_TECNICO:
             return RESULTADOS[ESP]
         if result.outcome == Outcome.SIN_DOCUMENTO:
             return RESULTADOS[FD]
-        return RESULTADOS[cause_of(result, result.pk in quoted)]
+        # Lo que el sistema propuso, aunque la Comisión ya haya decidido: su inclinación se lee de lo
+        # guardado para todos los puntos sin determinar (una consulta, solo si se pide).
+        if not loaded:
+            loaded.append(True)
+            proposed_evidence.update(inclination.of_results(
+                c.result for c in cells
+                if c.result is not None and c.result.outcome == Outcome.NO_DETERMINADO))
+        return RESULTADOS[cause_of(result, result.pk in quoted,
+                                   proposed_evidence.get(result.pk, inclination.Evidence()))]
 
     return name
 
@@ -431,11 +486,23 @@ class PorHacer:
         return quoted_of(self.page)
 
     @cached_property
+    def evidencias(self):
+        """`{id del resultado: Evidence}` de los puntos por clasificar (`evidence_of_page`): la lectura
+        de la que sale si un punto es «Probablemente cumple» o «Probablemente no cumple»."""
+        return evidence_of_page(self.page)
+
+    def evidencia(self, key):
+        """La `Evidence` del punto `(oferta, requisito)`; sin inclinación si no se clasifica."""
+        cell = self.page.cells.get(key)
+        return _evidence_of_cell(cell, self.evidencias) if cell is not None else inclination.Evidence()
+
+    @cached_property
     def estados(self):
         """`{(oferta, requisito): clave de RESULTADOS}` de todas las celdas de la página: la que ven
         todas las pantallas (celda del Cuadro, tabla de la propuesta, fichas)."""
         waiting = waiting_cells(self.page)
-        return {key: visible_state(cell, key in waiting, self.citados)
+        citados, evidencias = self.citados, self.evidencias
+        return {key: visible_state(cell, key in waiting, citados, evidencias)
                 for key, cell in self.page.cells.items()}
 
     def estado(self, key):
@@ -531,10 +598,16 @@ class PorHacer:
         return self.cuantos(DF, sin_decidir=True)
 
     @property
+    def probables(self):
+        """Los puntos por decidir «Probablemente cumple» o «Probablemente no cumple» (REQ-249): son
+        trabajo por hacer, pero no son «propuestos» ni «para revisar»."""
+        return self.cuantos(PC, sin_decidir=True) + self.cuantos(PN, sin_decidir=True)
+
+    @property
     def para_revisar(self):
         """Los puntos por decidir que el sistema no pudo decidir solo (REQ-226): los por decidir sin
-        lo propuesto ni lo que espera la hoja de compliance."""
-        return self.por_decidir - self.propuestos - self.esperan_hoja
+        lo propuesto, lo que espera la hoja de compliance ni los probables (que tienen su cuenta)."""
+        return self.por_decidir - self.propuestos - self.esperan_hoja - self.probables
 
     @property
     def preguntas(self):
@@ -594,9 +667,9 @@ def _compute(page):
         for offer in page.offers:
             key = (offer.pk, requirement.pk)
             cell = page.cells[key]
-            # Sin las citas: alcanza para saber si espera o no tiene resultado (la causa de un sin
-            # determinar se nombra recién en el reparto, `PorHacer.estados`).
-            state = visible_state(cell, key in waiting)
+            # Sin las citas ni la evidencia: alcanza para saber si espera o no tiene resultado (la
+            # causa de un sin determinar se nombra recién en el reparto, `PorHacer.estados`).
+            state = holds(cell, key in waiting)
             # Los puntos que se deciden («T») son los que no esperan el informe técnico y tienen
             # resultado: T = total − espera el informe técnico − sin resultado. Un punto rechazado
             # queda «Sin resultado» y no entra.

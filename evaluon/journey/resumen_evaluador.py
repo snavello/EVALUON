@@ -81,6 +81,7 @@ class Resumen:
     requisitos: int  # los que se evalúan: «De N»
     faltan: tuple
     leyenda: tuple
+    hay_probables: bool = False  # si algún punto es probable: la leyenda explica los dos
     puede_confirmar: bool = False
     confirmar: tuple = ()  # (oferta, n, url) de la confirmación en conjunto de `journey/bloque.py`
     menu: str = ""  # de qué se compone el número de la pestaña en el menú (T-445)
@@ -183,7 +184,7 @@ def _filas(cuenta, procedure):
 
 
 def tabla(cuenta, procedure):
-    """`(filas, totales, leyenda)` de la tabla de cinco estados: la misma del resumen, para quien la
+    """`(filas, totales, leyenda)` de la tabla de siete estados: la misma del resumen, para quien la
     repite en otro detalle (T-453)."""
     return (_filas(cuenta, procedure),
             tuple(_celda(procedure, e, cuenta.totales[e]) for e in cuentas.ESTADOS),
@@ -207,7 +208,14 @@ def lineas(cuenta, procedure, evaluador):
     evaluacion = reverse("expedientes:evaluacion", args=[procedure.pk])
     ofertas = reverse("expedientes:ofertas", args=[procedure.pk])
     lineas = []
-    for f in cuenta.faltan:
+    # «Verificar lo que el sistema ve probable» va antes de «Revisar los puntos que no pudo decidir» (T-493).
+    faltan = list(cuenta.faltan)
+    verificar = next((f for f in faltan if f.clave == cuentas.F_VERIFICAR), None)
+    if verificar is not None:
+        faltan.remove(verificar)
+        revisar = next((i for i, f in enumerate(faltan) if f.clave == cuentas.F_REVISAR), len(faltan))
+        faltan.insert(revisar, verificar)
+    for f in faltan:
         quienes = ", ".join(str(n) for n in f.ofertas)
         de = (f"de la oferta {quienes}" if len(f.ofertas) == 1 else f"de las ofertas {quienes}")
         if f.clave == cuentas.F_INFORME:
@@ -233,6 +241,15 @@ def lineas(cuenta, procedure, evaluador):
                 f.clave, f.cantidad, cuentas.REVISAR, "Revisar los puntos que el sistema no pudo decidir",
                 "Cada uno dice qué encontró y qué le falta saber", f"Ver los {f.cantidad}"
                 if f.cantidad > 1 else "Ver el punto", lista_url(procedure, None, cuentas.REVISAR)))
+        elif f.clave == cuentas.F_VERIFICAR:
+            t = cuenta.totales
+            partes = [f"{t[e]} «{cuentas.NOMBRES[e]}»" for e in cuentas.PROBABLES_ESTADOS if t[e]]
+            lineas.append(Linea(
+                f.clave, f.cantidad, cuentas.PROB_CUMPLE if t[cuentas.PROB_CUMPLE] else cuentas.PROB_NO_CUMPLE,
+                "Verificar lo que el sistema ve probable",
+                " y ".join(partes) + ". No cuentan como «Cumple» ni «No cumple» hasta que la Comisión "
+                "los confirme", f"Ver los {f.cantidad}" if f.cantidad > 1 else "Ver el punto",
+                lista_url(procedure, None, cuentas.PROBABLES)))
         elif f.clave == cuentas.F_PROPUESTOS:
             por = cuenta.propuestos_por_estado
             partes = [f"{n} «{cuentas.NOMBRES[e]}»" for e, n in por.items() if n]
@@ -255,6 +272,7 @@ def _menu(user, procedure):
     with permissions.viewing(user):
         found = por_hacer.de(memo.matrix_page(user, procedure.pk, channel=Channel.SCREEN))
     partes = [(found.para_revisar, "punto para revisar", "puntos para revisar"),
+              (found.probables, "probable por verificar", "probables por verificar"),
               (found.esperan_hoja, "punto que espera un documento (la hoja de compliance)",
                "puntos que esperan un documento (la hoja de compliance)"),
               (found.n_informes_por_cargar, "informe técnico por subir",
@@ -284,5 +302,6 @@ def build(user, procedure, cuenta):
         totales=tuple(_celda(procedure, e, cuenta.totales[e]) for e in cuentas.ESTADOS),
         requisitos=cuenta.requisitos.se_evaluan, faltan=falta,
         leyenda=tuple((e, cuentas.NOMBRES[e]) for e in cuentas.ESTADOS),
+        hay_probables=bool(cuenta.probables),
         puede_confirmar=evaluador and bool(confirmar), confirmar=confirmar,
         menu=_menu(user, procedure), confirmacion=confirmacion(cuenta, procedure))

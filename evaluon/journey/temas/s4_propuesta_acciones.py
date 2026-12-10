@@ -142,12 +142,23 @@ def decide(request, procedure_id, result_id):
     cuadro = ((result.offer_id, result.requirement_id, post.get("filtro", ""))
               if desde == "cuadro" else None)
     action = post.get("action", "")
+    # T-496 (REQ-250): «Confirmar que cumple / que no cumple» de un probable; lo decide `review`.
+    probable = post.get("probable", "") if action == Action.CONFIRMAR else ""
     try:
-        review.decide(request.user, result.pk, action,
-                      outcome_after=post.get("outcome_after", ""), note=post.get("note", ""),
-                      channel=CHANNEL)
+        if probable:
+            review.confirm_probable(request.user, result.pk, probable, note=post.get("note", ""),
+                                    channel=CHANNEL)
+        else:
+            review.decide(request.user, result.pk, action,
+                          outcome_after=post.get("outcome_after", ""), note=post.get("note", ""),
+                          channel=CHANNEL)
     except review.ReviewRefused as error:
         return back(procedure, str(error), ok=False, pair=pair, cuadro=cuadro, anchor=anchor)
+    if probable:
+        said = "cumple" if probable == "cumple" else "no cumple"
+        text = (f"Se confirmó que la oferta {result.offer.number} {said} el requisito "
+                f"{result.requirement.number}. Quedó registrado quién y cuándo.")
+        return back(procedure, text, pair=pair, cuadro=cuadro, anchor=anchor)
     text = (f"{DECIDED[action]} la propuesta de la oferta {result.offer.number} para el "
             f"requisito {result.requirement.number}. Quedó registrado quién y cuándo.")
     return back(procedure, text, pair=pair, cuadro=cuadro, anchor=anchor)
