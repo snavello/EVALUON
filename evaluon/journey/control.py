@@ -73,15 +73,19 @@ def _filas_de_url(url, cuenta):
 
 @control
 def suma_por_oferta(c):
-    """REQ-225: por oferta evaluada, la suma de los cinco estados es la cantidad de requisitos que se
-    evalúan (contados aparte, desde la matriz)."""
+    """REQ-225, REQ-249: por oferta evaluada, la suma de los siete estados es la cantidad de requisitos que
+    se evalúan (contados aparte, desde la matriz); y en total, la suma de los siete es la de todas las
+    ofertas evaluadas."""
     from evaluon.offers.services import sheets
 
     esperados = len(sheets.evaluable_requirements(c.page.version)) if c.page.version else 0
     for o in c.cuenta.ofertas:
         if o.evaluada:
-            yield Resultado("Evaluación y dictamen", f"Oferta {o.numero}: suma de los cinco estados",
-                            o.total, esperados)
+            yield Resultado("Evaluación y dictamen", f"Oferta {o.numero}: suma de los siete estados",
+                            sum(o.n(e) for e in cuentas.ESTADOS), esperados)
+    evaluadas = [o for o in c.cuenta.ofertas if o.evaluada]
+    yield Resultado("Evaluación y dictamen", "Todas las ofertas: suma de los siete estados",
+                    sum(c.cuenta.totales[e] for e in cuentas.ESTADOS), esperados * len(evaluadas))
 
 
 @control
@@ -109,12 +113,18 @@ def lo_que_falta(c):
         else:
             filas = len(cuentas.filas(c.cuenta, estado={
                 cuentas.F_INFORME: cuentas.INFORME, cuentas.F_HOJA: cuentas.HOJA,
-                cuentas.F_REVISAR: cuentas.REVISAR, cuentas.F_PROPUESTOS: cuentas.PROPUESTOS}[f.clave]))
+                cuentas.F_REVISAR: cuentas.REVISAR, cuentas.F_PROPUESTOS: cuentas.PROPUESTOS,
+                cuentas.F_VERIFICAR: cuentas.PROBABLES}[f.clave]))
         yield Resultado("Evaluación y dictamen", f"Qué falta: {f.clave}", f.cantidad, filas)
     for linea in c.resumen.faltan:
         esperado = c.cuenta.falta(linea.clave)
         yield Resultado("Evaluación y dictamen", f"Qué falta (pantalla): {linea.clave}", linea.n,
                         esperado.cantidad if esperado else 0)
+        if linea.clave == cuentas.F_VERIFICAR:
+            yield Resultado("Evaluación y dictamen", "Verificar lo que el sistema ve probable (la lista abre)",
+                            linea.n, _filas_de_url(linea.url, c.cuenta))
+            yield Resultado("Evaluación y dictamen", "Verificar lo que el sistema ve probable: los dos probables",
+                            linea.n, sum(c.cuenta.totales[e] for e in cuentas.PROBABLES_ESTADOS))
 
 
 @control

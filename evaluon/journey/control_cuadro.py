@@ -24,7 +24,9 @@ def grupos_de(html):
     """Los requisitos que se evalúan de cada grupo, leídos del rótulo del grupo en la página."""
     return [int(next(n for n in found if n)) for found in _GRUPO.findall(html)]
 _NOMBRE_A_ESTADO = {**{n: e for e, n in cuentas.NOMBRES.items()},
-                    cuentas.NOMBRES_EXTRA[cuentas.PROPUESTOS]: cuentas.PROPUESTOS}
+                    **{cuentas.NOMBRES_EXTRA[e]: e for e in (cuentas.PROPUESTOS, cuentas.PROBABLES)}}
+_PIE = re.compile(r'<td class="cu-pie"><b>Cumple (\d+) de (\d+)</b><small>(.*?)</small>', re.S)
+_OFERTA = re.compile(r'<th scope="col" class="cu-of">Oferta (\d+)<small>')
 
 
 def _html(c, **consulta):
@@ -70,7 +72,7 @@ def cuadro_causas(c):
 @control
 def cuadro_celdas_por_filtro(c):
     """REQ-225, REQ-231: la cantidad de celdas que dibuja el cuadro como del filtro es el número del filtro."""
-    for estado in (*cuentas.ESTADOS, cuentas.PROPUESTOS):
+    for estado in (*cuentas.ESTADOS, cuentas.PROPUESTOS, cuentas.PROBABLES):
         dibujadas = _html(c, estado=estado).count('data-coincide="1"')
         yield Resultado(PANTALLA, f"Celdas dibujadas: {(cuentas.NOMBRES | cuentas.NOMBRES_EXTRA)[estado]}",
                         dibujadas, len(cuentas.filas(c.cuenta, None, estado)))
@@ -83,3 +85,45 @@ def cuadro_grupos(c):
         return  # sin ofertas el cuadro no dibuja la tabla: no hay grupos que controlar (T-449)
     grupos = grupos_de(_html(c))
     yield Resultado(PANTALLA, "Requisitos de los grupos", sum(grupos), c.cuenta.requisitos.se_evaluan)
+
+
+def pie_del_cuadro(c):
+    """`{número de oferta: {estado: n}}` del pie del cuadro, leído de la página: «Cumple N de M» y los otros
+    seis estados de la línea secundaria. Solo las ofertas evaluadas (las otras dicen «Sin evaluar»)."""
+    html = _html(c)
+    numeros = _OFERTA.findall(html)
+    pies = re.findall(r'<td class="cu-pie">(.*?)</td>', html, re.S)
+    nombres = {nombre: estado for estado, nombre in cuentas.NOMBRES.items()}
+    leido = {}
+    for numero, pie in zip(numeros, pies):
+        hallado = _PIE.search(f'<td class="cu-pie">{pie}</td>')
+        if not hallado:
+            continue
+        estados = {cuentas.CUMPLE: int(hallado.group(1))}
+        for parte in hallado.group(3).split(" · "):
+            nombre, _, n = parte.rpartition(" ")
+            estados[nombres[nombre]] = int(n)
+        estados["total"] = int(hallado.group(2))
+        leido[int(numero)] = estados
+    return leido
+
+
+@control
+def cuadro_pie(c):
+    """REQ-249, REQ-231: el pie de cada oferta dice los siete estados de la cuenta y suman los puntos."""
+    for numero, estados in pie_del_cuadro(c).items():
+        oferta = c.cuenta.oferta(numero)
+        for estado in cuentas.ESTADOS:
+            yield Resultado(PANTALLA, f"Pie, oferta {numero}: {cuentas.NOMBRES[estado]}",
+                            estados.get(estado, -1), oferta.n(estado))
+        yield Resultado(PANTALLA, f"Pie, oferta {numero}: suma de los siete estados",
+                        sum(estados.get(e, 0) for e in cuentas.ESTADOS), estados["total"])
+        yield Resultado(PANTALLA, f"Pie, oferta {numero}: total de puntos", estados["total"], oferta.total)
+
+
+@control
+def cuadro_probables_juntos(c):
+    """REQ-249, REQ-231: el filtro «Probables, a verificar» es la suma de los dos probables."""
+    n = dict(_chips(_html(c), "Estado:")).get(cuentas.NOMBRES_EXTRA[cuentas.PROBABLES], 0)
+    yield Resultado(PANTALLA, "Filtro: Probables, a verificar = los dos probables", n,
+                    sum(c.cuenta.totales[e] for e in cuentas.PROBABLES_ESTADOS))
