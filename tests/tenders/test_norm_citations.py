@@ -357,3 +357,51 @@ def test_punto_without_the_unit_is_inciso_no_hallado(base):
     """REQ-238 (H-467-3): «punto g)» se trata como inciso; si no existe, se asocia el artículo."""
     [entry] = resolve("El punto g) del artículo 7 del Decreto 1100/2000")
     assert (entry["inciso"], entry["estado"]) == ("g", nc.INCISO_NO_HALLADO)
+
+
+# --- Formas del pliego del piloto (estructuras de palabras reales, normas y frases inventadas) ------
+
+R = "Disposición 500/2020"
+P = "Disposición 70/2023"
+
+
+@pytest.mark.parametrize("name, text, expected", [
+    ("a", "Conforme los Artículos 38 párrafo octavo, 63 y 64 inciso a) del Anexo de la Disposición "
+          "N° 500/2020 (ORG).",
+     [(R, "38", ""), (R, "63", ""), (R, "64", "a")]),
+    ("b", "Conforme los Artículos 38 párrafo octavo, 63 y 64 inciso a) del Anexo de la Disposición "
+          "N° 500/2020 (ORG), del punto 8 del Anexo I de la Disposición N° 9/2022 (OTRO),y del "
+          "artículo 7° inciso m) del Pliego Único de Bases y Condiciones Generales aprobado por "
+          "Disposición N° 70/2023 (OTRO) sus complementarias.",
+     [(R, "38", ""), (R, "63", ""), (R, "64", "a"), (P, "7", "m")]),
+    ("c", "Lo previsto por el artículo 7, inciso m), párrafo octavo del Anexo I de la Disposición "
+          "N° 70/2023 (OTRO) sus complementarias.", [(P, "7", "m")]),
+    ("d1", "Según el artículo 43 del Anexo aprobado por la Disposición N° 500/2020 (ORG) y del "
+           "artículo 11 del Pliego Único de Bases y Condiciones Generales aprobado por la "
+           "Disposición N° 70/2023 (OTRO) ) sus complementarias.",
+     [(R, "43", ""), (P, "11", "")]),
+    ("d2", "Lo establecido en la artículo 18, inciso e), del Anexo al Régimen General aprobado por "
+           "la Disposición Nº 500/2020 (ORG).", [(R, "18", "e")]),
+    ("e", "Y en el artículo 32, tercer párrafo, del Anexo I de la Disposición N° 80/2024 (OTRO).",
+     [("Disposición 80/2024", "32", "")]),
+    ("f", "Con los artículos 16, inciso b), las condiciones de habilidad establecidas en el "
+          "artículo 17, no estar comprendidos en las causales previstas en los artículos 18 y 19, "
+          "del Anexo al Régimen General aprobado por la Disposición N° 500/2020 (ORG), y cumplir "
+          "lo demás.",
+     [(R, "16", "b"), (R, "17", ""), (R, "18", ""), (R, "19", "")]),
+    ("f2", "El artículo 3 del contrato y la oferta se rigen por el Decreto 310/2018.", []),
+    ("f3", "El artículo 3 del contrato y el artículo 7 del Decreto 310/2018.",
+     [("Decreto 310/2018", "7", "")]),
+    ("f4", "El artículo 3 y el artículo 4 de la Ley 100/2010, además del Decreto 310/2018.",
+     [("Ley 100/2010", "3", ""), ("Ley 100/2010", "4", "")]),
+    ("f5", "El artículo 3, lo que fuere, y la Ley 100/2010 sin más y el artículo 5 del "
+           "Decreto 310/2018.", [("Decreto 310/2018", "5", "")]),
+    ("g", "Los incisos b), c), f) a l) del Artículo 18 de la Disposición N°500/2020 (ORG).",
+     [(R, "18", "")]),
+])
+def test_forms_of_the_real_tender_text(name, text, expected):
+    """REQ-238: lista con complementos por elemento, el punto del Anexo que no es un artículo, el
+    párrafo tras el inciso o entre comas, «aprobado por la», «Anexo al Régimen General», el «)»
+    de más y el artículo huérfano que hereda la norma del siguiente de su oración (sin otra norma en
+    el medio y sin «de/del …» que lo ate a otro documento)."""
+    assert keys(text) == [(n, a, i) for n, a, i in expected]

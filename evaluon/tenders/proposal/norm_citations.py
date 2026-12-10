@@ -67,39 +67,60 @@ MAX_RANGE = 20
 
 _NUM = r"\d{1,4}(?![\d/])(?!\s*(?:bis|ter|quater|quinquies|sexies|dias|horas|meses|anos|%|por\s+ciento))"
 _ORD = r"(?:\s*[º°])?"
-_NUMS = (rf"(?:{_NUM}{_ORD}(?:\s*,\s*{_NUM}{_ORD})*\s+(?:y|e)\s+{_NUM}{_ORD}"
-         rf"|{_NUM}{_ORD}\s+(?:a|al)\s+{_NUM}{_ORD}"
-         rf"|{_NUM}{_ORD})")
+_ORDW = (r"(?:primer|primero|segundo|tercer|tercero|cuarto|quinto|sexto|septimo|octavo|noveno|"
+         r"decimo|ultimo)")
+_PARA = rf"(?:{_ORDW}\s+parrafos?|parrafos?\s+{_ORDW})"
+_ITEM_P = r"(?:[a-z]|\d{1,2})\)"
 _ITEM = r"(?:[a-z]|\d{1,2})\)?(?![a-z0-9])"
 _SEP = r"(?:\s*,\s*|\s+(?:y|e|o)\s+)"
-_ITEMS = rf"{_ITEM}(?:{_SEP}{_ITEM})*"
-_KW = rf"(?:incs?(?:isos?)?\.?\s*(?P<incs>{_ITEMS})|puntos?\s*(?P<pts>[a-z])\))"
+_ITEMS = rf"{_ITEM}(?:{_SEP}{_ITEM_P})*"
+
+
+def _kw(named):
+    """El inciso («inc. d)», «incisos a) y b)», «punto g)»), con o sin nombres de grupo."""
+    return (rf"(?:incs?(?:isos?)?\.?\s*(?P<incs>{_ITEMS})|puntos?\s*(?P<pts>[a-z])\))" if named
+            else rf"(?:incs?(?:isos?)?\.?\s*{_ITEMS}|puntos?\s*[a-z]\))")
+
+
+def _elem(named):
+    """Un artículo de la lista con sus complementos: número, y párrafo e inciso en cualquier orden
+    («38 párrafo octavo», «64 inciso a)», «7, inciso m), párrafo octavo», «32, tercer párrafo»)."""
+    num = rf"(?P<num>{_NUM}){_ORD}" if named else rf"{_NUM}{_ORD}"
+    return rf"{num}(?:\s*,?\s*{_PARA})?(?:\s*,?\s*{_kw(named)})?(?:\s*,?\s*{_PARA})?"
+
+
+_ELEM = re.compile(_elem(True))
+_LIST_SEP = r"(?:\s*,\s*|\s+(?:y|e|a|al)\s+)"
 _ART = re.compile(
-    rf"\b(?:arts?\.?|articulos?)\s*(?:n(?:ro)?\.?\s*[º°]?\s*)?(?P<nums>{_NUMS})"
-    rf"(?:\s*,?\s*{_KW})?")
-_INC_BEFORE = re.compile(rf"\b{_KW}\s*,?\s*(?:del|de\s+el)\s*$")
-_INC_ANY = re.compile(rf"\b{_KW}\s*,?\s*(?:del|de\s+el)\b")
+    rf"\b(?:arts?\.?|articulos?)\s*(?:n(?:ro)?\.?\s*[º°]?\s*)?"
+    rf"(?P<body>{_elem(False)}(?:{_LIST_SEP}{_elem(False)})*)")
+_KW_NAMED = _kw(True)
+_INC_BEFORE = re.compile(rf"\b{_KW_NAMED}\s*,?\s*(?:del|de\s+el)\s*$")
+_INC_ANY = re.compile(rf"\b{_kw(False)}\s*,?\s*(?:del|de\s+el)\b")
 _NORM = re.compile(
     r"\b(?P<type>decreto|disposicion|ley|resolucion(?:\s+general)?|decision\s+administrativa)\b"
     r"[^0-9]{0,40}?(?P<num>\d{1,3}(?:\.\d{3})+|\d{1,5})\s*/\s*(?P<year>\d{4}|\d{2})\b(?!\s*/)")
 _SENTENCE_END = re.compile(r"\.\s+(?=[A-ZÁÉÍÓÚ][a-záéíóú]+)")
+# Un artículo «huérfano»: lo que le sigue no es «de/del …» (que lo ata a un documento, sea la
+# norma, «del contrato», «de la circular» o «del presente pliego»).
+_NOT_OF = re.compile(r"[\s,;]*(?![\s,;])(?!(?:de|del)\b)")
 
 # El PUENTE: lo único que puede haber entre el artículo (con su inciso o párrafo) y la norma que
 # lo aprueba o lo contiene. Lista cerrada de formas del pliego, sobre el texto sin tildes; otra
 # cosa en el medio («del contrato», «la circular», «la oferta», «presente pliego») y el artículo
 # no se asocia. Antes de comparar se quitan los paréntesis (organismo: «(AFIP)») y las otras citas
-# de artículo de la misma lista («16, 17 y 18», «art. 7 inc. d)»).
+# de artículo de la misma lista («16, 17 y 18», «art. 7 inc. d)»); un «)» suelto se tolera.
 _BRIDGE_COMMON = (
-    r"(?:y|e|de|del|la|el|los|las|al|a|,|;|n[º°o]?\.?"
-    r"|(?:primer|segundo|tercer|cuarto|quinto|sexto|septimo|octavo|noveno|decimo|ultimo)"
-    r"\s+parrafo|parrafo|anexo(?:\s+(?:[ivx]+|unico|\d+))?"
+    r"(?:y|e|de|del|la|el|los|las|al|a|,|;|\)|n[º°o]?\.?"
+    rf"|{_PARA}|parrafo|anexo(?:\s+(?:[ivx]+|unico|\d+))?"
     r"|aprobad[oa]s?\s+por"
-    r"|reglamento(?:\s+[a-z]+){0,8}?\s+aprobado\s+por)")
+    r"|(?:reglamento|regimen)(?:\s+[a-z]+){0,8}?\s+aprobado\s+por)")
 # El Pliego Único (o un pliego) solo va al final y, de nombrar la norma, es porque ella lo aprueba.
 _BRIDGE_PLIEGO = (r"pliego(?:\s+unico)?(?:\s+de\s+bases\s+y\s+condiciones"
-                  r"(?:\s+generales|\s+particulares)?)?(?:\s+aprobad[oa]\s+por)?")
+                  r"(?:\s+generales|\s+particulares)?)?(?:\s+aprobad[oa]\s+por(?:\s+(?:la|el))?)?")
 _BRIDGE = re.compile(rf"(?:{_BRIDGE_COMMON}\s*)*(?:{_BRIDGE_PLIEGO}\s*,?\s*)?")
 _PAREN = re.compile(r"\([^)]{0,60}\)")
+MAX_ORPHAN_SPAN = 500
 
 
 def _is_bridge(text):
@@ -148,14 +169,25 @@ class Cite:
         return f"{_LABELS[self.norm_type]} {self.norm_number}/{self.norm_year}"
 
 
-def _numbers(text):
-    """Los números de artículo de una mención («16, 17 y 18», «16 a 18», «7º»)."""
-    values = re.findall(r"\d+", text)
-    if re.search(r"\b(?:a|al)\b", text) and len(values) == 2:
-        low, high = int(values[0]), int(values[1])
-        if low < high <= low + MAX_RANGE:
-            return [str(n) for n in range(low, high + 1)]
-    return values
+def _items(text):
+    return [x.strip(" )") for x in re.split(_SEP, text)] if text else []
+
+
+def _elements(body):
+    """`[(número, [incisos])]` de lo que cita una mención: «16, 17 y 18», «16 a 18», «38 párrafo
+    octavo, 63 y 64 inciso a)» (cada inciso es del artículo que lo trae)."""
+    found, last = [], 0
+    for elem in _ELEM.finditer(body):
+        between = body[last:elem.start()].strip()
+        number = elem.group("num")
+        if between in ("a", "al") and found:
+            low, high = int(found[-1][0]), int(number)
+            if low < high <= low + MAX_RANGE:
+                found.extend((str(n), []) for n in range(low + 1, high))
+        incs = _items(elem.group("incs")) or ([elem.group("pts")] if elem.group("pts") else [])
+        found.append((number, incs))
+        last = elem.end()
+    return found
 
 
 def _sentences(original):
@@ -168,7 +200,9 @@ def _sentences(original):
 
 def parse(text):
     """Los artículos con norma de número y año que cita `text`, en el orden del texto y sin
-    repetir. Solo expresiones sobre el texto del pliego; una cita sin norma no sale."""
+    repetir. Solo expresiones sobre el texto del pliego; una cita sin norma no sale. Un artículo
+    con la norma al final de una lista («artículos 16, …, 17 y 18 del Anexo de la Disposición X»)
+    la hereda si lo que le sigue no es «de/del …» y no hay otra norma en el medio."""
     original = text or ""
     folded = fold(original)
     found, seen = [], set()
@@ -177,30 +211,39 @@ def parse(text):
         norms = list(_NORM.finditer(part))
         if not norms:
             continue
+        mentions = []
         for mention in _ART.finditer(part):
+            elements = _elements(mention.group("body"))
             start = mention.start()
-            incs = mention.group("incs") or mention.group("pts")
-            if incs is None:
+            if not any(incs for _, incs in elements):
                 before = _INC_BEFORE.search(part[max(0, start - 80):start])
                 if before:
-                    incs = before.group("incs") or before.group("pts")
+                    incs = _items(before.group("incs")) or [before.group("pts")]
+                    elements[-1] = (elements[-1][0], incs)
                     start = max(0, start - 80) + before.start()
             norm = next((n for n in norms if n.start() >= mention.end()), None)
+            bridged = (norm is not None and norm.start() - mention.end() <= MAX_GAP
+                       and _is_bridge(part[mention.end():norm.start()]))
+            orphan = bool(_NOT_OF.match(part, mention.end())) and norm is not None
+            mentions.append({"start": start, "end": mention.end(), "elements": elements,
+                             "norm": norm, "chosen": norm if bridged else None,
+                             "orphan": orphan and not bridged})
+        for index in range(len(mentions) - 2, -1, -1):
+            this, nxt = mentions[index], mentions[index + 1]
+            if (this["orphan"] and nxt["chosen"] is not None and nxt["chosen"] is this["norm"]
+                    and nxt["start"] - this["end"] <= MAX_ORPHAN_SPAN):
+                this["chosen"] = this["norm"]
+        for item in mentions:
+            norm = item["chosen"]
             if norm is None:
                 continue
-            gap = part[mention.end():norm.start()]
-            if len(gap) > MAX_GAP or not _is_bridge(gap):
-                continue
-            numbers = _numbers(mention.group("nums"))
-            letters = ([x.strip(" )") for x in re.split(_SEP, incs)] if incs else [])
             kind = re.sub(r"\s+", " ", norm.group("type"))
             number = norm.group("num").replace(".", "")
             year = _year(norm.group("year"))
-            quoted = re.sub(r"\s+", " ", original[sentence_start + start:
+            quoted = re.sub(r"\s+", " ", original[sentence_start + item["start"]:
                                                   sentence_start + norm.end()]).strip()[:MAX_TEXT]
-            for index, article in enumerate(numbers):
-                chosen = letters if index == len(numbers) - 1 else []
-                for inciso in (chosen or [""]):
+            for article, incisos in item["elements"]:
+                for inciso in (incisos or [""]):
                     key = (kind, number, year, article, inciso)
                     if key in seen:
                         continue
