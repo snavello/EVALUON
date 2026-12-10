@@ -14,9 +14,11 @@ from django.urls import reverse
 
 from evaluon.assessment.models import Doubt, Outcome, Step
 from evaluon.journey import bloque, memo, opinion, por_hacer
-from tests.journey._evidencia import evidencia
+from tests.journey._evidencia import evidencia, paso_de_lectura
 from tests.journey.test_opinion_028 import (  # noqa: F401  (fixture y ayudas del mismo caso)
+    CONSTANCIA,
     caso,
+    pagina,
     punto,
     ver,
 )
@@ -28,7 +30,9 @@ CUMPLE = ("La oferta trae los anexos I y II y el pagaré. El contraste no corrob
           "(parcial): Falta comprobar la firma y que estén todos los anexos.")
 NO_CUMPLE = ("La oferta no trae la nómina de subcontratistas pedida. El contraste no corroboró la "
              "conclusión (no): La nómina podría estar en el anexo sin leer.")
-TODO = "Qué hacer: abra el original y verifique lo que falta; después confirme o corrija."
+DUDA = "hay un texto, pero al revisarlo de nuevo no alcanza para afirmarlo"
+TODO_PC = "Qué hacer: abra el original y verifique la duda; después confirme que cumple o corrija. · ver"
+TODO_PN = "Qué hacer: abra el original y verifique la duda; después confirme que no cumple o corrija. · ver"
 
 
 def hechos(dijo):
@@ -42,13 +46,15 @@ def uno(caso, needle, explicacion, dijo):
     la primera lectura que «concluyó» se guarda como un paso de grupo con su cita ubicada."""
     result = punto(caso, needle, Outcome.NO_DETERMINADO, Doubt.SIN_CORROBORAR,
                    explanation=explicacion, facts=hechos(dijo) if dijo else {})
-    if dijo:
-        Step.objects.create(
-            run=result.run, offer=result.offer, requirement=result.requirement, purpose="grupo",
-            group_index=0, parsed={"resultado": dijo, "resultado_derivado": dijo,
-                                   "citas_ubicadas": [{"documento": 1, "pagina": 1}],
-                                   "citas_portal": []})
+    if dijo:  # T-496: con su cita ubicada en un archivo de la oferta (la ficha dice archivo y página)
+        paso_de_lectura(caso, result, "constancia.pdf", CONSTANCIA, respuesta=dijo)
     return result
+
+
+def _enlace(caso):
+    from tests.journey.test_opinion_028 import doc
+    return (reverse("offers:document_original", args=[doc(caso, "constancia.pdf").pk])
+            + f"#page={pagina(caso, 'constancia.pdf', CONSTANCIA)}")
 
 
 def test_req224_los_nombres_son_los_aprobados_y_cada_uno_tiene_su_cuenta():
@@ -77,33 +83,38 @@ def test_req224_la_causa_sale_del_dato_estructurado_no_del_texto(caso):
 
 
 def test_req224_la_frase_del_punto_con_conclusion_cumple(caso):
-    """REQ-224: «Probablemente cumple, a verificar.» + lo que encontró la primera lectura + lo que falta
-    según la revisión; «Qué hacer: abra el original y verifique lo que falta…». Panel y página."""
+    """REQ-224 / REQ-251 (T-496): «Probablemente cumple.» + la evidencia (archivo y página) + la duda del motivo
+    guardado; «Qué hacer: abra el original y verifique la duda…». Panel y página. Lo que dijo el modelo en su
+    explicación libre ya no va a la vista: queda en el detalle."""
     result = uno(caso, "constancia de inscripción", CUMPLE, "cumple")
+    n = pagina(caso, "constancia.pdf", CONSTANCIA)
     bloque_html = ver(
         caso, 20, result,
-        f"{PC}. Primera lectura: La oferta trae los anexos I y II y el pagaré. Al revisarla contra el "
-        "texto citado: Falta comprobar la firma y que estén todos los anexos.", TODO)
+        f"{PC}. Hay evidencia de que cumple: «constancia.pdf», página {n}. La duda: {DUDA}.", TODO_PC,
+        enlaces=[_enlace(caso)])
     assert EI not in bloque_html.split('<details class="op-detalle">')[0]
+    assert "Falta comprobar la firma" in bloque_html.split('<details class="op-detalle">')[1]
 
 
 def test_req224_la_frase_del_punto_con_conclusion_no_cumple(caso):
-    """REQ-224: lo mismo con «no cumple»."""
+    """REQ-224 / REQ-251 (T-496): lo mismo con «no cumple» (el grupo que lo concluyó y su cita)."""
     result = uno(caso, "declaración jurada", NO_CUMPLE, "no_cumple")
+    n = pagina(caso, "constancia.pdf", CONSTANCIA)
     ver(caso, 20, result,
-        f"{PN}. Primera lectura: La oferta no trae la nómina de subcontratistas pedida. Al revisarla "
-        "contra el texto citado: La nómina podría estar en el anexo sin leer.", TODO)
+        f"{PN}. Hay evidencia de que no cumple: «constancia.pdf», página {n}. La duda: {DUDA}.", TODO_PN,
+        enlaces=[_enlace(caso)])
 
 
-def test_req224_lo_largo_se_corta_con_puntos_suspensivos_y_queda_entero_en_el_detalle(caso):
-    """REQ-224: cada parte se recorta a dos oraciones o al límite, con «…»; el texto entero sigue en el
-    detalle."""
+def test_req224_lo_largo_del_modelo_no_va_a_la_vista_y_queda_entero_en_el_detalle(caso):
+    """REQ-224 / REQ-251 (T-496): la oración de la ficha es la fija (evidencia y duda): el texto libre del
+    modelo, largo o no, no entra; sigue entero en el detalle."""
     largo = ("La oferta menciona el anexo en una cláusula que habla de otra cosa distinta. " * 6).strip()
     result = uno(caso, "constancia de inscripción",
                  f"{largo} El contraste no corroboró la conclusión (no): {largo}", "cumple")
-    resumen = opinion.build([result])[result.pk].summary
-    assert resumen.situation == 20 and resumen.sentence.count("…") == 2
-    assert len(resumen.sentence) < 520
+    vista = opinion.build([result])[result.pk]
+    assert vista.summary.situation == 20 and "…" not in vista.summary.sentence
+    assert "otra cosa distinta" not in vista.summary.sentence and len(vista.summary.sentence) < 200
+    assert largo[:40] in " ".join(vista.full)
 
 
 def test_req224_sin_conclusion_guardada_el_punto_sigue_como_evidencia_insuficiente(caso):

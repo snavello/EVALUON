@@ -29,7 +29,7 @@ from tests.journey.test_opinion_028 import (  # noqa: F401  (fixture y ayudas de
     verdicto,
     _vistas,
 )
-from tests.journey._evidencia import evidencia
+from tests.journey._evidencia import evidencia, paso_de_lectura
 from tests.journey.test_opinion_fundada import visible
 
 pytestmark = pytest.mark.django_db
@@ -293,10 +293,24 @@ def test_req234_causa_de_t475_no_consta_con_texto_mirado_dice_su_texto_provisori
 # --- Frases 11 y 12: «probablemente cumple» con la respuesta de la segunda lectura (REQ-236) --------
 
 
-def _probable(caso, dijo, respuesta, falta, needle="constancia de inscripción"):
+DUDA_SC = "hay un texto, pero al revisarlo de nuevo no alcanza para afirmarlo"
+HACER_PC = "Qué hacer: abra el original y verifique la duda; después confirme que cumple o corrija."
+HACER_PN = "Qué hacer: abra el original y verifique la duda; después confirme que no cumple o corrija."
+
+
+def _probable(caso, dijo, respuesta, falta, needle="constancia de inscripción", con_lectura=True):
+    """T-496: un probable es el que tiene su paso de lectura guardado (la evidencia sale de ahí, no de
+    `facts`); `con_lectura=False` arma el resultado viejo, sin ese paso."""
     verificador = {"respuesta": respuesta, "razonamiento": "Inventado."}
     if falta is not None:
         verificador["falta"] = falta
+    result = _punto_probable(caso, dijo, respuesta, verificador, needle)
+    if con_lectura:
+        paso_de_lectura(caso, result, "constancia.pdf", CONSTANCIA, respuesta=dijo)
+    return result
+
+
+def _punto_probable(caso, dijo, respuesta, verificador, needle):
     return punto(
         caso, needle, Outcome.NO_DETERMINADO, Doubt.SIN_CORROBORAR, citas=[("constancia.pdf", CONSTANCIA)],
         explanation="La oferta trae la constancia. El verificador externo no corroboró la conclusión "
@@ -312,10 +326,9 @@ def test_req236_frase_11_la_segunda_lectura_lo_confirmo_en_parte(caso):
     texto, enlace = cita(caso, "constancia.pdf", CONSTANCIA)
     pagina = texto.split("pág. ")[1].split(" ")[0]
     ver(caso, 20, result,
-        f"{NOMBRE_PC}. La lectura concluyó que cumple según constancia.pdf, página {pagina}. La segunda "
-        "lectura lo confirmó en parte; no confirmó: Falta comprobar la firma del apoderado.", texto,
-        "Qué hacer: abra el original y verifique lo que falta; después confirme o corrija.",
-        enlaces=[enlace])
+        f"{NOMBRE_PC}. Hay evidencia de que cumple: «constancia.pdf», página {pagina}. La duda: {DUDA_SC}. "
+        "La segunda lectura lo confirmó en parte; no confirmó: Falta comprobar la firma del apoderado.",
+        texto, HACER_PC, enlaces=[enlace])
 
 
 def test_req236_frase_12_la_segunda_lectura_no_lo_confirmo(caso):
@@ -325,10 +338,9 @@ def test_req236_frase_12_la_segunda_lectura_no_lo_confirmo(caso):
     texto, enlace = cita(caso, "constancia.pdf", CONSTANCIA)
     pagina = texto.split("pág. ")[1].split(" ")[0]
     ver(caso, 20, result,
-        f"{NOMBRE_PN}. La lectura concluyó que no cumple según constancia.pdf, página {pagina}. La "
-        "segunda lectura no lo confirmó: La nómina podría estar en un anexo sin leer.", texto,
-        "Qué hacer: abra el original y verifique lo que falta; después confirme o corrija.",
-        enlaces=[enlace])
+        f"{NOMBRE_PN}. Hay evidencia de que no cumple: «constancia.pdf», página {pagina}. La duda: "
+        f"{DUDA_SC}. La segunda lectura no lo confirmó: La nómina podría estar en un anexo sin leer.",
+        texto, HACER_PN, enlaces=[enlace])
 
 
 @pytest.mark.parametrize("respuesta, cierre", [
@@ -353,20 +365,27 @@ def test_req236_lo_que_falta_se_muestra_sin_decidir_nada(caso):
     assert "15.000,50" in a.summary.sentence
 
 
-def test_req236_sin_la_respuesta_cerrada_del_verificador_la_ficha_es_la_de_hoy(caso):
-    """REQ-236: un punto que no trae `facts.verificador.respuesta` (lo corrigió el contraste local, que no
-    guarda su respuesta en un campo cerrado) y uno con `respuesta` `si` se ven como antes: «Primera
-    lectura… Al revisarla contra el texto citado…»."""
-    local = punto(
-        caso, "constancia de inscripción", Outcome.NO_DETERMINADO, Doubt.SIN_CORROBORAR,
-        explanation="La oferta trae los anexos. El contraste no corroboró la conclusión (parcial): "
-                    "Falta comprobar la firma.",
-        facts={"condiciones": [{"condicion": "x", "resultado_modelo": "cumple"}]})
+def test_req236_sin_la_respuesta_cerrada_del_verificador_no_hay_linea_de_segunda_lectura(caso):
+    """REQ-236 / REQ-251: un probable que no trae `facts.verificador.respuesta` (lo corrigió el contraste local, que
+    no guarda su respuesta en un campo cerrado) dice la evidencia y la duda y NO la línea de la segunda lectura;
+    la explicación libre del modelo («Primera lectura… Al revisarla…») no va a la vista. Sin el paso de lectura
+    guardado (un resultado viejo) no es probable y se ve como antes (situación 11)."""
+    explicacion = ("La oferta trae los anexos. El contraste no corroboró la conclusión (parcial): "
+                   "Falta comprobar la firma.")
+    facts = {"condiciones": [{"condicion": "x", "resultado_modelo": "cumple"}]}
+    local = punto(caso, "constancia de inscripción", Outcome.NO_DETERMINADO, Doubt.SIN_CORROBORAR,
+                  citas=[("constancia.pdf", CONSTANCIA)], explanation=explicacion, facts=facts)
+    paso_de_lectura(caso, local, "constancia.pdf", CONSTANCIA)
     resumen = opinion.build([local])[local.pk].summary
     assert resumen.situation == 20
-    assert resumen.sentence == ("Primera lectura: La oferta trae los anexos. Al revisarla contra el texto "
-                                "citado: Falta comprobar la firma.")
-    assert "segunda lectura" not in resumen.sentence.lower()
+    assert resumen.sentence == (f"Hay evidencia de que cumple: «constancia.pdf», página "
+                                f"{cita(caso, 'constancia.pdf', CONSTANCIA)[0].split('pág. ')[1].split(' ')[0]}. "
+                                f"La duda: {DUDA_SC}.")
+    assert "segunda lectura" not in resumen.sentence.lower() and "Primera lectura" not in resumen.sentence
+    viejo = punto(caso, "declaración jurada", Outcome.NO_DETERMINADO, Doubt.SIN_CORROBORAR,
+                  explanation=explicacion, facts=facts)
+    visto = opinion.build([viejo])[viejo.pk]
+    assert visto.summary.situation == 11 and visto.name == por_hacer.RESULTADOS[por_hacer.EI]
 
 
 # --- Frase 13: la nota del modelo sobre una consulta externa (REQ-237) -------------------------------
@@ -479,7 +498,9 @@ def test_req239_la_presentacion_por_el_portal_sin_corroborar_se_nombra_por_su_pr
                                    "citas_portal": []})
     assert por_hacer.cause_of(result, False, evidencia(result)) == clave
     assert opinion.name_of(result, evidence=evidencia(result)) == nombre
-    assert cuenta_estado(clave) == "revisar"
+    # T-496: los dos probables son estados propios de la cuenta; sin la primera conclusión sigue «para revisar».
+    assert cuenta_estado(clave) == {por_hacer.PC: "prob_cumple", por_hacer.PN: "prob_no_cumple"}.get(
+        clave, "revisar")
 
 
 def cuenta_estado(clave):

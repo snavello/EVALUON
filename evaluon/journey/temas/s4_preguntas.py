@@ -215,6 +215,11 @@ class Ficha:
         return self.causa in (por_hacer.PC, por_hacer.PN)
 
     @property
+    def confirma(self):
+        """Lo que confirma la Comisión en un probable: `"cumple"` o `"no_cumple"`; vacío si no lo es (T-496)."""
+        return {por_hacer.PC: "cumple", por_hacer.PN: "no_cumple"}.get(self.causa, "")
+
+    @property
     def questions(self):
         return [line for line in self.lines if line.kind == "pregunta"]
 

@@ -13,8 +13,8 @@ from tests.journey.test_opinion_028 import caso, punto, requisito  # noqa: F401 
 from tests.journey.test_opinion_frases_032 import _no_aplica
 from tests.journey.test_opinion_028 import PERSONAL, de_oferta
 
-DECISION = ("Falta su decisión: confirme, corrija o rechace la conclusión que la segunda lectura no pudo "
-            "confirmar.")
+# T-496 (REQ-250): el renglón de un probable dice lo que el sistema ve probable (anexo del plan 034).
+DECISION = "Falta su decisión: confirme, corrija o rechace lo que el sistema ve probable."
 SIN = "Falta su decisión: el sistema no propone un resultado para este punto."
 CON = "Falta su decisión: confirmar, corregir o rechazar la propuesta."
 

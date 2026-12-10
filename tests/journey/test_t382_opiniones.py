@@ -233,12 +233,20 @@ def test_la_revision_que_no_sostuvo_la_conclusion_se_dice_en_la_linea(
                    documents=record(a), steps=both_read(a),
                    facts={"condiciones": [{**condition("cumple", "Cotizar cada renglón", ""),
                                            **({"resultado_modelo": said} if said else {})}]})
+    if said == "cumple":  # T-496: «probablemente cumple» sale del paso de lectura guardado (cita ubicada)
+        from evaluon.assessment import models as am
+        am.Step.objects.create(
+            run=result.run, offer=a, requirement=result.requirement, purpose=am.Purpose.GRUPO,
+            group_index=0, documents=[],
+            parsed={"resultado": "cumple", "resultado_derivado": "cumple", "citas_portal": [],
+                    "citas_ubicadas": [{"documento": a.documents.first().pk, "pagina": 1, "inicio": 0,
+                                        "fin": 10}]})
     found, text = shown(result)
     print(f"\n[d-{answer}]", text)
-    # T-440 (REQ-224): con la conclusión de la primera lectura guardada, el nombre es «Probablemente
-    # cumple / no cumple, a verificar»; sin ella, «Evidencia insuficiente en la oferta».
-    name = {"cumple": "Probablemente cumple, a verificar",
-            "no_cumple": "Probablemente no cumple, a verificar",
+    # T-440 (REQ-224) y T-496: con la conclusión de la primera lectura y su evidencia guardadas, el nombre es
+    # «Probablemente cumple» / «Probablemente no cumple»; sin ella, «Evidencia insuficiente en la oferta».
+    name = {"cumple": "Probablemente cumple",
+            "no_cumple": "Probablemente no cumple",
             None: "Evidencia insuficiente en la oferta"}[said]
     assert (f"{name} — hay un texto, pero al revisarlo no alcanza "
             f"para afirmar lo que pide el punto {LABEL} del pliego") in text
