@@ -21,7 +21,7 @@ Estados: pendiente · en curso · en verificación · terminada · bloqueada
 | T-496 | Decir en la ficha de un probable qué evidencia hay y cuál es la duda, y registrar la decisión de la Comisión cuando lo confirma | REQ-250, REQ-251, REQ-248 | T-492 | terminada |
 | T-497 | Dar color y marca propios a los dos resultados probables en todas las pantallas | REQ-249 | T-492 | terminada |
 | T-498 | Hacer que los controles de números comparen los siete resultados entre pantallas | REQ-249 | T-493, T-494, T-495 | terminada |
-| T-499 | Desplegar sin volver a evaluar, medir una vez contra el umbral y mirar las pantallas en el piloto | REQ-249, REQ-252 | T-496, T-497, T-498 | en curso |
+| T-499 | Desplegar sin volver a evaluar, medir una vez contra el umbral y mirar las pantallas en el piloto | REQ-249, REQ-252 | T-496, T-497, T-498 | terminada |
 
 Correspondencia con las piezas del plan: T-490 A · T-491 M · T-492 B · T-493 C1 · T-494 C2 · T-495 C3 · T-496 E · T-497 F · T-498 D · T-499 N. La pieza P (prototipo y frases) quedó resuelta con la aprobación por delegación del anexo del plan.
 
