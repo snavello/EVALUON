@@ -78,7 +78,7 @@ def test_req231_el_control_verifica_los_cinco_numeros_y_su_suma(caso):  # noqa: 
     for e in cuenta.ESTADOS:
         assert f"Oferta 1: {cuenta.NOMBRES[e]}" in nombres
         assert f"Oferta 1: {cuenta.NOMBRES[e]} (contra el resumen)" in nombres
-    assert "Oferta 2: suma de los cinco estados" in nombres
+    assert "Oferta 2: suma de los siete estados" in nombres
 
 
 def test_req231_el_control_detecta_un_estado_que_no_suma(caso, monkeypatch):  # noqa: F811
