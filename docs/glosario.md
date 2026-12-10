@@ -72,7 +72,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (480)
+## Tareas (481)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -544,18 +544,19 @@ Qué significa cada prefijo:
 | **T-461** | 032 | Medir de qué causa viene cada diferencia entre ofertas del caso real, sin modificar nada, y dejar la lista de partida | terminada |
 | **T-462** | 032 | Agregar al esquema las dos columnas nuevas, subir la versión de las reglas y copiar los artículos citados a la versión… | terminada |
 | **T-463** | 032 | Leer de la página del Portal qué requisitos de participación se presentan en forma electrónica o en Mesa de Entrada, y… | terminada |
-| **T-464** | 032 | Decidir el requisito de presentación en papel con el dato del Portal, igual para todas las ofertas, y pasarlo por la… | en verificación |
+| **T-464** | 032 | Decidir el requisito de presentación en papel con el dato del Portal, igual para todas las ofertas, y pasarlo por la… | terminada |
 | **T-465** | 032 | Tratar «no consta» con la oferta leída completa como condición que no se da, y dejar que la condición mande salvo… | terminada |
 | **T-466** | 032 | Hacer que un punto espere la hoja de compliance solo si el pliego nombra una consulta del catálogo, y guardar la… | terminada |
 | **T-467** | 032 | Reconocer los artículos que cita un requisito, buscarlos en la base de normativa y guardarlos en la matriz propuesta | terminada |
-| **T-468** | 032 | Mostrar en la matriz los artículos asociados a cada requisito, con sus avisos, y permitir quitarlos | en curso |
-| **T-469** | 032 | Dar al modelo primero los artículos que el requisito cita y registrar cuáles recibió | en verificación |
-| **T-470** | 032 | Mostrar en la ficha del punto qué confirmó y qué no la segunda lectura, las dos conclusiones y la nota del modelo | pendiente |
-| **T-471** | 032 | Probar que ningún «Cumple» nuevo se salta la segunda lectura y que ninguna regla nueva usa palabras del texto libre del… | pendiente |
+| **T-468** | 032 | Mostrar en la matriz los artículos asociados a cada requisito, con sus avisos, y permitir quitarlos | terminada |
+| **T-469** | 032 | Dar al modelo primero los artículos que el requisito cita y registrar cuáles recibió | terminada |
+| **T-470** | 032 | Mostrar en la ficha del punto qué confirmó y qué no la segunda lectura, las dos conclusiones y la nota del modelo | terminada |
+| **T-471** | 032 | Probar que ningún «Cumple» nuevo se salta la segunda lectura y que ninguna regla nueva usa palabras del texto libre del… | terminada |
 | **T-472** | 032 | Aplicar las reglas nuevas a las salidas guardadas del caso real, sin evaluar, y contar por causa qué puntos cambiarían | pendiente |
 | **T-473** | 032 | Completar el piloto, abrir la versión nueva de la matriz, evaluar las tres ofertas y medir una sola vez contra el umbral | pendiente |
-| **T-474** | 032 | Admitir en la base la cita del Portal de clase «requisito de participación», que la regla de presentación necesita… | en verificación |
-| **T-475** | 032 | Mandar a «Para revisar» el punto cuya condición quedó «no se da» por un «no consta» con párrafo copiado y sin nada del… | en curso |
+| **T-474** | 032 | Admitir en la base la cita del Portal de clase «requisito de participación», que la regla de presentación necesita… | terminada |
+| **T-475** | 032 | Mandar a «Para revisar» el punto cuya condición quedó «no se da» por un «no consta» con párrafo copiado y sin nada del… | terminada |
+| **T-476** | 032 | Mandar a revisión el «no consta» con párrafo escrito y no encontrado, guardar en campos cerrados la respuesta del… | en curso |
 
 ## Requisitos (239)
 
@@ -1015,7 +1016,7 @@ Qué significa cada prefijo:
 | **D-98** | 030 | ADR-0095, punto 2 y ADR-0070: la salida es de esquema cerrado (resultado, fundamento, citas, falta) y el código decide por el campo resultado y por… | decisión literal |
 | **D-99** | 030 | Definición derivada (decidida por el Coordinador el 2026-12-08 con lo probado ese día), pendiente de confirmación del responsable: «cumple» cuando… | derivada, pendiente de confirmación |
 
-## Hallazgos de verificación (186)
+## Hallazgos de verificación (190)
 
 | Código | Feature | Qué es | Dónde |
 |---|---|---|---|
@@ -1205,6 +1206,10 @@ Qué significa cada prefijo:
 | **H-467-2** | 032 | (menor) | T-467 |
 | **H-467-3** | 032 | (menor) | T-467 |
 | **H-467-4** | 032 | (hueco de test) | T-467 |
+| **H-475-1** | 032 | (media, de T-470) | T-475 |
+| **H-475-2** | 032 | (media, de T-472) | T-475 |
+| **H-475-3** | 032 | (baja) | T-475 |
+| **H-475-4** | 032 | (baja) | T-475 |
 
 ## Observaciones de verificación (293)
 
