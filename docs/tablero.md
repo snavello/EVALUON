@@ -41,7 +41,7 @@ flowchart LR
   F031["▶ 031 · Vista simple del evaluador"]:::active
   F032["▶ 032 · El mismo requisito, tratado i…"]:::active
   F033["▶ 033 · Segunda lectura externa de lo…"]:::active
-  F034["▶ 034 · «Probablemente cumple» y «Pro…"]:::active
+  F034["✓ 034 · «Probablemente cumple» y «Pro…"]:::done
   F001 --> F002
   F003 --> F002
   F001 --> F003
@@ -129,7 +129,7 @@ flowchart LR
 | [031 · Vista simple del evaluador](#031) | Cada sección abre con un resumen simple en vez de mosaicos: qué hay cargado, cómo está cada oferta en cinco estados con una sola cuenta para todas las pantallas, qué falta para dictaminar y la lista de puntos a la vista; todo número lleva a su detalle y coincide con él | 2 de 7 · Plan | 20/20 | ██████████ 100% |
 | [032 · El mismo requisito, tratado igual en todas las ofertas](#032) | Seis decisiones (ADR-0104): la marca de presentación sale del Portal, «no consta» se decide por la respuesta cerrada, manda la condición, consulta externa solo por el texto del pliego, el artículo citado se asocia solo, y «probablemente cumple» dice qué se confirmó | 4 de 7 · Desarrollo | 15/16 | █████████░ 94% |
 | [033 · Segunda lectura externa de los «Cumple», con las protecciones de la relectura](#033) | La segunda lectura externa de los «Cumple» no envía documentos de clases reservadas, exige la autorización del evaluador en pantalla y se puede pedir sobre una evaluación ya guardada (ADR-0107) | 4 de 7 · Desarrollo | 10/11 | █████████░ 91% |
-| [034 · «Probablemente cumple» y «Probablemente no cumple», a la vista](#034) | Con evidencia para cumple y ninguna para no cumple, el punto es «Probablemente cumple»; los probables se muestran y cuentan como resultados propios en todas las pantallas, sobre la evaluación ya guardada (ADR-0109) | 6 de 7 · Auditoría | 10/10 | ██████████ 100% |
+| [034 · «Probablemente cumple» y «Probablemente no cumple», a la vista](#034) | Con evidencia para cumple y ninguna para no cumple, el punto es «Probablemente cumple»; los probables se muestran y cuentan como resultados propios en todas las pantallas, sobre la evaluación ya guardada (ADR-0109) | Terminada | 10/10 | ██████████ 100% |
 
 <a id="001"></a>
 
@@ -3032,11 +3032,11 @@ flowchart TD
 
 ## 034 · «Probablemente cumple» y «Probablemente no cumple», a la vista
 
-**Etapa actual:** 6 de 7 · Auditoría · [carpeta](../specs/034-probables-a-la-vista)
+**Etapa actual:** Terminada · [carpeta](../specs/034-probables-a-la-vista)
 
 ```mermaid
 flowchart LR
-  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["✓ 5. Verificación"]:::done --> E5["▶ 6. Auditoría"]:::active --> E6["○ 7. Despliegue"]:::todo
+  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["✓ 5. Verificación"]:::done --> E5["✓ 6. Auditoría"]:::done --> E6["✓ 7. Despliegue"]:::done
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -3046,11 +3046,11 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Auditoría: dictamen del auditor en `docs/auditorias/`.
+- **Próximo paso:** Feature terminada.
 
 ### Qué se hizo
 
-- Etapas completas: Spec, Plan, Tareas, Desarrollo, Verificación.
+- Etapas completas: Spec, Plan, Tareas, Desarrollo, Verificación, Auditoría, Despliegue.
 - ✓ T-490 · Escribir la función única que clasifica un punto como probable a partir de lo ya guardado, y sumar su conteo al comando de medición (`c335bcba` 2026-12-10, `ad6c9c73` 2026-12-10, `8a773e5d` 2026-12-10)
 - ✓ T-491 · Ensayar la función, solo lectura, sobre la evaluación guardada del caso real y comparar con los diez puntos de la spec
 - ✓ T-492 · Llevar la cuenta única de cinco a siete resultados y hacer que todas las pantallas lean la clasificación de la misma función (`e15d24a1` 2026-12-10, `e4865ed0` 2026-12-10, `327fb1e2` 2026-12-10, `6edbf023` 2026-12-10, `478d81e8` 2026-12-10)
