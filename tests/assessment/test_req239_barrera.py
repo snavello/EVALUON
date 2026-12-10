@@ -74,8 +74,10 @@ NEVER_CUMPLE = {
 # responsable tiene que conocer: una regla nueva no puede sumarse acá sin que esta lista y su motivo cambien.
 BY_CODE = {
     "ok_informe_tecnico": "lo da el informe técnico que la Comisión aprobó (apto): lo decide una persona, no el sistema",
-    "cuenta_garantia_porcentaje": "cuenta del código sobre dos cifras citadas (Portal y pliego), sin lectura del modelo",
-    "cuenta_pagare_modulos": "cuenta del código sobre dos cifras citadas (Portal y pliego), sin lectura del modelo",
+    "cuenta_garantia_porcentaje": "cuenta del código sobre cifras citadas: la cifra sale de un texto ubicado de la OFERTA con rótulos "
+                                  "cerrados (`calculations.py:6-12`), sin lectura del modelo",
+    "cuenta_pagare_modulos": "cuenta del código sobre cifras citadas: la cifra sale de un texto ubicado de la OFERTA con rótulos "
+                                  "cerrados (`calculations.py:6-12`), sin lectura del modelo",
     "cuenta_plazo_dias": "cuenta apagada (`calculations.ACTIVE_TYPES`): hoy no puede dejar «Cumple»",
     "cumple_firma_sin_comprobar": "documento hallado con sus citas; solo falta mirar la firma en el original, que "
                                   "la Comisión confirma de a uno (ADR-0093); lee frases cerradas del modelo",
@@ -83,7 +85,10 @@ BY_CODE = {
     "cumple_por_ausencia": "requisito negativo: el modelo propone con cita literal del pliego y una segunda "
                            "revisión local, con todos los documentos leídos, no halla contradicción",
     "cumple_con_partes_impuestas": "partes que el pliego impone: propuesta con cita literal y revisión local "
-                                   "dirigida con la oferta leída completa (REQ-214, ADR-0094)",
+                                   "dirigida con la oferta leída completa (REQ-214, ADR-0094); además exige "
+                                   "que el `dato` del modelo sea «negación pura» por una lista de frases "
+                                   "(`criteria.says_no_content`, `imposed.py:22,33`), una excepción al "
+                                   "ADR-0095 pendiente de decisión del responsable",
 }
 
 # Las funciones de regla registradas en `rules.RULES` y las que corre `evaluate.py` aparte.
@@ -229,8 +234,9 @@ def test_the_portal_cumple_carries_the_second_reading_when_the_stage_is_active(
 def test_a_second_reading_that_does_not_hold_the_portal_cumple_is_not_a_cumple(
         reply, offer, operator_user, procedure, model, fake_external, portal_presentation):
     """REQ-239: si la segunda lectura responde `parcial` o `no`, el punto deja de ser «Cumple»: queda sin
-    determinar por `sin_corroborar`, con lo que dijo el verificador guardado. Hoy la pantalla lo nombra
-    «Evidencia insuficiente en la oferta» y no «Probablemente cumple, a verificar» (ver el hallazgo abajo)."""
+    determinar por `sin_corroborar`, con lo que dijo el verificador guardado. La pantalla lo nombra
+    «Probablemente cumple, a verificar» porque `por_hacer.first_conclusion` lee `verificador.antes.resultado`
+    (T-470), un campo cerrado."""
     from evaluon.journey import por_hacer
 
     result = _evaluate(operator_user, procedure, model, fake_external, answer(reply, "el dato del Portal"),
@@ -240,10 +246,8 @@ def test_a_second_reading_that_does_not_hold_the_portal_cumple_is_not_a_cumple(
     assert result.facts["verificador"]["respuesta"] == reply
     # Lo que cuenta es el campo cerrado: antes era «Cumple» y el verificador no lo sostuvo.
     assert result.facts["verificador"]["antes"]["resultado"] == "cumple"
-    # Hallazgo (se informa, no se corrige acá): la regla del Portal no guarda `facts.condiciones`, así que
-    # `por_hacer.first_conclusion` queda vacío y la pantalla lo nombra «Evidencia insuficiente en la oferta»
-    # en lugar de «Probablemente cumple, a verificar». Si se corrige (leer `verificador.antes`), cambia a PC.
-    assert por_hacer.cause_of(result, True) == por_hacer.EI
+    # La regla del Portal no guarda `facts.condiciones`: la primera conclusión sale de `verificador.antes`.
+    assert por_hacer.cause_of(result, True) == por_hacer.PC
 
 
 def test_with_the_stage_off_the_portal_cumple_stays_without_second_reading(
