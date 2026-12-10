@@ -90,7 +90,7 @@ NOT_SENT = {
     reading_gate.COMPLIANCE_DOCUMENT: "No sale. Cita la hoja de compliance: nunca sale.",
     reading_gate.DECIDED_BY_COMMISSION: "No sale. La Comisión ya decidió este punto.",
     reading_gate.ALREADY_READ: "No sale. Ya tuvo segunda lectura.",
-    reading_plan.NOT_PERMITTED: "No sale.",   # sin frase aprobada propia: solo lo que ya dice la frase 5
+    reading_plan.NOT_PERMITTED: "No sale. Cita un documento de un tipo que no se envía.",
 }
 
 # El motivo con que terminó mal un pedido (`reading_run.FAILURES`) como oración: el guardado (frase 12), el
@@ -259,13 +259,18 @@ def finished_text(counts):
     if not_confirmed:
         parts.append(
             f"No confirmó {num(not_confirmed)}: "
-            f"{'pasó' if not_confirmed == 1 else 'pasaron'} a «Probablemente cumple, a verificar», con lo "
+            f"{'pasó' if not_confirmed == 1 else 'pasaron'} a «Probablemente cumple», con lo "
             "que dijo que falta.")
     parts.append(f"Costo: {usd(cost)}.")
+    changed = int(counts.get("cambiados_mientras_tanto") or 0)
+    if changed:
+        parts.append(
+            f"{plural(changed, 'punto cambió', 'puntos cambiaron')} mientras se hacía la segunda lectura "
+            f"y {'quedó como estaba' if changed == 1 else 'quedaron como estaban'}.")
     if without:
         parts.append(
-            f"A {plural(without, 'punto', 'puntos')} no se pudo responder: "
-            f"{'sigue como estaba' if without == 1 else 'siguen como estaban'}. Puede pedirlo de nuevo.")
+            f"{plural(without, 'punto quedó', 'puntos quedaron')} sin respuesta; "
+            f"{'se puede pedir' if without == 1 else 'se pueden pedir'} de nuevo con otra autorización.")
     return " ".join(parts)
 
 
@@ -368,12 +373,17 @@ def _offers_of(listing):
         for point in entry["puntos_no_enviados"]:
             number, label, text = requirements[point["requisito"]]
             files = ", ".join(sorted({names[d] for d in point["documentos"] if d in names}))
-            grouped.setdefault(NOT_SENT.get(point["motivo"], "No sale."), []).append(
+            grouped.setdefault(NOT_SENT.get(point["motivo"], NOT_SENT[reading_plan.NOT_PERMITTED]), []).append(
                 (f"Requisito {num(number)}", label, text, files))
         sent, kept = len(entry["puntos"]), len(entry["puntos_no_enviados"])
-        summary = (f"Oferta {num(entry['numero'])}: "
-                   f"{'saldría' if sent == 1 else 'saldrían'} {plural(sent, 'punto', 'puntos')} con "
-                   f"{plural(len(entry['salen']), 'archivo', 'archivos')}.")
+        if not sent and not kept:
+            continue
+        if sent:
+            summary = (f"Oferta {num(entry['numero'])}: "
+                       f"{'saldría' if sent == 1 else 'saldrían'} {plural(sent, 'punto', 'puntos')} con "
+                       f"{plural(len(entry['salen']), 'archivo', 'archivos')}.")
+        else:
+            summary = f"Oferta {num(entry['numero'])}: no hay puntos para enviar."
         if kept:
             summary += f" {'No sale' if kept == 1 else 'No salen'} {plural(kept, 'punto', 'puntos')}."
         boxes.append(OfferBox(number=entry["numero"], bidder=bidders.get(entry["oferta"], ""),

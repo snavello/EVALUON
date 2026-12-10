@@ -524,28 +524,64 @@ def test_a_finished_reading_shows_its_figures(case, client):  # noqa: F811
 
 
 def test_a_finished_reading_with_points_not_confirmed(case, client):  # noqa: F811
-    """REQ-243: lo que la segunda lectura no confirma pasa a «Probablemente cumple, a verificar»: la frase 10
+    """REQ-243: lo que la segunda lectura no confirma pasa a «Probablemente cumple»: la frase 10
     lo cuenta."""
     case.fake.respond(NO)
     log_in(client, case.user)
     authorize(client, case)
     serve()
     text = screen(client, case)
-    assert ("La segunda lectura terminó. Confirmó 0 puntos. No confirmó 3: pasaron a «Probablemente cumple, "
-            "a verificar», con lo que dijo que falta. Costo: US$ ") in text
+    assert ("La segunda lectura terminó. Confirmó 0 puntos. No confirmó 3: pasaron a «Probablemente cumple», "
+            "con lo que dijo que falta. Costo: US$ ") in text
 
 
-def test_the_text_of_a_finished_reading_with_a_point_without_answer():
-    """REQ-244: «A 1 punto no se pudo responder: sigue como estaba. Puede pedirlo de nuevo.» y su plural."""
+def test_the_text_of_a_finished_reading_with_changed_and_unanswered_points():
+    """REQ-244: la frase 10, y a continuación, solo si son más que cero, los que cambiaron mientras tanto y
+    los que quedaron sin respuesta; singular y plural; sin «a verificar»."""
     one = views_reading.finished_text({"confirmados": 6, "no_confirmados": 1, "sin_respuesta": 1,
-                                       "costo_usd": 0.13})
+                                       "cambiados_mientras_tanto": 1, "costo_usd": 0.13})
     assert one == ("La segunda lectura terminó. Confirmó 6 puntos. No confirmó 1: pasó a «Probablemente "
-                   "cumple, a verificar», con lo que dijo que falta. Costo: US$ 0,13. A 1 punto no se pudo "
-                   "responder: sigue como estaba. Puede pedirlo de nuevo.")
+                   "cumple», con lo que dijo que falta. Costo: US$ 0,13. 1 punto cambió mientras se hacía "
+                   "la segunda lectura y quedó como estaba. 1 punto quedó sin respuesta; se puede pedir de "
+                   "nuevo con otra autorización.")
     many = views_reading.finished_text({"confirmados": 1, "no_confirmados": 0, "sin_respuesta": 2,
-                                        "costo_usd": 1234.5})
-    assert many == ("La segunda lectura terminó. Confirmó 1 punto. Costo: US$ 1234,50. A 2 puntos no se "
-                    "pudo responder: siguen como estaban. Puede pedirlo de nuevo.")
+                                        "cambiados_mientras_tanto": 3, "costo_usd": 1234.5})
+    assert many == ("La segunda lectura terminó. Confirmó 1 punto. Costo: US$ 1234,50. 3 puntos cambiaron "
+                    "mientras se hacía la segunda lectura y quedaron como estaban. 2 puntos quedaron sin "
+                    "respuesta; se pueden pedir de nuevo con otra autorización.")
+    plain_end = views_reading.finished_text({"confirmados": 2, "costo_usd": 0})
+    assert plain_end == "La segunda lectura terminó. Confirmó 2 puntos. Costo: US$ 0,00."
+    assert "a verificar" not in one + many
+
+
+def test_the_type_not_sent_has_its_sentence_and_an_offer_without_points_says_so(case, client):  # noqa: F811
+    """REQ-240, REQ-241: el documento de un tipo que no se envía dice «No sale. Cita un documento de un tipo
+    que no se envía.»; una oferta sin puntos que saldrían dice «no hay puntos para enviar» y no «saldrían 0»;
+    sin puntos de ningún tipo no se dibuja."""
+    log_in(client, case.user)
+    text = screen(client, case)
+    assert "No sale. Cita un documento de un tipo que no se envía." in text
+    from evaluon.assessment import models as am
+    from evaluon.audit import services as audit
+    from evaluon.audit.models import Channel
+    event = audit.record(EventType.EVAL_DECISION, outcome=Outcome.OK, channel=Channel.SCREEN, user=case.user)
+    for result in (case.ra[0], case.ra[1]):
+        am.Decision.objects.create(result=result, action=am.Action.CONFIRMAR, user=case.user, event=event)
+    text = screen(client, case)
+    assert f"Oferta {case.a.number}: no hay puntos para enviar. No salen 9 puntos." in text
+    assert "saldrían 0" not in text
+    boxes = views_reading._offers_of(listing(case))
+    assert all(box.summary for box in boxes)
+
+
+def test_the_direct_access_is_there_only_with_the_function_on(case, client, settings):  # noqa: F811
+    """REQ-241: el acceso directo «Segunda lectura de los «Cumple»» está en Evaluación y dictamen con la función
+    encendida y no con ella apagada."""
+    log_in(client, case.user)
+    link = '<a class="btn secundario" href="#d-segunda-lectura-cumple">Segunda lectura de los «Cumple»</a>'
+    assert link in page(client, case)
+    settings.EXTERNAL_ENABLED = False
+    assert "#d-segunda-lectura-cumple" not in page(client, case)
 
 
 def fail(job, reason):
