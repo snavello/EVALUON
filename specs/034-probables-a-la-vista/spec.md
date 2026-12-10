@@ -1,6 +1,6 @@
 # Spec 034 · «Probablemente cumple» y «Probablemente no cumple», a la vista
 
-Estado: borrador · Fecha: 2026-12-10 · Aprobó: —
+Estado: aprobada por el responsable el 2026-12-10 («Aprobada») · Fecha: 2026-12-10
 
 > Carril completo: cambia cómo se nombra y se cuenta el resultado de un punto. Decisión de origen: ADR-0109, con las frases literales del responsable.
 
