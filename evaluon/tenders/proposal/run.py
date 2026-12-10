@@ -150,6 +150,7 @@ from evaluon.tenders.proposal import (
     external,
     extraction,
     joining,
+    norm_citations,
     norm_support,
     quotes,
     sentences,
@@ -1225,6 +1226,9 @@ def _save(run, loaded, decisions, rows, stats, requests, completion_stats, anoma
     carried = (carryover.carry_over(version, created, anomalies, channel, user)
                if circular_result is not None else None)
 
+    # Artículos que cada requisito cita de una norma (REQ-238, T-467): sin modelo.
+    cited = norm_citations.fill_version(version, run.authorization_date, run.corpus_version)
+
     # Cuentas, tiempos y resultado de la propuesta.
     outcomes = Counter(d.outcome for d in decisions.values())
     discards = Counter(d.discard_reason for d in decisions.values()
@@ -1279,6 +1283,7 @@ def _save(run, loaded, decisions, rows, stats, requests, completion_stats, anoma
             "failed_retrieval", "failed_requests", "requests", "invalid", "no_units")}
     if carried is not None:
         counts["carried_over"] = carried
+    counts["norm_citations"] = cited
     if external is not None:
         # La etapa externa (T-291): pedidos y gasto, por etapa (contrato de T-300).
         counts["externo"] = external
