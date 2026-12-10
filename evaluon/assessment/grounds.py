@@ -7,6 +7,10 @@ recibe y qué devuelve el modelo"; ADR-0040; T-150).
   la última circular suprime se muestra con su texto y la marca de suprimida. Lo que una circular
   o una respuesta a consulta aclara o precisa (efecto `aclara`) no cambia el texto vigente: llega
   al modelo con su fecha y su texto, junto a la cita o al requisito (T-257).
+- **Normas citadas (REQ-238, T-469).** Primero, las unidades que el texto del requisito cita
+  (`Requirement.norm_citations`, estado `resuelta` o `inciso_no_hallado`, sin quitar), en el orden
+  del texto, enteras hasta `ASSESSMENT_CITED_UNIT_MAX_CHARS`, hasta `ASSESSMENT_CITED_UNITS_MAX`;
+  no desalojan a las de abajo.
 - **Normas.** No hay búsqueda normativa nueva: las unidades que la matriz validada ya trae
   para el requisito (respaldo normativo y fundamentos de la consecuencia elegida o, si no hay,
   de las sugeridas), hasta `ASSESSMENT_NORM_UNITS_MAX`.
@@ -223,18 +227,74 @@ def requirement_text(requirement, quotes=None, sources=None):
 # --- Normas ----------------------------------------------------------------------------------
 
 
+# Cómo llegó una unidad de norma al modelo (REQ-238; `facts.normas_citadas`).
+ORIGIN_CITED = "citada"
+ORIGIN_MATRIX = "matriz"
+ORIGIN_CONSEQUENCE = "consecuencia"
+TRUNCATION_NOTICE = " […texto recortado]"
+
+
 @dataclass
 class NormGround:
     unit: object
     label: str
     text: str
+    origin: str = ORIGIN_MATRIX
+    truncated: bool = False
+
+
+class NormGrounds(list):
+    """Las unidades de norma de un requisito, con cuántas citadas quedaron afuera por el tope."""
+
+    cited_left_out = 0
+    has_citations = False
+
+    def record(self):
+        """Lo que recibe el modelo y de dónde salió cada unidad (P6), o `None` si el requisito no
+        cita ningún artículo: entonces no se registra nada y todo queda como antes."""
+        return {
+            "unidades": [{"unit_id": g.unit.pk, "norma": g.label, "origen": g.origin,
+                          "recortada": g.truncated} for g in self],
+            "citadas_afuera": self.cited_left_out,
+            "recortadas": sum(1 for g in self if g.truncated)}
+
+
+def _cited_grounds(requirement):
+    """Las unidades que el texto del requisito cita (estado `resuelta` o `inciso_no_hallado`, sin
+    quitar), en el orden del texto y sin repetir, con su texto entero hasta
+    `ASSESSMENT_CITED_UNIT_MAX_CHARS`. Devuelve `(unidades, cuántas quedaron afuera)`."""
+    from evaluon.tenders.proposal.norm_citations import GIVEN_TO_MODEL
+    entries = [e for e in (requirement.norm_citations or [])
+               if isinstance(e, dict) and e.get("estado") in GIVEN_TO_MODEL
+               and not e.get("quitada") and e.get("unit_id")]
+    found, seen = [], set()
+    for entry in entries:
+        if entry["unit_id"] in seen:
+            continue
+        unit = Unit.objects.select_related("reading__document__norm").filter(
+            pk=entry["unit_id"]).first()
+        if unit is None:
+            continue
+        seen.add(unit.pk)
+        found.append(unit)
+    limit = settings.ASSESSMENT_CITED_UNITS_MAX
+    cap = settings.ASSESSMENT_CITED_UNIT_MAX_CHARS
+    out = []
+    for unit in found[:limit]:
+        cut = len(unit.text) > cap
+        text = unit.text[:cap] + TRUNCATION_NOTICE if cut else unit.text
+        out.append(NormGround(unit, indexing.passage_header(unit.reading.document.norm, unit),
+                              text, ORIGIN_CITED, cut))
+    return out, max(len(found) - limit, 0)
 
 
 def norm_grounds(requirement, limit=None):
-    """Las unidades de norma que la matriz asocia al requisito (sin repetir), hasta
-    `limit` (`ASSESSMENT_NORM_UNITS_MAX`)."""
+    """Las unidades de norma del requisito: primero las que su texto cita (REQ-238, con su propio
+    tope), después las que la matriz asocia (sin repetir), estas hasta `limit`
+    (`ASSESSMENT_NORM_UNITS_MAX`)."""
     limit = limit or settings.ASSESSMENT_NORM_UNITS_MAX
-    grounds, seen = [], set()
+    cited, left_out = _cited_grounds(requirement)
+    grounds, seen = [], {g.unit.pk for g in cited}
     supports = NormSupport.objects.filter(requirement=requirement).select_related("unit") \
         .order_by("-score", "pk")
     for support in supports:
@@ -258,8 +318,11 @@ def norm_grounds(requirement, limit=None):
             seen.add(unit_id)
             grounds.append(NormGround(
                 unit, indexing.passage_header(unit.reading.document.norm, unit),
-                unit.text[:NORM_UNIT_MAX_CHARS]))
-    return grounds[:limit]
+                unit.text[:NORM_UNIT_MAX_CHARS], ORIGIN_CONSEQUENCE))
+    out = NormGrounds([*cited, *grounds[:limit]])
+    out.cited_left_out = left_out
+    out.has_citations = bool(requirement.norm_citations)
+    return out
 
 
 # --- Respuestas de la Comisión ---------------------------------------------------------------

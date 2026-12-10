@@ -527,6 +527,10 @@ ASSESSMENT_REQUEST_TIMEOUT_SECONDS = 300
 # Unidades de norma que respaldan un requisito y respuestas de la Comisión que se le dan al
 # modelo por par.
 ASSESSMENT_NORM_UNITS_MAX = 4
+# Spec 032 (T-469, REQ-238): los artículos que el requisito cita van primero, con su propio tope
+# de cantidad y de largo; no desalojan a las unidades de la matriz.
+ASSESSMENT_CITED_UNITS_MAX = int(os.environ.get("ASSESSMENT_CITED_UNITS_MAX") or 4)
+ASSESSMENT_CITED_UNIT_MAX_CHARS = int(os.environ.get("ASSESSMENT_CITED_UNIT_MAX_CHARS") or 4000)
 ASSESSMENT_ANSWERS_MAX = 20
 # Filas técnicas (REQ-061, T-167): el contraste por cláusula alimenta la opinión informativa
 # del sistema; apagarlo la deja solo con la lectura por grupos (el resultado no cambia).
