@@ -1884,7 +1884,13 @@ def _group_documents(ctx, pair):
 def _verify(request, offer, pairs, ctx, user, audit_channel):
     """El verificador externo de citas (T-299, REQ-124) sobre los pares de la oferta, después del
     contraste y de las reglas. Devuelve la `verifier.Verification` o `None` si la etapa no corre
-    (uso externo apagado o la etapa en `local`): entonces no toca nada."""
+    (uso externo apagado o la etapa en `local`): entonces no toca nada.
+
+    **Dentro de una evaluación completa la etapa no envía nada** (T-481; REQ-245, ADR-0108): no hay
+    autorización posible para resultados que todavía no existen. Corre la misma decisión previa
+    (`verifier.verify` sin `authorization`): deja a cada «Cumple» con su motivo (clase del documento
+    citado, requisito externo, compliance...) o `sin_autorizacion`, no arma ningún pedido ni lote y los
+    «Cumple» quedan como candidatos para pedirlos desde la pantalla, sobre la evaluación guardada."""
     if not verifier.enabled():
         return None
     ctx.report("Verificando las citas con el modelo externo", ctx.total, ctx.total)
@@ -1892,7 +1898,7 @@ def _verify(request, offer, pairs, ctx, user, audit_channel):
                            external_flagged=pair.external_flagged,
                            group_documents=_group_documents(ctx, pair)) for pair in pairs]
     done = verifier.verify(cells, offer=offer, run_id=f"pedido-{request.pk}", finder=ctx.finder,
-                           user=user, channel=audit_channel, clock=ctx.clock)
+                           user=user, channel=audit_channel, clock=ctx.clock, authorization=None)
     for pair, item in zip(pairs, done.checked):
         pair.combined = item.combined
         if item.anomaly:
