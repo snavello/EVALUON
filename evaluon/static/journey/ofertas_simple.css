@@ -4,7 +4,7 @@
 
 .os { --rv: var(--ink); display: grid; gap: 18px; margin: 0 0 18px; }
 .os .rv-caja { margin: 0; }
-.os-grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 16px; }
+.os-grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(25rem, 1fr)); gap: 16px; }
 .os-tarjeta { background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--ev-radio-panel); padding: 16px 18px; min-width: 0; display: flex; flex-direction: column; }
 .os-tarjeta h3 { margin: 0; font: 600 1.125rem/1.2 var(--f); }
 .os-oferente { margin: 2px 0 0; color: var(--ink-2); font-size: var(--ev-t-sm); overflow-wrap: anywhere; }
@@ -16,10 +16,17 @@
 .os-falta { color: var(--nd-ink); }
 .os-puntos { margin: 12px 0 0; }
 .os-puntos-t { margin: 0 0 6px; color: var(--ink-2); font-weight: 600; }
-.os-estados { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.6fr); gap: 4px; }
+.os-estados { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, auto); justify-content: space-between; gap: 2px 6px; }
 .os-e { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
-.os-e .rv-num { min-width: 0; padding: 4px 2px; font-size: 1.25rem; }
-.os-rotulo { font-size: var(--ev-t-xs); color: var(--ink-2); line-height: 1.15; overflow-wrap: break-word; }
+.os-e .rv-num { min-width: 0; padding: 4px 2px; font-size: 1.125rem; }
+.os-rotulo { font-size: 0.65rem; color: var(--ink-2); line-height: 1.15; overflow-wrap: break-word; }
+/* Siete estados en una fila: cada columna mide lo que su palabra más larga y el rótulo baja a dos renglones
+   («Probablemente / cumple») sin partir palabras; la tarjeta mide 25rem como mínimo para que entren. En pantallas
+   angostas pasan a cuatro y tres, sin cortar un número. */
+@media (max-width: 40rem) {
+  .os-estados { grid-template-columns: repeat(4, minmax(0, 1fr)); justify-content: normal; gap: 8px 2px; }
+  .os-rotulo { font-size: var(--ev-t-xs); }
+}
 .os-puntos a:focus-visible, .os-datos a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .os-sin { color: var(--ink-2); font-weight: 400; }
 .os-datos a { color: var(--ink); }
