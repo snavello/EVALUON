@@ -2,9 +2,12 @@
 (REQ-060, REQ-056; plan 004, "Subsanación"; T-154). Caso chico inventado (P4); el modelo es un
 guion."""
 
+import re
+
 import pytest
 
 from evaluon.accounts.permissions import RoleRejected
+from evaluon.assessment import externals
 from evaluon.assessment import models as am
 from evaluon.assessment.services import evaluate, remedy, review
 from evaluon.audit.models import AuditEvent, EventType
@@ -34,7 +37,16 @@ def script(call):
 
 
 @pytest.fixture
-def missing(offer, operator_user, procedure, model):
+def debt_in_catalog(monkeypatch):
+    """REQ-237 (T-466): el libre deuda espera la hoja solo si el pliego nombra una consulta del
+    catálogo; para esta prueba entra al catálogo."""
+    extra = externals.ExternalCheck("libre_deuda", "constancia fiscal de deuda",
+                                    re.compile("libre deuda"))
+    monkeypatch.setattr(externals, "CATALOG", (*externals.CATALOG, extra))
+
+
+@pytest.fixture
+def missing(offer, operator_user, procedure, model, debt_in_catalog):
     """El resultado vigente "no se encontró el documento" de la garantía."""
     model.evaluates(script)
     run_all(operator_user, procedure)

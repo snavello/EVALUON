@@ -1,8 +1,8 @@
 """Verificaciones externas: lo que no se resuelve con la oferta (REQ-063; plan 004, "Qué se
 decide sin el modelo y en qué orden", regla 1; ADR-0043; T-166).
 
-Un requisito es externo si su texto vigente del pliego coincide con el catálogo de abajo o si el
-modelo lo marcó `externo`. El resultado es siempre el mismo: "no determinado" con el motivo
+Un requisito es externo solo si su texto vigente del pliego coincide con el catálogo de abajo
+(REQ-237); la marca `externo` del modelo queda como nota (`note`) y el punto sigue su lectura. El resultado es siempre el mismo: "no determinado" con el motivo
 `externo`, que la pantalla rotula «Falta la hoja de compliance». Nunca es una "duda", ni "no se
 encontró el documento", ni una pregunta a la Comisión: la acción es subir la hoja (decisión
 literal del responsable: «eso lo integrará un documento que llamamos hoja de compliance»). El
@@ -29,7 +29,6 @@ from evaluon.assessment.models import Action, Decision, Doubt
 from evaluon.offers.models import Document, DocumentKind
 
 RULE_CATALOG = "externo_catalogo"
-RULE_MODEL = "externo_modelo"
 RULE_SHEET_GAP = "externo_hoja_sin_chequeo"
 
 SHEET_GAP = ("La hoja de compliance de la oferta no trata este chequeo{what}: no se puede "
@@ -145,20 +144,32 @@ def remedied(offer, requirement):
         result__doubt=Doubt.EXTERNO).exists()
 
 
+def _found(pair):
+    """Las consultas del catálogo que nombra el texto vigente del pliego. T-175: se mira el título
+    del tramo además del texto de la cita."""
+    return match(getattr(pair.text, "context", None) or pair.text.text)
+
+
+def note(pair):
+    """REQ-237: la marca del modelo («se verifica afuera») cuando el catálogo no conoce el
+    requisito: una nota, nunca una regla. Devuelve `{}` si no corresponde."""
+    if getattr(pair, "external_flagged", False) and not _found(pair):
+        return {"externo_nota": {"marcado_por_el_modelo": True}}
+    return {}
+
+
 def rule(pair, ctx):
-    """La regla 1 de `rules.py`: devuelve el resultado nuevo del par (`Combined`) o `None` si
-    el requisito no es externo o ya se subió la hoja."""
+    """La regla 4 de `rules.py` (REQ-237): el requisito es externo solo si el texto del pliego
+    nombra una consulta del catálogo, y entonces rige igual para todas las ofertas. Devuelve el
+    resultado nuevo del par (`Combined`) o `None` si no es externo o ya se subió la hoja."""
     combined = pair.combined
-    # T-175: se mira el título del tramo además del texto de la cita (a veces la cita recorta
-    # solo la condición y el título que la hace externa queda antes).
-    found = match(getattr(pair.text, "context", None) or pair.text.text)
-    flagged = combined.doubt == combine.EXTERNAL or getattr(pair, "external_flagged", False)
-    if not found and not flagged:
+    found = _found(pair)
+    if not found:
         return None
     if remedied(ctx.offer, pair.requirement):
         return _sheet_gap(pair, ctx, found)
-    what = f" ({'; '.join(c.label for c in found)})" if found else ""
-    facts = {**combined.facts, "regla": RULE_CATALOG if found else RULE_MODEL,
+    what = f" ({'; '.join(c.label for c in found)})"
+    facts = {**combined.facts, "regla": RULE_CATALOG,
              "externo": {"tipos": [c.key for c in found],
                          "consultas": [c.label for c in found]}}
     return replace(combined, outcome=combine.OUT_NO_DETERMINADO, doubt=combine.EXTERNAL,

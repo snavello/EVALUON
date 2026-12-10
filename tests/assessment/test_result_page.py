@@ -1,9 +1,12 @@
 """Página mínima de un par, en solo lectura (REQ-052, REQ-053, REQ-055, REQ-060; plan 004,
 "Revisión y decisión" y "Pantalla"; T-150). Caso chico inventado; el modelo es un guion."""
 
+import re
+
 import pytest
 from django.urls import reverse
 
+from evaluon.assessment import externals
 from evaluon.assessment.services import evaluate
 from tests.assessment.fakes import model, says  # noqa: F401 - `model` es una fixture
 from tests.assessment.test_evaluate import DECLARATION, number_of, requirement_of, run_all
@@ -24,7 +27,11 @@ def page_url(offer, procedure, needle):
 
 
 @pytest.fixture
-def evaluated(offer, operator_user, procedure, model):
+def evaluated(offer, operator_user, procedure, model, monkeypatch):
+    # REQ-237 (T-466): el libre deuda espera la hoja solo si el pliego nombra una consulta del
+    # catálogo; para esta prueba entra al catálogo.
+    monkeypatch.setattr(externals, "CATALOG", (*externals.CATALOG, externals.ExternalCheck(
+        "libre_deuda", "constancia fiscal de deuda", re.compile("libre deuda"))))
     def function(call):
         if "declaración jurada" in call.requirement:
             return says("cumple", call.quote(DECLARATION), explanation="Lo declara el oferente.")
