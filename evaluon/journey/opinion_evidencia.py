@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 
 from django.db.models.functions import Substr
 
+from evaluon.assessment.inclination import origin_run_ids
 from evaluon.assessment.models import Purpose, Step
 from evaluon.offers.models import Document, Reading
 
@@ -82,7 +83,12 @@ def _fragment(document, start, end, readings):
 
 def _group_steps(result):
     """El último paso de cada grupo de lectura del punto, por grupo (campos cerrados del `parsed`)."""
-    rows = (Step.objects.filter(purpose=Purpose.GRUPO, run_id=result.run_id,
+    run_id = result.run_id
+    if result.previous_id is not None:  # una evaluación derivada lee los pasos de su origen (T-483)
+        run_id = origin_run_ids({run_id}).get(run_id)
+        if run_id is None:
+            return []
+    rows = (Step.objects.filter(purpose=Purpose.GRUPO, run_id=run_id,
                                 requirement_id=result.requirement_id)
             .order_by("id").values("group_index", "parsed"))
     last = {}
