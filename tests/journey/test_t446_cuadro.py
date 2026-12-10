@@ -20,7 +20,8 @@ from tests.journey.test_por_hacer import caso  # noqa: F401  (fixture)
 
 pytestmark = pytest.mark.django_db
 
-CINCO = ("Cumple", "No cumple", "No aplica", "Para revisar", "Espera un documento")
+SIETE = tuple(cuentas.NOMBRES[e] for e in cuentas.ESTADOS)
+CINCO = SIETE  # el nombre quedó de cuando eran cinco; hoy son los siete de la feature 034
 
 
 def _cuenta(caso):  # noqa: F811
@@ -33,18 +34,21 @@ def _celdas(response):
 
 
 def test_req225_los_filtros_son_los_numeros_de_la_cuenta(client, caso):  # noqa: F811
-    """REQ-225, REQ-226: la primera fila trae «Todos», los cinco estados y los propuestos, con las cantidades
-    de la cuenta (las del resumen del evaluador); «Con puntos por decidir» ya no está."""
+    """REQ-225, REQ-226, REQ-249: la primera fila trae «Todos», los siete estados, los propuestos y los
+    probables a verificar, con las cantidades de la cuenta (las del resumen del evaluador); «Con puntos
+    por decidir» ya no está."""
     entrar(client, caso.user)
     response = client.get(url_de(caso.procedure))
     cuenta = _cuenta(caso)
     chips = {f["texto"]: f["n"] for f in response.context["filtros"]}
-    assert list(chips) == ["Todos", *CINCO, "Propuestos por el sistema, sin confirmar"]
+    assert list(chips) == ["Todos", *SIETE, "Propuestos por el sistema, sin confirmar",
+                           "Probables, a verificar"]
     assert chips["Todos"] == len(cuenta.puntos) == 18
     for estado, nombre in cuentas.NOMBRES.items():
         assert chips[nombre] == cuenta.totales[estado] == len(cuentas.filas(cuenta, estado=estado))
     assert chips["Propuestos por el sistema, sin confirmar"] == cuenta.propuestos
-    assert sum(chips[n] for n in CINCO) == chips["Todos"]
+    assert chips["Probables, a verificar"] == cuenta.probables == len(cuentas.filas(cuenta, estado="probables"))
+    assert sum(chips[n] for n in SIETE) == chips["Todos"]
     html = response.content.decode()
     assert "Con puntos por decidir" not in html and "por decidir" not in html.lower()
     assert "Todos (18)" in html and f"Para revisar ({cuenta.totales['revisar']})" in html
@@ -131,11 +135,12 @@ def test_req225_una_linea_dice_los_requisitos_que_no_se_evaluan(client, caso, mo
 
 def test_req226_las_claves_viejas_se_traducen_al_filtro_nuevo(client, caso):  # noqa: F811
     """REQ-226: los enlaces de antes siguen andando y caen en su equivalente; «Con puntos por decidir»
-    (que mezclaba dos cosas) muestra todo."""
+    (que mezclaba dos cosas) muestra todo; las dos causas que hoy son estados propios (034, REQ-249) van
+    a su estado nuevo."""
     entrar(client, caso.user)
     asi = {"a-decidir": ("revisar", ""), "no-cumple": ("no_cumple", ""),
            "espera-informe": ("espera", "espera-informe"), "falta-documento": ("espera", "falta-documento"),
-           "probablemente-cumple": ("revisar", "probablemente-cumple"), "pendiente": ("", ""),
+           "probablemente-cumple": ("prob_cumple", ""), "pendiente": ("", ""),
            "todos": ("", ""), "inventado": ("", "")}
     for viejo, (estado, causa) in asi.items():
         activos = [f["clave"] for f in client.get(url_de(caso.procedure, f"?filtro={viejo}"))

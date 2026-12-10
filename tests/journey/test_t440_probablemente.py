@@ -131,7 +131,9 @@ def test_req224_las_pantallas_lo_nombran_y_lo_cuentan_aparte(caso):
     for nombre in (PC, PN, EI):
         assert nombre in cuadro, nombre
     revisar = caso.client.get(reverse("expedientes:cuadro", args=[caso.procedure.pk]) + "?estado=revisar")
-    assert "causa=probablemente-cumple" in revisar.content.decode()  # su filtro de causa (T-446)
+    # T-494 (REQ-249): ya no son causas de «Para revisar»; cada uno es un filtro de estado del Cuadro.
+    assert "causa=probablemente-cumple" not in revisar.content.decode()
+    assert "?estado=prob_cumple" in cuadro and "?estado=prob_no_cumple" in cuadro
     from tests.journey._lista_t442 import mosaicos_de_la_propuesta, texto_de
     # T-442: los mosaicos ya no se dibujan; su texto sale de sus declaraciones, junto con la pantalla.
     texto = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", evaluacion)) + " " + " ".join(

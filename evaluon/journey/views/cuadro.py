@@ -79,18 +79,22 @@ def estado_de(cell, waiting, quoted, evidence):
 # clave de `por_hacer` del punto. La suma de las causas de un estado es el número del estado.
 CAUSAS = {
     cuentas.REVISAR: (("no-encontrado", por_hacer.NE), ("falta-saber-si-aplica", por_hacer.CS),
-                      ("documento-exigido", por_hacer.FD), ("probablemente-cumple", por_hacer.PC),
-                      ("probablemente-no-cumple", por_hacer.PN),
+                      ("documento-exigido", por_hacer.FD),
                       ("evidencia-insuficiente", por_hacer.EI),
                       ("no-se-pudo-evaluar", por_hacer.NSE), ("sin-resultado", por_hacer.PE)),
     cuentas.ESPERA: (("falta-documento", por_hacer.DF), ("espera-informe", por_hacer.ESP)),
 }
 # «Sin resultado» solo se ofrece cuando hay puntos (no es una causa que se busque).
 CAUSA_SOLO_CON_PUNTOS = ("sin-resultado",)
-# Los filtros de la primera fila, en su orden: «Todos», los cinco estados y los propuestos.
+# Los filtros de la primera fila, en su orden: «Todos», los siete estados, los propuestos y los dos
+# probables juntos (034, REQ-249).
 TODOS = "todos"
 FILTROS = ((TODOS, "Todos"), *((e, cuentas.NOMBRES[e]) for e in cuentas.ESTADOS),
-           (cuentas.PROPUESTOS, cuentas.NOMBRES_EXTRA[cuentas.PROPUESTOS]))
+           (cuentas.PROPUESTOS, cuentas.NOMBRES_EXTRA[cuentas.PROPUESTOS]),
+           (cuentas.PROBABLES, cuentas.NOMBRES_EXTRA[cuentas.PROBABLES]))
+# La marca de cada probable en su celda (el color solo acompaña): «✓?» y «×?».
+MARCAS = {por_hacer.PC: "✓?", por_hacer.PN: "×?"}
+NOTA_PROBABLE = "a verificar por la Comisión"
 # La clave de antes (`?filtro=`) y su filtro nuevo `(estado, causa)`: los enlaces que ya circulan siguen
 # andando. «Con puntos por decidir» mezclaba lo que espera revisión con lo propuesto (REQ-226): ya no
 # existe y su dirección muestra todos los puntos.
@@ -99,7 +103,10 @@ DE_FILTRO_VIEJO = {
     "todos": ("", ""), "pendiente": ("", ""), SIN_DETERMINAR: (cuentas.REVISAR, ""),
     "no-cumple": (cuentas.NO_CUMPLE, ""), "espera-informe": (cuentas.ESPERA, "espera-informe"),
     "falta-documento": (cuentas.ESPERA, "falta-documento"),
-    **{clave: (cuentas.REVISAR, clave) for clave, _ in CAUSAS[cuentas.REVISAR]}}
+    **{clave: (cuentas.REVISAR, clave) for clave, _ in CAUSAS[cuentas.REVISAR]},
+    # Los enlaces de antes a las dos causas que hoy son estados propios (034).
+    "probablemente-cumple": (cuentas.PROB_CUMPLE, ""),
+    "probablemente-no-cumple": (cuentas.PROB_NO_CUMPLE, "")}
 
 
 @dataclass(frozen=True)
@@ -128,7 +135,7 @@ class Filtro:
 def filtro_pedido(request):
     """El `Filtro` de `?estado=` y `?causa=`, o el de la clave vieja `?filtro=`. Lo desconocido se ignora."""
     estado = request.GET.get("estado", "")
-    if estado not in (*cuentas.ESTADOS, cuentas.PROPUESTOS):
+    if estado not in (*cuentas.ESTADOS, cuentas.PROPUESTOS, cuentas.PROBABLES):
         estado = ""
     causa = request.GET.get("causa", "")
     if estado:
@@ -218,7 +225,9 @@ def _nota(punto, cell, key):
     missing = opinion.cell_note(cell) if key == por_hacer.NE else ""
     registry = (opinion.registry_note(cell.result)
                 if key == por_hacer.DF and cell.result is not None else "")
-    if punto.estado in (cuentas.REVISAR, cuentas.ESPERA):
+    if punto.estado in cuentas.PROBABLES_ESTADOS:
+        nota = NOTA_PROBABLE
+    elif punto.estado in (cuentas.REVISAR, cuentas.ESPERA):
         nota = punto.causa_nombre
     elif punto.propuesto:
         nota = "propuesto por el sistema, sin confirmar"
@@ -262,7 +271,7 @@ def _grupos(page, cuenta, base_url, selected, filtro):
                 query = f"celda={offer.pk}-{requirement.pk}" + (f"&{filtro.query}" if filtro.activo else "")
                 if punto is None:  # la oferta no tiene ninguna evaluación: no aporta puntos
                     cells.append({
-                        "key": "pe", "estado": "", "text": "Sin evaluar", "css": "sin", "id": anchor,
+                        "key": "pe", "estado": "", "marca": "", "text": "Sin evaluar", "css": "sin", "id": anchor,
                         "unconfirmed": False, "falta": "", "nota": "", "registro": False,
                         "evaluada": False, "coincide": False, "revisar": False,
                         "label": f"Oferta {offer.number}, requisito {requirement.number}",
@@ -271,7 +280,8 @@ def _grupos(page, cuenta, base_url, selected, filtro):
                 key = punto.causa
                 nota, registro, falta = _nota(punto, cell, key)
                 cells.append({
-                    "key": key, "estado": punto.estado, "text": punto.estado_nombre,
+                    "key": key, "estado": punto.estado, "marca": MARCAS.get(key, ""),
+                    "text": punto.estado_nombre,
                     "css": TEXTO_CELDA[key][1], "id": anchor,
                     "unconfirmed": punto.propuesto, "falta": falta, "nota": nota, "registro": registro,
                     "evaluada": True, "coincide": punto.key in cuentan,
@@ -376,7 +386,7 @@ def _panel(request, procedure, selected, filtro):
 
 
 def _filtros(cuenta, filtro, base):
-    """`(estados, causas)`: la primera fila de chips (todos, los cinco estados y los propuestos) y, con
+    """`(estados, causas)`: la primera fila de chips (todos, los siete estados, los propuestos y los probables) y, con
     «Para revisar» o «Espera un documento», la segunda (sus causas). Todos los números son de la cuenta."""
     primera = []
     for clave, texto in FILTROS:
