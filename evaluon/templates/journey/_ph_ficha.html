@@ -23,7 +23,7 @@
   {% if f.answered %}<p class="ph-aparte">{% if f.answered|length == 1 %}Ya tiene una pregunta respondida{% else %}Ya tiene {{ f.answered|length }} preguntas respondidas{% endif %}: {% for q in f.answered %}<a href="#{{ q.anchor }}">ver la respuesta{% if f.answered|length > 1 %} {{ forloop.counter }}{% endif %}</a>{% if not forloop.last %}, {% endif %}{% endfor %}. Está en «Respondidas y cerradas».</p>{% endif %}
   {% if f.footer %}<footer class="ph-dec">
     <span class="dec-rot">Decisión de la Comisión</span>
-    {% if f.espera %}<span class="op-falta op-espera">{{ f.espera.rotulo }}.</span>{% if f.espera.url %} <a class="btn primario chico" href="{{ f.espera.url }}">{{ f.espera.boton }}</a>{% endif %}{% elif f.por_decidir %}<span class="op-falta">{% if f.con_propuesta %}Falta su decisión: confirmar, corregir o rechazar la propuesta.{% else %}Falta su decisión: el sistema no propone un resultado para este punto.{% endif %}</span>{% endif %}
+    {% if f.espera %}<span class="op-falta op-espera">{{ f.espera.rotulo }}.</span>{% if f.espera.url %} <a class="btn primario chico" href="{{ f.espera.url }}">{{ f.espera.boton }}</a>{% endif %}{% elif f.por_decidir %}<span class="op-falta">{% if f.probable %}Falta su decisión: confirme, corrija o rechace la conclusión que la segunda lectura no pudo confirmar.{% elif f.con_propuesta %}Falta su decisión: confirmar, corregir o rechazar la propuesta.{% else %}Falta su decisión: el sistema no propone un resultado para este punto.{% endif %}</span>{% endif %}
     {% if f.only_note %}<span class="suave">Lo decide un evaluador.</span>{% else %}
     <div class="dec-acc">
       {% for q in f.questions %}{% if q.can_answer %}

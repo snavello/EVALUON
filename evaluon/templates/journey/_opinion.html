@@ -60,7 +60,7 @@
       {% if q.citation.by_vision %}{% include "journey/_cita_vision.html" with document_id=q.citation.document_id page=q.citation.page %}
       {% if con_imagen %}<figure class="vision-page"><img src="{% url 'assessment:vision_page' o.result.offer_id o.result.requirement_id q.citation.document_id q.citation.page %}" alt="Imagen de la página {{ q.citation.page }} de {{ q.citation.document.title }}, que el sistema leyó por visión" width="480" loading="lazy"><figcaption class="ayuda">Página {{ q.citation.page }} tal como la vio el sistema.</figcaption></figure>{% endif %}{% endif %}</li>
     {% empty %}{% if not o.ground %}<li>{% if o.read_exact %}<b>De la oferta</b>: {{ o.read_line }}{% else %}{{ o.read_line }}{% endif %}
-      {% if o.read and o.read.files and not o.external %}<details class="fte-mas"><summary>{{ o.read_summary }}</summary><ul>{% for title, where in o.read.files %}<li>{{ title }}{% if where %} <span class="suave">· {{ where }}</span>{% endif %}</li>{% endfor %}</ul></details>{% endif %}</li>{% endif %}
+      {% if o.read and o.read.files and not o.external and not o.portal_decided %}<details class="fte-mas"><summary>{{ o.read_summary }}</summary><ul>{% for title, where in o.read.files %}<li>{{ title }}{% if where %} <span class="suave">· {{ where }}</span>{% endif %}</li>{% endfor %}</ul></details>{% endif %}</li>{% endif %}
     {% endfor %}
     {% if o.absence and o.quotes and o.read_exact %}<li><b>De la oferta</b>: {{ o.read_line }}
       <details class="fte-mas"><summary>{{ o.read_summary }}</summary><ul>{% for title, where in o.read.files %}<li>{{ title }}{% if where %} <span class="suave">· {{ where }}</span>{% endif %}</li>{% endfor %}</ul></details></li>{% endif %}

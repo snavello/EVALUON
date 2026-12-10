@@ -433,13 +433,13 @@ def test_req205_las_fechas_iso_de_lo_que_dice_el_sistema_salen_dia_mes_anio():
 
 def test_req205_una_condicion_con_mayuscula_no_deja_mayuscula_a_mitad_de_frase():
     """REQ-205: «Este punto rige solo si En caso de…» pasa a «…rige solo si se da la condición «En caso de…»»;
-    una condición en minúscula queda como estaba."""
+    una condición en minúscula también va citada (T-477)."""
     from evaluon.journey import opinion_frases
 
     assert opinion_frases._inline_condition("En caso de subcontratar, el oferente informa") == \
         "se da la condición «En caso de subcontratar, el oferente informa»"
-    assert opinion_frases._inline_condition("el oferente subcontrata") == "el oferente subcontrata"
-    assert opinion_frases._inline_condition("IVA incluido en el precio") == "IVA incluido en el precio"
+    assert opinion_frases._inline_condition("el oferente subcontrata") ==         "se da la condición «el oferente subcontrata»"  # T-477: siempre entre comillas
+    assert opinion_frases._inline_condition("IVA incluido en el precio") ==         "se da la condición «IVA incluido en el precio»"
 
 
 def test_req232_los_tramos_a_revisar_se_explican():

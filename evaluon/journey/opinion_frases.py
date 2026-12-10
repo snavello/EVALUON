@@ -509,11 +509,9 @@ def _condition_text(view):
 
 
 def _inline_condition(cond):
-    """La condición dentro de una frase: tal cual si empieza en minúscula; si empieza con mayúscula («En caso
-    de…»), citada entre comillas para no dejar una mayúscula a mitad de frase (T-455)."""
-    if cond[:1].isupper() and cond[1:2].islower():
-        return f"se da la condición «{cond}»"
-    return cond
+    """La condición dentro de una frase: siempre citada entre comillas angulares, tal cual la guarda el
+    pliego, porque un recorte del pliego no siempre forma oración (T-455, T-477)."""
+    return f"se da la condición «{cond}»" if cond else "se da lo que pone el pliego"
 
 
 def _not_applicable_condition(view, with_cite):
@@ -803,4 +801,7 @@ def summary_of(view):
     if _facts(view).get("externo_nota", {}) and op._dict(_facts(view).get("externo_nota")).get(
             "marcado_por_el_modelo") is True and result.doubt != Doubt.EXTERNO:
         notes.append(EXTERNAL_NOTE)  # frase 13 (A4 de T-466)
+    # T-477: un monto suelto sale con formato local aunque el texto no pase por `view.say` (lo literal entre «»
+    # no se toca).
+    sentence, note, todo = (op.local_format(text) for text in (sentence, note, todo))
     return Summary(number, name, sentence, cites, note, todo, link, _looked_cite(view, ids), notes)
