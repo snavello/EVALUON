@@ -15,7 +15,7 @@ con el modelo (P3):
 | algún grupo dice `si` con una cita ubicada (y ninguno dice `no` con cita ubicada) | **se da** |
 | un grupo dice `si` y otro `no`, los dos con cita ubicada | no se sabe (se contradicen) |
 | algún grupo dice `no` con cita ubicada (de la oferta o del Portal), ninguno dice `si`, ninguno señaló una contradicción y se leyó toda la oferta | **no se da**, con la cita |
-| ningún grupo dice `si` ni `no` con cita ubicada y se leyó toda la oferta (`criteria.complete`): todos `no_consta`, con o sin un párrafo copiado al lado (T-465, REQ-234) | **no se da**, con los documentos leídos nombrados; el párrafo ubicado se guarda como `texto_mirado` y no decide |
+| ningún grupo dice `si` ni `no` con cita ubicada y se leyó toda la oferta (`criteria.complete`): todos `no_consta`, con o sin un párrafo copiado al lado (T-465, REQ-234) | **no se da**, con los documentos leídos nombrados; el párrafo ubicado se guarda como `texto_mirado` y no decide la condición. Si hay `texto_mirado` y la lectura del requisito no muestra su tema, el punto no sale «No aplica»: «Para revisar» por `no_consta_con_texto_mirado` (T-475, ADR-0104, punto 9) |
 | un `si` sin cita ubicada, un `no_consta` que cita dos textos (se contradicen), una cita de un `no` que no se ubicó | no se sabe |
 | un `no_consta` con un párrafo y la lectura incompleta o un `no` con cita ubicada al lado | no se sabe |
 | lectura incompleta, un grupo con la salida inválida o sin respuesta | no se sabe |
@@ -137,8 +137,13 @@ WHY = {
     "no_se_comprobo": "la condición no se comprobó",
 }
 # La causa de T-465 va aparte de `WHY`: la frase llana de la ficha (`opinion.UNKNOWN_CONDITION`) es de T-470.
+# T-475 (REQ-234, ADR-0104 punto 9): la condición «no se da» por un «no consta» con un párrafo ubicado y la
+# lectura del requisito no muestra su tema.
+WHY_LOOKED = "no_consta_con_texto_mirado"
 WHY_OWN = {WHY_CONTRADICTS: ("la oferta muestra que la condición no se da, pero la lectura del requisito "
-                              "concluyó que no se cumple")}
+                              "concluyó que no se cumple"),
+           WHY_LOOKED: ("la lectura no encontró que la condición se dé, pero copió un párrafo de la oferta "
+                        "que conviene mirar, y la lectura del requisito no muestra nada sobre el tema")}
 # La causa que cuenta como lectura incompleta (la duda se llama así) y las demás.
 INCOMPLETE_WHY = ("lectura_incompleta",)
 # Los motivos con que otra regla o el flujo ya decidió el punto: no se pisan.
@@ -708,6 +713,11 @@ def rule(pair, ctx):
                 return None
             return _unsure(pair, verdict, WHY_CONTRADICTS)
         if criteria.complete(combined):
+            if verdict.basis == BASIS_READING and verdict.looked:
+                # T-475 (REQ-234; ADR-0104, punto 9): «no consta» con un párrafo ubicado y sin nada del tema en
+                # la lectura propia nunca termina «No aplica»: queda para revisar con el párrafo a la vista.
+                # Si otra regla o causa ya decidió el par, no se pisa (tampoco queda «No aplica»).
+                return _unsure(pair, verdict, WHY_LOOKED) if _may_override(pair) else None
             return _not_applicable(pair, ctx, verdict, ignored, aside)
         why = "lectura_incompleta"
     if not _may_override(pair):
