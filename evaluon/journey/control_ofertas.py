@@ -66,8 +66,10 @@ def puntos_de_cada_oferta(c):
             yield Resultado(PANTALLA, f"Oferta {t.numero}: {nombre}", celda.n, filas)
         yield Resultado(PANTALLA, f"Oferta {t.numero}: estados que muestra la tarjeta", len(t.estados),
                         len(cuentas.ESTADOS))
+        # T-498: contra los puntos de la matriz (los requisitos que se evalúan, una cuenta aparte), no contra el
+        # total que la propia cuenta o la tarjeta calcularon sumando los mismos estados.
         yield Resultado(PANTALLA, f"Oferta {t.numero}: suma de los siete estados",
-                        sum(celda.n for _, _, celda in t.estados), t.total_puntos)
+                        sum(celda.n for _, _, celda in t.estados), c.cuenta.requisitos.se_evaluan)
 
 
 @control
