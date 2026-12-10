@@ -1,6 +1,6 @@
 # Plan 033 · Segunda lectura externa de los «Cumple», con las protecciones de la relectura
 
-Estado: borrador · Fecha: 2026-12-10 · Aprobó: —
+Estado: aprobado por el responsable el 2026-12-10 («ok lo de la segunda lectura»: el plan, las 12 frases de pantalla del anexo y que el envío real lo autoriza él en pantalla) · Fecha: 2026-12-10
 
 Spec: `specs/033-segunda-lectura-externa-protegida/spec.md` (REQ-240 a REQ-245, aprobada el 2026-12-10). Decisión de origen: ADR-0107. Carril completo (ADR-0081): toca seguridad de lo que sale a un servicio externo. Verificación plena en todo lo que toque la puerta, la autorización, el guardado o el esquema; liviana solo para estilos de la pantalla.
 
