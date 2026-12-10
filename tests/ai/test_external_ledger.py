@@ -86,7 +86,7 @@ def cost(event):
 # --- Registro ---------------------------------------------------------------------------------
 
 
-def test_each_request_is_recorded_with_the_fields_of_the_plan(case, fake_external):
+def test_each_request_is_recorded_with_the_fields_of_the_plan(case, fake_external, settings):
     """REQ-122 (ADR-0068, punto 1): cada pedido que sale deja un hecho `external_request` con los
     campos del plan: proveedor, modelos, etapa, instrucción, modo, lote, parámetros, ids, texto
     enviado, huella, respuesta completa, uso, costo, tabla de precios, duración, resultado y
@@ -105,12 +105,15 @@ def test_each_request_is_recorded_with_the_fields_of_the_plan(case, fake_externa
         assert detail["proveedor"] == "anthropic"
         assert detail["modelo"] == "claude-sonnet-5-5"
         assert detail["modelo_respuesta"] == "claude-sonnet-5-5-20261001"
-        assert detail["etapa"] == "verificador" and detail["modo"] == "lotes"
+        # T-481: el `verificador` ya solo sale directo y con autorización (`tests/second_pass`); el libro
+        # se prueba con la etapa de `ask` (`matriz_extraccion`), que sale por lotes como siempre.
+        assert detail["etapa"] == "matriz_extraccion" and detail["modo"] == "lotes"
         assert detail["instruccion"] == {"nombre": "verificador", "version": "verificador-v1",
                                          "sha256": "0" * 64}
         assert detail["lote_id"] == "msgbatch_fake_1" == sent.batch_id
         assert detail["custom_id"] == payload.custom_id
-        assert detail["parametros"] == {"effort": "low", "thinking": "between_tools",
+        assert detail["parametros"] == {"effort": settings.EXTERNAL_EFFORT["matriz"],
+                                        "thinking": settings.EXTERNAL_THINKING["matriz"],
                                         "max_tokens": 600, "formato_salida": None,
                                         "cache_system_ttl": "1h"}
         assert detail["procedimiento"] == case.procedure.pk
@@ -289,8 +292,8 @@ def test_a_stage_estimate_that_is_not_positive_is_a_configuration_error(
     fake_external.enable()
     admitted = economic(case)
     settings.EXTERNAL_STAGE_ESTIMATE_USD = {**settings.EXTERNAL_STAGE_ESTIMATE_USD,
-                                            "verificador": Decimal("0")}
-    with pytest.raises(ImproperlyConfigured, match="verificador"):
+                                            "matriz": Decimal("0")}
+    with pytest.raises(ImproperlyConfigured, match="matriz"):
         ledger.send([admitted], measurement=MEASUREMENT)
     assert fake_external.batches == []
 
@@ -299,7 +302,7 @@ def test_a_model_without_a_price_does_not_go_out(case, fake_external):
     """REQ-122: un modelo que no está en la tabla de precios no sale (no se puede estimar)."""
     fake_external.enable()
     unpriced = guard.build(
-        stage="verificador", custom_id="pedido-x", procedure=case.procedure, offer=case.offer,
+        stage="matriz_extraccion", custom_id="pedido-x", procedure=case.procedure, offer=case.offer,
         system=guard.instruction("Instrucción."), max_tokens=10, model="modelo-sin-precio",
         messages=[("user", [guard.offer_document(case.documents["economica.pdf"], ECONOMIC)])])
     assert isinstance(unpriced, guard.Admitted)
@@ -316,8 +319,9 @@ def test_a_stage_that_reached_twice_its_estimate_stops(case, fake_external, sett
     medición, el lote no sale (`bloqueado`, motivo `etapa`) y se informa (`stage_stopped`); en
     otra medición sigue."""
     fake_external.enable()
-    assert settings.EXTERNAL_STAGE_ESTIMATE_USD["verificador"] == Decimal("0.30")
-    past_spend("0.60", procedure_id=case.procedure.pk, measurement=MEASUREMENT)
+    assert settings.EXTERNAL_STAGE_ESTIMATE_USD["matriz"] == Decimal("0.30")
+    past_spend("0.60", procedure_id=case.procedure.pk, measurement=MEASUREMENT,
+               stage="matriz_extraccion")
     sent = ledger.send([economic(case)], measurement=MEASUREMENT)
     assert sent.stage_stopped
     assert (sent.answers["pedido-1"].outcome, sent.answers["pedido-1"].reason) == (
@@ -333,7 +337,7 @@ def test_a_stage_that_passes_twice_its_estimate_with_a_batch_is_reported(
     frenada e informada; el siguiente lote de la etapa ya no sale."""
     fake_external.enable()
     settings.EXTERNAL_STAGE_ESTIMATE_USD = {**settings.EXTERNAL_STAGE_ESTIMATE_USD,
-                                            "verificador": Decimal("0.0001")}
+                                            "matriz": Decimal("0.0001")}
     fake_external.respond("ok", usage={"input_tokens": 1000, "output_tokens": 1000})
     first = ledger.send([economic(case)], measurement=MEASUREMENT)
     assert first.answers["pedido-1"].ok
@@ -347,10 +351,11 @@ def test_a_stage_that_passes_twice_its_estimate_with_a_batch_is_reported(
 def test_without_a_measurement_the_stage_counts_by_run(case, fake_external):
     """REQ-122: sin medición, el freno de la etapa cuenta lo de la misma corrida."""
     fake_external.enable()
-    past_spend("0.60", procedure_id=case.procedure.pk, run=("assessment", 1))
+    past_spend("0.60", procedure_id=case.procedure.pk, run=("assessment", 1),
+               stage="matriz_extraccion")
     sent = ledger.send([economic(case, measurement=None)])
     assert sent.answers["pedido-1"].reason == "etapa"
-    past = ledger.spent_stage("verificador", case.procedure.pk, run_kind="assessment",
+    past = ledger.spent_stage("matriz", case.procedure.pk, run_kind="assessment",
                               run_id=2)
     assert past == 0
 
@@ -461,8 +466,10 @@ def test_the_command_prints_the_real_spend_by_month_case_and_stage(case, fake_ex
 
     out = run_command(logged_in, "--procedimiento", case.procedure.number, "--por-etapa")
     assert "Pedidos registrados: 4" in out and "Gasto real: 3.253000 USD" in out
-    assert "verificador: 3 pedidos (ok 3), 3.003000 USD" in out
-    assert "matriz_extraccion: 1 pedidos (ok 1), 0.250000 USD" in out
+    # Los dos pedidos que salen por el libro y el pasado de 0,25 son de `matriz_extraccion` (la etapa de
+    # `ask`); el pasado de 40 días es de otra etapa del registro: el desglose por etapa lo separa.
+    assert "matriz_extraccion: 3 pedidos (ok 3), 0.253000 USD" in out
+    assert "verificador: 1 pedidos (ok 1), 3.000000 USD" in out
 
 
 def test_verifying_the_filter_counts_zero_on_a_clean_registry(case, fake_external, logged_in):
@@ -678,7 +685,7 @@ def test_a_batch_leaves_an_in_flight_fact_as_soon_as_it_exists(case, fake_extern
     assert flight.detail["texto_enviado"] is None
     assert ledger.spent_case(case.procedure.pk) == estimate
     assert ledger.spent_month() == estimate
-    assert ledger.spent_stage("verificador", case.procedure.pk,
+    assert ledger.spent_stage("matriz", case.procedure.pk,
                               measurement=MEASUREMENT) == estimate
 
 

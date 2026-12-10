@@ -171,7 +171,7 @@ def test_d_293_5_a_batch_with_its_requests_recorded_counts_once_against_the_case
     assert real > 0
     assert ledger.spent_case(case.procedure.pk) == real
     assert ledger.spent_month() == real
-    assert ledger.spent_stage("verificador", case.procedure.pk, measurement=MEASUREMENT) == real
+    assert ledger.spent_stage("matriz", case.procedure.pk, measurement=MEASUREMENT) == real
     assert sum(Decimal(str(e.detail["costo_usd"])) for e in external_requests()
                if e.detail["resultado"] == "ok") == real
 

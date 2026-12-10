@@ -46,7 +46,14 @@ from tests.assessment.test_comite_t257 import MARKED, PHYSICAL, ctx_of, pair_wit
 from tests.assessment.test_evaluate import DECLARATION, number_of, requirement_of, results_of, run_all
 from tests.assessment.test_ordering import portal  # noqa: F401 - `portal` es fixture
 from tests.assessment.test_presentacion_portal import DESK, ELECTRONIC, item, save_requirements
-from tests.assessment.test_verifier import PRICES, answer, local_script, numbers  # noqa: F401
+from tests.assessment.test_verifier import (  # noqa: F401
+    PRICES,
+    answer,
+    derived_of,
+    local_script,
+    numbers,
+    second_reading,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -207,13 +214,16 @@ def portal_presentation(monkeypatch, procedure, portal):
 
 
 def _evaluate(operator_user, procedure, model, fake_external=None, reply=None, offer=None):
-    from evaluon.assessment.verifier import STAGE, custom_id_of
+    """Con la etapa activa: la evaluación completa NO envía (T-481, REQ-245); el punto pasa por la segunda
+    lectura cuando un evaluador la autoriza sobre la evaluación guardada, y el resultado es el de la
+    evaluación derivada parcial. Sin `fake_external`, es el resultado de la evaluación."""
+    from evaluon.assessment.verifier import custom_id_of
 
     if fake_external is not None:
-        fake_external.enable(STAGE)
-        fake_external.respond(answer("si"))
-        if reply is not None:
-            fake_external.respond(reply, custom_id_of(offer, requirement_of(procedure, MONEDA)))
+        replies = ({custom_id_of(offer, requirement_of(procedure, MONEDA)): reply}
+                   if reply is not None else None)
+        _, _, (saved,) = second_reading(operator_user, procedure, model, fake_external, replies)
+        return results_of(derived_of(saved))[number_of(procedure, MONEDA)]
     model.evaluates(local_script)
     _, runs = run_all(operator_user, procedure)
     return results_of(runs[0])[number_of(procedure, MONEDA)]
@@ -221,8 +231,9 @@ def _evaluate(operator_user, procedure, model, fake_external=None, reply=None, o
 
 def test_the_portal_cumple_carries_the_second_reading_when_the_stage_is_active(
         offer, operator_user, procedure, model, fake_external, portal_presentation):
-    """REQ-239: con la etapa activa, el «Cumple» de `presentacion_portal_electronica` va a la segunda lectura
-    y la respuesta `si` lo deja «Cumple» con `facts.verificador` (sin la cita de la oferta: la cita es del Portal)."""
+    """REQ-239: con la etapa activa y la autorización de un evaluador, el «Cumple» de
+    `presentacion_portal_electronica` va a la segunda lectura y la respuesta `si` lo deja «Cumple» con
+    `facts.verificador` (sin la cita de la oferta: la cita es del Portal)."""
     result = _evaluate(operator_user, procedure, model, fake_external, answer("si"), offer)
     assert result.facts["regla"] == "presentacion_portal_electronica"
     assert result.outcome == "cumple"
@@ -462,9 +473,8 @@ def test_a_point_marked_external_by_the_model_is_contrasted_but_skips_the_second
     """REQ-237, REQ-239 (aviso A1 de T-466; comportamiento conocido): el punto que el modelo marcó como «se
     verifica afuera» y el catálogo no conoce sigue su lectura y pasa por el contraste local; la puerta de la
     segunda lectura externa lo salta (`requisito_externo`). Se cuentan los puntos que caen ahí en un caso
-    inventado: si se decide cambiar la puerta, este número y este test se actualizan."""
-    fake_external.enable(verifier.STAGE)
-    fake_external.respond(answer("si"))
+    inventado: si se decide cambiar la puerta, este número y este test se actualizan. T-481: la segunda
+    lectura es la autorizada sobre la evaluación guardada, y la evaluación completa no envía nada."""
 
     def script(call):
         if "libre deuda" in call.requirement:
@@ -473,8 +483,7 @@ def test_a_point_marked_external_by_the_model_is_contrasted_but_skips_the_second
             return says("cumple", call.quote(PRICES), external=True)
         return local_script(call)
 
-    model.evaluates(script)
-    _, runs = run_all(operator_user, procedure)
+    runs, _, (saved,) = second_reading(operator_user, procedure, model, fake_external, script=script)
     results = results_of(runs[0])
     marked = [r for r in results.values() if r.facts.get("externo_nota")]
     fell_in_the_gap = [r for r in marked if r.outcome == "cumple" and "verificador" not in r.facts]
@@ -483,9 +492,11 @@ def test_a_point_marked_external_by_the_model_is_contrasted_but_skips_the_second
     assert all(r.doubt == "" for r in marked)
     # El contraste local corrió para esos puntos, y la API externa no recibió ninguno.
     assert model.contrast_calls
-    sent = {p.custom_id for batch in fake_external.batches for p in batch}
+    sent = {p.custom_id for p in fake_external.messages}
     assert sent
     assert not {verifier.custom_id_of(offer, r.requirement) for r in marked} & sent
+    assert saved.verification.record()["counts"]["verificador"]["no_enviadas"]["requisito_externo"] == 2
     # Los demás «Cumple» con cita sí fueron: la puerta salta solo a los marcados.
+    derived = results_of(derived_of(saved))
     others = [r for r in results.values() if r.outcome == "cumple" and r not in marked and r.citations.exists()]
-    assert others and all("verificador" in r.facts for r in others)
+    assert others and all("verificador" in derived[r.requirement.number].facts for r in others)
