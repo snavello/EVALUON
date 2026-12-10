@@ -496,6 +496,32 @@ def _recorded_answer(authorization, offer, requirement, custom_id):
                           event_id=event.pk), Decimal(str(event.detail.get("costo_usd") or 0)))
 
 
+EVALUACION_NUEVA = "evaluacion_nueva"
+SIN_RESULTADO_GUARDADO = "sin_resultado_guardado"
+
+
+def _listed_results(authorization, offer):
+    """`{requisito: resultado}` que la lista guardada de la autorización dice para la oferta: el resultado
+    que el evaluador vio al autorizar (`plan.ofertas[].puntos[].resultado`). Un punto repetido con
+    resultados distintos no cuenta (queda sin entrada: ninguno coincide con certeza). Lista mal formada:
+    vacío."""
+    plan = authorization.plan if isinstance(authorization.plan, dict) else {}
+    entries = plan.get("ofertas")
+    found, doubtful = {}, set()
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict) or entry.get("oferta") != offer.pk:
+            continue
+        points = entry.get("puntos")
+        for point in points if isinstance(points, list) else []:
+            if not isinstance(point, dict):
+                continue
+            requirement, result = point.get("requisito"), point.get("resultado")
+            if isinstance(requirement, int) and isinstance(result, int):
+                if found.setdefault(requirement, result) != result:
+                    doubtful.add(requirement)
+    return {key: value for key, value in found.items() if key not in doubtful}
+
+
 def _prepare(job, instruction, *, mode, measurement, user, channel, authorization=None):
     """Arma los pedidos de una oferta: la `Verification` con una `Checked` por celda, los pedidos
     que la puerta admitió y los que bloqueó.
@@ -515,10 +541,25 @@ def _prepare(job, instruction, *, mode, measurement, user, channel, authorizatio
                         model=settings.EXTERNAL_MODELS[STAGE], measurement=measurement,
                         run_id=run_id, run_kind=run_kind)
     admitted, refused = {}, {}
+    listed = _listed_results(authorization, offer) if authorization is not None else {}
     for index, cell in enumerate(job.cells):
         saved = job.results[index] if job.results is not None else None
         reason = reading_gate.reason(cell, result=saved, reserved=reserved,
                                      authorization=authorization, needs_authorization=True)
+        if reason is None and authorization is not None and cell.requirement.pk in listed:
+            # Lo que sale es lo que el evaluador vio al autorizar (T-485): si el resultado vigente ya no es
+            # el de la lista (hay una evaluación nueva del punto), el punto no sale.
+            if saved is None or saved.pk != listed[cell.requirement.pk]:
+                reason = SIN_RESULTADO_GUARDADO if saved is None else EVALUACION_NUEVA
+                # El hecho del motivo (P6): sin pedido, sin texto; lo que se comparó son solo números.
+                ledger.record_blocked(
+                    stage=STAGE, custom_id=custom_id_of(offer, cell.requirement), reason=reason,
+                    reasons=[reason], procedure_id=offer.procedure_id, offer_id=offer.pk,
+                    requirement_id=cell.requirement.pk, run_kind=run_kind, run_id=run_id,
+                    model=settings.EXTERNAL_MODELS[STAGE], measurement=measurement,
+                    channel=channel, user=user, authorization_id=authorization.pk,
+                    filter={"resultado_listado": listed[cell.requirement.pk],
+                            "resultado_vigente": getattr(saved, "pk", None)})
         if reason is None and authorization is None:  # respaldo: sin autorización no hay pedido
             reason = reading_gate.NO_AUTHORIZATION
         if reason:
@@ -829,11 +870,11 @@ def _meanwhile(item, offer):
     from evaluon.assessment.services import review
 
     if item.result is None:
-        return "sin_resultado_guardado"
+        return SIN_RESULTADO_GUARDADO
     current = (am.Result.objects.filter(offer=offer, requirement=item.cell.requirement)
                .order_by("-run__number", "-pk").first())
     if current is None or current.pk != item.result.pk:
-        return "evaluacion_nueva"
+        return EVALUACION_NUEVA
     if review.current_decision(current) is not None:
         return "decision_de_la_comision"
     return None

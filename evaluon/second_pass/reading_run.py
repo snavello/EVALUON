@@ -83,7 +83,7 @@ FAILURES = (FUNCION_APAGADA, AUTORIZACION_INVALIDA, AUTORIZACION_VENCIDA, YA_GUA
 REFUSALS = (FUNCION_APAGADA, AUTORIZACION_INVALIDA, AUTORIZACION_VENCIDA, YA_GUARDADA, PEDIDO_ABIERTO)
 
 # Las fases de un intento (en el hecho de auditoría).
-PHASE_CHECK, PHASE_SEND, PHASE_SAVE = "preparacion", "envio", "guardado"
+PHASE_CHECK, PHASE_SEND, PHASE_SAVE = "preparacion", "envio", reading_authorize.PHASE_SAVE
 
 OPERATION_RETRY = "evaluon.second_pass.reading_run.retry"
 OPERATION_AUTHORIZE = "evaluon.second_pass.reading_run.authorize_and_enqueue"
@@ -126,16 +126,8 @@ def _jobs_of(authorization):
     return Job.objects.filter(kind=KIND, target_id=authorization.pk)
 
 
-def saved_events(authorization):
-    """Los hechos `second_pass_prop` de guardado de la autorización (el que cierra la segunda lectura)."""
-    return AuditEvent.objects.filter(
-        event_type=EventType.SECOND_PASS_PROP, outcome=Outcome.OK,
-        detail__etapa=STAGE, detail__fase=PHASE_SAVE, detail__autorizacion=authorization.pk)
-
-
-def is_saved(authorization):
-    """La autorización ya tiene su guardado: no se envía ni se guarda nada más con ella."""
-    return saved_events(authorization).exists()
+saved_events = reading_authorize.saved_events
+is_saved = reading_authorize.is_saved
 
 
 def superseded(authorization):

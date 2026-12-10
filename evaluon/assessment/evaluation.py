@@ -565,17 +565,12 @@ def build_case(user, expected, folder=None):
 # --- Comprobación de la lista contra las lecturas -------------------------------------------------
 
 
-def verify_expected(expected, offers, folder=None, *, accept_cleared_pages=False):
+def verify_expected(expected, offers, folder=None):
     """Comprueba la lista contra las lecturas, sin usar el modelo: la huella de cada documento,
     que cada ancla de cada cita esté en su página y que cada página no legible lo sea. Con la
-    lista del dictamen comprueba la huella del dictamen si el archivo está.
-
-    `accept_cleared_pages` (T-302, O-301-1; solo la pasada `--verificador-sobre`): una página que la
-    lista da por no legible y que ya no figura en las listas de no leídas del último `Reading`
-    (la evaluación la releyó con visión, ADR-0041) no es una falla sino un aviso: la relectura
-    mejora la lectura y no invalida una corrida ya hecha."""
+    lista del dictamen comprueba la huella del dictamen si el archivo está."""
     result = Verification()
-    anchors = pages = documents = cleared = 0
+    anchors = pages = documents = 0
     for entry in expected.offers:
         offer = offers.get(entry.bidder)
         if offer is None:
@@ -619,16 +614,8 @@ def verify_expected(expected, offers, folder=None, *, accept_cleared_pages=False
             if listed:
                 continue
             where = f"{unreadable['documento']} página {unreadable['pagina']}"
-            if accept_cleared_pages and reading is not None:
-                cleared += 1
-                result.lines.append(
-                    f"AVISO: {where}: ya no está en las listas de no leídas ni de baja confianza "
-                    "(una relectura con visión la leyó); se sigue con la corrida guardada")
-            else:
-                result.fail(f"{where}: no está en las listas de no leídas ni de baja confianza")
+            result.fail(f"{where}: no está en las listas de no leídas ni de baja confianza")
     result.counts = {"documents": documents, "anchors": anchors, "unreadable_pages": pages}
-    if accept_cleared_pages:
-        result.counts["unreadable_pages_cleared"] = cleared
     result.lines.insert(0, f"Documentos {documents}, anclas {anchors}, páginas no legibles "
                            f"{pages}: " + ("sin fallas" if result.ok else "con fallas"))
     return result
@@ -2490,8 +2477,7 @@ def run_evaluation(user, procedure, *, clock=time.monotonic):
     return requested.request, runs
 
 
-def _prepare(user, procedure, expected, offers, fichas, commission_cells, *,
-             accept_cleared_pages=False):
+def _prepare(user, procedure, expected, offers, fichas, commission_cells):
     """Lo que comprueba toda medición antes de empezar: el rol, el visto bueno y los campos de la
     lista, la lista contra la lectura, la matriz validada y el mapeo de `M-NNN`. Devuelve
     `(comprobación, versión, mapeo, celdas de la Comisión resueltas)`."""
@@ -2503,7 +2489,7 @@ def _prepare(user, procedure, expected, offers, fichas, commission_cells, *,
     if missing:
         raise MeasurementRefused("La lista no trae los campos de la regla nueva:\n"
                                  + "\n".join(missing))
-    verification = verify_expected(expected, offers, accept_cleared_pages=accept_cleared_pages)
+    verification = verify_expected(expected, offers)
     if not verification.ok:
         raise MeasurementRefused("La lista no se puede usar:\n" + "\n".join(verification.lines))
     version = latest_validated(procedure)
@@ -2518,11 +2504,9 @@ def _prepare(user, procedure, expected, offers, fichas, commission_cells, *,
 
 
 def _measure_runs(expected, offers, by_offer, mapping, *, fichas, portal_cells, commission_cells,
-                  cell_exclusions, questions_from=None):
+                  cell_exclusions):
     """Mide las evaluaciones `by_offer` (`{oferta: evaluación}`) contra la lista. Devuelve
-    `(resultados por oferta, total)`. `questions_from` (`{oferta: evaluación}`, T-299): de dónde
-    tomar las preguntas de las filas que la evaluación medida no volvió a abrir (una evaluación
-    derivada no abre otra pregunta encima de la abierta de su origen)."""
+    `(resultados por oferta, total)`."""
     finder = PageFinder()
     excluded_rows = frozenset(cell_exclusions.rows) if cell_exclusions else frozenset()
     results = []
@@ -2536,11 +2520,6 @@ def _measure_runs(expected, offers, by_offer, mapping, *, fichas, portal_cells, 
                      if portal_cells else ())
         measures = measure_offer(entry, offer, run, mapping, finder, fragments, equivalents,
                                  own_cells, excluded_rows)
-        source = (questions_from or {}).get(offer.pk)
-        if source is not None:
-            asked = {q["fila"] for q in measures["questions"]}
-            measures["questions"] += [q for q in question_records(source, excluded_rows)
-                                      if q["fila"] not in asked]
         results.append({"offer": offer.pk, "number": offer.number, "bidder": entry.bidder,
                         "measures": measures, "parameters": run.parameters,
                         "prompt_versions": run.prompt_versions, "models": run.models_used})
