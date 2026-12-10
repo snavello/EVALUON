@@ -75,6 +75,8 @@
     <span>Requisitos <b>{{ t.total }}</b></span>
     <span>Ofertas <b>{{ t.por_hacer.ofertas }}</b></span>
     <span>Puntos <b>{{ t.por_hacer.total_puntos }}</b></span>
+    {% if t.prob_cumple %}<span>Probablemente cumple <b>{{ t.prob_cumple }}</b></span>{% endif %}
+    {% if t.prob_no_cumple %}<span>Probablemente no cumple <b>{{ t.prob_no_cumple }}</b></span>{% endif %}
     <span>Para revisar <b>{{ t.para_revisar }}</b></span>
     <span>Propuestos sin confirmar <b>{{ t.propuestos }}</b></span>
   </div>

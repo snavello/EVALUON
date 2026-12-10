@@ -62,7 +62,7 @@ EXTERNAL_LABEL = "Requisitos que se cumplen con información externa"
 TYPE_OPTIONS = (("formal", "Formales"), ("economico", "Económicos"),
                 ("tecnico", "Técnicos por renglón"), (EXTERNAL, "Con información externa"))
 SHOW_OPTIONS = (("", "Todos los requisitos"),
-                ("sin-decidir", "Solo los que falta atender: para revisar, propuestos sin confirmar o que esperan un documento"),
+                ("sin-decidir", "Solo los que falta atender: para revisar, probables, propuestos sin confirmar o que esperan un documento"),
                 ("abiertas", "Solo lo abierto (sin decidir, rechazado o sin que el sistema afirme "
                              "si cumple)"),
                 ("nocumple", "Solo los que no cumplen"))
@@ -72,7 +72,10 @@ EXCERPT = 200
 # Cuadro (`opinion.cell_name`, REQ-197).
 STATE_ICONS = {por_hacer.OK: "cumple", por_hacer.NO: "nocumple", por_hacer.NA: "na",
                por_hacer.ESP: "pend", por_hacer.PE: "pend",
-               **{clave: opinion.undetermined_look(clave)[0] for clave in por_hacer.SIN_DETERMINAR}}
+               **{clave: opinion.undetermined_look(clave)[0] for clave in por_hacer.SIN_DETERMINAR},
+               # T-495 (REQ-249): los dos probables tienen su propia marca («✓?» y «×?»), no la del «?» de
+               # «Para revisar» (`_sprite.html`; el color lo pone la pieza de estilos).
+               por_hacer.PC: "probcumple", por_hacer.PN: "probnocumple"}
 # La leyenda de la tabla: los tres sin determinar con su ícono y su nombre (REQ-198).
 UNDETERMINED_LEGEND = tuple((STATE_ICONS[clave], por_hacer.RESULTADOS[clave])
                             for clave in por_hacer.SIN_DETERMINAR)
@@ -611,6 +614,9 @@ def context(user, procedure, request):
         "kind": kind, "show": show, "colspan": 3 + len(page.offers),
         "por_hacer": por_hacer.de(page),
         "para_revisar": counted.para_revisar, "propuestos": counted.propuestos,
+        # Los dos probables van aparte de «Para revisar» (REQ-249); la línea de totales los dice solo si hay.
+        "prob_cumple": counted.totales[cuenta.PROB_CUMPLE],
+        "prob_no_cumple": counted.totales[cuenta.PROB_NO_CUMPLE],
     }
 
 

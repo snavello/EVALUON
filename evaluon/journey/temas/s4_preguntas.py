@@ -622,14 +622,14 @@ class Tarjeta:
 
 
 # El estado de cada punto en el encabezado de su ficha, con los nombres de la cuenta única.
-# T-492: los dos probables se ven como «para revisar» (ícono y caja ocre) hasta que la pieza de las
-# pantallas de detalle (C3) les ponga su color y su marca.
+# T-495 (REQ-249): los dos probables llevan su propia marca y su propia caja (clases fijadas en el plan;
+# el estilo lo pone la pieza de colores), no las de «Para revisar».
 _ICONO = {"cumple": "cumple", "no_cumple": "nocumple", "no_aplica": "na", "revisar": "nodet",
-          "espera": "pend", "prob_cumple": "nodet", "prob_no_cumple": "nodet"}
+          "espera": "pend", "prob_cumple": "probcumple", "prob_no_cumple": "probnocumple"}
 # La clase de la caja «Opinión del sistema» de cada estado (T-455): un color por estado, el mismo de la
 # tabla del resumen y del Cuadro (`journey/opinion.css`).
 _CAJA = {"cumple": "r-cumple", "no_cumple": "r-nocumple", "no_aplica": "r-na", "revisar": "r-nodet",
-         "espera": "r-espera", "prob_cumple": "r-nodet", "prob_no_cumple": "r-nodet"}
+         "espera": "r-espera", "prob_cumple": "r-prob-cumple", "prob_no_cumple": "r-prob-nocumple"}
 
 
 def fichas_de(user, procedure, page, puntos, *, por_decidir=None, ademas=()):
