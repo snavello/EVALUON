@@ -1388,6 +1388,9 @@ UNKNOWN_CONDITION = {
     # T-475 (REQ-234, ADR-0104 punto 9): la lectura no encontró la condición pero copió un párrafo.
     "no_consta_con_texto_mirado": ("la lectura no encontró que se dé la condición, pero copió un "
                                    "párrafo de la oferta que conviene mirar"),
+    # T-476 (REQ-234, ADR-0104 punto 9): lo mismo, con un párrafo que el sistema no pudo ubicar.
+    "no_consta_con_cita_sin_ubicar": ("la lectura no encontró que se dé la condición, pero escribió un "
+                                      "párrafo que el sistema no pudo ubicar en los archivos de la oferta"),
 }
 
 
@@ -1481,6 +1484,7 @@ UNKNOWN_SHORT = {
     "no_se_comprobo": "no se comprobó",
     "lectura_contradice_condicion": "la lectura del requisito concluyó que no cumple",
     "no_consta_con_texto_mirado": "la lectura copió un párrafo de la oferta que conviene mirar",
+    "no_consta_con_cita_sin_ubicar": "la lectura escribió un párrafo que no se encontró en la oferta",
 }
 
 

@@ -64,6 +64,10 @@ _RULE_PRESENTATION_MARK = "presentacion_fisica_sin_marca"
 _RULE_CONDITION_UNSURE = "condicion_sin_determinar"
 _RULE_CONDITION_NOT_GIVEN = "condicion_no_se_da"
 _WHY_NO_CONSTA = ("cita_sin_respuesta", "citas_sin_ubicar")
+# T-476 (D de la tarea): resultados NUEVOS de la feature 032, no causas de la línea de base: puntos que la
+# feature manda a «Para revisar» como «Falta saber si este punto aplica», por motivo cerrado. Se cuentan
+# aparte (`puntos_que_la_feature_manda_a_revision`) para que no queden como «sin causa».
+FEATURE_WHY = ("lectura_contradice_condicion", "no_consta_con_texto_mirado", "no_consta_con_cita_sin_ubicar")
 
 
 @dataclass(frozen=True)
@@ -78,6 +82,9 @@ class Point:
     applies: bool = True
     condition_answer: str = ""
     condition_why: str = ""
+    # Algún grupo de la condición escribió más citas de las que el sistema ubicó (`citas_escritas >
+    # citas_ubicadas`, campos cerrados de `condicion_verificada.grupos`).
+    unlocated: bool = False
     # El estado que ve la pantalla (`journey.cuenta`: cumple, no_cumple, no_aplica, revisar, espera).
     screen: str = ""
     # Solo en un «Cumple»: `paso` (tiene `facts.verificador`), `debia_y_no_paso`, o el motivo por el que
@@ -100,6 +107,11 @@ def _dict(value):
     return value if isinstance(value, dict) else {}
 
 
+def _wrote_unlocated(verified):
+    return any(isinstance(g, dict) and (g.get("citas_escritas") or 0) > (g.get("citas_ubicadas") or 0)
+               for g in (verified.get("grupos") or []))
+
+
 def point_of(result, requirement_number, offer_number, *, screen="", second="", stage="",
              quote_key=""):
     """El `Point` de un `Result` guardado, con el estado de pantalla y lo de la segunda lectura ya
@@ -112,6 +124,7 @@ def point_of(result, requirement_number, offer_number, *, screen="", second="", 
         applies=facts.get("aplica") is not False,
         condition_answer=str(verified.get("respuesta") or ""),
         condition_why=str(verified.get("por_que_no_se_sabe") or ""),
+        unlocated=_wrote_unlocated(verified),
         screen=screen, second=second, stage=stage, quote_key=quote_key)
 
 
@@ -263,7 +276,14 @@ def build_report(points, article_requirements=frozenset()):
             if cause != NO_CAUSE:
                 requirements_by_cause[cause].add(number)
 
+    by_feature = {why: sorted((p.requirement, p.offer) for p in points
+                                  if p.rule == _RULE_CONDITION_UNSURE and p.condition_why == why)
+                  for why in FEATURE_WHY}
     return {
+        "puntos_que_la_feature_manda_a_revision": {why: len(keys) for why, keys in by_feature.items()},
+        "puntos_que_la_feature_manda_a_revision_claves": by_feature,
+        "puntos_con_cita_escrita_sin_ubicar": sorted(
+            (p.requirement, p.offer) for p in points if p.unlocated),
         "requisitos_totales": len(by_requirement),
         "puntos_totales": len(points),
         "requisitos_difieren_por_forma": sorted(differing),
@@ -326,6 +346,16 @@ def render(report, *, label="corrida"):
         if cause in report["requisitos_por_causa"]:
             line += f", requisitos {report['requisitos_por_causa'][cause]}"
         lines.append(line)
+    # Resultados nuevos de la feature 032: no son causas de la línea de base (arriba aparecerían «sin causa»).
+    sent = report["puntos_que_la_feature_manda_a_revision"]
+    lines.append(f"[{label}] puntos que la feature manda a revisión, por motivo (resultados nuevos, no "
+                 f"causas de la línea de base): {sum(sent.values())}")
+    for why in FEATURE_WHY:
+        lines.append(f"[{label}]   motivo {why}: {sent[why]} puntos, (requisito, oferta) "
+                     f"{report['puntos_que_la_feature_manda_a_revision_claves'][why]}")
+    unlocated = report["puntos_con_cita_escrita_sin_ubicar"]
+    lines.append(f"[{label}] puntos con citas escritas > citas ubicadas en la condición: {len(unlocated)} "
+                 f"(requisito, oferta) {unlocated}")
     lines.append(f"[{label}] requisitos que citan un artículo con norma: "
                  f"{report['requisitos_que_citan_articulo']}, "
                  f"puntos {report['puntos_de_requisitos_que_citan_articulo']}")

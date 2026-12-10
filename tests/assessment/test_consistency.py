@@ -419,3 +419,47 @@ def test_command_rejects_unknown_procedure_and_starting_run_without_results(eval
     with pytest.raises(CommandError):
         call_command("medir_consistencia", procedimiento=evaluated.procedure.number,
                      partida=999999, stdout=io.StringIO())
+
+
+# --- T-476: los puntos que la feature 032 manda a revisión, aparte de las causas de la línea de base ---
+
+
+def _unsure(req, offer, why, *, groups=()):
+    return pt(req, offer, "no_determinado", doubt="sin_dato", rule="condicion_sin_determinar",
+              condition_why=why, unlocated=any(w > u for w, u in groups))
+
+
+def test_the_points_the_feature_sends_to_review_are_counted_apart_by_reason():
+    """REQ-234, REQ-235, REQ-239 (T-476): las tres causas nuevas no son causas de la línea de base: se cuentan
+    aparte, por motivo, rotuladas, y no cambian el conteo por causa."""
+    points = [_unsure(1, 1, "lectura_contradice_condicion"), _unsure(1, 2, "no_consta_con_texto_mirado"),
+              _unsure(2, 1, "no_consta_con_texto_mirado"), _unsure(2, 2, "no_consta_con_cita_sin_ubicar"),
+              _unsure(3, 1, "cita_sin_respuesta"), pt(3, 2)]
+    report = c.build_report(points)
+    assert report["puntos_que_la_feature_manda_a_revision"] == {
+        "lectura_contradice_condicion": 1, "no_consta_con_texto_mirado": 2,
+        "no_consta_con_cita_sin_ubicar": 1}
+    assert report["puntos_que_la_feature_manda_a_revision_claves"]["no_consta_con_texto_mirado"] == [
+        (1, 2), (2, 1)]
+    assert report["puntos_por_causa"][c.NO_CONSTA] == 1  # solo la causa de la línea de base
+    lines = c.render(report, label="x")
+    assert any(line.startswith("[x] puntos que la feature manda a revisión, por motivo") and
+               line.endswith(": 4") for line in lines)
+    assert any("motivo no_consta_con_cita_sin_ubicar: 1 puntos" in line for line in lines)
+
+
+def test_the_report_counts_the_points_whose_condition_wrote_more_citations_than_were_located():
+    """REQ-234 (T-476): cuántos puntos tienen `citas_escritas > citas_ubicadas` en la condición, por
+    (requisito, oferta); del registro guardado, sin leer texto."""
+    result = SimpleNamespace(outcome="no_determinado", doubt="sin_dato", facts={
+        "regla": "condicion_sin_determinar",
+        "condicion_verificada": {"por_que_no_se_sabe": "no_consta_con_cita_sin_ubicar", "grupos": [
+            {"citas_escritas": 1, "citas_ubicadas": 0}, {"citas_escritas": 0, "citas_ubicadas": 0}]}})
+    equal = SimpleNamespace(outcome="no_determinado", doubt="", facts={
+        "condicion_verificada": {"grupos": [{"citas_escritas": 1, "citas_ubicadas": 1}]}})
+    points = [c.point_of(result, 4, 1), c.point_of(equal, 4, 2), c.point_of(
+        SimpleNamespace(outcome="cumple", doubt="", facts=None), 5, 1)]
+    report = c.build_report(points)
+    assert report["puntos_con_cita_escrita_sin_ubicar"] == [(4, 1)]
+    assert any("citas escritas > citas ubicadas en la condición: 1" in line
+               for line in c.render(report, label="x"))

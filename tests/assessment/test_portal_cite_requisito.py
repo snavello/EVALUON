@@ -55,3 +55,25 @@ def test_without_a_procedure_data_row_the_cite_is_not_literal(rows, offer, proce
     cite = _saved_cite(rows, offer, procedure, portal, {"leida": True, "items": [item(1, ELECTRONIC)]})
     pm.PortalProcedureData.objects.filter(procedure=procedure).delete()
     assert not ev._portal_cite_is_literal(cite, offer)
+
+
+def _other_item(portal):
+    from evaluon.portal import models as pm
+
+    return pm.PortalItem.objects.create(proposal=portal.proposal, kind="oferta", key="otro", payload={},
+                                        content_sha256="c" * 64, page=portal.page)
+
+
+def test_a_cite_of_another_portal_item_is_not_literal(rows, offer, procedure, portal):
+    """REQ-233 (T-476): con el mismo texto y el mismo dato guardado, una cita de OTRO ítem del Portal no es
+    literal: el ítem de la cita tiene que ser el de la fila de datos del procedimiento (una cita no se
+    modifica: lo que cambia es el ítem de la fila de datos)."""
+    value = {"leida": True, "items": [item(1, ELECTRONIC)]}
+    cite = _saved_cite(rows, offer, procedure, portal, value)
+    assert ev._portal_cite_is_literal(cite, offer)
+    other = _other_item(portal)
+    save_requirements(procedure, other, value)
+    assert cite.portal_item_id != other.pk
+    assert not ev._portal_cite_is_literal(cite, offer)
+    save_requirements(procedure, portal, value)
+    assert ev._portal_cite_is_literal(cite, offer)

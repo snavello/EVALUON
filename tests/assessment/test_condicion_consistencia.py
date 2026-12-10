@@ -100,13 +100,39 @@ def test_req_234_with_the_paragraph_two_groups_one_located_also_goes_to_review()
     assert pair.combined.outcome == "no_determinado"
 
 
-def test_req_234_a_paragraph_that_was_not_located_does_not_count_as_looked_text():
-    """REQ-234 (T-475): un párrafo escrito que el sistema no ubicó no es `texto_mirado`: sigue como hoy,
-    «No aplica» propuesto con la lectura completa y sin tema."""
+def test_req_234_a_paragraph_that_was_not_located_goes_to_review_without_looked_text():
+    """REQ-234 (T-476; ADR-0104, punto 9): un párrafo escrito que el sistema no ubicó (`citas_escritas >
+    citas_ubicadas`), lectura completa y sin tema: «Para revisar» por `no_consta_con_cita_sin_ubicar`, sin
+    `texto_mirado` y con la pregunta que nombra la condición. Antes era «No aplica» propuesto."""
     pair = pair_of(combine.Combined(outcome="no_determinado", doubt="sin_dato"),
                    verdict_of([answer("no_consta", 0, wrote=1)]))
+    assert rules.apply(pair, ctx_of()) == "condicion_sin_determinar"
+    got = pair.combined
+    assert (got.outcome, got.ask, got.proposed) == ("no_determinado", True, "")
+    assert "aplica" not in got.facts
+    record = got.facts["condicion_verificada"]
+    assert record["por_que_no_se_sabe"] == condition.WHY_UNLOCATED == "no_consta_con_cita_sin_ubicar"
+    assert "texto_mirado" not in record
+    assert (record["respuesta"], record["respuesta_del_paso"]) == ("no_se_sabe", "no_se_da")
+    assert (record["grupos"][0]["citas_escritas"], record["grupos"][0]["citas_ubicadas"]) == (1, 0)
+    assert TEXT in got.question
+    assert condition.WHY_UNLOCATED in condition.WHY_OWN
+
+
+def test_req_234_no_consta_without_any_written_paragraph_stays_not_applicable():
+    """REQ-234 (T-476): «no consta» sin ningún párrafo escrito sigue «No aplica» propuesto."""
+    pair = pair_of(combine.Combined(outcome="no_determinado", doubt="sin_dato"),
+                   verdict_of([answer("no_consta", 0, wrote=0)]))
     assert rules.apply(pair, ctx_of()) == "condicion_no_se_da"
     assert pair.combined.facts["aplica"] is False
+
+
+def test_req_234_a_paragraph_not_located_with_another_cause_is_not_touched():
+    """REQ-234 (T-476): con otra causa que ya decidió el punto no se pisa y tampoco queda «No aplica»."""
+    pair = pair_of(combine.Combined(outcome="no_determinado", doubt="externo"),
+                   verdict_of([answer("no_consta", 0, wrote=1)]))
+    before = pair.combined
+    assert condition.rule(pair, ctx_of()) is None and pair.combined is before
 
 
 @pytest.mark.parametrize("quotes", [0, 1])
@@ -123,13 +149,14 @@ def test_req_234_when_the_own_reading_shows_the_topic_the_point_is_evaluated_nor
 @pytest.mark.parametrize("doubt", ["", "sin_dato", "externo", "pendiente_informe_tecnico", "no_se_pudo_leer",
                                    "en_portal", "falta_coincidencia"])
 @pytest.mark.parametrize("citations", [[], [CITE]])
+@pytest.mark.parametrize("located", [True, False])
 def test_req_234_a_point_with_looked_text_and_without_topic_never_ends_not_applicable(
-        citations, doubt, outcome, category):
-    """REQ-234, invariante (T-475): con `texto_mirado` y la lectura propia sin su tema (sin cita y sin
+        located, citations, doubt, outcome, category):
+    """REQ-234, invariante (T-475, T-476): con un párrafo escrito (ubicado o no) y la lectura propia sin su tema (sin cita y sin
     conclusión), la regla nunca devuelve «No aplica»: o lo manda a revisar o no lo toca. Con tema mostrado, la
     regla tampoco lo suelta (no es «No aplica»: se evalúa normal)."""
     pair = pair_of(combine.Combined(outcome=outcome, doubt=doubt, citations=list(citations)),
-                   verdict_of([answer("no_consta", 1)]))
+                   verdict_of([answer("no_consta", 1 if located else 0, wrote=1)]))
     pair.requirement.category = category
     got = condition.rule(pair, ctx_of())
     if got is None:
