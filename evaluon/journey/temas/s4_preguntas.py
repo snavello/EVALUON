@@ -197,6 +197,7 @@ class Ficha:
     espera: object = None  # si el punto espera un documento: su `Espera` (T-455)
     titulo: str = ""  # una fila técnica de un renglón: su título, el mismo de la matriz (T-455)
     estado: str = ""  # el estado de la cuenta única (`cuenta.ESTADOS`): el color de la tarjeta (T-455)
+    causa: str = ""  # la causa del punto en la cuenta (`por_hacer.PC`, `PN`...): solo el pie de la tarjeta (T-477)
 
     @property
     def con_propuesta(self):
@@ -206,6 +207,12 @@ class Ficha:
             return self.estado in ("cumple", "no_cumple", "no_aplica")
         outcome = getattr(self.result, "outcome", None)
         return outcome not in ("no_determinado", "sin_documento")
+
+    @property
+    def probable(self):
+        """El punto es «Probablemente cumple / no cumple, a verificar»: la conclusión de la primera
+        lectura que la segunda no pudo confirmar (T-477, REQ-228). Se lee la causa de la cuenta."""
+        return self.causa in (por_hacer.PC, por_hacer.PN)
 
     @property
     def questions(self):
@@ -649,6 +656,7 @@ def fichas_de(user, procedure, page, puntos, *, por_decidir=None, ademas=()):
                 nombre += ", confirmado por la Comisión"
             ficha.icon, ficha.name = _ICONO[punto.estado], nombre
             ficha.estado = punto.estado
+            ficha.causa = punto.causa
             ficha.espera = espera_de(punto, cuenta_.oferta(punto.numero_oferta), procedure, is_evaluator)
             con_ficha.append(ficha)
         tarjetas.append(Tarjeta(punto, ficha))

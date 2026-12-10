@@ -1343,7 +1343,7 @@ def test_t413_s07_rige_solo_si_pasa_algo_y_la_oferta_dice_que_no_pasa(caso):
                    facts={"regla": not_applicable.CONDITION_RULE, "aplica": False,
                           "condicion_verificada": dado.record(), "documentos_leidos": list(ARCHIVOS)})
     linea, enlace = cita(caso, "oferta.pdf", PERSONAL)
-    ver(caso, 7, result, "No aplica. Este punto rige solo si el oferente subcontrata, y esta oferta dice "
+    ver(caso, 7, result, "No aplica. Este punto rige solo si se da la condición «el oferente subcontrata», y esta oferta dice "
         "que no.", linea, enlaces=[enlace])
 
 
@@ -1355,7 +1355,7 @@ def test_t413_s08_rige_solo_si_pasa_algo_y_la_oferta_no_lo_menciona(caso):
     result = punto(caso, "certificado MiPyME", Outcome.CUMPLE, explanation="No aplica: …",
                    facts={"regla": not_applicable.CONDITION_RULE, "aplica": False,
                           "condicion_verificada": dado.record(), "documentos_leidos": list(ARCHIVOS)})
-    ver(caso, 8, result, "No aplica. Este punto rige solo si el oferente es MiPyME, y nada en la oferta "
+    ver(caso, 8, result, "No aplica. Este punto rige solo si se da la condición «el oferente es MiPyME», y nada en la oferta "
         "dice que sea así.", "Se leyeron completos los 4 archivos de la oferta.")
 
 

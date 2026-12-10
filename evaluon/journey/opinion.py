@@ -263,6 +263,10 @@ WITH_NOUN = re.compile(
     rf"\s+(?P<list>{_ITEM}(?:{_SEP}{_ITEM})*)")
 BRACKETS = re.compile(rf"(?<![\w\[]){_PRE}(?P<list>{_BRACKET}(?:{_SEP}{_BRACKET})*)(?![\w\]])")
 IN_PARENS = re.compile(r"(?<=\()(?P<list>D\d{1,3})(?=\s*[),])")
+# T-477: un alias suelto («el texto del D1», «los D1 y D2») sin sustantivo ni corchetes; exige el artículo para
+# no tocar una sigla que casualmente empieza con D y un número. Solo fuera de las citas entre «».
+_PRE_BARE = r"(?P<pre>(?:[Ee]n el|[Dd]el|[Aa]l|[Ee]l|[Dd]e los|[Ee]n los|[Ll]os)\s+)"
+BARE_ALIAS = re.compile(rf"(?<![\w\[]){_PRE_BARE}(?P<list>{_BARE}(?:{_SEP}{_BARE})*)")
 _NUMBER = re.compile(r"D(\d{1,3})")
 UNKNOWN_FILE = "un archivo de la oferta"
 UNKNOWN_FILES = "archivos de la oferta"
@@ -391,14 +395,18 @@ def _stored_texts(result):
 def _names_files(text):
     """Si la explicación trae un alias de documento o la frase de «se leyeron todos»."""
     return bool(text) and (ALL_READ in text or any(
-        pattern.search(text) for pattern in (WITH_NOUN, BRACKETS, IN_PARENS)))
+        pattern.search(text) for pattern in (WITH_NOUN, BRACKETS, IN_PARENS, BARE_ALIAS)))
 
 
 def name_files(text, titles):
     """`text` con cada alias de documento dicho con el nombre del archivo (ver `alias_titles`)."""
     text = WITH_NOUN.sub(lambda match: _alias_text(match, titles), text or "")
     text = BRACKETS.sub(lambda match: _alias_text(match, titles), text)
-    return IN_PARENS.sub(lambda match: _alias_text(match, titles, parens=True), text)
+    text = IN_PARENS.sub(lambda match: _alias_text(match, titles, parens=True), text)
+    parts = _QUOTED.split(text)
+    for i in range(0, len(parts), 2):  # el alias suelto, solo fuera de las citas literales (T-477)
+        parts[i] = BARE_ALIAS.sub(lambda match: _alias_text(match, titles), parts[i])
+    return "".join(parts)
 
 
 # T-455: lo que el sistema dice con sus palabras sale con el formato de acá (montos y cantidades con coma
@@ -736,6 +744,19 @@ class PortalGroup:
 SHOWN_PORTAL = 3  # datos del Portal a la vista por fuente; el resto va plegado
 
 
+# T-477: el texto guardado de un dato del Portal puede cerrar con «(enlace <dirección>, consultado el <fecha>)»
+# (la cita de los requisitos de participación). La pantalla ya dice la página y la fecha de consulta en el
+# pie de la fuente (`portal/_fuente_dato.html`, con la hora local): se muestra sin esa parte. El texto
+# guardado no se toca.
+_PORTAL_LINK = re.compile(r"\s*\(enlace \S+, consultado el \d{2}/\d{2}/\d{4}\)")
+
+
+def portal_text(text):
+    """El texto de un dato del Portal para la pantalla: en formato local y sin la dirección ni la fecha
+    que el pie de la fuente ya dice."""
+    return local_format(_PORTAL_LINK.sub("", text or "")).strip()
+
+
 def portal_groups(citations):
     """Los datos del Portal agrupados por su fuente (el ítem de origen y la etiqueta), en el orden de
     la evaluación."""
@@ -745,7 +766,7 @@ def portal_groups(citations):
         # de apertura): cada dato queda bajo su propia etiqueta (P3).
         group = groups.setdefault((citation.portal_item_id, citation.label), PortalGroup(
             item=citation.portal_item, label=citation.label))
-        (group.head if len(group.head) < SHOWN_PORTAL else group.rest).append(local_format(citation.text))
+        (group.head if len(group.head) < SHOWN_PORTAL else group.rest).append(portal_text(citation.text))
     return list(groups.values())
 
 
@@ -879,8 +900,18 @@ class Opinion:
         return len(self.read.files) if self.read is not None else 0
 
     @property
+    def portal_decided(self):
+        """El punto «Cumple» por la regla de la presentación atada al Portal: se decide con el dato del
+        Portal, igual para todas las ofertas, sin mirar sus archivos (T-477). Se lee el campo cerrado
+        `regla`."""
+        return (self.result.outcome == Outcome.CUMPLE
+                and (self.result.facts or {}).get("regla") == presentation.RULE_PORTAL_ELECTRONIC)
+
+    @property
     def read_line(self):
         """Sin cita de la oferta: qué archivos se leyeron (REQ-193)."""
+        if self.portal_decided:
+            return "Este punto se decide con el dato del Portal; no depende de los archivos de la oferta."
         if self.external:
             return "No se resuelve leyendo la oferta: se verifica con la hoja de compliance."
         if self.absence and self.read is not None and self.read.files and self.read.exact:
@@ -901,8 +932,8 @@ class Opinion:
 
     @property
     def read_exact(self):
-        return (not self.external and self.read is not None and bool(self.read.files)
-                and self.read.exact)
+        return (not self.external and not self.portal_decided and self.read is not None
+                and bool(self.read.files) and self.read.exact)
 
     @property
     def read_summary(self):

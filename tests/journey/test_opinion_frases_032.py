@@ -122,7 +122,7 @@ def test_req235_frase_8_no_aplica_con_la_oferta_que_dice_que_no(caso):
                         {"resultado": "cumple", "citas": 0})
     linea, enlace = cita(caso, "oferta.pdf", PERSONAL)
     ver(caso, 23, result,
-        "No aplica. Este punto rige solo si el oferente subcontrata, y la oferta dice que no. La lectura "
+        "No aplica. Este punto rige solo si se da la condición «el oferente subcontrata», y la oferta dice que no. La lectura "
         "del requisito había concluido que cumple.", linea, enlaces=[enlace])
 
 
@@ -131,7 +131,7 @@ def test_req235_frase_8_no_aplica_con_el_dato_del_portal(caso):
     portal = {"tipo": "portal", "texto": "El Portal informa la cotización de todos los renglones."}
     result = _no_aplica(caso, "el oferente cotiza una parte", [portal], {"resultado": "cumple", "citas": 1})
     ver(caso, 23, result,
-        "No aplica. Este punto rige solo si el oferente cotiza una parte, y el Portal muestra que no. La "
+        "No aplica. Este punto rige solo si se da la condición «el oferente cotiza una parte», y el Portal muestra que no. La "
         "lectura del requisito había concluido que cumple.",
         "«El Portal informa la cotización de todos los renglones.» · Portal de Compras")
 
@@ -153,7 +153,7 @@ def test_req235_no_aplica_sin_lectura_que_concluyera_cumple_sigue_como_hoy(caso)
     result = _no_aplica(caso, "el oferente subcontrata", [de_oferta("oferta.pdf", 1, PERSONAL)],
                         {"resultado": "no_determinado", "citas": 1})
     linea, enlace = cita(caso, "oferta.pdf", PERSONAL)
-    ver(caso, 7, result, "No aplica. Este punto rige solo si el oferente subcontrata, y esta oferta "
+    ver(caso, 7, result, "No aplica. Este punto rige solo si se da la condición «el oferente subcontrata», y esta oferta "
         "dice que no.", linea, enlaces=[enlace])
     registro = verdicto("el oferente subcontrata", condition.ANSWER_NOT_GIVEN, condition.BASIS_QUOTE,
                         citas=[de_oferta("oferta.pdf", 1, PERSONAL)]).record()  # sin `lectura_propia`
@@ -242,7 +242,7 @@ def test_req234_frase_10_bajo_la_opinion_dice_que_miro_con_su_archivo_y_pagina(c
     linea, enlace = cita(caso, "oferta.pdf", PERSONAL)
     pagina = linea.split("pág. ")[1].split(" ")[0]
     ver(caso, 8, result,
-        "No aplica. Este punto rige solo si el oferente es MiPyME, y nada en la oferta dice que sea así.",
+        "No aplica. Este punto rige solo si se da la condición «el oferente es MiPyME», y nada en la oferta dice que sea así.",
         f"Lo que el sistema miró: «{PERSONAL}», oferta.pdf y página {pagina} · ver", enlaces=[enlace])
 
 
