@@ -1815,7 +1815,7 @@ def thresholds_verifier(figures):
     ]
 
 
-def verifier_lines(figures, run=None):
+def verifier_lines(figures):
     """Las líneas del resumen del verificador (solo cifras): sin y con."""
     if not figures:
         return []
@@ -1834,12 +1834,6 @@ def verifier_lines(figures, run=None):
                      f"verdad {len(figures['without_truth'])}.")
         for name, measured, ok in thresholds_verifier(figures):
             lines.append(f"- {name}: {measured} · {'cumple' if ok else 'no cumple'}")
-    if run:
-        lines.append(f"- Pasada sobre la corrida {run['fuente']}: {run['pedidos']} pedidos "
-                     f"externos, gasto {run['gasto_usd']} USD"
-                     + (f", medición «{run['medicion']}»" if run.get("medicion") else "")
-                     + "; las evaluaciones derivadas no repiten los pedidos locales (sus tiempos "
-                       "y tokens son los de la corrida de origen).")
     return lines
 
 
@@ -2686,7 +2680,7 @@ def _summary_015(report):
                                 if memory is not None else "no registrada") + "."]
     if total.get(VERIFIER_KEY):
         lines += ["", "## Verificador externo de citas (016, REQ-124, umbral 17)", "",
-                  *verifier_lines(total[VERIFIER_KEY], total.get("verifier_run"))]
+                  *verifier_lines(total[VERIFIER_KEY])]
     return lines
 
 

@@ -140,12 +140,8 @@ def superseded(authorization):
 def unsaved_authorization(procedure):
     """Una autorización de la etapa para el procedimiento que todavía no tiene su guardado, o `None`. Mientras
     exista no se autoriza otra: lo ya respondido de esta no se paga de nuevo con una autorización nueva
-    (se reintenta con ella)."""
-    for authorization in (Authorization.objects.filter(procedure=procedure, stage=Stage.VERIFICADOR)
-                          .order_by("pk")):
-        if not is_saved(authorization):
-            return authorization
-    return None
+    (se reintenta con ella). Es la de `reading_authorize`, que la usa para negar otra autorización."""
+    return reading_authorize._open_authorization(procedure)
 
 
 def external_requests(authorization):

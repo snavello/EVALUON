@@ -364,7 +364,7 @@ class Command(BaseCommand):
         for name, measured, ok in evaluation.thresholds_016(total):
             lines.append(f"{name} (016): {measured} · {'cumple' if ok else 'no cumple'}")
         lines += [line.lstrip("- ") for line in evaluation.verifier_lines(
-            total.get(evaluation.VERIFIER_KEY), total.get("verifier_run"))]
+            total.get(evaluation.VERIFIER_KEY))]
         if report.verification is not None:
             lines += [line for line in report.verification.lines if line.startswith("AVISO")]
         failed = report.blocking

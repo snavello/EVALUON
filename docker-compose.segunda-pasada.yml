@@ -1,4 +1,12 @@
-# Servicio de la segunda pasada con un modelo externo (feature 030; ADR-0099; REQ-216, REQ-221).
+# Servicio de la segunda pasada con un modelo externo (feature 030; ADR-0099; REQ-216, REQ-221) y de la
+# segunda lectura de los «Cumple» (feature 033; ADR-0107; REQ-241, REQ-242). El comando atiende DOS etapas:
+#
+#   - `relectura`: la relectura de los puntos pendientes (pedido `second_pass`);
+#   - `verificador`: la segunda lectura de los «Cumple» (pedido `second_reading`). Solo envía lo que un
+#     evaluador autorizó en pantalla, con su lista de puntos, y dentro del tope de gasto.
+#
+# Cada etapa se enciende con su propia variable (`EXTERNAL_STAGE_RELECTURA`, `EXTERNAL_STAGE_VERIFICADOR`).
+# Instructivo: docs/runbook-033-segunda-lectura.md.
 #
 # Se suma al compose del piloto; sin este archivo nada de esto existe:
 #
@@ -18,7 +26,7 @@
 # `app` y `worker` no se tocan: no reciben la clave ni `egress`. Los interruptores `EXTERNAL_*` que
 # `app` necesita para dibujar la pantalla ya los trae `docker-compose.yml` (apagados por omisión).
 # El código solo conecta a `api.anthropic.com` por HTTPS (evaluon/ai/external/client.py) y solo con
-# `EXTERNAL_ENABLED` y la etapa `relectura` en `externo`.
+# `EXTERNAL_ENABLED` y la etapa del pedido (`relectura` o `verificador`) en `externo`.
 # Para cortar la salida: `docker compose stop segunda_pasada_worker` (o no usar este archivo) y
 # revocar la clave. tests/second_pass/test_network_overlay.py comprueba el reparto.
 

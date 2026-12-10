@@ -1,8 +1,15 @@
-"""Manejadores de la cola de la segunda pasada (plan 030, «Componentes»).
+"""Manejadores de la cola de la segunda pasada (plan 030, «Componentes»; plan 033).
 
-`tenders.jobs.HANDLERS` los nombra por su ruta. Importan `classify` y `run` recién al llamarse,
-para que la cola pueda registrarlos sin importar esos módulos al arrancar. Hasta T-426 y T-428
-levantan `NotImplementedError`. `run_second_reading` (T-483) es el de la segunda lectura de los «Cumple».
+`tenders.jobs.HANDLERS` los nombra por su ruta. Los atiende `segunda_pasada_worker`, el servicio con salida,
+y hay DOS etapas con salida, cada una con su tipo de pedido:
+
+- `second_pass` (`run_second_pass`): la relectura de los puntos sin determinar (etapa `relectura`).
+- `second_reading` (`run_second_reading`): la segunda lectura de los «Cumple» (etapa `verificador`). Solo
+  envía lo que un evaluador autorizó en pantalla, con su lista de puntos y el tope de gasto.
+
+`classify_documents` (`run_classify_documents`) usa el motor local y no sale nada de acá. Los manejadores
+importan `classify` y `run` recién al llamarse, para que la cola pueda registrarlos sin importar esos módulos
+al arrancar.
 """
 
 
@@ -25,7 +32,7 @@ def run_classify_documents(job):
 
 
 def run_second_pass(job):
-    """Manejador de `second_pass` (ADR-0100)."""
+    """Manejador de `second_pass` (ADR-0100): la relectura de los puntos pendientes, primera etapa con salida."""
     try:
         from evaluon.second_pass import run
     except ImportError as error:
@@ -35,7 +42,8 @@ def run_second_pass(job):
 
 def run_second_reading(job):
     """Manejador de `second_reading` (ADR-0107, ADR-0108; T-483): la segunda lectura externa de los
-    «Cumple» que autorizó un evaluador. Lo atiende solo el servicio con salida."""
+    «Cumple» que autorizó un evaluador en pantalla, segunda etapa con salida. Lo atiende solo el servicio con
+    salida; sin la autorización no envía nada."""
     from evaluon.second_pass import reading_run
 
     return reading_run.run_second_reading(job)
