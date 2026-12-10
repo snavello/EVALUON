@@ -390,6 +390,9 @@ def _parameters():
         "citation_max_chars": settings.ASSESSMENT_CITATION_MAX_CHARS,
         "request_timeout_seconds": settings.ASSESSMENT_REQUEST_TIMEOUT_SECONDS,
         "norm_units_max": settings.ASSESSMENT_NORM_UNITS_MAX,
+        # Los artículos que el requisito cita van primero, con su tope propio (REQ-238, P6).
+        "cited_units_max": settings.ASSESSMENT_CITED_UNITS_MAX,
+        "cited_unit_max_chars": settings.ASSESSMENT_CITED_UNIT_MAX_CHARS,
         "answers_max": settings.ASSESSMENT_ANSWERS_MAX,
         "temperature": settings.GENERATION_TEMPERATURE,
         "seed": settings.GENERATION_SEED,
@@ -1989,6 +1992,10 @@ def _save_pair(run, offer, pair, procedure):
         # mostrarlas por separado en la celda (REQ-104). Si decidió una regla, no se muestran:
         # la celda dice la regla.
         facts = {**facts, "condiciones": conditions}
+    if pair.rule is None and getattr(pair.norms, "has_citations", False):
+        # REQ-238 (P6): qué unidades de norma recibió el modelo y de dónde salió cada una. Un
+        # requisito sin artículos citados no guarda nada: queda como antes.
+        facts = {**facts, "normas_citadas": pair.norms.record()}
     result = Result.objects.create(
         run=run, offer=offer, requirement=pair.requirement, outcome=combined.outcome,
         doubt=combined.doubt, exigence=combined.exigence, explanation=combined.explanation,
