@@ -44,19 +44,21 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 
 | Tarea | Qué | Requisitos | Depende de | Estado |
 |---|---|---|---|---|
-| T-461 | Medir de qué causa viene cada diferencia entre ofertas del caso real, sin modificar nada, y dejar la lista de partida | REQ-233, REQ-234, REQ-235, REQ-237, REQ-238, REQ-239 | — | en curso |
-| T-462 | Agregar al esquema las dos columnas nuevas, subir la versión de las reglas y copiar los artículos citados a la versión nueva de la matriz | REQ-233, REQ-238 | — | en curso |
-| T-463 | Leer de la página del Portal qué requisitos de participación se presentan en forma electrónica o en Mesa de Entrada, y completar los procedimientos ya cargados | REQ-233 | T-462 | pendiente |
-| T-464 | Decidir el requisito de presentación en papel con el dato del Portal, igual para todas las ofertas, y pasarlo por la segunda lectura | REQ-233, REQ-239 | T-463 | pendiente |
-| T-465 | Tratar «no consta» con la oferta leída completa como condición que no se da, y dejar que la condición mande salvo contradicción | REQ-234, REQ-235, REQ-239 | — | en curso |
-| T-466 | Hacer que un punto espere la hoja de compliance solo si el pliego nombra una consulta del catálogo, y guardar la opinión del modelo como nota | REQ-237 | — | en curso |
-| T-467 | Reconocer los artículos que cita un requisito, buscarlos en la base de normativa y guardarlos en la matriz propuesta | REQ-238 | T-462 | pendiente |
-| T-468 | Mostrar en la matriz los artículos asociados a cada requisito, con sus avisos, y permitir quitarlos | REQ-238 | T-467 | pendiente |
-| T-469 | Dar al modelo primero los artículos que el requisito cita y registrar cuáles recibió | REQ-238 | T-467 | pendiente |
+| T-461 | Medir de qué causa viene cada diferencia entre ofertas del caso real, sin modificar nada, y dejar la lista de partida | REQ-233, REQ-234, REQ-235, REQ-237, REQ-238, REQ-239 | — | terminada |
+| T-462 | Agregar al esquema las dos columnas nuevas, subir la versión de las reglas y copiar los artículos citados a la versión nueva de la matriz | REQ-233, REQ-238 | — | terminada |
+| T-463 | Leer de la página del Portal qué requisitos de participación se presentan en forma electrónica o en Mesa de Entrada, y completar los procedimientos ya cargados | REQ-233 | T-462 | terminada |
+| T-464 | Decidir el requisito de presentación en papel con el dato del Portal, igual para todas las ofertas, y pasarlo por la segunda lectura | REQ-233, REQ-239 | T-463 | en verificación |
+| T-465 | Tratar «no consta» con la oferta leída completa como condición que no se da, y dejar que la condición mande salvo contradicción | REQ-234, REQ-235, REQ-239 | — | terminada |
+| T-466 | Hacer que un punto espere la hoja de compliance solo si el pliego nombra una consulta del catálogo, y guardar la opinión del modelo como nota | REQ-237 | — | terminada |
+| T-467 | Reconocer los artículos que cita un requisito, buscarlos en la base de normativa y guardarlos en la matriz propuesta | REQ-238 | T-462 | terminada |
+| T-468 | Mostrar en la matriz los artículos asociados a cada requisito, con sus avisos, y permitir quitarlos | REQ-238 | T-467 | en curso |
+| T-469 | Dar al modelo primero los artículos que el requisito cita y registrar cuáles recibió | REQ-238 | T-467 | en verificación |
 | T-470 | Mostrar en la ficha del punto qué confirmó y qué no la segunda lectura, las dos conclusiones y la nota del modelo | REQ-235, REQ-236, REQ-237 | T-464, T-465, T-466 | pendiente |
 | T-471 | Probar que ningún «Cumple» nuevo se salta la segunda lectura y que ninguna regla nueva usa palabras del texto libre del modelo | REQ-239 | T-464, T-465, T-466 | pendiente |
 | T-472 | Aplicar las reglas nuevas a las salidas guardadas del caso real, sin evaluar, y contar por causa qué puntos cambiarían | REQ-233, REQ-234, REQ-235, REQ-237, REQ-238, REQ-239 | T-461, T-463, T-464, T-465, T-466, T-467, T-468, T-469, T-470, T-471 | pendiente |
 | T-473 | Completar el piloto, abrir la versión nueva de la matriz, evaluar las tres ofertas y medir una sola vez contra el umbral | REQ-233, REQ-234, REQ-235, REQ-236, REQ-237, REQ-238, REQ-239 | T-461, T-472 | pendiente |
+| T-474 | Admitir en la base la cita del Portal de clase «requisito de participación», que la regla de presentación necesita guardar | REQ-233 | T-462 | en verificación |
+| T-475 | Mandar a «Para revisar» el punto cuya condición quedó «no se da» por un «no consta» con párrafo copiado y sin nada del tema en la lectura del requisito | REQ-234 | T-465 | en curso |
 
 **Qué se puede hacer en paralelo** (sin dependencia entre sí y sin archivos compartidos):
 
@@ -188,6 +190,27 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 - **No tocar:** el código; los ajustes van por una sola tarea de corrección aparte, tras un guion de solo lectura con el conteo por causa, hasta dos rondas. El Coordinador lee el fundamento de todos los «No aplica» nuevos de la corrida.
 - **Nivel de verificación:** plena.
 - **Cómo se comprueba:** las cifras contra el umbral: de 8 a 3 o menos requisitos con diferencia por la forma de decidir; puntos «Para revisar» de 20 a 18 o menos; 0 puntos a «Cumple» sin segunda lectura cuando correspondía; 0 diferencias en el control de números; volver a evaluar no tarda más que la original; ninguna llamada nueva a servicios externos (revisión del diff).
+
+## Frases de pantalla aprobadas por el responsable (2026-12-09, «1 ok las 13 frases»)
+
+Los corchetes marcan el dato que se completa; el resto es literal.
+
+Matriz (T-468):
+1. Artículo encontrado: «Artículo asociado: art. [N], inciso [x], de la [norma]. El sistema lo tiene a la vista al evaluar.» Con botón «Quitar».
+2. Norma no cargada: «Este requisito cita la [norma], que no está en la normativa del sistema: se evalúa sin ese texto.»
+3. Artículo no hallado: «Cita el artículo [N] de la [norma], pero el sistema no lo encontró en esa norma. Revise la cita.»
+4. Inciso no hallado: «Se asoció el artículo [N] completo: el inciso [x] no se pudo ubicar.»
+5. Artículo con modificaciones vigentes: «El artículo [N] tiene modificaciones vigentes: se muestra, pero el sistema no lo usa al evaluar.»
+
+Ficha (T-470):
+6. Presentación, el Portal no pide papel: «Cumple. El Portal no pide presentar nada en Mesa de Entrada: los [N] requisitos que lista dicen "Requiere adjuntar documentación electrónica".»
+7. Presentación, el Portal pide papel: «Para revisar. El Portal pide presentar en Mesa de Entrada el requisito [sección] [N]. ¿Consta esa presentación?»
+8. No aplica aunque la lectura decía «cumple»: «No aplica. Este punto rige solo si [condición], y [el Portal muestra | la oferta dice] que no. La lectura del requisito había concluido que cumple.»
+9. Condición no se da pero la lectura dice «no cumple»: «Falta saber si este punto aplica. [El Portal muestra | La oferta dice] que la condición no se da, pero la lectura concluyó que no cumple. Indique si el punto rige para esta oferta.»
+10. «No consta» con párrafo: bajo la opinión, «Lo que el sistema miró: [párrafo de la oferta], [archivo] y página [n].»
+11. Probablemente cumple, confirmado en parte: «La lectura concluyó que cumple según [archivo], página [n]. La segunda lectura lo confirmó en parte; no confirmó: [lo que la segunda lectura dijo que falta].»
+12. Probablemente cumple, sin confirmación: «La lectura concluyó que cumple según [archivo], página [n]. La segunda lectura no lo confirmó: [lo que dijo que falta].»
+13. Nota de consulta externa: «Nota: al leer esta oferta, el sistema opinó que esto podría verificarse con una consulta externa. El pliego no lo pide así, y por eso el punto se evalúa con lo que trae la oferta.»
 
 ## Cierre (Coordinador)
 
