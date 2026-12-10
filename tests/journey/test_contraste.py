@@ -95,6 +95,7 @@ def razon(fg: str, bg: str, vars_: dict[str, str]) -> float:
 
 SUPERFICIES = ("--bg", "--tile", "--tile-h")
 ESTADOS = ("ok", "no", "nd", "pe", "ext")
+PROBABLES = ("okp", "nop")  # T-497: «Probablemente cumple» y «Probablemente no cumple»
 
 
 def _pares() -> list[tuple[str, str, str, float]]:
@@ -130,11 +131,15 @@ def _pares() -> list[tuple[str, str, str, float]]:
     add("mosaico oscuro, texto secundario", "--dark-tile-2", "--dark-tile", TEXTO)
     add("avatar, aviso emergente, filtro activo", "--bg", "--ink", TEXTO)
     # Estados: texto sobre su tinta, y el texto de estado sobre las superficies.
-    for e in ESTADOS:
+    for e in ESTADOS + PROBABLES:
         add(f"etiqueta {e}", f"--{e}-ink", f"--{e}-bg", TEXTO)
-    for e in ESTADOS:
+    for e in ESTADOS + PROBABLES:
         for s in ("--bg", "--tile"):
             add(f"texto de estado {e} / {s}", f"--{e}-ink", s, TEXTO)
+    # T-497 (REQ-249): las donas y el acento de los mosaicos de los probables usan la tinta como color pleno.
+    for e in PROBABLES:
+        for s in SUPERFICIES:
+            add(f"gráfico {e} (tinta) / {s}", f"--{e}-ink", s, GRAFICO)
     # «Vence hoy» (lila, --hoy*) y «Vencido» (rojo brillante relleno, --vencido*): REQ-156, REQ-157.
     add("etiqueta «Vence hoy»", "--hoy-ink", "--hoy-bg", TEXTO)
     add("etiqueta «Vencido» (texto sobre relleno)", "--vencido-ink", "--vencido", TEXTO)

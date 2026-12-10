@@ -235,7 +235,7 @@ def _results(page):
     return rows
 
 
-def _situation(units_of, undecided_points, row_note, observed=()):
+def _situation(units_of, undecided_points, row_note, observed=(), probables=(0, 0)):
     """Qué pasa con una oferta que sigue en el orden: sus descartes y sus puntos para revisar (los que
     el sistema no pudo decidir solo; lo que propone sin confirmar no se mezcla, REQ-226)."""
     parts = []
@@ -250,6 +250,14 @@ def _situation(units_of, undecided_points, row_note, observed=()):
         elif unit.state == service.PROPOSED:
             parts.append(f"Observación propuesta del renglón {unit.line}, sin decidir")
     parts.extend(observed)  # sin evaluar, no se encontró el documento, subsanación (T-231, E-9)
+    # Los dos probables van con su nombre, antes de «para revisar» (feature 034, REQ-249).
+    prob_cumple, prob_no_cumple = probables
+    if prob_cumple:
+        parts.append(f"{prob_cumple} " + ("probablemente cumple" if prob_cumple == 1
+                                          else "probablemente cumplen"))
+    if prob_no_cumple:
+        parts.append(f"{prob_no_cumple} " + ("probablemente no cumple" if prob_no_cumple == 1
+                                             else "probablemente no cumplen"))
     if undecided_points:
         parts.append(f"{undecided_points} para revisar")
     if row_note:
@@ -277,6 +285,8 @@ def _economic(page, found, counted):
     # Los puntos para revisar de cada oferta son los de la cuenta única (`journey/cuenta.py`): los mismos
     # de la tabla «Resultado por oferta» y del resumen. Lo que espera la hoja o el informe no entra acá.
     undecided = {o.numero: o.n(cuenta.REVISAR) for o in counted.ofertas}
+    probables = {o.numero: (o.n(cuenta.PROB_CUMPLE), o.n(cuenta.PROB_NO_CUMPLE))
+                 for o in counted.ofertas}
     # La situación nombra el resultado como el Cuadro (feature 026, REQ-197): «No cumple, falta el
     # documento» y no «No se encontró el documento». La exportación conserva su texto.
     observed = {offer_id: [_same_name(text) for text in texts]
@@ -307,7 +317,8 @@ def _economic(page, found, counted):
             label=f"{row.offer.number} · {row.offer.bidder}", lines=lines_text(row.offer),
             total=_money(row.amount, row.currency),
             situation=_situation(mine, undecided.get(row.offer.number, 0), note,
-                                 observed.get(row.offer.pk, ())), struck=struck))
+                                 observed.get(row.offer.pk, ()),
+                                 probables.get(row.offer.number, (0, 0))), struck=struck))
     for offer in page.offers:
         whole = next((u for u in by_offer.get(offer.pk, [])
                       if u.is_whole and u.state == service.CONFIRMED), None)
@@ -358,12 +369,14 @@ def _economic(page, found, counted):
 # --- Los descartes --------------------------------------------------------------------------------
 
 
-def _rows(found, procedure, is_evaluator, sentences):
+def _rows(found, procedure, is_evaluator, sentences, hacer=None):
     results = {ground.result.pk: ground.result for unit in found for ground in unit.grounds}
     fallbacks = {ground.requirement.pk: _excerpt(ground.requirement_text)
                  for unit in found for ground in unit.grounds}
     opinions = opinion.build(results.values(), sentences=sentences, fallbacks=fallbacks,
-                             conditions=condition_views)
+                             conditions=condition_views,
+                             estados=hacer.estados_de_resultados if hacer else None,
+                             sin_inclinar=hacer.sin_inclinar if hacer else ())
     rows = []
     for unit in found:
         icon, name = STATE_VIEW[unit.state]
@@ -396,7 +409,8 @@ def context(user, procedure, request):
     if not evaluated:
         return empty
     found = service.units(page)
-    rows = _rows(found, procedure, is_evaluator, points.sentences_of_page(page))
+    rows = _rows(found, procedure, is_evaluator, points.sentences_of_page(page),
+                 por_hacer.de(page))
     to_decide = sum(1 for r in rows if r.state == service.PROPOSED)
     counted = cuenta.of_procedure(user, procedure)  # la cuenta única (feature 031, T-453)
     return {**empty, "rows": rows, "to_decide": to_decide,

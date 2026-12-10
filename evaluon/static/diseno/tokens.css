@@ -139,6 +139,13 @@
   --pe-ink: color-mix(in srgb, var(--pe) 65%, var(--ink));
   --ext-bg: color-mix(in srgb, var(--ext) 20%, var(--bg));
   --ext-ink: color-mix(in srgb, var(--ext) 65%, var(--ink));
+  /* T-497 (REQ-249): «Probablemente cumple» (verde claro) y «Probablemente no cumple» (rojo claro). El texto es
+     el mismo de «Cumple» y «No cumple»; el fondo, más claro (12 % en vez de 20 %); las donas y el acento de los mosaicos usan la tinta (--okp-ink, --nop-ink): un color
+     más claro no llega a 3:1 sobre --tile-h. Nunca van solos: llevan borde punteado y la marca «✓?» o «×?». */
+  --okp-bg: color-mix(in srgb, var(--ok) 12%, var(--bg));
+  --okp-ink: color-mix(in srgb, var(--ok) 65%, var(--ink));
+  --nop-bg: color-mix(in srgb, var(--no) 12%, var(--bg));
+  --nop-ink: color-mix(in srgb, var(--no) 65%, var(--ink));
 
   /* Paleta vieja (azules y beiges) llevada a los grises del tema */
   --ev-azul-900: var(--ink);

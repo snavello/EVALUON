@@ -19,21 +19,23 @@ def c(caso):  # noqa: F811
         return cuenta.of_procedure(caso.user, caso.procedure)
 
 
-def test_req225_los_cinco_estados_tienen_clave_y_nombre_fijos():
-    """REQ-225: cinco estados con sus nombres."""
-    assert cuenta.ESTADOS == ("cumple", "no_cumple", "no_aplica", "revisar", "espera")
+def test_req225_los_siete_estados_tienen_clave_y_nombre_fijos():
+    """REQ-225, REQ-249: siete estados con sus nombres (T-492: los dos probables)."""
+    assert cuenta.ESTADOS == ("cumple", "prob_cumple", "no_cumple", "prob_no_cumple", "no_aplica",
+                              "revisar", "espera")
     assert [cuenta.NOMBRES[e] for e in cuenta.ESTADOS] == [
-        "Cumple", "No cumple", "No aplica", "Para revisar", "Espera un documento"]
+        "Cumple", "Probablemente cumple", "No cumple", "Probablemente no cumple", "No aplica",
+        "Para revisar", "Espera un documento"]
 
 
 @pytest.mark.parametrize("clave, estado", [
     (por_hacer.OK, "cumple"), (por_hacer.NO, "no_cumple"), (por_hacer.NA, "no_aplica"),
     (por_hacer.NE, "revisar"), (por_hacer.CS, "revisar"), (por_hacer.FD, "revisar"),
-    (por_hacer.PC, "revisar"), (por_hacer.PN, "revisar"), (por_hacer.EI, "revisar"),
+    (por_hacer.PC, "prob_cumple"), (por_hacer.PN, "prob_no_cumple"), (por_hacer.EI, "revisar"),
     (por_hacer.NSE, "revisar"), (por_hacer.PE, "revisar"),
     (por_hacer.ESP, "espera"), (por_hacer.DF, "espera")])
 def test_req225_un_estado_por_cada_causa(clave, estado):
-    """REQ-225: cada resultado visible de `por_hacer` cae en exactamente uno de los cinco estados."""
+    """REQ-225: cada resultado visible de `por_hacer` cae en exactamente uno de los siete estados."""
     assert cuenta.state_of_key(clave) == estado
 
 
@@ -43,7 +45,7 @@ def test_req225_todo_resultado_visible_tiene_estado():
 
 
 def test_req225_la_suma_por_oferta_es_la_cantidad_de_requisitos_que_se_evaluan(c):
-    """REQ-225: por oferta, la suma de los cinco estados es la cantidad de requisitos que se evalúan."""
+    """REQ-225: por oferta, la suma de los siete estados es la cantidad de requisitos que se evalúan."""
     assert c.requisitos.se_evaluan == 9
     for o in c.ofertas:
         assert o.total == 9
@@ -53,9 +55,10 @@ def test_req225_la_suma_por_oferta_es_la_cantidad_de_requisitos_que_se_evaluan(c
 def test_req225_los_numeros_de_cada_oferta(c):
     """REQ-225: cumple, no cumple, no aplica, para revisar y espera, de las dos ofertas."""
     a, b = c.ofertas
-    assert [a.n(e) for e in cuenta.ESTADOS] == [2, 1, 1, 1, 4]
-    assert [b.n(e) for e in cuenta.ESTADOS] == [1, 0, 0, 3, 5]
-    assert c.totales == {"cumple": 3, "no_cumple": 1, "no_aplica": 1, "revisar": 4, "espera": 9}
+    assert [a.n(e) for e in cuenta.ESTADOS] == [2, 0, 1, 0, 1, 1, 4]
+    assert [b.n(e) for e in cuenta.ESTADOS] == [1, 0, 0, 0, 0, 3, 5]
+    assert c.totales == {"cumple": 3, "prob_cumple": 0, "no_cumple": 1, "prob_no_cumple": 0,
+                         "no_aplica": 1, "revisar": 4, "espera": 9}
 
 
 def test_req225_la_decision_de_la_comision_manda(caso, evaluator_user):  # noqa: F811

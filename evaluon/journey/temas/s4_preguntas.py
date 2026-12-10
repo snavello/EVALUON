@@ -210,9 +210,14 @@ class Ficha:
 
     @property
     def probable(self):
-        """El punto es «Probablemente cumple / no cumple, a verificar»: la conclusión de la primera
+        """El punto es «Probablemente cumple / no cumple»: la conclusión de la primera
         lectura que la segunda no pudo confirmar (T-477, REQ-228). Se lee la causa de la cuenta."""
         return self.causa in (por_hacer.PC, por_hacer.PN)
+
+    @property
+    def confirma(self):
+        """Lo que confirma la Comisión en un probable: `"cumple"` o `"no_cumple"`; vacío si no lo es (T-496)."""
+        return {por_hacer.PC: "cumple", por_hacer.PN: "no_cumple"}.get(self.causa, "")
 
     @property
     def questions(self):
@@ -387,17 +392,22 @@ def _closed_lines(procedure, live):
 # --- Las fichas ------------------------------------------------------------------------------------
 
 
-def _outcomes_of(result):
+def _outcomes_of(result, evidence):
     """Los resultados a los que se puede corregir: todos menos el propuesto (como el panel del
     punto, `review.pair_review`)."""
-    return opinion.corrected_options(result)
+    return opinion.corrected_options(result, evidence=evidence)
 
 
-def _ficha(anchor, offer, requirement, result, state, lines, *, por_decidir, is_evaluator):
+def _ficha(anchor, offer, requirement, result, state, lines, *, por_decidir, is_evaluator,
+           evidence=None):
+    """`evidence` (`PorHacer.evidencia`) es obligatoria para la ficha de un punto por decidir de un
+    evaluador, la única que ofrece «Corregir» (T-492)."""
+    if por_decidir and is_evaluator and evidence is None:
+        raise ValueError("La ficha de un punto por decidir necesita su evidencia")
     return Ficha(anchor=anchor, offer=offer, requirement=requirement, result=result,
                  icon=state[0], name=state[1], por_decidir=por_decidir,
                  can_decide=por_decidir and is_evaluator,
-                 outcomes=_outcomes_of(result) if por_decidir and is_evaluator else [],
+                 outcomes=_outcomes_of(result, evidence) if por_decidir and is_evaluator else [],
                  lines=lines)
 
 
@@ -418,7 +428,7 @@ def _group(page, found, question_lines, remedy_lines, is_evaluator):
     to_decide = found.claves_por_decidir
     # Decidido es lo mismo que cuenta `por_hacer`: con resultado, sin esperar el informe y sin estar
     # por decidir. Un punto rechazado o a la espera del informe no es ni una cosa ni la otra.
-    state_of = {key: por_hacer.visible_state(cell, key in waiting)
+    state_of = {key: por_hacer.holds(cell, key in waiting) or "decidible"
                 for key, cell in page.cells.items()}
     decided = {key for key, state in state_of.items()
                if state not in (por_hacer.ESP, por_hacer.PE)} - to_decide
@@ -437,7 +447,8 @@ def _group(page, found, question_lines, remedy_lines, is_evaluator):
         used.update(id(line) for line in lines)
         ficha = _ficha(f"punto-{point.offer.pk}-{point.requirement.pk}", point.offer,
                        point.requirement, point.cell.result, POINT_TO_DECIDE, lines,
-                       por_decidir=True, is_evaluator=is_evaluator)
+                       por_decidir=True, is_evaluator=is_evaluator,
+                       evidence=found.evidencia(point.key))
         ficha.answered = [line for line in mine if line.kind == "pregunta" and line.done]
         fichas.append(ficha)
 
@@ -489,7 +500,9 @@ def _add_context(fichas, user, procedure, page):
     fallbacks = {pk: s4_propuesta._excerpt(text.quotes[0].text)
                  for pk, text in texts.items() if text.quotes}
     opinions = opinion.build(results.values(), sentences=sentences, fallbacks=fallbacks,
-                             conditions=s4_propuesta.condition_views)
+                             conditions=s4_propuesta.condition_views,
+                             estados=por_hacer.de(page).estados_de_resultados,
+                             sin_inclinar=por_hacer.de(page).sin_inclinar)
     cells = {cell.result.pk: cell for cell in page.cells.values() if cell.result is not None}
     for ficha in fichas:
         result = ficha.result
@@ -505,7 +518,8 @@ def _add_context(fichas, user, procedure, page):
         view = dataclasses.replace(base, questions=_question_views(ficha.lines, base.say))
         ficha.opinion = view
         if ficha.outcomes:  # «Corregir»: el «no determinado», con el nombre de su causa (REQ-198)
-            ficha.outcomes = opinion.corrected_options(result, bool(view.quotes))
+            ficha.outcomes = opinion.corrected_options(result, bool(view.quotes),
+                                                       evidence=view.evidence)
         ficha.citations = [q.citation for q in view.quotes]
         ficha.read = view.read
         ficha.portal_groups = view.portal
@@ -615,12 +629,14 @@ class Tarjeta:
 
 
 # El estado de cada punto en el encabezado de su ficha, con los nombres de la cuenta única.
+# T-495 (REQ-249): los dos probables llevan su propia marca y su propia caja (clases fijadas en el plan;
+# el estilo lo pone la pieza de colores), no las de «Para revisar».
 _ICONO = {"cumple": "cumple", "no_cumple": "nocumple", "no_aplica": "na", "revisar": "nodet",
-          "espera": "pend"}
+          "espera": "pend", "prob_cumple": "prob-cumple", "prob_no_cumple": "prob-nocumple"}
 # La clase de la caja «Opinión del sistema» de cada estado (T-455): un color por estado, el mismo de la
 # tabla del resumen y del Cuadro (`journey/opinion.css`).
 _CAJA = {"cumple": "r-cumple", "no_cumple": "r-nocumple", "no_aplica": "r-na", "revisar": "r-nodet",
-         "espera": "r-espera"}
+         "espera": "r-espera", "prob_cumple": "r-prob-cumple", "prob_no_cumple": "r-prob-nocumple"}
 
 
 def fichas_de(user, procedure, page, puntos, *, por_decidir=None, ademas=()):

@@ -40,7 +40,7 @@ oración de esa explicación. Solo presentación: nada se decide acá (P3).
 | 17 | El sistema falló al evaluar | motivo «no se pudo evaluar» |
 | 18 | Requisito técnico | espera el informe técnico |
 | 19 | Hay lectura pero no alcanza el dato | `sin_dato` que no es la 13: «Sin dato suficiente para decidir» |
-| 20 | La lectura concluyó y la revisión no lo corroboró entero | `sin_corroborar` con conclusión de la primera lectura: «Probablemente cumple, a verificar» o «Probablemente no cumple, a verificar» |
+| 20 | La lectura concluyó y la revisión no lo corroboró entero | `sin_corroborar` con conclusión de la primera lectura: «Probablemente cumple» o «Probablemente no cumple» |
 
 T-421 (REQ-222): las tres causas que antes se llamaban «No encontrado en la oferta» (10, 13 y 19) se
 distinguen solo por datos estructurados (`Result.outcome`, `Result.doubt`, `facts.regla`), nunca por
@@ -66,7 +66,17 @@ TODO_NOT_FOUND = "si la tiene por otra vía, cárguela; si no, decida si se inti
 TODO_UNKNOWN_CONDITION = "indique si se da; si no se da, el punto no aplica."
 TODO_ANSWER = "responda la pregunta del punto."
 MOTIVE_MAX = 220  # el motivo guardado, mostrado tal cual; más largo se corta con «…» (entero en el detalle)
-TODO_VERIFY = "abra el original y verifique lo que falta; después confirme o corrija."
+# T-496 (REQ-251; ADR-0109; anexo del plan 034, frases 2 a 4): la ficha de un probable.
+TODO_VERIFY = "abra el original y verifique la duda; después confirme que {sign} o corrija."
+SIGN_WORDS = {"cumple": "cumple", "no_cumple": "no cumple"}
+EVIDENCE_FOR = "Hay evidencia de que {sign}: {where}."
+EVIDENCE_NO_QUOTE = ("la lectura concluyó que no cumple, pero no se encontró la frase en los archivos")
+THE_DOUBT = "La duda: {doubt}."
+DOUBT_APPLIES = "falta saber si este punto aplica"
+BOTH_SENSES = ("Para revisar. Hay evidencia en los dos sentidos. Dice que cumple: {yes}. Dice que no cumple: "
+               "{no}. Decida cuál rige.")
+CONDITION_NOT_GIVEN = "la condición del requisito no se da según la lectura"
+SOME_FILE = "un archivo de la oferta"
 TODO_ENOUGH = "decida si alcanza o si se pide una aclaración."
 TODO_EXTERNAL = "haga la consulta y cargue el resultado."
 TODO_RERUN = "volver a evaluar este punto."
@@ -343,28 +353,115 @@ def _looked_cite(view, ids):
 
 
 def _second_reading(view):
-    """Frases 11 y 12: lo que concluyó la primera lectura y lo que dijo la segunda (`facts.verificador`,
-    `respuesta` `parcial` o `no`). Vacío si el punto no pasó por ahí. Lo que falta se muestra tal cual."""
+    """Frases 11 y 12 (REQ-236): lo que dijo la segunda lectura de un probable (`facts.verificador` o
+    `facts.contraste`, `respuesta` `parcial` o `no`), en una oración: «La segunda lectura lo confirmó en
+    parte; no confirmó: …» o «La segunda lectura no lo confirmó: …». Vacía si el punto no pasó por ahí.
+    Lo que falta se muestra tal cual (recortado) y nunca decide."""
     verified = op._dict(_facts(view).get("verificador"))
     if verified.get("respuesta") not in ("parcial", "no"):
         # T-476 (REQ-236): sin la segunda lectura externa, la del contraste local (`facts.contraste`, mismos
         # campos cerrados); si están las dos, manda el verificador externo.
         verified = op._dict(_facts(view).get("contraste")) or verified
     answer = verified.get("respuesta")
-    said = por_hacer.first_conclusion(_facts(view))
-    if answer not in ("parcial", "no") or not said:
+    if answer not in ("parcial", "no"):
         return ""
-    where = ""
-    if view.quotes:
-        citation = view.quotes[0].citation
-        where = f" según {citation.document.title}" + (f", página {citation.page}" if citation.page else "")
     missing = " ".join(op.local_format(view.say(op._text(verified.get("falta")))).split())
     missing = cut_text(missing, MISSING_MAX).rstrip(" .") if missing else ""
     if answer == "parcial":
-        closing = (SECOND_PARTIAL.format(falta=missing) if missing else SECOND_PARTIAL_NO_SAID)
+        return SECOND_PARTIAL.format(falta=missing) if missing else SECOND_PARTIAL_NO_SAID
+    return SECOND_NO.format(falta=missing) if missing else SECOND_NO_NO_SAID
+
+
+def _place(found, view, *, page=None):
+    """«archivo», página N: dónde está lo que encontró el sistema (`opinion_evidencia.Found`)."""
+    title = found.title or SOME_FILE
+    page = page if page is not None else found.page
+    return f"«{title}»" + (f", página {page}" if page else "")
+
+
+def _portal_where(view, evidence):
+    """«el Portal de Compras informa {rótulo del dato} (página consultada el …)»: con la fecha en que se
+    tomó, como en las demás citas del Portal (P3)."""
+    label, date = "", ""
+    for group in view.portal:
+        # T-498 (REQ-251): el rótulo guardado empieza con «Portal: »; la frase ya dice «el Portal de Compras».
+        label = re.sub(r"^\s*Portal\s*:\s*", "", " ".join(op._text(group.label).split()),
+                       flags=re.I) or label
+        page = getattr(getattr(group.item, "page", None), "fetched_at", None)
+        if page is not None:
+            date = f" (página consultada el {op.timezone.localtime(page):%d/%m/%Y %H:%M})"
+        break
+    if not label:
+        kind = op._text(getattr(evidence, "portal", ""))
+        label = {"garantia": "la garantía", "cotizacion": "la cotización", "total": "el total ofertado",
+                 "cuit": "el CUIT", "requisito": "el requisito de participación"}.get(kind, "un dato")
+    return f"el Portal de Compras informa {label}{date}"
+
+
+def _evidence_for(view):
+    """`(dónde, enlace)` de lo que encontró el sistema a favor de «cumple»: el archivo y la página (con «y N
+    más» si hay más citas) o el dato del Portal; el enlace es `(id del archivo, página)` o `None`."""
+    evidence, found = view.evidence, view.reads.cumple
+    if evidence is not None and evidence.cumple_document is not None:
+        where = _place(found, view, page=evidence.cumple_page)
+        more = (evidence.cumple_cites or 1) - 1
+        if more > 0:
+            where += f" y {more} más"
+        link = (found.document_id, evidence.cumple_page) if found.document_id else None
+        return where, link
+    return _portal_where(view, evidence), None
+
+
+def _evidence_against(view):
+    """`(dónde, enlace)` de lo que encontró el sistema a favor de «no cumple»: el archivo y la página del
+    grupo de lectura que lo concluyó, o (sin cita ubicada) lo que lo dice sin callarlo."""
+    found = view.reads.no_cumple
+    if found.located:
+        return _place(found, view), ((found.document_id, found.page) if found.document_id else None)
+    return None, None
+
+
+def _doubt_phrase(view):
+    """La duda de un probable: la frase aprobada del motivo guardado (`Result.doubt`), nunca el texto libre
+    del modelo; «falta saber si este punto aplica» si la regla que lo dejó así es la de la condición."""
+    if _facts(view).get("regla") == condition_rule.RULE_UNSURE:
+        return DOUBT_APPLIES
+    return (op.DOUBT_PHRASES.get(view.result.doubt or "") or op.UNDETERMINED)[0]
+
+
+def _probable(view):
+    """Situación 20 (T-496, REQ-250, REQ-251; ADR-0109): «Hay evidencia de que {cumple|no cumple}: …. La
+    duda: …», lo que dijo la segunda lectura si hubo una, y qué hacer. Devuelve `(oración, qué hacer,
+    enlace «ver» si la cita no está entre las del resultado)`."""
+    sign = view.probable
+    words = SIGN_WORDS[sign]
+    if sign == "cumple":
+        where, link = _evidence_for(view)
     else:
-        closing = SECOND_NO.format(falta=missing) if missing else SECOND_NO_NO_SAID
-    return f"La lectura concluyó que {said}{where}. {closing}"
+        where, link = _evidence_against(view)
+        where = where or EVIDENCE_NO_QUOTE
+    parts = [EVIDENCE_FOR.format(sign=words, where=where), THE_DOUBT.format(doubt=_doubt_phrase(view))]
+    second = _second_reading(view)
+    if second:
+        parts.append(second)
+    return " ".join(parts), TODO_VERIFY.format(sign=words), (None if view.quotes else link)
+
+
+def _both_senses_note(view):
+    """La línea de REQ-248 (anexo, frase 4): con evidencia en los dos sentidos el punto sigue «Para revisar»
+    y esta línea dice las dos."""
+    yes, _ = _evidence_for(view)
+    no, _ = _evidence_against(view)
+    if no is None:
+        facts = _facts(view)
+        why = op._text(op._dict(facts.get("condicion_verificada")).get("por_que_no_se_sabe"))
+        if why in ("contradiccion", "lectura_contradice_condicion"):
+            no = CONDITION_NOT_GIVEN
+        elif view.result.doubt == Doubt.CONTRADICCION:
+            no = op.DOUBT_PHRASES[Doubt.CONTRADICCION][0]
+        else:
+            no = EVIDENCE_NO_QUOTE
+    return BOTH_SENSES.format(yes=yes, no=no)
 
 
 def situation_of(view):
@@ -393,6 +490,10 @@ def situation_of(view):
         return 17
     if result.doubt == Doubt.EXTERNO:
         return 16
+    if view.probable:
+        # T-498 (REQ-251): un punto que la cuenta llama «Probablemente cumple / no cumple» siempre dice la frase
+        # del probable (evidencia y duda), aunque su regla o su motivo sean los de otra situación.
+        return 20
     if rule == presentation.RULE_PORTAL_DESK and _desk_where(facts):
         return 22
     if rule == condition_rule.RULE_UNSURE:
@@ -644,35 +745,6 @@ def _todo_answer(view):
     return f"responda: {title}"
 
 
-def _clip(text, sentences=2, limit=SENTENCE_MAX):
-    """`text` en hasta `sentences` oraciones y `limit` caracteres; lo que sobra se corta en una palabra
-    con «…» (el texto entero está en el detalle)."""
-    text = " ".join((text or "").split())
-    parts = _SENTENCE_END.split(text)
-    short = " ".join(parts[:sentences])
-    if len(short) > limit:
-        short = cut_text(short, limit)
-    elif len(parts) > sentences:
-        short = short.rstrip(" ,;:.") + "…"
-    return short
-
-
-def _probable(view):
-    """Situación 20 (T-440, REQ-224; ADR-0084, punto 1): lo que encontró la primera lectura y lo que falta
-    según la revisión, cada uno en una o dos oraciones. La conclusión ya está en el nombre del punto."""
-    contrast = op.contrast_of(view.result.explanation)
-    if contrast is None:
-        return _sentence(view.phrase), TODO_VERIFY
-    _answer, first, reason = contrast
-    parts = []
-    if first:
-        parts.append(f"Primera lectura: {_clip(view.say(first))}")
-    if reason:
-        parts.append(f"Al revisarla contra el texto citado: {_clip(view.say(reason))}")
-    return " ".join(p if p.endswith((".", "!", "?", "…")) else p + "." for p in parts) or _sentence(
-        view.phrase), TODO_VERIFY
-
-
 def _missing_document(view):
     """Situación 10: el pliego exige presentar un documento y ninguno de los archivos leídos lo es. Lo
     que exige es la parte marcada del requisito (`where.part`) o, sin ella, el comienzo de su texto."""
@@ -790,14 +862,15 @@ def summary_of(view):
     elif number == 17:
         sentence, todo = SENTENCE_RERUN, TODO_RERUN
     elif number == 20:
-        sentence, todo = _probable(view)
-        sentence = _second_reading(view) or sentence
+        sentence, todo, link = _probable(view)
         cites = [_quote_cite(view.quotes[0])] if view.quotes else []
     elif number == 19:
         sentence, note, todo = _no_data(view)
     else:
         sentence = SENTENCE_WAITING
     notes = []
+    if view.both_senses:  # REQ-248: el punto sigue «Para revisar» y la ficha dice las dos evidencias
+        notes.append(_both_senses_note(view))
     if _facts(view).get("externo_nota", {}) and op._dict(_facts(view).get("externo_nota")).get(
             "marcado_por_el_modelo") is True and result.doubt != Doubt.EXTERNO:
         notes.append(EXTERNAL_NOTE)  # frase 13 (A4 de T-466)

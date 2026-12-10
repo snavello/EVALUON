@@ -1,4 +1,4 @@
-{% load static %}{% comment %}La tabla de cinco estados por oferta (feature 031, T-453; REQ-225, REQ-226, REQ-231): la misma del resumen del evaluador (`journey/resumen_evaluador.py`), repetida en el detalle «Resultado por oferta». Variables: `r` (`journey/detalle_evaluacion.py`, `resultado_por_oferta`). Cada número enlaza al listado que lo explica. Debajo, el desglose por causa de «Para revisar» y de «Espera un documento», agrupado bajo su estado y sumando el número de la tabla. Sin estilos ni scripts en línea.{% endcomment %}
+{% load static %}{% comment %}La tabla de siete estados por oferta (feature 031, T-453; REQ-225, REQ-226, REQ-231): la misma del resumen del evaluador (`journey/resumen_evaluador.py`), repetida en el detalle «Resultado por oferta». Variables: `r` (`journey/detalle_evaluacion.py`, `resultado_por_oferta`). Cada número enlaza al listado que lo explica. Debajo, el desglose por causa de «Para revisar» y de «Espera un documento», agrupado bajo su estado y sumando el número de la tabla. Sin estilos ni scripts en línea.{% endcomment %}
 <link rel="stylesheet" href="{% static 'journey/resumen_evaluador.css' %}">
 <div class="rv rv-tabla-detalle" data-pieza="tabla-estados">
   {% if r.filas %}
@@ -12,7 +12,7 @@
       {% for f in r.filas %}<tr data-oferta="{{ f.numero }}">
         <th scope="row"><span class="rv-of">Oferta {{ f.numero }}</span><br><span class="rv-tot">{{ f.oferente }}</span></th>
         {% if f.evaluada %}{% for c in f.celdas %}<td>{% if c.url %}<a class="rv-num rv-c-{{ c.estado }}" href="{{ c.url }}" aria-label="{{ c.nombre_accesible }}">{{ c.n }}</a>{% else %}<span class="rv-num rv-cero" aria-label="{{ c.nombre_accesible }}">{{ c.n }}</span>{% endif %}</td>{% endfor %}
-        {% else %}<td colspan="5" class="rv-sin">Sin evaluar</td>{% endif %}
+        {% else %}<td colspan="{{ r.leyenda|length }}" class="rv-sin">Sin evaluar</td>{% endif %}
       </tr>{% endfor %}
     </tbody>
     {% if r.filas|length > 1 %}<tfoot><tr>

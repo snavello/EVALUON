@@ -5,7 +5,7 @@
 <script src="{% static 'journey/resumen_evaluador.js' %}" defer></script>
 <section class="rv-caja ph rv-lista" id="lista" aria-labelledby="lista-titulo" data-pieza="lista">
   <h2 id="lista-titulo">{{ lista.titulo }}</h2>
-  <p class="rv-ver-cuadro"><a class="btn secundario" href="{% url 'expedientes:cuadro' procedure.pk %}{% if lista.filtro.estado and lista.filtro.estado in 'cumple no_cumple no_aplica revisar espera propuestos' %}?estado={{ lista.filtro.estado }}{% endif %}">Ver todo en un cuadro</a></p>
+  <p class="rv-ver-cuadro"><a class="btn secundario" href="{% url 'expedientes:cuadro' procedure.pk %}{% if lista.filtro.estado and lista.filtro.estado in 'cumple prob_cumple no_cumple prob_no_cumple no_aplica revisar espera propuestos' %}?estado={{ lista.filtro.estado }}{% endif %}">Ver todo en un cuadro</a></p>
   {% include "journey/temas/_s4_aviso.html" with aviso=lista.aviso ident=lista.aviso_id %}
   <nav class="rv-filtros" aria-label="Filtrar la lista por oferta">
     <span class="rv-filtro-rot">Oferta:</span>

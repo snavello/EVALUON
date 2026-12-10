@@ -9,17 +9,26 @@ body.app .rv-caja > h2 { font: 600 var(--ev-t-xs)/1.2 var(--f); letter-spacing: 
 
 /* Los colores de cada estado: su tinta (texto) y su color pleno (barra, leyenda). */
 .rv-c-cumple, .rv-e-cumple { --rv: var(--ok-ink); }
+.rv-c-prob_cumple, .rv-e-prob_cumple { --rv: var(--okp-ink); }
+.rv-c-prob_no_cumple, .rv-e-prob_no_cumple { --rv: var(--nop-ink); }
 .rv-c-no_cumple, .rv-e-no_cumple { --rv: var(--no-ink); }
 .rv-c-no_aplica, .rv-e-no_aplica { --rv: var(--ink-2); }
 .rv-c-revisar, .rv-e-revisar { --rv: var(--nd-ink); }
 .rv-c-espera, .rv-e-espera { --rv: var(--pe-ink); }
 /* El color pleno de cada estado, uno solo: lo usan el tramo de la barra y el cuadradito de la leyenda (T-458). */
 .rv, .rv-caja { --rv-f-cumple: var(--ok); --rv-f-no_cumple: var(--no); --rv-f-no_aplica: var(--s2); --rv-f-revisar: var(--nd); --rv-f-espera: var(--pe); }
+/* T-497: los dos probables, con rayas diagonales del color de su estado (se distinguen sin el color). */
+.rv, .rv-caja {
+  --rv-f-prob_cumple: repeating-linear-gradient(45deg, var(--ok) 0 3px, var(--okp-bg) 3px 6px);
+  --rv-f-prob_no_cumple: repeating-linear-gradient(45deg, var(--no) 0 3px, var(--nop-bg) 3px 6px);
+}
 .rv-b-cumple, .rv-ley .rv-e-cumple::before { background: var(--rv-f-cumple); }
 .rv-b-no_cumple, .rv-ley .rv-e-no_cumple::before { background: var(--rv-f-no_cumple); }
 .rv-b-no_aplica, .rv-ley .rv-e-no_aplica::before { background: var(--rv-f-no_aplica); }
 .rv-b-revisar, .rv-ley .rv-e-revisar::before { background: var(--rv-f-revisar); }
 .rv-b-espera, .rv-ley .rv-e-espera::before { background: var(--rv-f-espera); }
+.rv-b-prob_cumple, .rv-ley .rv-e-prob_cumple::before { background: var(--rv-f-prob_cumple); }
+.rv-b-prob_no_cumple, .rv-ley .rv-e-prob_no_cumple::before { background: var(--rv-f-prob_no_cumple); }
 
 /* 1 · Qué hay cargado: cuatro números. */
 .rv-datos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
@@ -34,7 +43,8 @@ a.rv-n:hover, a.rv-n:focus-visible { text-decoration: underline; }
 .rv-tabla { width: 100%; border-collapse: collapse; }
 .rv-tabla th { font-size: var(--ev-t-xs); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); text-align: right; padding: 6px 10px; font-weight: 600; }
 .rv-tabla thead th.rv-e-cumple, .rv-tabla thead th.rv-e-no_cumple, .rv-tabla thead th.rv-e-no_aplica,
-.rv-tabla thead th.rv-e-revisar, .rv-tabla thead th.rv-e-espera { color: var(--ink-2); }
+.rv-tabla thead th.rv-e-revisar, .rv-tabla thead th.rv-e-espera,
+.rv-tabla thead th.rv-e-prob_cumple, .rv-tabla thead th.rv-e-prob_no_cumple { color: var(--ink-2); }
 .rv-tabla thead th:first-child, .rv-tabla tbody th, .rv-tabla tfoot th, .rv-tabla th.rv-izq { text-align: left; }
 .rv-tabla td, .rv-tabla tbody th, .rv-tabla tfoot th { padding: 12px 10px; border-top: 1px solid var(--line); vertical-align: middle; }
 .rv-tabla td { text-align: right; }
@@ -113,6 +123,8 @@ body.app .rv-caja a.btn.secundario, body.procedimientos .rv-caja a.btn.secundari
 .ph .dec:has(> .rv-marca[data-estado="no_cumple"]) { --rv: var(--no-ink); }
 .ph .dec:has(> .rv-marca[data-estado="no_aplica"]) { --rv: var(--ink-2); }
 .ph .dec:has(> .rv-marca[data-estado="revisar"]) { --rv: var(--nd-ink); }
+.ph .dec:has(> .rv-marca[data-estado="prob_cumple"]) { --rv: var(--okp-ink); }
+.ph .dec:has(> .rv-marca[data-estado="prob_no_cumple"]) { --rv: var(--nop-ink); }
 .ph .dec:has(> .rv-marca[data-estado="espera"]) { --rv: var(--pe-ink); }
 .ph .dec:has(> .rv-marca[data-estado]):hover, .ph .dec:has(> .rv-marca[data-estado]):focus-within, .ph .dec:has(> .rv-marca[data-estado]):target,
 .ph .dec.rv-actual:has(> .rv-marca[data-estado]), .ph .dec:has(> .rv-marca[data-estado]):has(details[open]) {

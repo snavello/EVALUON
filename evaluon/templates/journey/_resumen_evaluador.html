@@ -27,7 +27,7 @@
           <th scope="row"><span class="rv-of">Oferta {{ f.numero }}</span><br><span class="rv-tot">{{ f.oferente }} · {{ f.docs }}</span></th>
           {% if f.evaluada %}{% for c in f.celdas %}<td>{% if c.url %}<a class="rv-num rv-c-{{ c.estado }}" href="{{ c.url }}" aria-label="{{ c.nombre_accesible }}">{{ c.n }}</a>{% else %}<span class="rv-num rv-cero" aria-label="{{ c.nombre_accesible }}">{{ c.n }}</span>{% endif %}</td>{% endfor %}
           <td><div class="rv-barra" role="img" aria-label="{% for e, n, w in f.barra %}{{ n }} {% for est, nom in r.leyenda %}{% if est == e %}{{ nom }}{% endif %}{% endfor %}{% if not forloop.last %}, {% endif %}{% endfor %}">{% for e, n, w in f.barra %}<i class="rv-b-{{ e }} rv-w-{{ w }}"></i>{% endfor %}</div></td>
-          {% else %}<td colspan="6" class="rv-sin">Todavía sin evaluar</td>{% endif %}
+          {% else %}<td colspan="{{ r.leyenda|length|add:1 }}" class="rv-sin">Todavía sin evaluar</td>{% endif %}
         </tr>{% endfor %}
       </tbody>
       {% if r.filas|length > 1 %}<tfoot><tr>
@@ -41,7 +41,9 @@
       <li class="rv-e-cumple">Cumple</li>
       <li class="rv-e-no_cumple">No cumple</li>
       <li class="rv-e-no_aplica">No aplica</li>
-      <li class="rv-e-revisar">Para revisar: el sistema no pudo decidir solo</li>
+      {% if r.hay_probables %}<li class="rv-e-prob_cumple"><b>Probablemente cumple:</b> el sistema encontró evidencia de que cumple y ninguna de que no cumple, y le queda una duda; hay que verificarlo.</li>
+      <li class="rv-e-prob_no_cumple"><b>Probablemente no cumple:</b> lo mismo, al revés.</li>{% endif %}
+      <li class="rv-e-revisar"><b>Para revisar:</b> el sistema no encontró evidencia a favor ni en contra, o la encontró en los dos sentidos.</li>
       <li class="rv-e-espera">Espera un documento: informe técnico u hoja de compliance</li>
     </ul>
     {% else %}<p class="rv-vacio">Todavía no hay ofertas.</p>{% endif %}

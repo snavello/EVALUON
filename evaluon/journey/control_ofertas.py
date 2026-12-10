@@ -56,16 +56,20 @@ def hoja_e_informe(c):
 
 @control
 def puntos_de_cada_oferta(c):
-    """REQ-230, REQ-231: los cinco estados de cada tarjeta contra las filas del listado que abre su
-    enlace (sin enlace, cero filas), y que los cinco sumen el total de puntos de la tarjeta."""
+    """REQ-230, REQ-231, REQ-249: los siete estados de cada tarjeta contra las filas del listado que abre su
+    enlace (sin enlace, cero filas), y que los siete sumen el total de puntos de la tarjeta."""
     for t in _tarjetas(c):
         if not t.evaluada:
             continue
         for estado, nombre, celda in t.estados:
             filas = _filas_de_url(celda.url, c.cuenta) if celda.url else 0
             yield Resultado(PANTALLA, f"Oferta {t.numero}: {nombre}", celda.n, filas)
-        yield Resultado(PANTALLA, f"Oferta {t.numero}: suma de los cinco estados",
-                        sum(celda.n for _, _, celda in t.estados), t.total_puntos)
+        yield Resultado(PANTALLA, f"Oferta {t.numero}: estados que muestra la tarjeta", len(t.estados),
+                        len(cuentas.ESTADOS))
+        # T-498: contra los puntos de la matriz (los requisitos que se evalúan, una cuenta aparte), no contra el
+        # total que la propia cuenta o la tarjeta calcularon sumando los mismos estados.
+        yield Resultado(PANTALLA, f"Oferta {t.numero}: suma de los siete estados",
+                        sum(celda.n for _, _, celda in t.estados), c.cuenta.requisitos.se_evaluan)
 
 
 @control

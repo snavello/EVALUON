@@ -83,6 +83,11 @@ a.cu-cel:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .cu-cel[data-causa="ei"]::before { content: "?"; }
 .cu-cel.esp, .cu-cel[data-causa="df"] { color: var(--pe-ink); background: var(--pe-bg); border-style: solid; }
 .cu-cel[data-causa="df"]::before { content: "\2026"; }
+/* T-497 (REQ-249): «Probablemente cumple» (verde claro, «✓?») y «Probablemente no cumple» (rojo claro, «×?»), los dos
+   con borde punteado: el color nunca va solo. El borde de 2 px se compensa en el relleno para no agrandar la celda. */
+.cu-cel[data-causa="pc"], .cu-cel[data-causa="pn"] { border: 2px dotted currentColor; padding: calc(.35rem - 1px) calc(.25rem - 1px); }
+.cu-cel[data-causa="pc"] { color: var(--okp-ink); background: var(--okp-bg); }
+.cu-cel[data-causa="pn"] { color: var(--nop-ink); background: var(--nop-bg); }
 .cu-nota { display: block; font-size: .75rem; font-weight: 500; font-style: italic; }
 
 .cu-cuadro tfoot th, .cu-cuadro tfoot td { border-top: 2px solid var(--ink); border-bottom: 0; }

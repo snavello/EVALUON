@@ -29,10 +29,10 @@ from typing import ClassVar
 from evaluon.journey import por_hacer
 
 # Tonos de una marca: la clase es `g-<tono>`. `lime` pide su contorno `ink` (ver arriba).
-TONES = ("ok", "no", "nd", "pe", "ext", "lime", "ink", "mute", "s3")
+TONES = ("ok", "no", "nd", "pe", "ext", "lime", "ink", "mute", "s3", "okp", "nop")  # T-495: okp/nop, los dos probables
 # Todas las clases `g-*` que usan las plantillas de gráficos. `tablero.css` declara de cada una
 # `color: var(--…)`: ok, no, nd, pe, ext, lime, ink y s3 con el token del mismo nombre, `mute`
-# con `--s2`, `ink2` con `--ink-2` y `line` con `--line`.
+# con `--s2`, okp y nop con el tono de «Probablemente cumple / no cumple» (estilo de la pieza F), `ink2` con `--ink-2` y `line` con `--line`.
 CLASSES = frozenset({f"g-{tone}" for tone in TONES} | {"g-ink2", "g-line"})
 
 _SEQUENCE = itertools.count(1)

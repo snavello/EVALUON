@@ -45,10 +45,11 @@ def cuenta_de(caso):  # noqa: F811
         return cuenta.of_procedure(caso.user, caso.procedure)
 
 
-def test_req225_el_paso_4_dice_los_cinco_estados_de_la_cuenta(client, caso):  # noqa: F811
-    """REQ-225: el renglón del paso 4 son los cinco estados, con los números y los nombres de la cuenta."""
+def test_req225_el_paso_4_dice_los_estados_de_la_cuenta(client, caso):  # noqa: F811
+    """REQ-225: el renglón del paso 4 son los estados con puntos (los dos probables, solo si hay), con los números y los nombres de la cuenta."""
     c = cuenta_de(caso)
-    assert c.totales == {"cumple": 3, "no_cumple": 1, "no_aplica": 1, "revisar": 4, "espera": 9}
+    assert c.totales == {"cumple": 3, "prob_cumple": 0, "no_cumple": 1, "prob_no_cumple": 0, "no_aplica": 1,
+                         "revisar": 4, "espera": 9}
     dato = texto(re.search(r'<p class="pr-dato">(.*?)</p>', paso(portada(client, caso), 4), re.S).group(1))
     assert dato == "3 cumplen · 1 no cumple · 1 no aplica · 4 para revisar · 9 esperan un documento"
 
@@ -203,7 +204,8 @@ def test_la_nota_del_paso_4_suma_con_cualquier_reparto():
         puntos = ([SimpleNamespace(estado="revisar", causa="ne")] * revisar
                   + [SimpleNamespace(estado="espera", causa="esp")] * esp
                   + [SimpleNamespace(estado="espera", causa="df")] * df)
-        totales = {"cumple": ok, "no_cumple": no, "no_aplica": na, "revisar": revisar, "espera": esp + df}
+        totales = {"cumple": ok, "prob_cumple": 0, "no_cumple": no, "prob_no_cumple": 0, "no_aplica": na,
+                   "revisar": revisar, "espera": esp + df}
         return SimpleNamespace(totales=totales, puntos=puntos, ofertas_evaluadas=1,
                                requisitos=SimpleNamespace(se_evaluan=sum(totales.values())))
 

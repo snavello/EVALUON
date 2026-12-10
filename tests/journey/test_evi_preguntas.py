@@ -485,9 +485,8 @@ def test_m2_las_flechas_parten_del_paso_con_el_foco():
 
 
 TRES_NOMBRES = ("Qué quieren decir «Sin dato suficiente para decidir», «Falta saber si este punto aplica», "
-                "«Falta el documento», «Probablemente cumple, a verificar», «Probablemente no cumple, a "
-                "verificar», «Evidencia insuficiente en la oferta» y «Se resuelve con una consulta "
-                "externa»")  # T-421 (REQ-222), T-440 (REQ-224)
+                "«Falta el documento», «Probablemente cumple», «Probablemente no cumple», «Evidencia "
+                "insuficiente en la oferta» y «Se resuelve con una consulta externa»")  # T-421 (REQ-222), T-440 (REQ-224)
 
 
 def test_p6_la_guia_explica_los_tres_sin_determinar_y_los_cuatro_estados_una_sola_vez(
@@ -518,3 +517,15 @@ def test_p8_la_instruccion_refuerza_el_trato_de_usted():
     """REQ-172: la instrucción trae el ejemplo de forma correcta e incorrecta."""
     texto = preguntas.instrucciones()
     assert "nunca de «vos» ni de «tú»" in texto and "Correcto: «Súbalo" in texto and "Incorrecto: «Súbelo»" in texto
+
+
+def test_req249_la_guia_nombra_los_probables_sin_a_verificar_y_los_explica():
+    """REQ-249: los textos de ayuda dicen «Probablemente cumple» y «Probablemente no cumple» (sin «, a
+    verificar») y los explican como resultados propios, con la explicación aprobada."""
+    from evaluon.journey.evi import textos
+    todo = repr(textos.PASOS)
+    assert "a verificar" not in todo
+    assert ("«Probablemente cumple»: el sistema encontró evidencia de que cumple y ninguna de que no cumple, "
+            "y le queda una duda; hay que verificarlo. «Probablemente no cumple»: lo mismo, al revés. "
+            "«Para revisar»: el sistema no encontró evidencia a favor ni en contra, o la encontró en los "
+            "dos sentidos.") in todo

@@ -21,6 +21,7 @@ from evaluon.assessment import combine, not_applicable
 from evaluon.assessment.models import Doubt, Outcome
 from evaluon.assessment import models as am
 from evaluon.journey import opinion, por_hacer
+from evaluon.assessment.inclination import Evidence
 from tests.accounts.test_session import TEST_PASSWORD
 from tests.assessment.test_matrix import decide, requirement, three  # noqa: F401  (fixture)
 
@@ -184,8 +185,8 @@ def test_cada_motivo_se_dice_como_en_la_tabla_de_la_spec(outcome, doubt, quoted,
     textos» de la spec y de su enmienda (REQ-198); «no se encontró el documento» es «Falta el
     documento» (T-421, REQ-222)."""
     result = fake(outcome, doubt)
-    assert (f"{opinion.name_of(result, quoted)} — {opinion.phrase_of(result, quoted=quoted)}"
-            == shown)
+    assert (f"{opinion.name_of(result, quoted, evidence=Evidence())} — "
+            f"{opinion.phrase_of(result, quoted=quoted)}" == shown)
 
 
 def test_todo_motivo_tiene_su_frase_y_la_duda_depende_de_la_cita():
@@ -208,7 +209,7 @@ def test_cumple_y_no_cumple_con_cita_no_llevan_frase_y_no_aplica_tiene_la_suya()
     assert opinion.phrase_of(fake(Outcome.CUMPLE), quoted=True) == ""
     assert opinion.phrase_of(fake(Outcome.NO_CUMPLE), quoted=True) == ""
     na = fake(Outcome.CUMPLE, facts={"aplica": False, "regla": not_applicable.OPTION_RULE})
-    assert opinion.name_of(na) == "No aplica"
+    assert opinion.name_of(na, evidence=Evidence()) == "No aplica"
     assert opinion.phrase_of(na) == "es la condición de una opción que la oferta no usa"
 
 

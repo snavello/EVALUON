@@ -69,7 +69,7 @@ def test_req231_la_suma_por_oferta_se_controla(caso, monkeypatch):  # noqa: F811
     with pytest.raises(CommandError):
         call_command("controlar_numeros", str(caso.procedure.pk), "--usuario", caso.user.username,
                      stdout=salida)
-    assert "Oferta 1: suma de los cinco estados: 10 · filas del detalle: 9 · DIFERENCIA" in salida.getvalue()
+    assert "Oferta 1: suma de los siete estados: 10 · filas del detalle: 9 · DIFERENCIA" in salida.getvalue()
 
 
 def test_req231_la_lista_de_controles_se_amplia(caso):  # noqa: F811

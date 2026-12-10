@@ -17,7 +17,7 @@ WIDTHS = (1, 2, 4)
 TONES = ("", "dark")
 # El acento de un mosaico: el tono de lo que cuenta (REQ-198, `por_hacer.TONOS`), una franja a la
 # izquierda con un token que ya existe (`tablero.css`, `.tile.acento-*`).
-ACCENTS = ("", "nd", "mute", "ext")
+ACCENTS = ("", "nd", "mute", "ext", "okp", "nop")  # T-492: los dos probables
 
 
 def detail_id(tema_key):
