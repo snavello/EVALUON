@@ -504,7 +504,8 @@ def seccion(request, procedure_id, key):
 # Los detalles de «Evaluación y dictamen» que tienen su acceso directo; el resto va en «Más detalle».
 ACCESOS = (("Informe técnico", "d-s4-informe"), ("Observaciones", "d-s4-descartes"),
            ("Dictamen", "d-s4-dictamen"), ("Exportar", "d-s4-exportar"),
-           ("Segunda lectura", "d-segunda-lectura"))
+           ("Segunda lectura", "d-segunda-lectura"),
+           ("Segunda lectura de los «Cumple»", "d-segunda-lectura-cumple"))
 
 
 def _chips(filtro, cuenta_, procedure):

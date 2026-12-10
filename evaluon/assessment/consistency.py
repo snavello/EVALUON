@@ -36,7 +36,8 @@ Aparte de las causas se cuenta:
   «Espera un documento» aparte y la decisión de la Comisión aplicada);
 - los «Cumple» que el verificador debía revisar y no pasaron por la segunda lectura (`verifier.skip_reason`
   es `None` y no hay `facts.verificador`; cuenta solo citas de la oferta y el dato del Portal), aparte de
-  los exceptuados por la puerta (`requisito_externo`, `documento_compliance`), cada uno con su motivo;
+  los exceptuados por la puerta o por diseño (`requisito_externo`, `documento_compliance`, la clase del documento
+  citado, `decidido_por_la_comision`; T-481), cada uno con su motivo;
 - las decisiones de la Comisión sobre el procedimiento, los requisitos que citan un artículo (con el
   largo de cada unidad, si está en la base), los nombres de norma sin número y si el procedimiento tiene
   la página del Portal.
@@ -188,19 +189,25 @@ SECOND_MISSED = "debia_y_no_paso"
 # de despliegue, no un incumplimiento del umbral.
 SECOND_CANDIDATE = "candidato_etapa_apagada"
 STAGE_ON, STAGE_OFF = "activa", "apagada"
-_GATE_REASONS = ("requisito_externo", "documento_compliance")
+# T-481 (spec 033, umbral 3): lo que la puerta, la clase del documento o la Comisión impiden por diseño
+# se informa aparte y no cuenta como «debía pasar y no pasó».
+_GATE_REASONS = ("requisito_externo", "documento_compliance", "documento_identidad",
+                 "documento_tributario", "documento_previsional", "documento_sanciones",
+                 "documento_dudoso", "documento_sin_clasificar", "decidido_por_la_comision")
+_ALREADY_READ = "ya_tuvo_segunda_lectura"
 
 
 def second_reading_of(result, reason):
     """Lo de la segunda lectura de un «Cumple» guardado (vacío en cualquier otro resultado). `reason` es
-    lo que devuelve `verifier.skip_reason` de su celda: `None` si el verificador lo revisa. Con `None`,
+    lo que devuelve la decisión previa (`reading_gate.reason`, que parte de `verifier.skip_reason`) de su celda:
+    `None` si el verificador lo revisa. Con `None`,
     pasó si trae `facts.verificador` y si no, debía pasar y no pasó; `requisito_externo` y
     `documento_compliance` son las excepciones de la puerta y se informan aparte; cualquier otro motivo
     (regla que decide sola, «No aplica», criterio de la Comisión, sin cita de la oferta ni del Portal) no
     es un «Cumple» que correspondía revisar."""
     if result.outcome != "cumple":
         return ""
-    if reason is None:
+    if reason in (None, _ALREADY_READ):
         return SECOND_PASSED if _dict(result.facts).get("verificador") else SECOND_MISSED
     return reason if reason in _GATE_REASONS else ""
 
@@ -506,6 +513,7 @@ def second_readings(latest):
     verificador (`verifier.skip_reason`, citas de la oferta y datos del Portal)."""
     from evaluon.assessment import verifier
     from evaluon.assessment.models import Citation
+    from evaluon.second_pass import reading_gate
 
     found = {}
     by_run = defaultdict(list)
@@ -522,7 +530,8 @@ def second_readings(latest):
             offer = result.offer
             if offer.pk not in reserved:
                 reserved[offer.pk] = verifier.reserved_documents(offer)
-            second = second_reading_of(result, verifier.skip_reason(cell, reserved[offer.pk]))
+            second = second_reading_of(result, reading_gate.reason(
+                cell, result=result, reserved=reserved[offer.pk]))
             if second == SECOND_MISSED and stage_of(result.run) == STAGE_OFF:
                 second = SECOND_CANDIDATE
             found[result.pk] = second

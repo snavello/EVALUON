@@ -1,9 +1,11 @@
 """Regla 5 de la puerta: la autorización del evaluador (T-425; REQ-216, REQ-217, REQ-220;
 ADR-0100; `puerta-v3`).
 
-Solo para la etapa `relectura`. Una autorización armada a mano con la forma de `Authorization.plan`
-(tasks.md, «Definiciones compartidas»). Un caso por cada motivo de bloqueo, un pedido válido que
-pasa, ningún bloqueo deja texto en el registro y las etapas `matriz` y `verificador` no cambian.
+Para la etapa `relectura` (la `verificador` se prueba en `test_guard_verificador.py`, T-480). Una
+autorización armada a mano con la forma de `Authorization.plan` (tasks.md, «Definiciones
+compartidas»). Un caso por cada motivo de bloqueo, un pedido válido que pasa, ningún bloqueo deja
+texto en el registro y la etapa `matriz` no cambia. Una autorización con `stage` del verificador no
+sirve a la relectura.
 Sin red (`fake_external`). Todo el texto es inventado (P4).
 """
 
@@ -315,10 +317,11 @@ def test_a_malformed_plan_fails_closed(case, classified):
 
 
 def test_the_other_stages_do_not_change(case, classified, fake_external):
-    """Las etapas `matriz` y `verificador` no miran la autorización: salen sin ella, el filtro
-    no lleva la clave y una autorización que llegue se ignora."""
+    """Las etapas sin autorización del evaluador (`matriz_extraccion`) no miran la regla 5: salen sin
+    ella, el filtro no lleva la clave y una autorización que llegue se ignora. (Desde T-480 el
+    `verificador` sí la exige: `test_guard_verificador.py`.)"""
     fake_external.enable()
-    for stage in ("verificador", "matriz_extraccion"):
+    for stage in ("matriz_extraccion",):
         for authorization in (None, authorize(case)):
             decision = ask(case, authorization, stage=stage, documents=("tributaria.pdf",),
                            custom_id=f"{stage}-{authorization and authorization.pk}")
@@ -464,3 +467,16 @@ def test_the_guard_and_classes_of_agree_on_every_case(case):
         row = rows[document.pk]
         assert guard._current_class(document.pk) == (row.kind if row else None)
     assert [guard._current_class(d.pk) for d in documents] == ["otro", None, None, "identidad"]
+
+
+def test_an_authorization_of_the_verificador_does_not_serve_the_relectura(case, classified):
+    """REQ-241 (T-480): la puerta compara la etapa de la autorización con la del pedido: una de
+    `verificador` (aunque tenga el punto y el archivo) no sirve a la `relectura`."""
+    authorization = authorize(case)
+    other = sp.Authorization.objects.create(
+        procedure=authorization.procedure, user=authorization.user, provider="anthropic",
+        host="api.anthropic.com", model="claude-opus-5-5", mode=sp.Mode.DIRECTO,
+        stage=sp.Stage.VERIFICADOR, parameters={}, estimate_usd=Decimal("0.5"),
+        case_cap_usd=Decimal("2"), spent_before_usd=Decimal("0"), list_sha256="1" * 64,
+        event=authorization.event, plan=authorization.plan)
+    assert_blocked(ask(case, other), "autorizacion_de_otra_etapa")

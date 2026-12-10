@@ -585,11 +585,12 @@ def test_round2_a_closed_point_is_not_reported_as_an_open_lot(
     assert "Lotes en vuelo sin cerrar: 0" in out.getvalue()
 
 
-def test_round2_matriz_and_verificador_still_work_in_lots_and_direct(
-        case, classified, fake_external):
-    """REQ-216 (5): las etapas viejas siguen saliendo en lotes y en directo, sin autorización."""
+def test_round2_matriz_still_works_in_lots_and_direct(case, classified, fake_external):
+    """REQ-216 (5): la etapa `matriz` sigue saliendo en lotes y en directo, sin autorización.
+    (El `verificador` dejó de hacerlo en T-480, REQ-241: exige autorización de su etapa y es solo
+    de modo directo; se prueba en `test_guard_verificador.py`.)"""
     fake_external.enable()
-    for stage in ("verificador", "matriz_extraccion"):
+    for stage in ("matriz_extraccion",):
         for mode in ("lotes", "directo"):
             decision = ask(case, None, stage=stage, custom_id=f"{stage}-{mode}")
             assert isinstance(decision, guard.Admitted), getattr(decision, "reasons", None)

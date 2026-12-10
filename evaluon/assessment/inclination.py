@@ -31,7 +31,7 @@ la Comisión (los resultados que no son candidatos dan una `Evidence` con `candi
 
 **Contrato para las pantallas.**
 
-    evidence = inclination.of_results(results)      # {result.pk: Evidence}; 2 consultas como máximo
+    evidence = inclination.of_results(results)      # {result.pk: Evidence}; 2 consultas más una por nivel de derivación
     kind = inclination.inclination(evidence[pk])    # "cumple" | "no_cumple" | ""
 
 `of_results` pide una sola consulta con los pasos de grupo de todos los resultados (claves del JSON, sin
@@ -165,16 +165,66 @@ def inclination(evidence):
     return ""
 
 
+_MAX_CHAIN = 25
+
+
+def origin_run_ids(run_ids):
+    """`{id de la evaluación: id de su evaluación de origen o None}`. Una evaluación derivada (segunda
+    lectura externa, REQ-243) no tiene pasos de lectura propios: están en la evaluación de la que deriva
+    (`parameters["derivada_de"]`, la misma cadena que `verifier.origin_run`). Se sigue de a un nivel por
+    consulta para todas a la vez (no una por resultado). `None` si la cadena no se puede seguir (el origen
+    no está o da una vuelta): el punto queda sin evidencia."""
+    from evaluon.assessment.models import Run
+
+    run_ids = set(run_ids)
+    done = {}          # id inicial -> id de origen o None
+    seen = {pk: {pk} for pk in run_ids}
+    current = {pk: pk for pk in run_ids}
+    for _level in range(_MAX_CHAIN):
+        if not current:
+            break
+        params = dict(Run.objects.filter(pk__in=set(current.values())).values_list("pk", "parameters"))
+        nxt = {}
+        for start, pk in current.items():
+            if pk not in params:
+                done[start] = None          # la corrida no existe
+                continue
+            source = _dict(params[pk]).get("derivada_de")
+            if source is None:
+                done[start] = pk
+                continue
+            parent = _dict(source).get("evaluacion")
+            if not isinstance(parent, int) or isinstance(parent, bool) or parent in seen[start]:
+                done[start] = None          # cadena rota o con vuelta
+                continue
+            seen[start].add(parent)
+            nxt[start] = parent
+        current = nxt
+    for start in current:
+        done[start] = None                  # cadena demasiado larga
+    return done
+
+
 def of_results(results):
     """`{id del resultado: Evidence}` de `results` (`Result` con `run_id`, `requirement_id`, `outcome`,
     `doubt` y `facts` ya cargados). Una consulta para los pasos de grupo de todos y otra para las citas del
-    Portal de los que lo necesitan; ninguna si no hay candidatos."""
+    Portal de los que lo necesitan; ninguna si no hay candidatos.
+
+    Los pasos de lectura de un resultado de una evaluación derivada se leen de su evaluación de origen
+    (`origin_run_ids`); una consulta más por nivel de la cadena, solo si algún candidato tiene
+    resultado anterior (T-483, REQ-243, REQ-246)."""
     from evaluon.assessment.models import Citation, CitationKind, Purpose, Step
 
     results = list(results)
     candidates = [r for r in results
                   if r.outcome == "no_determinado" and (r.doubt or "") not in _NOT_CANDIDATE_DOUBTS]
-    pairs = {(r.run_id, r.requirement_id) for r in candidates}
+    with_previous = {r.run_id for r in candidates if r.previous_id is not None}
+    origins = origin_run_ids(with_previous) if with_previous else {}
+
+    def source_of(result):
+        return origins.get(result.run_id, result.run_id)
+
+    pairs = {(source_of(r), r.requirement_id) for r in candidates if source_of(r) is not None}
     steps = {}
     if pairs:
         rows = (Step.objects.filter(purpose=Purpose.GRUPO,
@@ -203,6 +253,6 @@ def of_results(results):
         for result_id, kind in (Citation.objects.filter(result_id__in=needs_portal, kind=CitationKind.PORTAL)
                                 .order_by("order").values_list("result_id", "portal_kind")):
             portal.setdefault(result_id, kind)
-    return {r.pk: evidence_of(r.outcome, r.doubt, r.facts, steps.get((r.run_id, r.requirement_id), ()),
+    return {r.pk: evidence_of(r.outcome, r.doubt, r.facts, steps.get((source_of(r), r.requirement_id), ()),
                               portal.get(r.pk))
             for r in results}

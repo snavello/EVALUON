@@ -73,9 +73,9 @@ Verificador externo de citas (T-299; REQ-124; plan 016, umbral 17): si alguna ce
 pasó por él (`facts["verificador"]`), la medida da las cifras sin el verificador (el `antes` de cada
 celda verificada) y con él (el resultado guardado), de la misma corrida: «no determinado» sin y con,
 exactitud por celda sin y con y, de cada celda que pasó a «no determinado», si era exacta, errada o
-no tiene verdad (`verifier_figures`). `measure_verifier` (`medir_evaluacion --verificador-sobre`)
-aplica el verificador a una corrida ya guardada, sin GPU, y guarda una evaluación derivada por
-oferta: la base es de solo inserción.
+no tiene verdad (`verifier_figures`). T-481 (spec 033): `medir_evaluacion --verificador-sobre` se retiró,
+era un camino de envío sin autorización; la segunda lectura de los «Cumple» sale solo con la autorización
+de un evaluador (`verifier.second_reading`).
 """
 
 import hashlib
@@ -565,17 +565,12 @@ def build_case(user, expected, folder=None):
 # --- Comprobación de la lista contra las lecturas -------------------------------------------------
 
 
-def verify_expected(expected, offers, folder=None, *, accept_cleared_pages=False):
+def verify_expected(expected, offers, folder=None):
     """Comprueba la lista contra las lecturas, sin usar el modelo: la huella de cada documento,
     que cada ancla de cada cita esté en su página y que cada página no legible lo sea. Con la
-    lista del dictamen comprueba la huella del dictamen si el archivo está.
-
-    `accept_cleared_pages` (T-302, O-301-1; solo la pasada `--verificador-sobre`): una página que la
-    lista da por no legible y que ya no figura en las listas de no leídas del último `Reading`
-    (la evaluación la releyó con visión, ADR-0041) no es una falla sino un aviso: la relectura
-    mejora la lectura y no invalida una corrida ya hecha."""
+    lista del dictamen comprueba la huella del dictamen si el archivo está."""
     result = Verification()
-    anchors = pages = documents = cleared = 0
+    anchors = pages = documents = 0
     for entry in expected.offers:
         offer = offers.get(entry.bidder)
         if offer is None:
@@ -619,16 +614,8 @@ def verify_expected(expected, offers, folder=None, *, accept_cleared_pages=False
             if listed:
                 continue
             where = f"{unreadable['documento']} página {unreadable['pagina']}"
-            if accept_cleared_pages and reading is not None:
-                cleared += 1
-                result.lines.append(
-                    f"AVISO: {where}: ya no está en las listas de no leídas ni de baja confianza "
-                    "(una relectura con visión la leyó); se sigue con la corrida guardada")
-            else:
-                result.fail(f"{where}: no está en las listas de no leídas ni de baja confianza")
+            result.fail(f"{where}: no está en las listas de no leídas ni de baja confianza")
     result.counts = {"documents": documents, "anchors": anchors, "unreadable_pages": pages}
-    if accept_cleared_pages:
-        result.counts["unreadable_pages_cleared"] = cleared
     result.lines.insert(0, f"Documentos {documents}, anclas {anchors}, páginas no legibles "
                            f"{pages}: " + ("sin fallas" if result.ok else "con fallas"))
     return result
@@ -1828,7 +1815,7 @@ def thresholds_verifier(figures):
     ]
 
 
-def verifier_lines(figures, run=None):
+def verifier_lines(figures):
     """Las líneas del resumen del verificador (solo cifras): sin y con."""
     if not figures:
         return []
@@ -1847,12 +1834,6 @@ def verifier_lines(figures, run=None):
                      f"verdad {len(figures['without_truth'])}.")
         for name, measured, ok in thresholds_verifier(figures):
             lines.append(f"- {name}: {measured} · {'cumple' if ok else 'no cumple'}")
-    if run:
-        lines.append(f"- Pasada sobre la corrida {run['fuente']}: {run['pedidos']} pedidos "
-                     f"externos, gasto {run['gasto_usd']} USD"
-                     + (f", medición «{run['medicion']}»" if run.get("medicion") else "")
-                     + "; las evaluaciones derivadas no repiten los pedidos locales (sus tiempos "
-                       "y tokens son los de la corrida de origen).")
     return lines
 
 
@@ -2490,8 +2471,7 @@ def run_evaluation(user, procedure, *, clock=time.monotonic):
     return requested.request, runs
 
 
-def _prepare(user, procedure, expected, offers, fichas, commission_cells, *,
-             accept_cleared_pages=False):
+def _prepare(user, procedure, expected, offers, fichas, commission_cells):
     """Lo que comprueba toda medición antes de empezar: el rol, el visto bueno y los campos de la
     lista, la lista contra la lectura, la matriz validada y el mapeo de `M-NNN`. Devuelve
     `(comprobación, versión, mapeo, celdas de la Comisión resueltas)`."""
@@ -2503,7 +2483,7 @@ def _prepare(user, procedure, expected, offers, fichas, commission_cells, *,
     if missing:
         raise MeasurementRefused("La lista no trae los campos de la regla nueva:\n"
                                  + "\n".join(missing))
-    verification = verify_expected(expected, offers, accept_cleared_pages=accept_cleared_pages)
+    verification = verify_expected(expected, offers)
     if not verification.ok:
         raise MeasurementRefused("La lista no se puede usar:\n" + "\n".join(verification.lines))
     version = latest_validated(procedure)
@@ -2518,11 +2498,9 @@ def _prepare(user, procedure, expected, offers, fichas, commission_cells, *,
 
 
 def _measure_runs(expected, offers, by_offer, mapping, *, fichas, portal_cells, commission_cells,
-                  cell_exclusions, questions_from=None):
+                  cell_exclusions):
     """Mide las evaluaciones `by_offer` (`{oferta: evaluación}`) contra la lista. Devuelve
-    `(resultados por oferta, total)`. `questions_from` (`{oferta: evaluación}`, T-299): de dónde
-    tomar las preguntas de las filas que la evaluación medida no volvió a abrir (una evaluación
-    derivada no abre otra pregunta encima de la abierta de su origen)."""
+    `(resultados por oferta, total)`."""
     finder = PageFinder()
     excluded_rows = frozenset(cell_exclusions.rows) if cell_exclusions else frozenset()
     results = []
@@ -2536,11 +2514,6 @@ def _measure_runs(expected, offers, by_offer, mapping, *, fichas, portal_cells, 
                      if portal_cells else ())
         measures = measure_offer(entry, offer, run, mapping, finder, fragments, equivalents,
                                  own_cells, excluded_rows)
-        source = (questions_from or {}).get(offer.pk)
-        if source is not None:
-            asked = {q["fila"] for q in measures["questions"]}
-            measures["questions"] += [q for q in question_records(source, excluded_rows)
-                                      if q["fila"] not in asked]
         results.append({"offer": offer.pk, "number": offer.number, "bidder": entry.bidder,
                         "measures": measures, "parameters": run.parameters,
                         "prompt_versions": run.prompt_versions, "models": run.models_used})
@@ -2592,68 +2565,6 @@ def measure(user, procedure, expected, offers, runs_dir, *, fichas=None, commit=
     return report
 
 
-def source_runs(folder, procedure):
-    """Las evaluaciones de una corrida ya guardada (`parametros.json` de su carpeta), por oferta:
-    `{oferta: evaluación}`. Son las que mide `medir_evaluacion --verificador-sobre`."""
-    path = Path(folder) / "parametros.json"
-    if not path.is_file():
-        raise MeasurementRefused(f"No hay parametros.json en {folder}: no es una corrida guardada.")
-    data = json.loads(path.read_text(encoding="utf-8"))
-    wanted = [entry.get("evaluacion") for entry in data.get("evaluaciones") or []]
-    runs = {run.pk: run for run in am.Run.objects.filter(
-        pk__in=[pk for pk in wanted if isinstance(pk, int)], offer__procedure=procedure)
-        .select_related("offer", "request", "matrix_version")}
-    missing = [pk for pk in wanted if pk not in runs]
-    if not wanted or missing:
-        raise MeasurementRefused("La corrida no nombra evaluaciones de este procedimiento que "
-                                 f"estén en la base: {missing or 'ninguna'}.")
-    return {run.offer_id: run for run in runs.values()}
-
-
-def measure_verifier(user, procedure, expected, offers, runs_dir, source, *, measurement=None,
-                     fichas=None, commit=None, clock=time.monotonic, portal_cells=None,
-                     commission_cells=None, cell_exclusions=None):
-    """`medir_evaluacion --verificador-sobre` (T-299; plan 016, «Medición del paso 4»): aplica el
-    verificador externo a las evaluaciones de la corrida guardada `source` (su carpeta) con la
-    misma función que la evaluación (`verifier.verify`), sin GPU, y mide las evaluaciones
-    derivadas que guarda (la base es de solo inserción) igual que `measure`. El «sin» sale del
-    `antes` de cada celda verificada y el «con», del resultado. `measurement` es la medición del
-    libro de pedidos externos: con el mismo nombre, un pedido igual reusa su respuesta."""
-    from evaluon.assessment import verifier
-
-    verification, version, mapping, commission_cells = _prepare(
-        user, procedure, expected, offers, fichas, commission_cells, accept_cleared_pages=True)
-    if not verifier.enabled():
-        raise MeasurementRefused("El verificador externo no está encendido (EXTERNAL_ENABLED=true "
-                                 "y EXTERNAL_STAGE_VERIFICADOR=externo).")
-    origin = source_runs(source, procedure)
-    started_at = timezone.now()
-    started = clock()
-    # T-302 (D-301-5): los lotes de todas las ofertas se crean antes de esperar el primero.
-    order = sorted(origin)
-    saved = verifier.verify_saved_many([origin[offer_id] for offer_id in order], user,
-                                       measurement=measurement)
-    derived = {offer_id: run for offer_id, (run, _) in zip(order, saved)}
-    done = [verified for _, verified in saved]
-    elapsed = clock() - started
-    results, total = _measure_runs(
-        expected, offers, derived, mapping, fichas=fichas, portal_cells=portal_cells,
-        commission_cells=commission_cells, cell_exclusions=cell_exclusions,
-        questions_from=origin)
-    total["verifier_run"] = {
-        "fuente": Path(source).name, "medicion": measurement,
-        "pedidos": sum(v.sent.summary()["pedidos"] for v in done if v.sent is not None),
-        "gasto_usd": float(verifier.spent(done)),
-        "derivadas": {str(offer_id): run.pk for offer_id, run in derived.items()},
-        "origen": {str(offer_id): run.pk for offer_id, run in origin.items()}}
-    request = next(iter(origin.values())).request
-    report = Report(_folder(runs_dir, started_at, commit), expected, verification, results, total,
-                    request, round(elapsed, 3), video=None, portal_cells=portal_cells,
-                    commission_cells=commission_cells, cell_exclusions=cell_exclusions)
-    _write(report, procedure, version, started_at, commit, fichas)
-    return report
-
-
 def _write(report, procedure, version, started_at, commit, fichas):
     report.folder.mkdir(parents=True, exist_ok=False)
     expected = report.expected
@@ -2687,9 +2598,6 @@ def _write(report, procedure, version, started_at, commit, fichas):
                           "instrucciones": r["prompt_versions"], "modelos": r["models"]}
                          for r in report.offers],
     }
-    if report.total.get("verifier_run"):
-        # T-299: la pasada del verificador sobre una corrida guardada (de dónde y cuánto gastó).
-        parameters["verificador_sobre"] = report.total["verifier_run"]
     (report.folder / "parametros.json").write_text(
         _dumps(parameters, indent=2) + "\n", encoding="utf-8")
     with (report.folder / "resultados.jsonl").open("w", encoding="utf-8") as handle:
@@ -2772,7 +2680,7 @@ def _summary_015(report):
                                 if memory is not None else "no registrada") + "."]
     if total.get(VERIFIER_KEY):
         lines += ["", "## Verificador externo de citas (016, REQ-124, umbral 17)", "",
-                  *verifier_lines(total[VERIFIER_KEY], total.get("verifier_run"))]
+                  *verifier_lines(total[VERIFIER_KEY])]
     return lines
 
 

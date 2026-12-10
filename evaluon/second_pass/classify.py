@@ -35,6 +35,12 @@ con la salida cruda de cada pedido de cada ventana en `windows`, y un hecho `sec
 oferta con las cuentas. La clase vigente de un documento es la última fila de su lectura vigente y de
 la versión de instrucción vigente (`classes_of`); lo clasificado para esa lectura y esa instrucción no se
 repite, salvo lo que quedó sin respuesta.
+
+**Alcance** (T-483, plan 033): lo que se clasifica es la unión de los documentos de las ofertas con puntos de
+relectura (todos los de cada una) y los documentos que citan los «Cumple» vigentes (`cited_by_offer`; solo esos
+en las demás ofertas). Si todos ya tienen clase vigente no se usa el motor local. **Una fila posterior no
+vuelve `otro` a un documento reservado:** si una lectura ya tuvo una clase reservada, `classes_of` no deja
+que una fila `otro` posterior de esa misma lectura la reemplace (hace falta una lectura nueva).
 """
 
 import hashlib
@@ -123,9 +129,19 @@ def classes_of(documents):
         current[document_id] = reading_id
     rows = (DocumentClass.objects.filter(document_id__in=ids, instruction_version=version,
                                          instruction_sha256=sha).order_by("id"))
+    reserved = set()
     for row in rows:
-        if row.reading_id == current.get(row.document_id):
-            found[row.document_id] = row
+        if row.reading_id != current.get(row.document_id):
+            continue
+        # T-483: la tabla es de solo inserción y una fila posterior NO vuelve `otro` a un documento que
+        # ya tuvo una clase reservada para esta lectura: hace falta una lectura nueva (o una
+        # instrucción nueva) para que se clasifique de nuevo. Lo contrario (`otro` que pasa a reservado
+        # o a `dudoso`) sí vale: es más restrictivo.
+        if row.kind in EXCLUDED:
+            reserved.add(row.document_id)
+        elif row.kind == OTHER and row.document_id in reserved:
+            continue
+        found[row.document_id] = row
     return found
 
 
@@ -312,10 +328,12 @@ def classify_document(document, count=None):
 # --- Una oferta y un procedimiento --------------------------------------------------------------
 
 
-def _pending(offer):
-    """Los documentos vigentes de la oferta que faltan clasificar y cuántos ya lo estaban."""
+def _pending(offer, only=None):
+    """Los documentos vigentes de la oferta que faltan clasificar y cuántos ya lo estaban. `only`: solo
+    esos documentos (los citados por los «Cumple», T-483); sin `only`, todos los de la oferta."""
+    keep = None if only is None else {getattr(document, "pk", document) for document in only}
     documents = [document for document in document_history.current_documents(offer)
-                 if not never_leaves(document)]
+                 if not never_leaves(document) and (keep is None or document.pk in keep)]
     rows = classes_of(documents)
     pending = [document for document in documents if _needs_classifying(rows[document.pk])]
     return pending, len(documents) - len(pending)
@@ -360,11 +378,59 @@ def classify_offer(offer, user, *, pending=None, already=0, job=None, progress=N
     return rows
 
 
-def classify_procedure(procedure, user, *, offers=None, job=None, count=None):
+def cited_by_offer(procedure):
+    """`{id de la oferta: [documentos vigentes que citan sus «Cumple» vigentes]}` de la matriz validada
+    (plan 033, «Clasificación»): lo que la segunda lectura de los «Cumple» necesita saber de cada
+    documento antes de poder mostrarlo o enviarlo. Solo lee, con datos cerrados (las citas guardadas);
+    deja afuera los documentos que nunca salen por su tipo y los que ya no están vigentes."""
+    from evaluon.assessment import models as am
+    from evaluon.assessment.services import evaluate
+    from evaluon.tenders.services.validation import latest_validated
+
+    version = latest_validated(procedure)
+    offers = list(procedure.offers.order_by("number"))
+    if version is None or not offers:
+        return {}
+    requirements = sheets.evaluable_requirements(version)
+    if not requirements:
+        return {}
+    results = [r for r in evaluate.current_results(offers, requirements).values()
+               if r.outcome == am.Outcome.CUMPLE]
+    cited = {}
+    for citation in (am.Citation.objects.filter(result__in=results, document__isnull=False)
+                     .select_related("result")):
+        cited.setdefault(citation.result.offer_id, set()).add(citation.document_id)
+    found = {}
+    for offer in offers:
+        wanted = cited.get(offer.pk)
+        if not wanted:
+            continue
+        documents = [document for document in document_history.current_documents(offer)
+                     if document.pk in wanted and not never_leaves(document)]
+        if documents:
+            found[offer.pk] = documents
+    return found
+
+
+def classify_procedure(procedure, user, *, offers=None, cited=None, job=None, count=None):
     """Clasifica los documentos vigentes de las ofertas del procedimiento (o de `offers`). Devuelve
-    `{"ofertas": n, "documentos": m}`."""
+    `{"ofertas": n, "documentos": m}`.
+
+    `cited` (T-483, la segunda lectura de los «Cumple»): `{id de oferta: [documentos]}` de
+    `cited_by_offer`. El alcance pasa a ser la unión de los documentos de `offers` (todos los de cada
+    una) y los documentos citados (solo esos, en las ofertas que no están en `offers`). Lo que ya
+    tiene clase vigente no se vuelve a pedir; si todo está clasificado no se usa el motor local."""
     offers = list(procedure.offers.order_by("number") if offers is None else offers)
     plan = [(offer, *_pending(offer)) for offer in offers]
+    if cited:
+        known = {offer.pk for offer in offers}
+        extra = list(procedure.offers.filter(pk__in=[pk for pk in cited if pk not in known])
+                     .order_by("number"))
+        for offer in extra:
+            pending, already = _pending(offer, only=cited[offer.pk])
+            plan.append((offer, pending, already))
+        plan.sort(key=lambda item: (item[0].number, item[0].pk))
+        offers = [item[0] for item in plan]
     progress = [0, sum(len(pending) for _, pending, _ in plan)]
     saved = 0
     for offer, pending, already in plan:
@@ -373,11 +439,12 @@ def classify_procedure(procedure, user, *, offers=None, job=None, count=None):
     return {"ofertas": len(offers), "documentos": saved}
 
 
-def run_classify_documents(job, offers=None):
+def run_classify_documents(job, offers=None, cited=None):
     """Manejador del pedido `classify_documents` (ADR-0101): clasifica los documentos de las ofertas
     del procedimiento del pedido, o solo los de `offers` (el manejador pasa las que tienen puntos
-    consultables, T-427). No marca el estado del pedido: eso es de `jobs.run`."""
+    consultables, T-427) más los documentos citados `cited` (T-483). No marca el estado del pedido:
+    eso es de `jobs.run`."""
     procedure = job.procedure
     if procedure is None or (job.target_id is not None and job.target_id != procedure.pk):
         raise ValueError("El procedimiento del pedido no es el que se pidió clasificar.")
-    return classify_procedure(procedure, job.requested_by, offers=offers, job=job)
+    return classify_procedure(procedure, job.requested_by, offers=offers, cited=cited, job=job)

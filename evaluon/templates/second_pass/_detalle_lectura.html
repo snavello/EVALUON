@@ -1,0 +1,78 @@
+{% load static lectura_cumple %}{% comment %}El detalle del mosaico «Segunda lectura de los «Cumple»» de Evaluación y dictamen (feature 033, T-484, REQ-240, REQ-241, REQ-242, REQ-244), con el patrón de «Segunda lectura» (feature 030). Sin JavaScript: «Autorizar el envío», «Ver qué saldría» y «Reintentar» son formularios POST con CSRF a las rutas de `second_pass` y vuelven acá. El operador y el rol de lectura ven la cuenta y que la autoriza un evaluador, sin lista ni botones. Todo texto sale de las frases aprobadas (`views_reading.py`); la pantalla no muestra texto de ningún documento.{% endcomment %}
+<link rel="stylesheet" href="{% static 'journey/fuentes.css' %}">
+<link rel="stylesheet" href="{% static 'journey/por_hacer_lista.css' %}">
+<link rel="stylesheet" href="{% static 'second_pass/segunda_lectura.css' %}">
+<link rel="stylesheet" href="{% static 'second_pass/lectura_cumple.css' %}">
+{% lectura_cumple as lc %}
+<div class="ph sl-pantalla" id="segunda-lectura-cumple">
+  {% if lc.lead %}<p class="ph-que sl-cuentaPuntos"><b>{{ lc.lead }}</b></p>{% endif %}
+
+  {% if lc.only_evaluator %}<p class="sl-aviso">{{ lc.only_evaluator }}</p>{% endif %}
+
+  {% if lc.status %}
+  <div class="sl-clasif slc-estado slc-{{ lc.status.kind }}"{% if lc.status.kind != "termino" %} role="status"{% endif %}>
+    <p class="sl-aviso">{{ lc.status.headline }}</p>
+    {% if lc.status.kind == "leyendo" %}
+    <div class="sl-avance"><div class="sl-pista" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ lc.status.percent }}" aria-label="{{ lc.status.progress_label }}"><span class="sl-pista-v p{{ lc.status.percent }}"></span></div><p class="sl-avance-t">{{ lc.status.progress_label }}</p></div>
+    {% endif %}
+    {% if lc.status.can_retry %}<form method="post" action="{{ lc.retry_url }}" class="sl-fila">{% csrf_token %}<button class="btn primario" type="submit">Reintentar</button></form>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if lc.classifying %}
+  <div class="sl-clasif" role="status">
+    <p class="sl-aviso"><b>Estamos revisando de qué trata cada archivo citado.</b> Puede seguir trabajando.</p>
+    <div class="sl-avance"><div class="sl-pista" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ lc.percent }}" aria-label="{{ lc.progress_label }}"><span class="sl-pista-v p{{ lc.percent }}"></span></div><p class="sl-avance-t">{{ lc.progress_label }}</p></div>
+  </div>
+  {% endif %}
+
+  {% if lc.show_list %}
+  {% for tone, text in lc.alerts %}{% if tone == "nd" or not lc.points %}<div class="sl-alerta sl-alerta-{{ tone }}" role="alert"><p><b>{{ text }}</b></p></div>{% endif %}{% endfor %}
+
+  {% for o in lc.offers %}
+  <article class="dec sl-oferta slc-oferta">
+    <header class="dec-cab"><span class="dec-donde"><b>Oferta {{ o.number }}</b>{% if o.bidder %} · {{ o.bidder }}{% endif %}</span></header>
+    <div class="sl-cuerpo">
+      <p class="sl-cuenta"><span class="sl-cuenta-t">{{ o.summary }}</span></p>
+      {% if o.rows %}
+      <table class="slc-tabla">
+        <thead><tr><th scope="col">Punto del pliego</th><th scope="col">Nombre del archivo como sale</th><th scope="col">Nombre de archivo</th><th scope="col">Clase</th></tr></thead>
+        <tbody>{% for r in o.rows %}<tr>
+          <th scope="row"><b>{{ r.requirement }}</b>{% if r.label %}, {{ r.label }}{% endif %}{% if r.text %}: «{{ r.text }}»{% endif %}</th>
+          <td>{{ r.title }}</td><td>{{ r.file }}{% if r.pages %} <span class="suave">· {{ r.pages }}</span>{% endif %}</td><td>{{ r.kind }}</td>
+        </tr>{% endfor %}</tbody>
+      </table>
+      {% endif %}
+      {% for b in o.blocked %}
+      <p class="slc-motivo">{{ b.sentence }}</p>
+      <ul class="ph-lista sl-lista">{% for requirement, label, text, files in b.points %}<li><span><b>{{ requirement }}</b>{% if label %}, {{ label }}{% endif %}{% if text %}: «{{ text }}»{% endif %}{% if files %} <span class="suave">· {{ files }}</span>{% endif %}</span></li>{% endfor %}</ul>
+      {% endfor %}
+    </div>
+  </article>
+  {% endfor %}
+
+  {% if lc.rule_line %}<p class="ph-que slc-regla">{{ lc.rule_line }}</p>{% endif %}
+
+  {% if lc.points %}
+  <form method="post" action="{{ lc.authorize_url }}" id="slc-form">{% csrf_token %}
+    <input type="hidden" name="huella" value="{{ lc.sha }}">
+    <section class="ph-grupo">
+      <div class="sl-destino">
+        <p>{{ lc.notice }}</p>
+      </div>
+      <div class="sl-destino">
+        <p><b>{{ lc.destination }}</b></p>
+      </div>
+      {% if lc.cost %}<p class="sl-costo"><b>{{ lc.cost }}</b> {{ lc.cost_rest }}</p>{% endif %}
+      {% for tone, text in lc.alerts %}{% if tone == "no" %}<div class="sl-alerta sl-alerta-no" role="alert"><p><b>{{ text }}</b></p></div>{% endif %}{% endfor %}
+      <p class="sl-fila">
+        {% if lc.can_authorize %}<button class="btn primario" type="submit">Autorizar el envío</button>{% endif %}
+        <button class="btn secundario" type="submit" formaction="{{ lc.refresh_url }}">Ver qué saldría</button>
+      </p>
+    </section>
+  </form>
+  {% elif lc.can_prepare %}
+  <form method="post" action="{{ lc.refresh_url }}" class="sl-fila">{% csrf_token %}<button class="btn secundario" type="submit">Ver qué saldría</button></form>
+  {% endif %}
+  {% endif %}
+</div>

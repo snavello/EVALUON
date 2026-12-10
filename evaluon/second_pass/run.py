@@ -49,7 +49,7 @@ from evaluon.offers.models import Offer
 from evaluon.second_pass import answer as answering
 from evaluon.second_pass import plan as plan_module
 from evaluon.second_pass import request, subclauses
-from evaluon.second_pass.models import Authorization, Proposal, ProposalStatus
+from evaluon.second_pass.models import Authorization, Proposal, ProposalStatus, Stage
 from evaluon.tenders import jobs
 from evaluon.tenders.models import Requirement
 
@@ -365,6 +365,10 @@ def run_second_pass(job):
     authorization = Authorization.objects.filter(pk=job.target_id).first()
     if authorization is None or job.procedure_id != authorization.procedure_id:
         raise ValueError("La autorización del pedido no es del procedimiento del pedido.")
+    if authorization.stage != Stage.RELECTURA:
+        # T-483: la lista de la segunda lectura de los «Cumple» tiene la misma forma y no se lee como si
+        # fuera la de la relectura.
+        raise ValueError("La autorización del pedido no es de la etapa de la relectura.")
     if not enabled():
         raise RuntimeError("La segunda lectura con un modelo externo está apagada.")
     entries = request.plan_entries(authorization)

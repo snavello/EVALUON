@@ -32,14 +32,14 @@ def upload_url(procedure, user=None):
 
 
 def tiles(section, user, procedure, contexts):
-    """El mosaico «Segunda lectura» (feature 030, T-431): con la función apagada no se dibuja
-    (REQ-221). La pantalla es de `second_pass/views_authorize.py`; se importa al usarla (evita
+    """Los mosaicos «Segunda lectura» (feature 030, T-431) y «Segunda lectura de los «Cumple»» (feature
+    033, T-484): con su función apagada no se dibuja (REQ-221). La pantalla es de `second_pass/views_authorize.py`; se importa al usarla (evita
     importaciones circulares con los temas)."""
-    from evaluon.second_pass import views_authorize
-    found = views_authorize.tile(user, procedure)
-    return [found] if found is not None else []
+    from evaluon.second_pass import views_authorize, views_reading
+    found = [views_authorize.tile(user, procedure), views_reading.tile(user, procedure)]
+    return [tile for tile in found if tile is not None]
 
 
 def details(section, user, procedure, contexts):
-    from evaluon.second_pass import views_authorize
-    return views_authorize.details(user, procedure)
+    from evaluon.second_pass import views_authorize, views_reading
+    return views_authorize.details(user, procedure) + views_reading.details(user, procedure)

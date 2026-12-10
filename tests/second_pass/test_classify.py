@@ -762,3 +762,89 @@ def test_documents_that_never_leave_by_their_kind_are_not_classified(procedure, 
     assert event.detail["counts"]["clasificados"] == 1
     for name in ("hoja.pdf", "informe.pdf", "sugerido.pdf"):
         assert one(offer.documents.get(file_name=name)) is None
+
+
+# --- T-483: el alcance incluye los documentos que citan los «Cumple» --------------------------------------------
+
+
+def cumple_citing(procedure, user, offer, document):
+    """Un «Cumple» vigente de la oferta con una cita del documento (datos inventados)."""
+    from evaluon.assessment import models as am
+    from evaluon.offers.services import sheets
+    from tests.second_pass.points_case import save_results
+
+    requirement = sheets.evaluable_requirements(procedure.matrix_versions.get(number=1))[0]
+    saved = save_results(user, procedure, offer, {requirement: (am.Outcome.CUMPLE, "", {})})
+    reading = document.readings.get()
+    am.Citation.objects.create(
+        result=saved[requirement.pk], order=1, kind=am.CitationKind.OFERTA, document=document,
+        reading=reading, page=1, char_start=0, char_end=5, text=reading.canonical_text[:5])
+
+
+def test_the_scope_adds_the_documents_cited_by_the_cumple_and_only_those(
+        procedure, matrix, user, model):
+    """REQ-242, REQ-244 (T-483): una oferta sin puntos de relectura pero con un «Cumple» que cita un documento
+    clasifica ese documento y no los demás de la oferta; una oferta con un punto de relectura sigue
+    clasificando todos los suyos (la unión)."""
+    from evaluon.assessment import models as am
+    from tests.second_pass.points_case import save_results
+
+    only_cumple = offer_of(procedure, user, {"citado.pdf": [OTRO], "otro.pdf": [OTRO]})
+    with_point = make_offer(procedure, user, "Otro oferente inventado",
+                            {"x.pdf": [OTRO], "y.pdf": [TRIBUTARIO]})
+    cited = only_cumple.documents.get(file_name="citado.pdf")
+    cumple_citing(procedure, user, only_cumple, cited)
+    version = procedure.matrix_versions.get(number=1)
+    first = version.requirements.order_by("number").first()
+    save_results(user, procedure, with_point, {first: (am.Outcome.NO_DETERMINADO, am.Doubt.SIN_DATO, {})})
+    job = job_for(procedure, user)
+
+    assert classify.cited_by_offer(procedure) == {only_cumple.pk: [cited]}
+    handlers.run_classify_documents(job)
+
+    assert one(cited).kind == "otro"
+    assert classify.classes_of([only_cumple.documents.get(file_name="otro.pdf")]) == {
+        only_cumple.documents.get(file_name="otro.pdf").pk: None}
+    assert [one(d).kind for d in with_point.documents.order_by("file_name")] == ["otro", "tributario"]
+    assert job.progress["done"] == job.progress["total"] == 3
+
+
+def test_with_the_cited_documents_already_classified_the_local_engine_is_not_used(
+        procedure, matrix, user, model):
+    """REQ-242 (T-483): si todos los documentos citados ya tienen clase vigente no se usa el motor local ni
+    la placa: ningún pedido al motor, ninguna fila nueva, y el avance dice 0 de 0."""
+    offer = offer_of(procedure, user, {"citado.pdf": [OTRO]})
+    document = offer.documents.get()
+    cumple_citing(procedure, user, offer, document)
+    handlers.run_classify_documents(job_for(procedure, user))
+    calls, rows = len(model.calls), sp.DocumentClass.objects.count()
+    assert calls == 2 and rows == 1
+
+    job = job_for(procedure, user)
+    result = handlers.run_classify_documents(job)
+
+    assert result == {"ofertas": 1, "documentos": 0}
+    assert len(model.calls) == calls and sp.DocumentClass.objects.count() == rows
+
+
+def test_a_later_otro_row_never_turns_a_reserved_document_into_otro(procedure, user, model):
+    """REQ-240 (T-483): la tabla es de solo inserción y una fila posterior de la misma lectura NO vuelve `otro`
+    a un documento que tuvo una clase reservada; una lectura nueva sí empieza de cero (sin clase hasta
+    clasificarla). Lo contrario (`otro` que pasa a `dudoso`) vale."""
+    offer = offer_of(procedure, user, {"a.pdf": [TRIBUTARIO], "b.pdf": [OTRO]})
+    reserved, plain = offer.documents.get(file_name="a.pdf"), offer.documents.get(file_name="b.pdf")
+    classify_all(procedure, user)
+    assert one(reserved).kind == "tributario"
+    version, sha = classify.instruction()
+    for document, kind in ((reserved, sp.DocumentKind.OTRO), (plain, sp.DocumentKind.DUDOSO)):
+        sp.DocumentClass.objects.create(
+            document=document, reading=document.readings.get(), kind=kind,
+            reason=sp.ClassReason.OTRO_CONFIRMADO, windows=[], instruction_version=version,
+            instruction_sha256=sha, model="modelo-local-inventado")
+
+    assert one(reserved).kind == "tributario"            # la fila `otro` posterior no vale
+    assert one(plain).kind == "dudoso"                   # la más restrictiva sí
+    om.Reading.objects.create(
+        document=reserved, sequence=2, pages={"pages": []}, canonical_text="Texto nuevo.",
+        canonical_sha256="0" * 64, tool_versions={}, report={"pages": 1, "unread": []})
+    assert one(reserved) is None                         # lectura nueva: sin clase hasta clasificarla

@@ -89,7 +89,10 @@ NO_PRICE = "sin_precio"
 # del evaluador que sirve una sola vez por punto (T-425). Es el único lugar, con `settings.py`,
 # donde figura el nombre de la etapa: una prueba lo comprueba.
 RELECTURA = "relectura"
-DIRECT_ONLY_STAGES = frozenset({RELECTURA})
+VERIFICADOR = "verificador"
+# Las etapas con autorización del evaluador cobran «una vez por punto» (`_claim`), que solo existe en
+# modo directo: en `lotes` no salen (T-480; ADR-0108).
+DIRECT_ONLY_STAGES = frozenset({RELECTURA, VERIFICADOR})
 MODE_NOT_ALLOWED = "modo_no_permitido"
 AUTHORIZATION_USED = "autorizacion_usada"
 

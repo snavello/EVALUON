@@ -8,40 +8,39 @@ Con el caso chico, el doble del motor local (`model`) y el doble del cliente ext
 reemplaza, que un «no determinado» nunca pasa a «cumple», que una respuesta inválida, un pedido
 vencido o con error, un bloqueo y el tope dejan la celda con la anomalía, que con la hoja de
 compliance inventada cargada ningún pedido lleva su texto, que con el uso apagado la evaluación es la
-de siempre, la pasada sobre una evaluación guardada (`medir_evaluacion --verificador-sobre`) con el
-«sin» y el «con», y la clave `externo` con la línea «Etapas fuera del equipo». Textos inventados (P4).
+de siempre, la segunda lectura sobre una evaluación guardada con la autorización de un evaluador
+(T-481, spec 033: solo modo directo, derivada parcial con solo los puntos enviados, todo o nada) y la
+clave `externo` con la línea «Etapas fuera del equipo». Dentro de una evaluación completa la etapa no
+envía nada (REQ-245). Textos inventados (P4).
 """
 
 import json
 import re
 from decimal import Decimal
-from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-import yaml
-from django.core.management import call_command
 
-from evaluon.accounts import permissions
 from evaluon.ai.external import guard
 from evaluon.assessment import combine, externals, grounds
 from evaluon.assessment import evaluation as ev
 from evaluon.assessment import models as am
 from evaluon.assessment import verifier
 from evaluon.assessment.services import evaluate, external_stages
-from evaluon.audit.models import AuditEvent, EventType
+from evaluon.audit import services as audit
+from evaluon.audit.models import AuditEvent, Channel, EventType, Outcome
 from evaluon.offers import models as om
-from tests.assessment.fakes import CASO_CHICO, model, says  # noqa: F401 - fixture del motor local
+from evaluon.second_pass import classify, reading_gate
+from evaluon.second_pass import models as sp
+from tests.assessment.fakes import model, says  # noqa: F401 - fixture del motor local
 from tests.assessment.test_evaluate import requirement_of, results_of, run_all
-from tests.assessment.test_evaluation import LIST, load_small_case_portal, oracle_for
 from tests.offers.conftest import make_offer
 
 pytestmark = pytest.mark.django_db
 
 SHEET = Path(__file__).resolve().parent.parent / "ai" / "data" / "compliance-inventada" / "hoja.txt"
 KEYWORD = "ZORVANTIQ"
-TRUTH = CASO_CHICO / "verdad-celdas.yaml"
 
 DECLARATION = "Declaro bajo juramento que me encuentro habilitado para contratar."
 PRICES = "Los precios se cotizan en pesos con impuestos incluidos."
@@ -104,6 +103,102 @@ def numbers(procedure):
     return {name: requirement_of(procedure, needle) for name, needle in (
         ("declaracion", "declaración jurada"), ("registro", "registro de proveedores"),
         ("moneda", "Cotizar en pesos"), ("garantia", "garantía de mantenimiento"))}
+
+
+# --- La autorización y la evaluación guardada (T-481) -------------------------------------------
+
+
+def classify_documents(offer, kind="otro", *, only=None):
+    """La clase vigente de los documentos de la oferta (la que lee `classify.classes_of`): la decisión
+    previa y la puerta solo dejan pasar `otro`."""
+    version, sha = classify.instruction()
+    for document in om.Document.objects.filter(offer=offer):
+        if only is not None and document.file_name not in only:
+            continue
+        sp.DocumentClass.objects.create(
+            document=document, reading=document.readings.order_by("-sequence").first(), kind=kind,
+            reason=(sp.ClassReason.OTRO_CONFIRMADO if kind == "otro"
+                    else sp.ClassReason.CLASE_EXCLUIDA),
+            windows=[], instruction_version=version, instruction_sha256=sha,
+            model="modelo-inventado")
+
+
+def _entry(offer, points, *, not_sent=()):
+    """La lista de una oferta: `points` es `[(requisito, [ids de los documentos que cita])]`."""
+    ids = sorted({d for _, documents in points for d in documents})
+    documents = {d.pk: d for d in om.Document.objects.filter(pk__in=ids)}
+    return {"oferta": offer.pk, "numero": offer.number,
+            "salen": [{"documento": pk, "titulo": documents[pk].title,
+                       "archivo": documents[pk].file_name,
+                       "sha256_archivo": documents[pk].file_sha256, "clase": "otro"}
+                      for pk in ids],
+            "no_salen": [], "quitados": [],
+            "puntos": [{"requisito": requirement.pk, "resultado": "cumple",
+                        "documentos": list(documents_of)} for requirement, documents_of in points],
+            "puntos_no_enviados": [{"requisito": requirement.pk, "resultado": "cumple",
+                                    "motivo": reason, "documentos": []}
+                                   for requirement, reason in not_sent]}
+
+
+def saved_points(offer, requirements=None):
+    """`[(requisito, documentos que cita)]` de todos los «Cumple» vigentes de la oferta con cita de
+    la oferta o del Portal: lo que un evaluador autorizaría si la lista trajera todo (a propósito sin pasar por la
+    decisión previa: así se prueba que, aunque la lista lo traiga, lo reservado no sale)."""
+    job = verifier.saved_job(offer, requirements=requirements)
+    return [(cell.requirement, list(verifier.cited_documents(cell.combined)))
+            for cell in job.cells if cell.combined.citations or cell.combined.portal]
+
+
+def authorize(user, procedure, offers, *, points=None, stage="verificador", plan=None):
+    """Una autorización de la etapa `verificador` con la lista de `offers` (lo que dice `points`:
+    `{oferta: [(requisito, documentos)]}`; por omisión, todos los «Cumple» guardados con cita)."""
+    if plan is None:
+        plan = {"etapa": "verificador", "ofertas": [
+            _entry(offer, (points or {}).get(offer.pk) or saved_points(offer)) for offer in offers]}
+    event = audit.record(EventType.SECOND_PASS_AUTH, outcome=Outcome.OK, channel=Channel.SCREEN,
+                         user=user)
+    return sp.Authorization.objects.create(
+        procedure=procedure, user=user, provider="anthropic", host="api.anthropic.com",
+        model="claude-sonnet-5-5", mode=sp.Mode.DIRECTO, stage=stage,
+        parameters={"effort": "low", "thinking": "between_tools", "max_tokens": 1500},
+        estimate_usd=Decimal("0.5"), case_cap_usd=Decimal("5"), spent_before_usd=Decimal("0"),
+        list_sha256="1" * 64, event=event, plan=plan)
+
+
+def evaluate_saved(operator_user, procedure, model, fake_external, replies=None, default=SI,
+                   offers=None, script=local_script, prepare=None):
+    """Una evaluación completa con la etapa del verificador encendida y el doble externo listo:
+    dentro de una evaluación completa la etapa no envía nada (REQ-245). `prepare()` ajusta el doble
+    (una falla, un vencimiento). Devuelve `(evaluaciones)`."""
+    fake_external.enable(verifier.STAGE)
+    fake_external.respond(default)
+    for custom_id, text in (replies or {}).items():
+        fake_external.respond(text, custom_id)
+    if prepare is not None:
+        prepare()
+    model.evaluates(script)
+    _, runs = run_all(operator_user, procedure, **({"offers": offers} if offers else {}))
+    assert not fake_external.messages and not fake_external.batches
+    assert not AuditEvent.objects.filter(event_type=EventType.EXTERNAL_REQUEST).exists()
+    return runs
+
+
+def second_reading(operator_user, procedure, model, fake_external, replies=None, default=SI,
+                   offers=None, script=local_script, prepare=None):
+    """La evaluación guardada, la clase `otro` de todos los documentos, la autorización de todos los
+    «Cumple» con cita y la segunda lectura. Devuelve `(evaluaciones, autorización, [Saved])`."""
+    runs = evaluate_saved(operator_user, procedure, model, fake_external, replies, default,
+                          offers, script, prepare)
+    for run in runs:
+        classify_documents(run.offer)
+    authorization = authorize(operator_user, procedure, [run.offer for run in runs])
+    return runs, authorization, verifier.second_reading(authorization, user=operator_user)
+
+
+def derived_of(saved):
+    """La única evaluación derivada parcial de una oferta."""
+    (run,) = saved.runs
+    return run
 
 
 # --- Qué celdas se mandan ----------------------------------------------------------------------
@@ -169,17 +264,6 @@ def test_only_conclusions_backed_by_a_citation_are_sent(cell, reason):
 # --- Evaluación con el verificador -------------------------------------------------------------
 
 
-def evaluate_with_verifier(operator_user, procedure, model, fake_external, replies=None,
-                           default=SI):
-    fake_external.enable(verifier.STAGE)
-    fake_external.respond(default)
-    for custom_id, text in (replies or {}).items():
-        fake_external.respond(text, custom_id)
-    model.evaluates(local_script)
-    _, runs = run_all(operator_user, procedure)
-    return runs[0]
-
-
 def test_si_keeps_the_cell_and_no_or_parcial_turn_it_undetermined_with_its_question(
         offer, operator_user, procedure, model, fake_external, numbers):
     """REQ-124 (y REQ-105): un pedido por celda con cita, los de la oferta en un lote. `si` deja el
@@ -188,16 +272,20 @@ def test_si_keeps_the_cell_and_no_or_parcial_turn_it_undetermined_with_its_quest
     `parcial` con un faltante dirigido al oferente la pasa igual, con lo que razonó el
     verificador. El «no determinado» no se manda y queda."""
     moneda = numbers["moneda"]
-    run = evaluate_with_verifier(operator_user, procedure, model, fake_external, {
+    _, _, (saved,) = second_reading(operator_user, procedure, model, fake_external, {
         verifier.custom_id_of(offer, moneda): answer("no", MISSING_PRICE),
         verifier.custom_id_of(offer, numbers["registro"]): answer("parcial", TO_OFFEROR)})
+    run = derived_of(saved)
 
-    # Lo que salió: un lote con las tres conclusiones con cita, ninguna otra celda.
-    assert len(fake_external.batches) == 1
-    sent = {p.custom_id: p for p in fake_external.batches[0]}
+    # Lo que salió: un pedido por cada «cumple» con cita, ninguna otra celda, y ningún lote.
+    assert not fake_external.batches
+    sent = {p.custom_id: p for p in fake_external.messages}
     assert set(sent) == {verifier.custom_id_of(offer, numbers[n])
                          for n in ("declaracion", "registro", "moneda")}
+    # La evaluación derivada es parcial: solo los puntos enviados (REQ-243).
     results = results_of(run)
+    assert set(results) == {numbers[n].number for n in ("declaracion", "registro", "moneda")}
+    assert (run.parameters["parcial"], run.counts["pairs"]) == (True, 3)
     declaration = results[numbers["declaracion"].number]
     assert declaration.outcome == "cumple"
     assert declaration.facts["verificador"]["respuesta"] == "si"
@@ -230,8 +318,11 @@ def test_si_keeps_the_cell_and_no_or_parcial_turn_it_undetermined_with_its_quest
     assert TO_OFFEROR not in question and "¿La Comisión confirma, corrige o rechaza" in question
     assert "Lo que observó el verificador: Lo que dice la cita." in question
 
-    guarantee = results[numbers["garantia"].number]
+    # La garantía no se mandó: no tiene resultado nuevo y sigue vigente el de la evaluación de origen.
+    assert numbers["garantia"].number not in results
+    guarantee = evaluate.current_result(offer, numbers["garantia"])
     assert guarantee.outcome == "no_determinado" and "verificador" not in guarantee.facts
+    assert guarantee.run.parameters.get("derivada_de") is None
 
     # O-302-1 (P6): el registro de la corrida cuenta las preguntas que cierran con la `falta` del
     # verificador: la de la moneda sí, la del registro (dirigida al oferente) no.
@@ -251,11 +342,12 @@ def test_a_question_out_of_form_is_replaced_by_one_that_says_what_is_missing(
         "registro": ("La constancia citada muestra el número de inscripción en el registro, pero "
                      "el requisito pide también que esté vigente y el texto citado no trae la fecha "
                      "de vigencia de la inscripción ni de su última renovación.")}
-    run = evaluate_with_verifier(operator_user, procedure, model, fake_external, {
+    _, _, (saved,) = second_reading(operator_user, procedure, model, fake_external, {
         verifier.custom_id_of(offer, numbers["moneda"]):
             answer("parcial", TO_OFFEROR, reasoning=missing["moneda"]),
         verifier.custom_id_of(offer, numbers["registro"]):
             answer("parcial", "", reasoning=missing["registro"])})
+    run = derived_of(saved)
     forms = {q["fila"]: q for q in ev.question_records(run)}
     for name, text in missing.items():
         number = numbers[name].number
@@ -274,8 +366,9 @@ def test_the_question_has_the_requirement_the_conclusion_and_the_text_once_and_w
     la guardada tiene una sola vez el requisito, la conclusión y el texto de la oferta, y cierra con
     lo que falta, en forma y dirigida a la Comisión."""
     moneda = numbers["moneda"]
-    run = evaluate_with_verifier(operator_user, procedure, model, fake_external, {
+    _, _, (saved,) = second_reading(operator_user, procedure, model, fake_external, {
         verifier.custom_id_of(offer, moneda): answer("parcial", MISSING_PRICE)})
+    run = derived_of(saved)
     result = results_of(run)[moneda.number]
     question = am.Question.objects.get(result=result).text
     assert question.count("Cotizar en pesos con impuestos incluidos") == 1
@@ -294,8 +387,8 @@ def test_what_is_sent_is_what_the_contrast_sees_and_nothing_of_the_local_reasoni
     conclusión, la oración citada con su documento y su página, con la instrucción
     `verificador-v3`, esfuerzo `low`, pensamiento `between_tools` y el esquema de la salida; no
     lleva el razonamiento ni la explicación del modelo local. Cada pieza entra con su origen."""
-    evaluate_with_verifier(operator_user, procedure, model, fake_external)
-    payload = next(p for p in fake_external.batches[0]
+    _, authorization, _ = second_reading(operator_user, procedure, model, fake_external)
+    payload = next(p for p in fake_external.messages
                    if p.custom_id == verifier.custom_id_of(offer, numbers["moneda"]))
     text = payload_text(payload)
     assert verifier.load_instruction().text == payload.system
@@ -313,29 +406,35 @@ def test_what_is_sent_is_what_the_contrast_sees_and_nothing_of_the_local_reasoni
     assert event.detail["filtro"]["piezas"]["requisito"] == 1
     assert event.detail["filtro"]["piezas"]["oferta"] >= 1
     assert "respuesta_comision" not in event.detail["filtro"]["piezas"]
+    # T-481: cada pedido sale directo, con la autorización y contado por autorización.
+    assert event.detail["modo"] == "directo" and event.detail["autorizacion"] == authorization.pk
+    assert event.detail["corrida"] == {"tipo": "segunda_lectura",
+                                       "numero": f"autorizacion-{authorization.pk}"}
 
 
 def test_the_run_records_the_external_key_and_the_screen_line(
         offer, operator_user, procedure, model, fake_external, numbers):
     """REQ-122 (P6; contrato de T-300): la corrida guarda la clave `externo` en `models_used`,
     `parameters`, `prompt_versions` y `counts`, con la entrada propia del verificador; la línea
-    «Etapas fuera del equipo» la muestra sin cambios."""
-    run = evaluate_with_verifier(operator_user, procedure, model, fake_external, {
+    «Etapas fuera del equipo» la muestra sin cambios. T-481: la lleva la evaluación derivada parcial,
+    en modo directo y sin lote."""
+    _, _, (saved,) = second_reading(operator_user, procedure, model, fake_external, {
         verifier.custom_id_of(offer, numbers["moneda"]): answer("no")})
+    run = derived_of(saved)
     externo = run.models_used["externo"]
     assert externo["etapas"] == {
         "matriz": "local", "verificador": "externo", "relectura": "local"}
     assert externo["verificador"] == {"proveedor": "anthropic", "modelo": "claude-sonnet-5-5"}
     own = run.parameters["externo"]["verificador"]
-    assert own["modo"] == "lotes" and own["effort"] == "low" and own["lote_id"]
+    assert own["modo"] == "directo" and own["effort"] == "low" and own["lote_id"] is None
     assert run.prompt_versions["externo"]["verificador"] == "verificador-v3"
     counts = run.counts["externo"]["verificador"]
     assert counts["pedidos"] == 3 and counts["enviadas"] == 3
     assert counts["sostiene"] == {"si": 2, "no": 1, "parcial": 0}
-    assert counts["a_no_determinado"] == 1 and counts["no_enviadas"]["no_concluye"] >= 1
+    assert counts["a_no_determinado"] == 1 and counts["celdas"] == 3
     assert external_stages.line([run]) == (
         "Etapas fuera del equipo: verificador de citas (anthropic, claude-sonnet-5-5, modo "
-        "lotes, 3 pedidos).")
+        "directo, 3 pedidos).")
 
 
 # --- Solo resta ----------------------------------------------------------------------------------
@@ -368,12 +467,15 @@ def test_a_conclusion_only_goes_to_undetermined_with_the_same_citations(given):
 def test_an_undetermined_cell_is_not_sent_and_stays(offer, operator_user, procedure, model,
                                                     fake_external, numbers):
     """REQ-124: aunque el verificador contestara `si` a todo, el «no determinado» de la garantía no
-    se manda y queda como estaba (alteración: mandarlo y aplicar `si` haría fallar esto)."""
-    run = evaluate_with_verifier(operator_user, procedure, model, fake_external)
-    guarantee = results_of(run)[numbers["garantia"].number]
+    se manda y queda como estaba (alteración: mandarlo y aplicar `si` haría fallar esto). Ni siquiera
+    es candidato: la lista de la segunda lectura son los «Cumple»."""
+    runs, _, _ = second_reading(operator_user, procedure, model, fake_external)
+    guarantee = results_of(runs[0])[numbers["garantia"].number]
     assert guarantee.outcome == "no_determinado"
+    assert fake_external.messages
     assert all(p.custom_id != verifier.custom_id_of(offer, numbers["garantia"])
-               for batch in fake_external.batches for p in batch)
+               for p in fake_external.messages)
+    assert evaluate.current_result(offer, numbers["garantia"]).pk == guarantee.pk
 
 
 # --- Sin respuesta: la celda queda ---------------------------------------------------------------
@@ -383,33 +485,38 @@ def test_an_undetermined_cell_is_not_sent_and_stays(offer, operator_user, proced
 def test_no_valid_answer_leaves_the_cell_with_the_anomaly(offer, operator_user, procedure, model,
                                                           fake_external, numbers, settings,
                                                           failure):
-    """REQ-124: una respuesta que no es el JSON pedido, un pedido vencido, uno con error o el tope
-    agotado dejan cada celda como estaba (el «cumple» queda) con la anomalía
-    `verificador_sin_respuesta` en la celda y en la corrida; la etapa vuelve a lo local."""
+    """REQ-124, REQ-244 (T-481): una respuesta que no es el JSON pedido, un pedido vencido, uno con
+    error o el tope agotado dejan cada punto sin cambios (el «cumple» vigente es el de siempre, sin
+    resultado nuevo) con la anomalía `verificador_sin_respuesta`; la etapa vuelve a lo local y no se
+    guarda ninguna evaluación derivada."""
     if failure == "invalida":
         default = "Esto no es el objeto JSON pedido."
     else:
         default = answer("no")
-    fake_external.enable(verifier.STAGE)
-    fake_external.respond(default)
-    if failure == "vencido":
-        fake_external.expire()
-    elif failure == "error":
-        fake_external.fail()
-    elif failure == "tope":
-        settings.EXTERNAL_CASE_CAP_USD = Decimal("0.0000001")
-    model.evaluates(local_script)
-    _, runs = run_all(operator_user, procedure)
-    run = runs[0]
-    for name in ("declaracion", "registro", "moneda"):
-        result = results_of(run)[numbers[name].number]
-        assert result.outcome == "cumple", (failure, name)
-        mark = result.facts["verificador"]
+
+    def prepare():
+        if failure == "vencido":
+            fake_external.expire()
+        elif failure == "error":
+            fake_external.fail()
+        elif failure == "tope":
+            settings.EXTERNAL_CASE_CAP_USD = Decimal("0.0000001")
+
+    runs, authorization, (saved,) = second_reading(
+        operator_user, procedure, model, fake_external, default=default, prepare=prepare)
+    assert saved.runs == [] and saved.applied == [] and len(saved.without_answer) == 3
+    for item in saved.without_answer:
+        mark = item.combined.facts["verificador"]
+        assert item.combined.outcome == "cumple", (failure, item.cell.requirement.number)
         assert mark["respuesta"] is None and mark["anomalia"]["type"] == verifier.ANOMALY
         assert mark["despues"] == mark["antes"]
-    assert any(a.get("type") == verifier.ANOMALY for a in run.anomalies)
-    assert run.models_used["externo"]["etapas"]["verificador"] == "local"
-    assert run.counts["externo"]["verificador"]["sin_respuesta"] == 3
+        # Sin cambios: el resultado vigente del par es el de la evaluación de origen.
+        current = evaluate.current_result(offer, item.cell.requirement)
+        assert current.run_id == runs[0].pk and "verificador" not in current.facts
+    assert not am.Run.objects.filter(parameters__autorizacion=authorization.pk).exists()
+    record = saved.verification.record()
+    assert record["models"]["etapas"]["verificador"] == "local"
+    assert record["counts"]["verificador"]["sin_respuesta"] == 3
 
 
 def test_a_sentence_repeated_from_a_compliance_sheet_is_not_blocked(
@@ -423,8 +530,6 @@ def test_a_sentence_repeated_from_a_compliance_sheet_is_not_blocked(
     copied = sheet[1]
     offer = make_offer(procedure, operator_user, "Oferente que copió", {
         "oferta.pdf": [DECLARATION + " " + PRICES], "nota.pdf": [copied]})
-    fake_external.enable(verifier.STAGE)
-    fake_external.respond(SI)
 
     def script(call):
         if "registro de proveedores" in call.requirement:
@@ -433,9 +538,9 @@ def test_a_sentence_repeated_from_a_compliance_sheet_is_not_blocked(
             return cumple(call, DECLARATION)
         return None
 
-    model.evaluates(script)
-    _, runs = run_all(operator_user, procedure, offers=[offer])
-    results = results_of(runs[0])
+    _, _, (saved,) = second_reading(operator_user, procedure, model, fake_external,
+                                    offers=[offer], script=script)
+    results = results_of(derived_of(saved))
     registry = results[numbers["registro"].number]
     assert registry.outcome == "cumple"
     assert registry.facts["verificador"]["respuesta"] == "si"
@@ -453,8 +558,6 @@ def test_a_block_of_the_guard_leaves_the_cell_with_the_anomaly(
     offer = make_offer(procedure, operator_user, "Oferente con documentos sin salida", {
         "oferta.pdf": [DECLARATION + " " + PRICES], "nota.pdf": [sheet_paragraphs()[1]]})
     copied = sheet_paragraphs()[1]
-    fake_external.enable(verifier.STAGE)
-    fake_external.respond(SI)
 
     def script(call):
         if "registro de proveedores" in call.requirement:
@@ -463,16 +566,18 @@ def test_a_block_of_the_guard_leaves_the_cell_with_the_anomaly(
             return cumple(call, DECLARATION)
         return None
 
-    model.evaluates(script)
-    _, runs = run_all(operator_user, procedure, offers=[offer])
-    results = results_of(runs[0])
-    registry = results[numbers["registro"].number]
-    assert registry.outcome == "cumple"
-    assert registry.facts["verificador"]["anomalia"]["motivo"] == guard.ANOMALY
-    event = AuditEvent.objects.get(pk=registry.facts["verificador"]["hecho"])
+    _, _, (saved,) = second_reading(operator_user, procedure, model, fake_external,
+                                    offers=[offer], script=script)
+    # Nada salió, nada se guardó: cada punto queda sin cambios con la anomalía de la puerta.
+    assert saved.runs == [] and len(saved.without_answer) == 2
+    marks = {item.cell.requirement.number: item.combined.facts["verificador"]
+             for item in saved.without_answer}
+    registry = marks[numbers["registro"].number]
+    assert registry["anomalia"]["motivo"] == guard.ANOMALY
+    event = AuditEvent.objects.get(pk=registry["hecho"])
     assert event.detail["resultado"] == "bloqueado" and event.detail["texto_enviado"] is None
-    assert results[numbers["declaracion"].number].facts["verificador"]["anomalia"]["motivo"] ==         guard.ANOMALY
-    assert fake_external.batches == []
+    assert marks[numbers["declaracion"].number]["anomalia"]["motivo"] == guard.ANOMALY
+    assert fake_external.batches == [] and fake_external.messages == []
 
 
 # --- Lo reservado no sale (REQ-121) --------------------------------------------------------------
@@ -492,7 +597,9 @@ def test_with_the_invented_sheet_loaded_nothing_of_it_is_sent(
     """REQ-121 (umbral 19): con la hoja inventada cargada en una oferta y el uso externo
     encendido, las celdas de esa oferta (su grupo de lectura tiene la hoja) no se mandan, el
     requisito externo del catálogo tampoco, y ningún pedido que llega al cliente ni ningún hecho del
-    registro tiene un párrafo de la hoja ni la palabra clave; las celdas de la otra oferta salen."""
+    registro tiene un párrafo de la hoja ni la palabra clave; las celdas de la otra oferta salen.
+    T-481: aunque la lista autorizada traiga todos los «Cumple» de las dos ofertas, la decisión previa
+    deja a los de la oferta con la hoja sin mandar."""
     sheet = sheet_paragraphs()
     with_sheet = make_offer(procedure, operator_user, "Oferente con hoja", {
         "oferta.pdf": [DECLARATION, PRICES], "hoja.pdf": sheet,
@@ -500,32 +607,31 @@ def test_with_the_invented_sheet_loaded_nothing_of_it_is_sent(
         kinds={"hoja.pdf": "compliance"})
     plain = make_offer(procedure, operator_user, "Oferente sin hoja", {
         "oferta.pdf": [DECLARATION, PRICES]})
-    fake_external.enable(verifier.STAGE)
-    fake_external.respond(SI)
 
     def script(call):
         if "libre deuda" in call.requirement and call.alias_with("libre deuda vigente"):
             return cumple(call, "Certificado fiscal de libre deuda vigente al día de la apertura.")
         return local_script(call)
 
-    model.evaluates(script)
-    _, runs = run_all(operator_user, procedure)
-    by_offer = {run.offer_id: run for run in runs}
+    _, _, saved = second_reading(operator_user, procedure, model, fake_external, script=script)
+    by_offer = {entry.offer.pk: entry for entry in saved}
 
-    reached = [p for batch in fake_external.batches for p in batch]
+    assert not fake_external.batches
+    reached = list(fake_external.messages)
     assert reached and all(p.offer_id == plain.pk for p in reached)
     for payload in reached:
         text = payload_text(payload)
         assert KEYWORD not in text and not any(paragraph[:60] in text for paragraph in sheet)
     for event in AuditEvent.objects.filter(event_type=EventType.EXTERNAL_REQUEST):
         assert KEYWORD not in json.dumps(event.detail, ensure_ascii=False)
-    counts = by_offer[with_sheet.pk].counts["externo"]["verificador"]
-    assert counts["pedidos"] == 0 and counts["enviadas"] == 0
+    entry = by_offer[with_sheet.pk]
+    counts = entry.verification.record()["counts"]["verificador"]
+    assert counts["pedidos"] == 0 and counts["enviadas"] == 0 and entry.runs == []
     assert counts["no_enviadas"]["documento_compliance"] >= 2
     assert counts["no_enviadas"]["requisito_externo"] == 1
-    results = results_of(by_offer[with_sheet.pk])
-    debt = next(r for r in results.values() if r.requirement.quotes.filter(
-        text__contains="libre deuda").exists())
+    assert by_offer[plain.pk].runs and by_offer[plain.pk].applied
+    debt = next(r for r in evaluate.current_results([with_sheet]).values()
+                if r.requirement.quotes.filter(text__contains="libre deuda").exists())
     assert debt.outcome == "cumple" and "verificador" not in debt.facts
 
 
@@ -574,177 +680,131 @@ def test_with_the_external_use_off_the_evaluation_is_the_same(
     assert [r[:6] for r in first[6]] == [r[:6] for r in second[6]]
 
 
-# --- Pasada sobre una evaluación guardada (`--verificador-sobre`) --------------------------------
+# --- Segunda lectura sobre una evaluación guardada (T-481) --------------------------------------
 
 
-def _measured_small_case(user, model_, tmp_path):
-    expected = ev.load_expected(LIST)
-    procedure, offers = ev.build_case(user, expected)
-    load_small_case_portal(user, procedure, offers)
-    raw = yaml.safe_load(LIST.read_text(encoding="utf-8"))
-    model_.evaluates(oracle_for(raw))
-    truth = ev.load_commission_cells(TRUTH)
-    report = ev.measure(user, procedure, expected, offers, tmp_path / "local",
-                        commit="abc1234", commission_cells=truth)
-    return report, procedure, offers
-
-
-def test_the_verifier_over_a_saved_run_gives_the_before_and_the_after(
-        db, operator_user, fake_ai, model, fake_external, tmp_path, monkeypatch):
-    """REQ-124 (plan, «Medición del paso 4»; umbral 17): `medir_evaluacion --verificador-sobre`
-    aplica el verificador a la corrida guardada con la misma función, sin la GPU (ningún pedido
-    local nuevo), guarda una evaluación derivada por oferta (las de origen no cambian) y escribe el
-    «sin» (del `antes`) y el «con»: el «sin» es la exactitud de la corrida de origen; una celda
-    exacta que el verificador no corrobora se informa como «no determinado» que venía de una
-    exacta. Con `--medicion`, la segunda pasada reusa las respuestas por huella."""
-    from tests.tenders.conftest import TEST_PASSWORD
-
-    monkeypatch.setattr(permissions, "read_password", lambda prompt: TEST_PASSWORD)
-    source, procedure, offers = _measured_small_case(operator_user, model, tmp_path)
+def test_the_second_reading_over_a_saved_evaluation_saves_a_partial_derived_run(
+        offer, operator_user, procedure, model, fake_external, numbers):
+    """REQ-124, REQ-242, REQ-243 (T-481; antes lo medía `--verificador-sobre`): sobre la evaluación
+    guardada, sin la GPU (ningún pedido local nuevo), se guarda una evaluación derivada PARCIAL con solo
+    los puntos enviados; la de origen no cambia; el punto que no se corrobora apunta al resultado de
+    origen como anterior y trae el «antes» y el «después»."""
+    declaration = numbers["declaracion"]
+    runs = evaluate_saved(operator_user, procedure, model, fake_external, {
+        verifier.custom_id_of(offer, declaration): answer("no", reasoning="La cita no alcanza.")})
+    (origin,) = runs
     local_calls = len(model.calls) + len(model.contrast_calls)
-    first = offers["Oferente A Sintético"]
-    declaration = next(r for r in first.assessment_results.select_related("requirement")
-                       if r.requirement.quotes.filter(text__contains="declaración jurada").exists())
-    assert declaration.outcome == "cumple"
-    fake_external.enable(verifier.STAGE)
-    fake_external.respond(SI)
-    fake_external.respond(answer("no", reasoning="La cita no alcanza."),
-                          verifier.custom_id_of(first, declaration.requirement))
-    before_runs = set(am.Run.objects.values_list("pk", flat=True))
+    classify_documents(offer)
+    authorization = authorize(operator_user, procedure, [offer])
+    before = set(am.Run.objects.values_list("pk", flat=True))
+    origin_results = {r.requirement.number: (r.pk, r.outcome) for r in origin.results.all()}
 
-    report = ev.measure_verifier(
-        operator_user, procedure, ev.load_expected(LIST), offers, tmp_path / "con",
-        source.folder, measurement="T-299-prueba", commit="abc1234",
-        commission_cells=ev.load_commission_cells(TRUTH))
+    (saved,) = verifier.second_reading(authorization, user=operator_user)
 
     assert len(model.calls) + len(model.contrast_calls) == local_calls
-    derived = am.Run.objects.exclude(pk__in=before_runs)
-    assert derived.count() == len(offers)
-    for run in derived:
-        assert run.parameters["derivada_de"]["evaluacion"] in before_runs
-        assert run.models_used["externo"]["etapas"]["verificador"] == "externo"
-    changed = am.Result.objects.get(run__in=derived, requirement=declaration.requirement,
-                                    offer=first)
+    (derived,) = am.Run.objects.exclude(pk__in=before)
+    assert derived.pk == saved.runs[0].pk
+    assert derived.parameters["derivada_de"] == {"evaluacion": origin.pk, "numero": origin.number}
+    assert derived.parameters["autorizacion"] == authorization.pk
+    assert derived.models_used["externo"]["etapas"]["verificador"] == "externo"
+    # Solo los tres «Cumple» con cita, no los 32 puntos de la oferta.
+    assert derived.results.count() == 3 < origin.results.count()
+    changed = derived.results.get(requirement=declaration)
     assert (changed.outcome, changed.doubt) == ("no_determinado", "sin_corroborar")
-    assert changed.previous_id == declaration.pk
-    assert am.Result.objects.get(pk=declaration.pk).outcome == "cumple"
-
-    # El «sin» es la corrida de origen; el «con» pierde la exacta que no se corroboró.
-    figures = report.total["verificador"]
-    assert figures["accuracy_before"]["exact"] == source.total["accuracy"]["exact"]
-    assert figures["accuracy_after"]["exact"]["ok"] == source.total["accuracy"]["exact"]["ok"] - 1
-    assert figures["from_exact"] == [(first.number, declaration.requirement.number)]
-    assert figures["changed"] == figures["from_exact"]
-    parameters = json.loads((report.folder / "parametros.json").read_text(encoding="utf-8"))
-    assert parameters["verificador_sobre"]["fuente"] == source.folder.name
-    assert parameters["verificador_sobre"]["medicion"] == "T-299-prueba"
-    summary = (report.folder / "resumen.md").read_text(encoding="utf-8")
-    assert "## Verificador externo de citas" in summary
-    assert "[sin verificador]" in summary and "[con verificador]" in summary
-
-    # El comando, con la misma medición: no manda nada nuevo (reusa por huella) y dice las cifras.
-    batches = len(fake_external.batches)
-    out = StringIO()
-    call_command("medir_evaluacion", "--usuario", operator_user.username, "--caso-chico",
-                 "--corridas", str(tmp_path / "con2"), "--commit", "abc1234",
-                 "--celdas-comision", str(TRUTH), "--verificador-sobre", str(source.folder),
-                 "--medicion", "T-299-prueba", stdout=out)
-    text = out.getvalue()
-    assert len(fake_external.batches) == batches
-    assert AuditEvent.objects.filter(event_type=EventType.EXTERNAL_REQUEST,
-                                     detail__resultado="reutilizado").exists()
-    assert "Celdas que pasaron por el verificador externo" in text
-    assert "«No determinado» nuevo que venía de una celda exacta (REQ-124): 1 · no cumple" in text
+    assert changed.previous_id == origin.results.get(requirement=declaration).pk
+    mark = changed.facts["verificador"]
+    assert mark["antes"]["resultado"] == "cumple" and mark["despues"]["resultado"] == "no_determinado"
+    # La evaluación de origen y sus resultados no cambian (la base es de solo inserción).
+    assert {r.requirement.number: (r.pk, r.outcome) for r in origin.results.all()} == origin_results
+    assert (saved.confirmed, saved.not_confirmed) == (2, 1)
 
 
-def test_the_pass_over_a_saved_run_creates_the_batches_of_all_the_offers_before_waiting(
-        db, operator_user, fake_ai, model, fake_external, tmp_path, monkeypatch):
-    """REQ-124 (T-302, D-301-5): `medir_evaluacion --verificador-sobre` manda las ofertas con
-    pedidos en lotes creados todos antes de la primera espera: el tiempo de la pasada es el de un
-    lote (T-301: 336 a 397 s por oferta, uno detrás de otro), y cada derivada guarda su lote."""
-    source, procedure, offers = _measured_small_case(operator_user, model, tmp_path)
-    seen = batches_ready_after(fake_external, monkeypatch)
-    fake_external.enable(verifier.STAGE)
-    fake_external.respond(SI)
-    before = set(am.Run.objects.values_list("pk", flat=True))
-
-    ev.measure_verifier(
-        operator_user, procedure, ev.load_expected(LIST), offers, tmp_path / "con",
-        source.folder, measurement="T-302-lotes", commit="abc1234",
-        commission_cells=ev.load_commission_cells(TRUTH))
-
-    created = len(fake_external.batches)
-    assert created >= 2, "el caso chico tendría que mandar al menos dos ofertas"
-    assert set(seen) == {created}
-    assert fake_external.clock < 2 * BATCH_READY_SECONDS
-    derived = am.Run.objects.exclude(pk__in=before)
-    lots = {r.parameters["externo"]["verificador"]["lote_id"] for r in derived} - {None}
-    assert len(lots) == created
-
-
-def _vision_reread_clears_the_unreadable_page(offers):
-    """Lo que hace la evaluación local con visión (ADR-0041): una lectura nueva del documento
-    mixto de la oferta B, sin la página 2 en las listas de no leídas (la releyó por visión)."""
-    document = om.Document.objects.get(file_name__endswith="documento-firmado-mixto.pdf")
-    reading = document.readings.order_by("-sequence").first()
-    report = {key: ([entry for entry in value if entry.get("page") != 2]
-                    if isinstance(value, list) else value)
-              for key, value in reading.report.items()}
-    assert report != reading.report, "la página 2 tenía que estar en las listas"
-    reading.pk = None
-    reading.sequence += 1
-    reading.report = report
-    reading.save()
-    return document
-
-
-def test_a_vision_reread_that_cleared_an_unreadable_page_only_warns_in_the_verifier_pass(
-        db, operator_user, fake_ai, model, fake_external, tmp_path, monkeypatch):
-    """REQ-124 (T-302, O-301-1): si la evaluación releyó con visión una página que la lista da por
-    no legible y esa página ya no figura en las listas de no leídas, la pasada
-    `--verificador-sobre` sigue con un aviso (la relectura mejora la lectura, no invalida la
-    corrida); la comprobación de la lista y la medición normal siguen rechazándola."""
-    from tests.tenders.conftest import TEST_PASSWORD
-
-    monkeypatch.setattr(permissions, "read_password", lambda prompt: TEST_PASSWORD)
-    source, procedure, offers = _measured_small_case(operator_user, model, tmp_path)
-    _vision_reread_clears_the_unreadable_page(offers)
-    expected = ev.load_expected(LIST)
-    strict = ev.verify_expected(expected, offers)
-    assert not strict.ok and any("página 2" in line for line in strict.lines)
-
-    fake_external.enable(verifier.STAGE)
-    fake_external.respond(SI)
-    report = ev.measure_verifier(
-        operator_user, procedure, expected, offers, tmp_path / "con", source.folder,
-        commit="abc1234", commission_cells=ev.load_commission_cells(TRUTH))
-    assert report.verification.ok
-    warnings = [line for line in report.verification.lines if line.startswith("AVISO")]
-    assert len(warnings) == 1 and "página 2" in warnings[0] and "mixto.pdf" in warnings[0]
-    assert report.verification.counts["unreadable_pages_cleared"] == 1
-    parameters = json.loads((report.folder / "parametros.json").read_text(encoding="utf-8"))
-    assert parameters["comprobacion"]["unreadable_pages_cleared"] == 1
-
-    out = StringIO()
-    call_command("medir_evaluacion", "--usuario", operator_user.username, "--caso-chico",
-                 "--corridas", str(tmp_path / "con2"), "--commit", "abc1234",
-                 "--celdas-comision", str(TRUTH), "--verificador-sobre", str(source.folder),
-                 stdout=out)
-    assert "AVISO" in out.getvalue() and "página 2" in out.getvalue()
-    with pytest.raises(ev.MeasurementRefused, match="página 2"):
-        ev.measure(operator_user, procedure, expected, offers, tmp_path / "local")
-
-
-def test_the_verifier_over_a_saved_run_needs_the_stage_on(
-        db, operator_user, fake_ai, model, fake_external, tmp_path):
-    """REQ-122: sin el uso externo encendido y la etapa en `externo`, la pasada no corre y no
-    guarda nada."""
-    source, procedure, offers = _measured_small_case(operator_user, model, tmp_path)
+def test_the_stage_off_does_not_run_and_saves_nothing(
+        offer, operator_user, procedure, model, fake_external, settings):
+    """REQ-122, REQ-241 (T-481; antes `--verificador-sobre` sin la etapa encendida): con el uso externo
+    apagado o la etapa en `local`, la segunda lectura no corre, no manda nada y no guarda nada."""
+    runs = evaluate_saved(operator_user, procedure, model, fake_external)
+    classify_documents(offer)
+    authorization = authorize(operator_user, procedure, [offer])
     before = am.Run.objects.count()
-    with pytest.raises(ev.MeasurementRefused):
-        ev.measure_verifier(operator_user, procedure, ev.load_expected(LIST), offers,
-                            tmp_path / "con", source.folder)
-    assert am.Run.objects.count() == before and not fake_external.batches
+    for enabled, stage in ((False, "externo"), (True, "local")):
+        settings.EXTERNAL_ENABLED = enabled
+        settings.EXTERNAL_STAGES = {**settings.EXTERNAL_STAGES, "verificador": stage}
+        with pytest.raises(verifier.StageOff):
+            verifier.second_reading(authorization, user=operator_user)
+    assert am.Run.objects.count() == before and not fake_external.messages
+    assert not AuditEvent.objects.filter(event_type=EventType.EXTERNAL_REQUEST).exists()
+    assert runs
+
+
+def test_a_point_marked_external_in_the_origin_is_not_sent_and_the_steps_survive_a_second_derived_run(
+        offer, operator_user, procedure, model, fake_external, numbers):
+    """REQ-121, REQ-243 (T-481; antes `--verificador-sobre` leía la marca de los pasos del origen): la
+    marca `externo` y los documentos del grupo de lectura están en los pasos de la evaluación de origen;
+    la derivada no los copia. `_saved_cells` los resuelve por `derivada_de`, también cuando se parte de
+    una derivada de una derivada."""
+    runs = evaluate_saved(operator_user, procedure, model, fake_external)
+    (origin,) = runs
+    declaration, registry = numbers["declaracion"], numbers["registro"]
+    am.Step.objects.create(run=origin, offer=offer, requirement=declaration,
+                           purpose=am.Purpose.GRUPO, group_index=99, parsed={"externo": True})
+    classify_documents(offer)
+    authorization = authorize(operator_user, procedure, [offer])
+
+    (saved,) = verifier.second_reading(authorization, user=operator_user)
+
+    first = derived_of(saved)
+    assert declaration.number not in results_of(first)
+    assert registry.number in results_of(first)
+    counts = first.counts["externo"]["verificador"]
+    assert counts["no_enviadas"]["requisito_externo"] == 1
+
+    # Una derivada de la derivada: `_saved_cells` sobre los resultados de `first` lee los pasos del
+    # origen (la marca del punto «declaración» y los documentos de grupo de los demás).
+    derived_results = list(first.results.select_related("requirement", "run"))
+    citations = {r.pk: list(r.citations.select_related("document", "reading").order_by("order"))
+                 for r in derived_results}
+    assert first.steps.count() == 0 and first.parameters["derivada_de"]["evaluacion"] == origin.pk
+    cells = verifier._saved_cells(first, derived_results, citations)
+    assert cells and all(cell.group_documents for cell in cells)
+    # Y una derivada de la derivada de verdad: el origen se sigue por toda la cadena.
+    second = am.Run.objects.create(
+        request=first.request, offer=offer, matrix_version=first.matrix_version,
+        number=first.number + 1, channel=first.channel, documents=[], norms={}, models_used={},
+        parameters={"derivada_de": {"evaluacion": first.pk, "numero": first.number}},
+        prompt_versions={})
+    assert verifier.origin_run(second) == (origin, False)
+    moved = [am.Result.objects.create(run=second, offer=offer, requirement=r.requirement,
+                                      outcome=r.outcome, previous=r) for r in derived_results]
+    cells = verifier._saved_cells(second, moved, {r.pk: [] for r in moved})
+    assert all(cell.group_documents for cell in cells)
+    # La cadena rota (el origen no existe): la celda se trata como requisito externo.
+    broken = am.Run.objects.create(
+        request=first.request, offer=offer, matrix_version=first.matrix_version,
+        number=second.number + 1, channel=first.channel, documents=[], norms={}, models_used={},
+        parameters={"derivada_de": {"evaluacion": 0}}, prompt_versions={})
+    assert verifier.origin_run(broken)[1] is True
+
+
+def test_the_changed_cell_has_its_own_question_even_if_an_older_one_is_still_open(
+        offer, operator_user, procedure, model, fake_external, numbers):
+    """REQ-124 (H-299-1, T-481): la celda que el verificador cambió tiene su propia pregunta aunque siga
+    abierta la de una evaluación anterior del mismo par; la anterior no se toca."""
+    moneda = numbers["moneda"]
+    runs = evaluate_saved(operator_user, procedure, model, fake_external, {
+        verifier.custom_id_of(offer, moneda): answer("no", MISSING_PRICE)})
+    origin_result = runs[0].results.get(requirement=moneda)
+    older = am.Question.objects.create(
+        procedure=procedure, requirement=moneda, offer=offer, result=origin_result,
+        text="¿Una pregunta anterior todavía abierta?", reason="duda")
+    classify_documents(offer)
+    authorization = authorize(operator_user, procedure, [offer])
+
+    (saved,) = verifier.second_reading(authorization, user=operator_user)
+
+    changed = derived_of(saved).results.get(requirement=moneda)
+    assert am.Question.objects.filter(result=changed).count() == 1
+    assert am.Question.objects.get(pk=older.pk).text == "¿Una pregunta anterior todavía abierta?"
 
 
 def test_the_instruction_is_registered_and_within_its_limit():
@@ -799,9 +859,9 @@ def test_a_reasoning_over_400_characters_is_cut_with_a_mark_and_the_answer_stays
     sostiene, reasoning, _ = verifier.parse(answer("parcial", reasoning=long))
     assert sostiene == "parcial" and len(reasoning) <= 400 and reasoning.endswith("…")
     moneda = numbers["moneda"]
-    run = evaluate_with_verifier(operator_user, procedure, model, fake_external, {
+    _, _, (saved,) = second_reading(operator_user, procedure, model, fake_external, {
         verifier.custom_id_of(offer, moneda): answer("parcial", reasoning=long)})
-    changed = results_of(run)[moneda.number]
+    changed = results_of(derived_of(saved))[moneda.number]
     assert (changed.outcome, changed.doubt) == ("no_determinado", "sin_corroborar")
     mark = changed.facts["verificador"]
     assert mark["respuesta"] == "parcial" and 300 < len(mark["razonamiento"]) <= 400
@@ -824,113 +884,7 @@ def test_a_missing_over_300_characters_is_cut_with_a_mark():
     assert verifier.parse(answer("parcial", MISSING_PRICE))[2] == MISSING_PRICE
 
 
-# --- Los lotes de las ofertas, juntos (T-302, D-301-5) ---------------------------------------------
-
-BATCH_READY_SECONDS = 300
-
-
-def batches_ready_after(fake_external, monkeypatch, seconds=BATCH_READY_SECONDS):
-    """El tiempo del proveedor en el doble: cada lote termina `seconds` segundos virtuales después
-    de creado, sin importar cuántas veces se lo consulte (T-301: 336 a 397 s por lote). Devuelve
-    la lista de los lotes creados que había en cada espera (`_sleep`)."""
-    from evaluon.ai.external import client
-
-    created, seen = {}, []
-
-    def create(payloads):
-        batch = fake_external.create_batch(payloads)
-        created[batch.id] = fake_external.clock
-        return batch
-
-    def retrieve(batch):
-        ready = fake_external.clock - created[batch.id] >= seconds
-        fake_external._polls = 0 if ready else float("inf")
-        return fake_external.retrieve_batch(batch)
-
-    def sleep(amount):
-        seen.append(len(fake_external.batches))
-        fake_external.sleep(amount)
-
-    monkeypatch.setattr(client, "create_batch", create)
-    monkeypatch.setattr(client, "retrieve_batch", retrieve)
-    monkeypatch.setattr(client, "_sleep", sleep)
-    return seen
-
-
-def _three_offers_with_a_cell(procedure, operator_user, numbers):
-    jobs = []
-    for name in ("Oferente Uno", "Oferente Dos", "Oferente Tres"):
-        offer = make_offer(procedure, operator_user, name, {"oferta.pdf": [DECLARATION, PRICES]})
-        cell = real_cell(numbers["moneda"], docs_of(offer)["oferta.pdf"], PRICES)
-        jobs.append(verifier.Job([cell], offer, f"prueba-{name}"))
-    return jobs
-
-
-def test_the_batches_of_all_the_offers_are_created_before_the_first_wait(
-        procedure, operator_user, fake_external, fake_ai, numbers, monkeypatch):
-    """REQ-124 (T-302, D-301-5; T-301: un lote por oferta, en serie, tardaba 5,6 a 6,6 minutos aunque
-    llevara 3 a 7 pedidos): con 3 ofertas los 3 lotes se crean antes de la primera espera y el
-    tiempo total es el de una espera, no el de tres; cada oferta conserva su lote, sus pedidos y
-    su gasto."""
-    seen = batches_ready_after(fake_external, monkeypatch)
-    jobs = _three_offers_with_a_cell(procedure, operator_user, numbers)
-    fake_external.enable(verifier.STAGE)
-    fake_external.respond(answer("parcial", MISSING_PRICE))
-
-    done = verifier.verify_many(jobs)
-
-    assert len(fake_external.batches) == 3 and set(seen) == {3}
-    assert fake_external.clock < 2 * BATCH_READY_SECONDS
-    assert len({d.sent.batch_id for d in done}) == 3
-    for item, job in zip(done, jobs):
-        assert [c.cell for c in item.checked] == job.cells
-        (checked,) = item.checked
-        assert checked.answer == "parcial" and checked.changed
-        assert item.sent.summary()["pedidos"] == 1
-        assert item.record()["counts"]["verificador"]["pedidos"] == 1
-    total = sum(d.sent.cost_usd for d in done)
-    assert verifier.spent(done) == total and total > 0
-    assert len(external_requests()) == 3
-
-
-def test_one_offer_alone_waits_once_as_before(procedure, operator_user, fake_external, fake_ai,
-                                              numbers, monkeypatch):
-    """REQ-124 (T-302): `verify` de una oferta es el caso de una sola: un lote y una espera."""
-    seen = batches_ready_after(fake_external, monkeypatch)
-    (job, *_) = _three_offers_with_a_cell(procedure, operator_user, numbers)
-    fake_external.enable(verifier.STAGE)
-    fake_external.respond(SI)
-    done = verifier.verify(job.cells, offer=job.offer, run_id=job.run_id)
-    assert len(fake_external.batches) == 1 and set(seen) == {1}
-    assert done.sent.summary()["pedidos"] == 1 and not done.anomalies
-
-
-def test_a_cap_stops_the_next_batch_but_not_the_ones_already_created(
-        procedure, operator_user, fake_external, fake_ai, numbers, monkeypatch, settings):
-    """REQ-122, REQ-124 (T-302, D-301-5): los lotes se crean uno detrás de otro y el tope del caso
-    cuenta el estimado de los que ya están en vuelo: con lugar para uno solo, el segundo y el
-    tercero no salen (`externo_bloqueado`, motivo `tope`) y el primero se espera y se aplica."""
-    seen = batches_ready_after(fake_external, monkeypatch)
-    jobs = _three_offers_with_a_cell(procedure, operator_user, numbers)
-    fake_external.enable(verifier.STAGE)
-    fake_external.respond(SI)
-    # El estimado de un lote de una oferta sale del bloqueo de una pasada con un tope mínimo.
-    settings.EXTERNAL_CASE_CAP_USD = Decimal("0.0000001")
-    (probe,) = verifier.verify_many(jobs[:1])
-    estimate = Decimal(str(probe.anomalies[0]["estimado_usd"]))
-    assert not fake_external.batches
-    settings.EXTERNAL_CASE_CAP_USD = estimate * Decimal("1.5")
-
-    done = verifier.verify_many(jobs)
-
-    assert len(fake_external.batches) == 1 and set(seen) == {1}
-    assert done[0].sent.answers and done[0].anomalies == []
-    for blocked in done[1:]:
-        assert [a["motivo"] for a in blocked.anomalies] == ["tope"]
-        assert blocked.checked[0].answer is None and not blocked.checked[0].changed
-
-
-# --- Controles de la verificación de T-299 (H-299-1 y H-299-2) -----------------------------------
+# --- Una oferta tras otra, un pedido por punto (T-481; antes, los lotes juntos de T-302) -----------
 
 
 def docs_of(offer):
@@ -951,8 +905,97 @@ def real_cell(requirement, document, text, *, outcome=combine.OUT_CUMPLE, flagge
                          group_documents=tuple(group) or (document.pk,))
 
 
+def _three_offers_with_a_cell(procedure, operator_user, numbers):
+    jobs = []
+    for name in ("Oferente Uno", "Oferente Dos", "Oferente Tres"):
+        offer = make_offer(procedure, operator_user, name, {"oferta.pdf": [DECLARATION, PRICES]})
+        classify_documents(offer)
+        cell = real_cell(numbers["moneda"], docs_of(offer)["oferta.pdf"], PRICES)
+        jobs.append(verifier.Job([cell], offer, f"prueba-{name}"))
+    return jobs
+
+
+def authorize_jobs(user, procedure, jobs):
+    """Una autorización con lo que citan las celdas de `jobs` (sin pasar por una evaluación guardada)."""
+    points = {job.offer.pk: [(cell.requirement, list(verifier.cited_documents(cell.combined)))
+                             for cell in job.cells] for job in jobs}
+    return authorize(user, procedure, [job.offer for job in jobs], points=points)
+
+
+def test_the_offers_are_sent_one_request_per_point_in_direct_mode_and_never_in_batches(
+        procedure, operator_user, fake_external, fake_ai, numbers):
+    """REQ-124, REQ-244 (T-481, ADR-0108; antes, los lotes de todas las ofertas se creaban juntos): la
+    etapa sale solo en modo directo, un pedido por punto, uno tras otro y sin crear ningún lote; cada
+    oferta conserva su envío del libro, sus pedidos y su gasto, y cada pedido lleva la autorización."""
+    jobs = _three_offers_with_a_cell(procedure, operator_user, numbers)
+    authorization = authorize_jobs(operator_user, procedure, jobs)
+    fake_external.enable(verifier.STAGE)
+    fake_external.respond(answer("parcial", MISSING_PRICE))
+
+    done = verifier.verify_many(jobs, authorization=authorization)
+
+    assert not fake_external.batches and len(fake_external.messages) == 3
+    assert fake_external.clock == 0 and all(d.sent.mode == "directo" for d in done)
+    assert all(d.sent.batch_id is None for d in done)
+    for item, job in zip(done, jobs):
+        assert [c.cell for c in item.checked] == job.cells
+        (checked,) = item.checked
+        assert checked.answer == "parcial" and checked.changed
+        assert item.sent.summary()["pedidos"] == 1
+        assert item.record()["counts"]["verificador"]["pedidos"] == 1
+        assert item.run_kind == "segunda_lectura" and item.run_id == f"autorizacion-{authorization.pk}"
+    total = sum(d.sent.cost_usd for d in done)
+    assert verifier.spent(done) == total and total > 0
+    events = external_requests()
+    assert len(events) == 3
+    assert {e.detail["modo"] for e in events} == {"directo"}
+    assert {e.detail["autorizacion"] for e in events} == {authorization.pk}
+
+
+def test_one_offer_alone_sends_one_direct_request(procedure, operator_user, fake_external,
+                                                  fake_ai, numbers):
+    """REQ-124 (T-481): `verify` de una oferta es el caso de una sola: un pedido directo, sin lote."""
+    (job, *_) = _three_offers_with_a_cell(procedure, operator_user, numbers)
+    authorization = authorize_jobs(operator_user, procedure, [job])
+    fake_external.enable(verifier.STAGE)
+    fake_external.respond(SI)
+    done = verifier.verify(job.cells, offer=job.offer, run_id=job.run_id,
+                          authorization=authorization)
+    assert not fake_external.batches and len(fake_external.messages) == 1
+    assert done.sent.summary()["pedidos"] == 1 and not done.anomalies
+
+
+def test_a_cap_stops_the_next_offer_but_not_the_ones_already_sent(
+        procedure, operator_user, fake_external, fake_ai, numbers, settings):
+    """REQ-122, REQ-124, REQ-244 (T-481): las ofertas salen una tras otra y el tope del caso cuenta lo
+    que las anteriores ya gastaron de verdad: con lugar para una sola, la primera sale y se aplica y
+    la segunda y la tercera no salen (`externo_bloqueado`, motivo `tope`)."""
+    jobs = _three_offers_with_a_cell(procedure, operator_user, numbers)
+    authorization = authorize_jobs(operator_user, procedure, jobs)
+    fake_external.enable(verifier.STAGE)
+    fake_external.respond(SI)
+    # El estimado de una oferta sale del bloqueo de una pasada con un tope mínimo.
+    settings.EXTERNAL_CASE_CAP_USD = Decimal("0.0000001")
+    (probe,) = verifier.verify_many(jobs[:1], authorization=authorization)
+    estimate = Decimal(str(probe.anomalies[0]["estimado_usd"]))
+    assert not fake_external.messages
+    settings.EXTERNAL_CASE_CAP_USD = estimate + Decimal("0.00000001")
+
+    done = verifier.verify_many(jobs, authorization=authorization)
+
+    assert len(fake_external.messages) == 1
+    assert done[0].sent.answers and done[0].anomalies == []
+    for blocked in done[1:]:
+        assert [a["motivo"] for a in blocked.anomalies] == ["tope"]
+        assert blocked.checked[0].answer is None and not blocked.checked[0].changed
+
+
+# --- Controles de la verificación de T-299 (H-299-1 y H-299-2) -----------------------------------
+
+
 def force_send(monkeypatch):
-    """Anula el filtro previo para las conclusiones: lo que queda es la puerta sola."""
+    """Anula el filtro previo para las conclusiones (`skip_reason` y la decisión previa): lo que queda
+    es la puerta sola."""
     original = verifier.skip_reason
 
     def forced(cell, reserved=frozenset()):
@@ -961,6 +1004,7 @@ def force_send(monkeypatch):
         return original(cell, reserved)
 
     monkeypatch.setattr(verifier, "skip_reason", forced)
+    monkeypatch.setattr(reading_gate, "reason", lambda cell, **kwargs: None)
 
 
 def test_each_piece_enters_with_its_origin_and_the_request_has_the_plan_parameters(
@@ -971,10 +1015,12 @@ def test_each_piece_enters_with_its_origin_and_the_request_has_the_plan_paramete
     offer = make_offer(procedure, operator_user, "Oferente", {"oferta.pdf": [DECLARATION, PRICES]})
     document = docs_of(offer)["oferta.pdf"]
     cell = real_cell(numbers["moneda"], document, PRICES, portal=PORTAL)
+    classify_documents(offer)
+    authorization = authorize_jobs(operator_user, procedure, [verifier.Job([cell], offer, "p")])
     fake_external.enable(verifier.STAGE)
     fake_external.respond(SI)
-    verifier.verify([cell], offer=offer, run_id="prueba")
-    (payload,) = fake_external.batches[0]
+    verifier.verify([cell], offer=offer, run_id="prueba", authorization=authorization)
+    (payload,) = fake_external.messages
     assert "Total de la oferta: $ 535.000" in payload_text(payload)
     event = next(e for e in external_requests() if e.detail["custom_id"] == payload.custom_id)
     pieces = event.detail["filtro"]["piezas"]
@@ -1008,8 +1054,9 @@ def test_the_model_mark_reaches_the_cell_with_the_sheet_loaded(
 
 def test_the_guard_gets_the_group_and_the_cited_documents_of_the_cell(
         procedure, operator_user, fake_external, fake_ai, numbers, monkeypatch):
-    """REQ-121 (defensa en profundidad): sin el filtro previo, la puerta bloquea igual la celda con
-    la hoja en su grupo de lectura y la que cita la hoja, porque recibe los documentos de los dos
+    """REQ-121 (defensa en profundidad): sin el filtro previo (ni `skip_reason` ni la decisión previa) y
+    aun con una autorización que lista las celdas, la puerta bloquea igual la celda con la hoja en su
+    grupo de lectura y la que cita la hoja, porque recibe los documentos de los dos
     (`celda_con_compliance`)."""
     offer = make_offer(procedure, operator_user, "Con hoja", {
         "oferta.pdf": [DECLARATION, PRICES], "hoja.pdf": sheet_paragraphs()},
@@ -1022,8 +1069,12 @@ def test_the_guard_gets_the_group_and_the_cited_documents_of_the_cell(
     in_group = real_cell(numbers["moneda"], plain, PRICES, group=(plain.pk, sheet.pk))
     cited = real_cell(numbers["declaracion"], sheet, "Texto cualquiera sin relación alguna aquí.",
                       group=(plain.pk,))
-    done = verifier.verify([in_group, cited], offer=offer, run_id="prueba")
-    assert not fake_external.batches
+    classify_documents(offer)
+    authorization = authorize_jobs(operator_user, procedure,
+                                   [verifier.Job([in_group, cited], offer, "p")])
+    done = verifier.verify([in_group, cited], offer=offer, run_id="prueba",
+                           authorization=authorization)
+    assert not fake_external.batches and not fake_external.messages
     for item in done.checked:
         assert "celda_con_compliance" in item.anomaly["motivos"]
         assert item.combined.outcome == "cumple"
@@ -1060,110 +1111,52 @@ def test_the_specific_question_of_the_cell_is_kept_when_the_verifier_one_is_not_
 @pytest.mark.parametrize("failure", ["configuracion", "sostiene"])
 def test_a_bad_configuration_or_a_bad_verdict_leaves_the_cell(
         offer, operator_user, procedure, model, fake_external, numbers, settings, failure):
-    """REQ-124: un tope mal configurado (`ImproperlyConfigured`) no hace caer la evaluación y un
+    """REQ-124: un tope mal configurado (`ImproperlyConfigured`) no hace caer la segunda lectura y un
     valor de `sostiene` fuera de `si`, `no` y `parcial` no es una respuesta: en los dos casos cada
-    celda queda «cumple» con `verificador_sin_respuesta` y su motivo."""
-    fake_external.enable(verifier.STAGE)
+    punto queda «cumple» sin cambios, sin evaluación derivada, con `verificador_sin_respuesta` y su
+    motivo."""
     if failure == "configuracion":
-        fake_external.respond(SI)
+        default = SI
         settings.EXTERNAL_CASE_CAP_USD = Decimal("-1")
     else:
-        fake_external.respond(json.dumps({"razonamiento": "x", "sostiene": "quizá",
-                                          "falta": ""}))
-    model.evaluates(local_script)
-    _, (run,) = run_all(operator_user, procedure)
+        default = json.dumps({"razonamiento": "x", "sostiene": "quizá", "falta": ""})
+    _, _, (saved,) = second_reading(operator_user, procedure, model, fake_external,
+                                    default=default)
     expected = "configuracion" if failure == "configuracion" else "respuesta_invalida"
-    for name in ("declaracion", "registro", "moneda"):
-        result = results_of(run)[numbers[name].number]
-        mark = result.facts["verificador"]
-        assert result.outcome == "cumple" and mark["respuesta"] is None
+    assert saved.runs == [] and len(saved.without_answer) == 3
+    for item in saved.without_answer:
+        mark = item.combined.facts["verificador"]
+        assert item.combined.outcome == "cumple" and mark["respuesta"] is None
         assert mark["anomalia"]["type"] == verifier.ANOMALY
         assert mark["anomalia"]["motivo"] == expected
-    assert run.counts["externo"]["verificador"]["sostiene"] == {"si": 0, "no": 0, "parcial": 0}
+    counts = saved.verification.record()["counts"]["verificador"]
+    assert counts["sostiene"] == {"si": 0, "no": 0, "parcial": 0}
 
 
 def test_the_schema_the_reasoning_and_the_record(offer, operator_user, procedure, model,
                                                  fake_external, numbers, settings):
     """REQ-122 (P6), ADR-0055: el esquema pide primero el razonamiento y lo exige; el razonamiento
     guardado no pasa de 400 caracteres; `facts["verificador"]` lo guarda; `prompt_versions` lleva
-    la huella de la instrucción; y una anomalía de la etapa (el tope) llega a la corrida."""
+    la huella de la instrucción; y una anomalía de la etapa (el tope) llega al registro."""
     assert list(verifier.OUTPUT_SCHEMA["properties"]) == ["razonamiento", "sostiene", "falta"]
     assert verifier.OUTPUT_SCHEMA["required"] == ["razonamiento", "sostiene", "falta"]
     _, reasoning, _ = verifier.parse(json.dumps({"razonamiento": "palabra " * 120,
                                                  "sostiene": "si", "falta": ""}))
     assert 300 < len(reasoning) <= 400
-    fake_external.enable(verifier.STAGE)
-    fake_external.respond(SI)
-    fake_external.respond(answer("no", reasoning="El precio unitario no está."),
-                          verifier.custom_id_of(offer, numbers["moneda"]))
-    model.evaluates(local_script)
-    _, (run,) = run_all(operator_user, procedure)
+    _, _, (saved,) = second_reading(operator_user, procedure, model, fake_external, {
+        verifier.custom_id_of(offer, numbers["moneda"]):
+            answer("no", reasoning="El precio unitario no está.")})
+    run = derived_of(saved)
     mark = results_of(run)[numbers["moneda"].number].facts["verificador"]
     assert set(mark) == {"antes", "despues", "respuesta", "razonamiento", "falta", "falta_usada",
                          "hecho", "instruccion"}
     assert mark["razonamiento"] == "El precio unitario no está."
-    assert run.prompt_versions["externo"]["huellas"]["verificador"] == \
-        verifier.load_instruction().sha256
+    assert run.prompt_versions["externo"]["huellas"]["verificador"] ==         verifier.load_instruction().sha256
+    # Otra evaluación completa deja «Cumple» nuevos; con el tope agotado la etapa deja su anomalía.
     settings.EXTERNAL_CASE_CAP_USD = Decimal("0.0000001")
-    _, (capped,) = run_all(operator_user, procedure)
-    stage = [a for a in capped.anomalies if a.get("type") == "externo_bloqueado"]
+    _, (again,) = run_all(operator_user, procedure)
+    authorization = authorize(operator_user, procedure, [offer])
+    (capped,) = verifier.second_reading(authorization, user=operator_user)
+    stage = [a for a in capped.verification.anomalies if a.get("type") == "externo_bloqueado"]
+    assert again.pk != run.pk and capped.runs == []
     assert stage and stage[0]["motivo"] == "tope" and stage[0]["etapa"] == verifier.STAGE
-
-
-def test_the_pass_over_a_saved_run_keeps_the_model_mark_and_the_source_questions(
-        db, operator_user, fake_ai, model, fake_external, tmp_path):
-    """REQ-121, REQ-124: la pasada sobre lo guardado lee la marca externa de los pedidos de lectura
-    del origen (la celda no se manda) y la medición cuenta las preguntas del origen que la
-    derivada no vuelve a abrir."""
-    source, procedure, offers = _measured_small_case(operator_user, model, tmp_path)
-    first = offers["Oferente A Sintético"]
-    run = am.Run.objects.filter(offer=first).order_by("-number").first()
-    declaration = next(r for r in first.assessment_results.select_related("requirement")
-                       if r.requirement.quotes.filter(
-                           text__contains="declaración jurada").exists())
-    am.Step.objects.create(run=run, offer=first, requirement=declaration.requirement,
-                           purpose=am.Purpose.GRUPO, group_index=99, parsed={"externo": True})
-    fake_external.enable(verifier.STAGE)
-    fake_external.respond(SI)
-    report = ev.measure_verifier(
-        operator_user, procedure, ev.load_expected(LIST), offers, tmp_path / "con",
-        source.folder, commit="abc1234", commission_cells=ev.load_commission_cells(TRUTH))
-    derived = am.Run.objects.filter(offer=first).order_by("-number").first()
-    assert derived.counts["externo"]["verificador"]["no_enviadas"]["requisito_externo"] >= 1
-    assert "verificador" not in am.Result.objects.get(
-        run=derived, requirement=declaration.requirement).facts
-    asked = sum(len(r["measures"]["questions"]) for r in source.offers)
-    assert asked > 0
-    assert sum(len(r["measures"]["questions"]) for r in report.offers) == asked
-
-
-def test_a_second_pass_over_the_same_source_measures_the_changed_questions(
-        db, operator_user, fake_ai, model, fake_external, tmp_path):
-    """REQ-124 (H-299-1): dos pasadas sobre la misma corrida de origen (las dos rondas de ajuste),
-    con la misma medición: cada derivada tiene la pregunta de la celda que el verificador cambió,
-    aunque siga abierta la de la pasada anterior, y las dos rondas miden las mismas preguntas."""
-    source, procedure, offers = _measured_small_case(operator_user, model, tmp_path)
-    first = offers["Oferente A Sintético"]
-    declaration = next(r for r in first.assessment_results.select_related("requirement")
-                       if r.requirement.quotes.filter(
-                           text__contains="declaración jurada").exists())
-    number = declaration.requirement.number
-    fake_external.enable(verifier.STAGE)
-    fake_external.respond(SI)
-    fake_external.respond(answer("no", MISSING_PRICE),
-                          verifier.custom_id_of(first, declaration.requirement))
-    seen = []
-    for round_ in (1, 2):
-        report = ev.measure_verifier(
-            operator_user, procedure, ev.load_expected(LIST), offers, tmp_path / f"r{round_}",
-            source.folder, measurement="T-299-rondas", commit="abc1234",
-            commission_cells=ev.load_commission_cells(TRUTH))
-        rows = sorted((r["number"], q["fila"]) for r in report.offers
-                      for q in r["measures"]["questions"])
-        derived = am.Run.objects.filter(offer=first).order_by("-number").first()
-        changed = am.Result.objects.get(run=derived, requirement=declaration.requirement)
-        assert am.Question.objects.filter(result=changed).count() == 1
-        assert (first.number, number) in rows
-        seen.append(rows)
-    assert seen[0] == seen[1]
-    assert report.total["questions_form"]["total"] == len(seen[1])

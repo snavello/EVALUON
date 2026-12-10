@@ -115,7 +115,7 @@ def test_para_revisar_and_cumple_without_second_reading_are_counted():
     assert report["puntos_para_revisar"] == 5
     assert report["cumple_sin_segunda_lectura"] == [(4, 3)]
     assert report["cumple_exceptuados_por_la_puerta"] == {
-        "requisito_externo": [(5, 3)], "documento_compliance": []}
+        **{reason: [] for reason in c._GATE_REASONS}, "requisito_externo": [(5, 3)]}
 
 
 def test_the_main_figure_is_the_one_without_the_cited_article_and_the_other_is_labelled():
@@ -141,6 +141,33 @@ def test_a_single_point_requirement_never_differs():
     report = c.build_report([pt(1, 1, "no_determinado", doubt="sin_corroborar", screen="revisar")])
     assert report["requisitos_difieren_por_forma"] == []
     assert report["puntos_para_revisar"] == 1
+
+
+@pytest.mark.parametrize("reason", [
+    "documento_identidad", "documento_tributario", "documento_previsional", "documento_sanciones",
+    "documento_dudoso", "documento_sin_clasificar", "decidido_por_la_comision"])
+def test_the_reasons_the_class_or_the_commission_impose_are_reported_apart_and_do_not_count(reason):
+    """REQ-240, REQ-243, REQ-245 (T-481, umbral 3): un «Cumple» que la segunda lectura no revisa porque su
+    documento citado es de clase reservada, dudoso o sin clasificar, o porque la Comisión ya decidió, se
+    informa aparte con su motivo y NO cuenta como «debía pasar y no pasó»."""
+    result = SimpleNamespace(outcome="cumple", facts={})
+    assert c.second_reading_of(result, reason) == reason
+    point = pt(1, 1, second=c.second_reading_of(result, reason))
+    assert not c.is_unverified_cumple(point)
+    report = c.build_report([point])
+    assert report["cumple_sin_segunda_lectura"] == []
+    assert report["cumple_exceptuados_por_la_puerta"][reason] == [(1, 1)]
+    lines = chr(10).join(c.render(report, label="x"))
+    assert f"motivo {reason}: 1" in lines
+
+
+def test_a_cumple_already_read_counts_as_passed_and_one_that_the_gate_never_lets_through_does_not():
+    """REQ-239, REQ-245 (T-481): con `facts.verificador` pasó aunque la decisión previa diga
+    `ya_tuvo_segunda_lectura`; `sin_autorizacion` (que solo existe dentro de una evaluación) no es un
+    motivo que informe esta medición."""
+    done = SimpleNamespace(outcome="cumple", facts={"verificador": {"respuesta": "si"}})
+    assert c.second_reading_of(done, "ya_tuvo_segunda_lectura") == "paso"
+    assert c.second_reading_of(SimpleNamespace(outcome="cumple", facts={}), "sin_autorizacion") == ""
 
 
 def test_cumple_by_a_rule_the_second_reading_skips_is_not_counted():
@@ -367,6 +394,18 @@ def test_para_revisar_is_the_same_number_as_the_screen_count(evaluated, evaluato
 ON = {"externo": {"verificador": {"modo": "directo"}}}
 
 
+def _classified(rows, kind="otro"):
+    """El documento citado, con su clase vigente (la decisión previa solo deja pasar `otro`)."""
+    from evaluon.second_pass import classify
+    from evaluon.second_pass import models as sp
+
+    version, sha = classify.instruction()
+    return sp.DocumentClass.objects.create(
+        document=rows.document, reading=rows.reading, kind=kind,
+        reason=sp.ClassReason.OTRO_CONFIRMADO if kind == "otro" else sp.ClassReason.CLASE_EXCLUIDA,
+        windows=[], instruction_version=version, instruction_sha256=sha, model="modelo-inventado")
+
+
 def _cumple_run(rows, number, *, parameters, facts):
     """Una evaluación más del mismo par con un «Cumple» y su cita de la oferta."""
     request = am.Request.objects.create(
@@ -387,6 +426,7 @@ def test_second_reading_counts_only_what_the_verifier_would_review_when_the_stag
     """REQ-239 (umbral 3): con la etapa activa, un «Cumple» con cita de la oferta sin
     `facts.verificador` debía pasar y no pasó; con el hecho del verificador, pasó."""
     procedure = rows.request.procedure
+    _classified(rows)
     _cumple_run(rows, 2, parameters=ON, facts={})
     [point], _texts = c.snapshot(procedure)
     assert (point.second, point.stage) == ("debia_y_no_paso", "activa")
@@ -400,6 +440,8 @@ def test_second_reading_counts_only_what_the_verifier_would_review_when_the_stag
 def test_second_reading_with_the_stage_off_is_a_candidate_not_a_threshold_failure(rows):
     """REQ-239: con la etapa apagada en esa evaluación, el mismo «Cumple» es un candidato a segunda
     lectura y no cuenta contra el umbral; el informe lo rotula y dice la etapa de cada oferta."""
+    _classified(rows)
+    _cumple_run(rows, 2, parameters={}, facts={})  # sin la decisión que trae el resultado de `rows`
     [point], _texts = c.snapshot(rows.request.procedure)
     assert (point.second, point.stage) == ("candidato_etapa_apagada", "apagada")
     report = c.build_report([point])
@@ -463,3 +505,35 @@ def test_the_report_counts_the_points_whose_condition_wrote_more_citations_than_
     assert report["puntos_con_cita_escrita_sin_ubicar"] == [(4, 1)]
     assert any("citas escritas > citas ubicadas en la condición: 1" in line
                for line in c.render(report, label="x"))
+
+
+@pytest.mark.parametrize("kind, reason", [
+    (None, "documento_sin_clasificar"), ("identidad", "documento_identidad"),
+    ("tributario", "documento_tributario"), ("previsional", "documento_previsional"),
+    ("sanciones", "documento_sanciones"), ("dudoso", "documento_dudoso")])
+def test_a_cumple_that_cites_a_document_of_another_class_is_reported_apart_with_the_stage_on(
+        rows, kind, reason):
+    """REQ-240, REQ-245 (T-481, umbral 3): con la etapa activa, un «Cumple» que cita un documento sin
+    clasificar, dudoso o de clase reservada no cuenta como «debía pasar y no pasó»: se informa aparte
+    con su motivo."""
+    if kind:
+        _classified(rows, kind)
+    _cumple_run(rows, 2, parameters=ON, facts={})
+    [point], _texts = c.snapshot(rows.request.procedure)
+    assert (point.second, point.stage) == (reason, "activa")
+    report = c.build_report([point])
+    assert report["cumple_sin_segunda_lectura"] == []
+    assert report["cumple_exceptuados_por_la_puerta"][reason] == [(point.requirement, point.offer)]
+
+
+def test_a_cumple_with_a_commission_decision_is_reported_apart(rows, evaluator_user):
+    """REQ-243, REQ-245 (T-481, umbral 3): un «Cumple» vigente con una decisión de la Comisión no se
+    envía a la segunda lectura y no cuenta contra el umbral: se informa como `decidido_por_la_comision`."""
+    _classified(rows)
+    _cumple_run(rows, 2, parameters=ON, facts={})
+    vigente = am.Result.objects.filter(run__number=2).get()
+    am.Decision.objects.create(result=vigente, action=am.Action.CONFIRMAR, user=evaluator_user,
+                               event=_event(evaluator_user))
+    [point], _texts = c.snapshot(rows.request.procedure)
+    assert point.second == "decidido_por_la_comision"
+    assert c.build_report([point])["cumple_sin_segunda_lectura"] == []
