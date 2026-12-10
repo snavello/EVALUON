@@ -107,10 +107,10 @@ def test_req249_la_tabla_dibuja_cada_probable_con_su_nombre_y_su_icono(client, c
     de «Para revisar»; la leyenda los nombra."""
     html = _pagina(client, caso)
     tabla = html[html.index('id="t-eval"'):]
-    assert 'aria-label="Probablemente cumple"' in tabla and 'href="#i-probcumple"' in tabla
-    assert 'aria-label="Probablemente no cumple"' in tabla and 'href="#i-probnocumple"' in tabla
-    assert re.search(r'class="est probcumple"[^>]*aria-label="Probablemente cumple"', tabla)
-    assert 'id="i-probcumple"' in html and 'id="i-probnocumple"' in html
+    assert 'aria-label="Probablemente cumple"' in tabla and 'href="#i-prob-cumple"' in tabla
+    assert 'aria-label="Probablemente no cumple"' in tabla and 'href="#i-prob-nocumple"' in tabla
+    assert re.search(r'class="est prob-cumple"[^>]*aria-label="Probablemente cumple"', tabla)
+    assert 'id="i-prob-cumple"' in html and 'id="i-prob-nocumple"' in html
 
 
 # --- La ficha en la lista y la situación por oferta ------------------------------------------------
@@ -126,8 +126,8 @@ def test_req249_la_tarjeta_de_un_probable_lleva_su_icono_y_su_caja(caso, c):  # 
         tarjetas = s4_preguntas.fichas_de(caso.user, caso.procedure, page, puntos)
     visto = {t.punto.estado: (t.ficha.icon, t.ficha.opinion.css if t.ficha.opinion else None,
                               t.ficha.name) for t in tarjetas}
-    assert visto["prob_cumple"][0] == "probcumple" and visto["prob_cumple"][1] == "r-prob-cumple"
-    assert visto["prob_no_cumple"][0] == "probnocumple"
+    assert visto["prob_cumple"][0] == "prob-cumple" and visto["prob_cumple"][1] == "r-prob-cumple"
+    assert visto["prob_no_cumple"][0] == "prob-nocumple"
     assert visto["prob_no_cumple"][1] == "r-prob-nocumple"
     assert visto["prob_cumple"][2].startswith("Probablemente cumple")
 

@@ -625,7 +625,7 @@ class Tarjeta:
 # T-495 (REQ-249): los dos probables llevan su propia marca y su propia caja (clases fijadas en el plan;
 # el estilo lo pone la pieza de colores), no las de «Para revisar».
 _ICONO = {"cumple": "cumple", "no_cumple": "nocumple", "no_aplica": "na", "revisar": "nodet",
-          "espera": "pend", "prob_cumple": "probcumple", "prob_no_cumple": "probnocumple"}
+          "espera": "pend", "prob_cumple": "prob-cumple", "prob_no_cumple": "prob-nocumple"}
 # La clase de la caja «Opinión del sistema» de cada estado (T-455): un color por estado, el mismo de la
 # tabla del resumen y del Cuadro (`journey/opinion.css`).
 _CAJA = {"cumple": "r-cumple", "no_cumple": "r-nocumple", "no_aplica": "r-na", "revisar": "r-nodet",

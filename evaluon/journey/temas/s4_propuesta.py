@@ -75,7 +75,7 @@ STATE_ICONS = {por_hacer.OK: "cumple", por_hacer.NO: "nocumple", por_hacer.NA: "
                **{clave: opinion.undetermined_look(clave)[0] for clave in por_hacer.SIN_DETERMINAR},
                # T-495 (REQ-249): los dos probables tienen su propia marca («✓?» y «×?»), no la del «?» de
                # «Para revisar» (`_sprite.html`; el color lo pone la pieza de estilos).
-               por_hacer.PC: "probcumple", por_hacer.PN: "probnocumple"}
+               por_hacer.PC: "prob-cumple", por_hacer.PN: "prob-nocumple"}
 # La leyenda de la tabla: los tres sin determinar con su ícono y su nombre (REQ-198).
 UNDETERMINED_LEGEND = tuple((STATE_ICONS[clave], por_hacer.RESULTADOS[clave])
                             for clave in por_hacer.SIN_DETERMINAR)

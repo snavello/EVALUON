@@ -328,5 +328,5 @@ def test_the_measurement_report_counts_probables_and_unclassified_without_text(w
     ]
     for line in expected:
         assert f"] {line}" in text, line
-    # La suma: probables + sin inclinación = los puntos «Para revisar» de la pantalla (5 en este caso).
-    assert "puntos «Para revisar» (la cuenta de la pantalla): 5" in text
+    # Con siete estados, «Para revisar» de la pantalla son solo los puntos sin inclinación (3); los probables van aparte.
+    assert "puntos «Para revisar» (la cuenta de la pantalla): 3" in text
