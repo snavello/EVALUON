@@ -47,18 +47,19 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 | T-461 | Medir de qué causa viene cada diferencia entre ofertas del caso real, sin modificar nada, y dejar la lista de partida | REQ-233, REQ-234, REQ-235, REQ-237, REQ-238, REQ-239 | — | terminada |
 | T-462 | Agregar al esquema las dos columnas nuevas, subir la versión de las reglas y copiar los artículos citados a la versión nueva de la matriz | REQ-233, REQ-238 | — | terminada |
 | T-463 | Leer de la página del Portal qué requisitos de participación se presentan en forma electrónica o en Mesa de Entrada, y completar los procedimientos ya cargados | REQ-233 | T-462 | terminada |
-| T-464 | Decidir el requisito de presentación en papel con el dato del Portal, igual para todas las ofertas, y pasarlo por la segunda lectura | REQ-233, REQ-239 | T-463 | en verificación |
+| T-464 | Decidir el requisito de presentación en papel con el dato del Portal, igual para todas las ofertas, y pasarlo por la segunda lectura | REQ-233, REQ-239 | T-463 | terminada |
 | T-465 | Tratar «no consta» con la oferta leída completa como condición que no se da, y dejar que la condición mande salvo contradicción | REQ-234, REQ-235, REQ-239 | — | terminada |
 | T-466 | Hacer que un punto espere la hoja de compliance solo si el pliego nombra una consulta del catálogo, y guardar la opinión del modelo como nota | REQ-237 | — | terminada |
 | T-467 | Reconocer los artículos que cita un requisito, buscarlos en la base de normativa y guardarlos en la matriz propuesta | REQ-238 | T-462 | terminada |
-| T-468 | Mostrar en la matriz los artículos asociados a cada requisito, con sus avisos, y permitir quitarlos | REQ-238 | T-467 | en curso |
-| T-469 | Dar al modelo primero los artículos que el requisito cita y registrar cuáles recibió | REQ-238 | T-467 | en verificación |
-| T-470 | Mostrar en la ficha del punto qué confirmó y qué no la segunda lectura, las dos conclusiones y la nota del modelo | REQ-235, REQ-236, REQ-237 | T-464, T-465, T-466 | pendiente |
-| T-471 | Probar que ningún «Cumple» nuevo se salta la segunda lectura y que ninguna regla nueva usa palabras del texto libre del modelo | REQ-239 | T-464, T-465, T-466 | pendiente |
+| T-468 | Mostrar en la matriz los artículos asociados a cada requisito, con sus avisos, y permitir quitarlos | REQ-238 | T-467 | terminada |
+| T-469 | Dar al modelo primero los artículos que el requisito cita y registrar cuáles recibió | REQ-238 | T-467 | terminada |
+| T-470 | Mostrar en la ficha del punto qué confirmó y qué no la segunda lectura, las dos conclusiones y la nota del modelo | REQ-235, REQ-236, REQ-237 | T-464, T-465, T-466 | terminada |
+| T-471 | Probar que ningún «Cumple» nuevo se salta la segunda lectura y que ninguna regla nueva usa palabras del texto libre del modelo | REQ-239 | T-464, T-465, T-466 | terminada |
 | T-472 | Aplicar las reglas nuevas a las salidas guardadas del caso real, sin evaluar, y contar por causa qué puntos cambiarían | REQ-233, REQ-234, REQ-235, REQ-237, REQ-238, REQ-239 | T-461, T-463, T-464, T-465, T-466, T-467, T-468, T-469, T-470, T-471 | pendiente |
 | T-473 | Completar el piloto, abrir la versión nueva de la matriz, evaluar las tres ofertas y medir una sola vez contra el umbral | REQ-233, REQ-234, REQ-235, REQ-236, REQ-237, REQ-238, REQ-239 | T-461, T-472 | pendiente |
-| T-474 | Admitir en la base la cita del Portal de clase «requisito de participación», que la regla de presentación necesita guardar | REQ-233 | T-462 | en verificación |
-| T-475 | Mandar a «Para revisar» el punto cuya condición quedó «no se da» por un «no consta» con párrafo copiado y sin nada del tema en la lectura del requisito | REQ-234 | T-465 | en curso |
+| T-474 | Admitir en la base la cita del Portal de clase «requisito de participación», que la regla de presentación necesita guardar | REQ-233 | T-462 | terminada |
+| T-475 | Mandar a «Para revisar» el punto cuya condición quedó «no se da» por un «no consta» con párrafo copiado y sin nada del tema en la lectura del requisito | REQ-234 | T-465 | terminada |
+| T-476 | Mandar a revisión el «no consta» con párrafo escrito y no encontrado, guardar en campos cerrados la respuesta del control local y usarla en la ficha, y poner al día la medición | REQ-234, REQ-236, REQ-239 | T-470, T-471, T-475 | en curso |
 
 **Qué se puede hacer en paralelo** (sin dependencia entre sí y sin archivos compartidos):
 
@@ -211,6 +212,15 @@ Ficha (T-470):
 11. Probablemente cumple, confirmado en parte: «La lectura concluyó que cumple según [archivo], página [n]. La segunda lectura lo confirmó en parte; no confirmó: [lo que la segunda lectura dijo que falta].»
 12. Probablemente cumple, sin confirmación: «La lectura concluyó que cumple según [archivo], página [n]. La segunda lectura no lo confirmó: [lo que dijo que falta].»
 13. Nota de consulta externa: «Nota: al leer esta oferta, el sistema opinó que esto podría verificarse con una consulta externa. El pliego no lo pide así, y por eso el punto se evalúa con lo que trae la oferta.»
+
+Aprobadas el 2026-12-10 («Están ok todas»):
+14. Cita dudosa (matriz): «La cita del artículo [N] de la [norma] puede corresponder a más de un texto del sistema: no se asoció ninguno. Revise la cita.»
+15. Más artículos que el tope (matriz): «Cita [N] artículos: al evaluar, el sistema usa los primeros 4 del texto y no usará [M].»
+16. Caso riesgoso de la condición (ficha): «Falta saber si este punto aplica. La lectura no encontró que se dé la condición, pero copió un párrafo de la oferta que conviene mirar. Indique si el punto rige para esta oferta.» Debajo, la frase 10.
+17. Artículos a la vista (ficha, «Ver el detalle»): «Al evaluar este punto, el sistema tuvo a la vista: [norma, art. N] y [norma, art. N].» Si quedaron artículos afuera por el tope: «Quedó afuera 1 artículo citado por el requisito, por el límite de lo que se le da a leer al sistema.»
+La frase 7 queda como salió: empieza «Sin dato suficiente para decidir.» y nombra «el requisito [técnico | administrativo | económico] [N]».
+
+Pendiente de aprobación: el texto del párrafo escrito y no encontrado (T-476).
 
 ## Cierre (Coordinador)
 

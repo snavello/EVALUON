@@ -123,7 +123,7 @@ flowchart LR
 | 029 · Proponer con dos niveles | El sistema propone en firme o como probable, diciendo qué lo sostiene y qué falta para confirmarlo; cuando la revisión rechaza una cita, recibe la página entera y se busca otra evidencia; y se mide un modelo externo leyendo ofertas públicas, sin datos tributarios del oferente y con aviso de confirmación (decisión del responsable del 2026-12-05, ADR-0084, P12, P5 y P10; carril completo) | No iniciada | — | — |
 | [030 · Segunda pasada con un modelo externo](#030) | Los puntos que la lectura local deja sin determinar se pueden consultar a un modelo externo, solo con documentos publicados de la oferta y solo si un evaluador lo autoriza en pantalla viendo qué sale; la respuesta vuelve como propuesta con su cita y queda registrado quién autorizó, qué salió y cuánto costó (ADR-0096; adelanta la medición de modelo externo prevista en la 029) | 4 de 7 · Desarrollo | 14/17 | ████████░░ 82% |
 | [031 · Vista simple del evaluador](#031) | Cada sección abre con un resumen simple en vez de mosaicos: qué hay cargado, cómo está cada oferta en cinco estados con una sola cuenta para todas las pantallas, qué falta para dictaminar y la lista de puntos a la vista; todo número lleva a su detalle y coincide con él | 2 de 7 · Plan | 18/18 | ██████████ 100% |
-| [032 · El mismo requisito, tratado igual en todas las ofertas](#032) | Seis decisiones (ADR-0104): la marca de presentación sale del Portal, «no consta» se decide por la respuesta cerrada, manda la condición, consulta externa solo por el texto del pliego, el artículo citado se asocia solo, y «probablemente cumple» dice qué se confirmó | 4 de 7 · Desarrollo | 6/15 | ████░░░░░░ 40% |
+| [032 · El mismo requisito, tratado igual en todas las ofertas](#032) | Seis decisiones (ADR-0104): la marca de presentación sale del Portal, «no consta» se decide por la respuesta cerrada, manda la condición, consulta externa solo por el texto del pliego, el artículo citado se asocia solo, y «probablemente cumple» dice qué se confirmó | 4 de 7 · Desarrollo | 13/16 | ████████░░ 81% |
 
 <a id="001"></a>
 
@@ -2843,14 +2843,8 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Desarrollar: 9 tareas sin terminar.
-- ▶ T-468 · Mostrar en la matriz los artículos asociados a cada requisito, con sus avisos, y permitir quitarlos (en curso)
-- ▶ T-475 · Mandar a «Para revisar» el punto cuya condición quedó «no se da» por un «no consta» con párrafo copiado y sin nada del tema en la lectura del requisito (en curso)
-- ◐ T-464 · Decidir el requisito de presentación en papel con el dato del Portal, igual para todas las ofertas, y pasarlo por la segunda lectura (en verificación)
-- ◐ T-469 · Dar al modelo primero los artículos que el requisito cita y registrar cuáles recibió (en verificación)
-- ◐ T-474 · Admitir en la base la cita del Portal de clase «requisito de participación», que la regla de presentación necesita guardar (en verificación)
-- ○ T-470 · Mostrar en la ficha del punto qué confirmó y qué no la segunda lectura, las dos conclusiones y la nota del modelo (pendiente)
-- ○ T-471 · Probar que ningún «Cumple» nuevo se salta la segunda lectura y que ninguna regla nueva usa palabras del texto libre del modelo (pendiente)
+- **Próximo paso:** Desarrollar: 3 tareas sin terminar.
+- ▶ T-476 · Mandar a revisión el «no consta» con párrafo escrito y no encontrado, guardar en campos cerrados la respuesta del control local y usarla en la ficha, y poner al día la medición (en curso)
 - ○ T-472 · Aplicar las reglas nuevas a las salidas guardadas del caso real, sin evaluar, y contar por causa qué puntos cambiarían (pendiente)
 - ○ T-473 · Completar el piloto, abrir la versión nueva de la matriz, evaluar las tres ofertas y medir una sola vez contra el umbral (pendiente)
 
@@ -2860,9 +2854,16 @@ flowchart LR
 - ✓ T-461 · Medir de qué causa viene cada diferencia entre ofertas del caso real, sin modificar nada, y dejar la lista de partida (`4c6cf175` 2026-12-09, `2953ef71` 2026-12-09, `7f520f1c` 2026-12-09)
 - ✓ T-462 · Agregar al esquema las dos columnas nuevas, subir la versión de las reglas y copiar los artículos citados a la versión nueva de la matriz (`9d11385a` 2026-12-09, `78e5e2f8` 2026-12-09)
 - ✓ T-463 · Leer de la página del Portal qué requisitos de participación se presentan en forma electrónica o en Mesa de Entrada, y completar los procedimientos ya cargados (`3a0d608a` 2026-12-09, `23348e3e` 2026-12-09)
+- ✓ T-464 · Decidir el requisito de presentación en papel con el dato del Portal, igual para todas las ofertas, y pasarlo por la segunda lectura (`dac82de0` 2026-12-09, `a2160394` 2026-12-09)
 - ✓ T-465 · Tratar «no consta» con la oferta leída completa como condición que no se da, y dejar que la condición mande salvo contradicción (`ba459951` 2026-12-09)
 - ✓ T-466 · Hacer que un punto espere la hoja de compliance solo si el pliego nombra una consulta del catálogo, y guardar la opinión del modelo como nota (`472a115a` 2026-12-09)
 - ✓ T-467 · Reconocer los artículos que cita un requisito, buscarlos en la base de normativa y guardarlos en la matriz propuesta (`decc1055` 2026-12-09, `30df5afe` 2026-12-09, `b2e96afb` 2026-12-09, `30c00014` 2026-12-09)
+- ✓ T-468 · Mostrar en la matriz los artículos asociados a cada requisito, con sus avisos, y permitir quitarlos (`4bc32cdc` 2026-12-09, `6441e7ae` 2026-12-09, `f0981ceb` 2026-12-09)
+- ✓ T-469 · Dar al modelo primero los artículos que el requisito cita y registrar cuáles recibió (`1add01fc` 2026-12-09, `b34ab00b` 2026-12-09)
+- ✓ T-470 · Mostrar en la ficha del punto qué confirmó y qué no la segunda lectura, las dos conclusiones y la nota del modelo (`4d722f07` 2026-12-10, `bda14672` 2026-12-09)
+- ✓ T-471 · Probar que ningún «Cumple» nuevo se salta la segunda lectura y que ninguna regla nueva usa palabras del texto libre del modelo (`a31693a1` 2026-12-09)
+- ✓ T-474 · Admitir en la base la cita del Portal de clase «requisito de participación», que la regla de presentación necesita guardar (`2b84b22f` 2026-12-09)
+- ✓ T-475 · Mandar a «Para revisar» el punto cuya condición quedó «no se da» por un «no consta» con párrafo copiado y sin nada del tema en la lectura del requisito (`a44a73b1` 2026-12-09)
 
 ### Mapa de tareas
 
@@ -2871,18 +2872,19 @@ flowchart TD
   T461["✓ T-461 · Medir de qué causa viene cada diferencia en…"]:::done
   T462["✓ T-462 · Agregar al esquema las dos columnas nuevas,…"]:::done
   T463["✓ T-463 · Leer de la página del Portal qué requisitos…"]:::done
-  T464["◐ T-464 · Decidir el requisito de presentación en pap…"]:::review
+  T464["✓ T-464 · Decidir el requisito de presentación en pap…"]:::done
   T465["✓ T-465 · Tratar «no consta» con la oferta leída comp…"]:::done
   T466["✓ T-466 · Hacer que un punto espere la hoja de compli…"]:::done
   T467["✓ T-467 · Reconocer los artículos que cita un requisi…"]:::done
-  T468["▶ T-468 · Mostrar en la matriz los artículos asociado…"]:::active
-  T469["◐ T-469 · Dar al modelo primero los artículos que el…"]:::review
-  T470["○ T-470 · Mostrar en la ficha del punto qué confirmó…"]:::todo
-  T471["○ T-471 · Probar que ningún «Cumple» nuevo se salta l…"]:::todo
+  T468["✓ T-468 · Mostrar en la matriz los artículos asociado…"]:::done
+  T469["✓ T-469 · Dar al modelo primero los artículos que el…"]:::done
+  T470["✓ T-470 · Mostrar en la ficha del punto qué confirmó…"]:::done
+  T471["✓ T-471 · Probar que ningún «Cumple» nuevo se salta l…"]:::done
   T472["○ T-472 · Aplicar las reglas nuevas a las salidas gua…"]:::todo
   T473["○ T-473 · Completar el piloto, abrir la versión nueva…"]:::todo
-  T474["◐ T-474 · Admitir en la base la cita del Portal de cl…"]:::review
-  T475["▶ T-475 · Mandar a «Para revisar» el punto cuya condi…"]:::active
+  T474["✓ T-474 · Admitir en la base la cita del Portal de cl…"]:::done
+  T475["✓ T-475 · Mandar a «Para revisar» el punto cuya condi…"]:::done
+  T476["▶ T-476 · Mandar a revisión el «no consta» con párraf…"]:::active
   T462 --> T463
   T463 --> T464
   T462 --> T467
@@ -2908,6 +2910,9 @@ flowchart TD
   T472 --> T473
   T462 --> T474
   T465 --> T475
+  T470 --> T476
+  T471 --> T476
+  T475 --> T476
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -2920,9 +2925,9 @@ flowchart TD
 | Requisito | Descripción | Tareas | Estado |
 |---|---|---|---|
 | REQ-233 | El sistema debe leer de la página del procedimiento del Portal, por cada requisito que el Portal lista, si requiere documentación electrónica o presentación en Mesa de Entrada, y decidir con ese dato el requisito del pliego que exige presentar en papel solo cuando el Portal lo indica: si ninguno la pide, «Cumple» propuesto con el dato del Portal como evidencia; si alguno la pide, «Para revisar» con la pregunta concreta. El resultado es el mismo para todas las ofertas. | T-461, T-462, T-463, T-464, T-472, T-473, T-474 | ▶ en proceso |
-| REQ-234 | Cuando la lectura responde «no consta» a la condición de un requisito y la oferta se leyó completa, la condición «no se da», haya o no un párrafo copiado junto a la respuesta. El párrafo se muestra en la ficha como lo que el sistema miró. Si hay párrafo copiado y la lectura del requisito no muestra nada sobre el tema, el punto no se propone «No aplica»: va a «Para revisar» con el párrafo a la vista (ADR-0104, punto 9). | T-461, T-465, T-472, T-473, T-475 | ▶ en proceso |
+| REQ-234 | Cuando la lectura responde «no consta» a la condición de un requisito y la oferta se leyó completa, la condición «no se da», haya o no un párrafo copiado junto a la respuesta. El párrafo se muestra en la ficha como lo que el sistema miró. Si hay párrafo copiado y la lectura del requisito no muestra nada sobre el tema, el punto no se propone «No aplica»: va a «Para revisar» con el párrafo a la vista (ADR-0104, punto 9). | T-461, T-465, T-472, T-473, T-475, T-476 | ▶ en proceso |
 | REQ-235 | Si la condición de un requisito no se da, con cita o con dato del Portal, el punto es «No aplica» propuesto aunque la lectura del requisito haya concluido «cumple». Si la lectura concluyó «no cumple», el punto va a «Para revisar» y la ficha muestra las dos conclusiones. | T-461, T-465, T-470, T-472, T-473 | ▶ en proceso |
-| REQ-236 | La tarjeta de un punto «Probablemente cumple, a verificar» o «Probablemente no cumple, a verificar» debe decir en una frase qué confirmó la segunda lectura y qué parte no. El resultado y su cuenta no cambian (REQ-224). | T-470, T-473 | ○ pendiente |
+| REQ-236 | La tarjeta de un punto «Probablemente cumple, a verificar» o «Probablemente no cumple, a verificar» debe decir en una frase qué confirmó la segunda lectura y qué parte no. El resultado y su cuenta no cambian (REQ-224). | T-470, T-473, T-476 | ▶ en proceso |
 | REQ-237 | Un punto queda como consulta externa (espera la hoja de compliance) solo si el texto del pliego nombra una consulta del catálogo, y entonces rige para todas las ofertas. Si el modelo opina que algo se verifica afuera, eso se muestra como nota en la ficha y el punto sigue su lectura. Todo punto que espera la hoja dice qué consulta espera. | T-461, T-466, T-470, T-472, T-473 | ▶ en proceso |
 | REQ-238 | Cuando el texto de un requisito cita un artículo de una norma que está en la base de normativa, el sistema debe asociar ese artículo al requisito al armar la matriz, mostrarlo en la matriz para que la Comisión lo confirme o lo quite, y dárselo al modelo al evaluar antes que los artículos genéricos. Si la norma citada no está en la base, la matriz lo avisa. | T-461, T-462, T-467, T-468, T-469, T-472, T-473 | ▶ en proceso |
-| REQ-239 | Ninguno de estos cambios puede proponer «Cumple» sin pasar por la segunda lectura cuando ella corresponde, ni apoyar una regla en palabras del texto libre que escribe el modelo (ADR-0095). | T-461, T-464, T-465, T-471, T-472, T-473 | ▶ en proceso |
+| REQ-239 | Ninguno de estos cambios puede proponer «Cumple» sin pasar por la segunda lectura cuando ella corresponde, ni apoyar una regla en palabras del texto libre que escribe el modelo (ADR-0095). | T-461, T-464, T-465, T-471, T-472, T-473, T-476 | ▶ en proceso |
