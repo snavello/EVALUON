@@ -183,6 +183,9 @@ CRITERIA_SAMPLE_FILE = "muestra-criterios.md"
 # T-257 (constitución 1.4, P3): el «cumple» por ausencia tiene su fundamento sin cita de la oferta
 # (los documentos leídos y que ninguno lo contradice): no es un «cumple» sin cita.
 GROUNDED_WITHOUT_CITATION = (criteria.ABSENCE, criteria.IMPOSED)
+# T-464 (REQ-233): las clases de dato del Portal que el modelo puede escribir. `requisito` la escribe solo
+# la regla de la presentación (`presentation.py`): el modelo nunca la emite.
+MODEL_PORTAL_KINDS = tuple(k for k in am.PortalKind.values if k != am.PortalKind.REQUISITO)
 
 
 def criteria_of(result):
@@ -328,10 +331,10 @@ def _pair(entry, where, kind):
         raise ExpectedError(f"{where}: {ident}: `ilegible` lleva `documento` y `pagina`")
     portal = entry.get("portal")
     if portal is not None and not (
-            isinstance(portal, dict) and portal.get("tipo") in am.PortalKind.values
+            isinstance(portal, dict) and portal.get("tipo") in MODEL_PORTAL_KINDS
             and str(portal.get("valor") or "").strip()):
         raise ExpectedError(f"{where}: {ident}: `portal` lleva `tipo` "
-                            f"({', '.join(am.PortalKind.values)}) y `valor`")
+                            f"({', '.join(MODEL_PORTAL_KINDS)}) y `valor`")
     if portal is not None and not isinstance(portal.get("coincide", True), bool):
         raise ExpectedError(f"{where}: {ident}: `portal.coincide` es verdadero o falso")
     dictamen = entry.get("dictamen") if entry.get("dictamen") in ("cumple", "no_cumple") else ""
@@ -845,8 +848,8 @@ def load_portal_cells(path, *, require_approval=True):
                 and isinstance(entry.get("fila"), int)):
             raise ExpectedError("una celda del Portal lleva `oferta` y `fila` numéricas")
         where = f"oferta {entry['oferta']}, fila {entry['fila']}"
-        if entry.get("tipo") not in am.PortalKind.values or not str(entry.get("valor") or "").strip():
-            raise ExpectedError(f"{where}: lleva `tipo` ({', '.join(am.PortalKind.values)}) y "
+        if entry.get("tipo") not in MODEL_PORTAL_KINDS or not str(entry.get("valor") or "").strip():
+            raise ExpectedError(f"{where}: lleva `tipo` ({', '.join(MODEL_PORTAL_KINDS)}) y "
                                 "`valor`")
         if not isinstance(entry.get("coincide"), bool):
             raise ExpectedError(f"{where}: `coincide` es verdadero o falso")
@@ -1381,8 +1384,8 @@ def _truth_portal_problem(offer, basis):
     esa oferta (`portal`: garantia, cotizacion, total o cuit; `valor`)."""
     from evaluon.portal import models as pm
     kind, value = basis.get("portal"), str(basis.get("valor") or "").strip()
-    if kind not in am.PortalKind.values or not value:
-        return ("el dato del Portal lleva `portal` (" + ", ".join(am.PortalKind.values)
+    if kind not in MODEL_PORTAL_KINDS or not value:
+        return ("el dato del Portal lleva `portal` (" + ", ".join(MODEL_PORTAL_KINDS)
                 + ") y `valor`")
     data = pm.PortalOfferData.objects.filter(offer=offer).first()
     if kind == am.PortalKind.COTIZACION:

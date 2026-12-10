@@ -10,13 +10,13 @@ requisito que pide presentar algo físicamente (un original, en la Mesa de Entra
 - si el pliego lo ata a una forma de garantía («en el caso de optar por garantías no
   electrónicas»), rige solo si el Portal informa que la oferta eligió esa forma; la forma no
   elegida ya la resolvió `guarantee_form.py` («No aplica») y sin el dato de la forma no se decide;
-- si lo ata a una marca del Portal («en caso que el sistema indique "Requiere presentar…"»), el
-  sistema no tiene esa marca entre los datos del Portal que importa: «no determinado» con la
-  pregunta a la Comisión de si el Portal lo marca, y el aviso de que, si lo marca y no consta, la
-  oferta no cumple. **Pendiente** (desvío aceptado por el Coordinador sobre T-257, por prudencia):
-  cuando el importador del Portal traiga la marca «Requiere presentar» de cada documento, esta
-  rama pasa a «no cumple» con el aviso de que puede faltar cargarlo, como la decisión del
-  2026-10-12;
+- si lo ata a una marca del Portal («en caso que el sistema indique "Requiere presentar…"»), decide el
+  dato de los requisitos de participación que la página del proceso informa (REQ-233, T-463 y T-464),
+  igual para todas las ofertas y antes de mirar la oferta: si ninguno se presenta en la Mesa de Entrada,
+  «cumple» propuesto (`presentacion_portal_electronica`); si alguno sí, «no determinado» con la
+  pregunta que lo nombra (`presentacion_portal_mesa`). Con el dato sin leer, la lista vacía o un
+  requisito de forma desconocida no se decide sin dato: «no determinado» con la pregunta a la Comisión
+  de si el Portal lo marca y el aviso de que, si lo marca y no consta, la oferta no cumple;
 - si rige y ni los documentos de la oferta ni su hoja de compliance la muestran (el modelo no ubicó
   ninguna cita, y la lectura fue completa): «no cumple», con el texto que avisa que puede faltar
   cargarlo (la constancia de la presentación o la hoja de compliance).
@@ -35,6 +35,7 @@ from dataclasses import replace
 
 from evaluon.assessment import combine, criteria, guarantee_form
 from evaluon.assessment.externals import fold, has_sheet
+from evaluon.assessment.models import PortalKind
 from evaluon.portal.models import PortalOfferData, PortalProcedureData
 
 RULE_MISSING = "presentacion_fisica_no_consta"
@@ -44,7 +45,7 @@ RULE_CIRCULAR = "presentacion_fisica_con_circular"
 # del proceso informa (`PortalProcedureData.requirements`), igual para todas las ofertas.
 RULE_PORTAL_ELECTRONIC = "presentacion_portal_electronica"
 RULE_PORTAL_DESK = "presentacion_portal_mesa"
-PORTAL_KIND = "requisito"
+PORTAL_KIND = PortalKind.REQUISITO.value
 FORM_ELECTRONIC, FORM_DESK, FORM_OTHER = "documentacion_electronica", "mesa_de_entrada", "otra"
 FORM_NAMES = {FORM_ELECTRONIC: "documentación electrónica", FORM_DESK: "Mesa de Entrada"}
 PORTAL_ELECTRONIC = ("Los requisitos de participación que el Portal informa para este procedimiento se "
@@ -54,6 +55,11 @@ PORTAL_DESK = ("El Portal informa que {where} se presenta en la Mesa de Entrada:
                "física que el pliego ata a esa marca. El sistema no la da por cumplida ni por incumplida.")
 PORTAL_DESK_QUESTION = ("¿Consta la presentación en la Mesa de Entrada de {where}? El Portal indica que "
                         "ese requisito se presenta allí.")
+PORTAL_CITE_LABEL = "Requisitos de participación"
+PORTAL_CITE_TEXT = ("Requisitos de participación del Portal: {listed} "
+                    "(enlace {url}, consultado el {date:%d/%m/%Y})")
+PORTAL_REQUIREMENT = "el requisito {numero} de la sección «{seccion}» ({descripcion})"
+PORTAL_REQUIREMENT_FORM = "{name}: {form}"
 CIRCULAR = ("Una circular aclara, modifica o suprime este requisito: puede decir que alcanza con la "
             "carga electrónica. El sistema no da por incumplida la presentación física.")
 CIRCULAR_QUESTION = ("¿Con la circular que alcanza a este requisito sigue haciendo falta la "
@@ -139,7 +145,7 @@ def _form_applies(text, offer):
 
 def _requirement_name(entry):
     """El requisito del Portal para nombrarlo: sección, número y descripción."""
-    return f"el requisito {entry['numero']} de la sección «{entry['seccion']}» ({entry['descripcion']})"
+    return PORTAL_REQUIREMENT.format(**{k: entry[k] for k in ("numero", "seccion", "descripcion")})
 
 
 def _portal_decision(combined, ctx):
@@ -158,10 +164,10 @@ def _portal_decision(combined, ctx):
         return None
     page = data.item.page
     listed = "; ".join(
-        f"{_requirement_name(entry)}: {FORM_NAMES[entry['forma']]}" for entry in items)
-    cite = {"item": data.item_id, "kind": PORTAL_KIND, "label": "Requisitos de participación",
-            "text": (f"Requisitos de participación del Portal: {listed} "
-                     f"(enlace {page.url}, consultado el {page.fetched_at:%d/%m/%Y})")}
+        PORTAL_REQUIREMENT_FORM.format(name=_requirement_name(entry), form=FORM_NAMES[entry["forma"]])
+        for entry in items)
+    cite = {"item": data.item_id, "kind": PORTAL_KIND, "label": PORTAL_CITE_LABEL,
+            "text": PORTAL_CITE_TEXT.format(listed=listed, url=page.url, date=page.fetched_at)}
     desk = [entry for entry in items if entry["forma"] == FORM_DESK]
     facts = {**combined.facts, "requisitos_portal": [
         {"seccion": e["seccion"], "numero": e["numero"], "forma": e["forma"]} for e in items]}

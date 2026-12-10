@@ -160,3 +160,85 @@ def test_the_cumple_of_the_portal_is_sent_to_the_second_reading(offer, procedure
                            group_documents=())
     assert verifier.skip_reason(cell) is None
 
+
+
+# --- Guardado de punta a punta (el esquema de T-474: clase `requisito`) ------------------------------------
+
+
+def save(rows, offer, text, combined):
+    """Aplica las reglas a un par y lo guarda como lo hace la evaluación (`_save_pair`), en una corrida
+    nueva; devuelve el resultado vuelto a leer de la base."""
+    from evaluon.assessment import models as am
+    from evaluon.assessment.services import evaluate
+
+    pair = evaluate.PairData(requirement=rows.requirement,
+                             text=SimpleNamespace(text=text, quotes=[], clarifications=[]),
+                             combined=combined)
+    pair.groups = [SimpleNamespace(index=0, result="no_consta", citations=[], portal=[],
+                                   unreadable=None, external=False)]
+    pair.rule = rules.apply(pair, ctx_of(offer))
+    run = am.Run.objects.create(
+        request=rows.request, offer=offer, matrix_version=rows.version, number=2,
+        channel=am.Channel.SCREEN, documents=[], norms={}, models_used={}, parameters={},
+        prompt_versions={})
+    result, question = evaluate._save_pair(run, offer, pair, offer.procedure)
+    return am.Result.objects.get(pk=result.pk), question
+
+
+def test_the_cumple_with_its_portal_citation_is_saved_and_read_back(rows, offer, procedure, portal):
+    """REQ-233: el «Cumple» de «todos electrónicos» se guarda con la regla y la cita de clase `requisito`
+    (con ítem y texto, y el resto de campos en nulo), y se vuelve a leer igual."""
+    from evaluon.assessment import models as am
+
+    save_requirements(procedure, portal, {"leida": True, "items": [item(1, ELECTRONIC)]})
+    result, question = save(rows, offer, MARKED, combine.Combined(outcome="sin_documento"))
+    assert result.outcome == "cumple" and result.facts["regla"] == "presentacion_portal_electronica"
+    assert question is None
+    cite = result.citations.get(kind=am.CitationKind.PORTAL)
+    assert cite.portal_kind == am.PortalKind.REQUISITO == "requisito"
+    assert cite.portal_item_id == portal.pk and cite.text
+    assert "https://portal.invalid/cuadro" in cite.text
+    for empty in ("document", "reading", "page", "char_start", "char_end", "requirement_quote",
+                  "norm_unit", "answer"):
+        assert getattr(cite, empty) is None, empty
+
+
+def test_the_desk_branch_is_saved_with_its_question(rows, offer, procedure, portal):
+    """REQ-233: la rama «Mesa de Entrada» se guarda como «No determinado», con la pregunta que nombra el
+    requisito y la cita del Portal."""
+    from evaluon.assessment import models as am
+
+    save_requirements(procedure, portal, {"leida": True, "items": [item(4, DESK)]})
+    result, question = save(rows, offer, MARKED, combine.Combined(outcome="sin_documento"))
+    assert result.outcome == "no_determinado" and result.facts["regla"] == "presentacion_portal_mesa"
+    assert question is not None and "Requisito inventado 4" in question.text
+    assert result.citations.get(kind=am.CitationKind.PORTAL).portal_kind == "requisito"
+
+
+# --- El modelo no escribe la clase `requisito` ---------------------------------------------------------------
+
+
+def test_the_class_requisito_is_not_one_the_model_or_the_lists_can_write(offer, tmp_path):
+    """REQ-233: los validadores del dato del Portal aceptan las cuatro clases de siempre y rechazan
+    `requisito`; los mensajes de error no la nombran."""
+    from evaluon.assessment import evaluation as ev
+    from tests.assessment.test_evaluation import _list_with
+
+    assert ev.MODEL_PORTAL_KINDS == ("garantia", "cotizacion", "total", "cuit")
+
+    def bad(raw):
+        raw["ofertas"][0]["requisitos"][5]["portal"] = {"tipo": "requisito", "valor": "1"}
+    with pytest.raises(ev.ExpectedError, match="portal") as error:
+        ev.load_expected(_list_with(tmp_path, bad))
+    assert "garantia, cotizacion, total, cuit" in str(error.value)
+    assert "requisito)" not in str(error.value) and ", requisito" not in str(error.value)
+
+    problem = ev._truth_portal_problem(offer, {"portal": "requisito", "valor": "1"})
+    assert problem and "requisito" not in problem and "garantia, cotizacion, total, cuit" in problem
+
+    cells = tmp_path / "celdas.yaml"
+    cells.write_text("visto_bueno: ok\nceldas:\n- {oferta: 1, fila: 1, tipo: requisito, valor: '1',"
+                     " coincide: true}\n", encoding="utf-8")
+    with pytest.raises(ev.ExpectedError) as error:
+        ev.load_portal_cells(cells)
+    assert "requisito" not in str(error.value).split("lleva")[-1]
