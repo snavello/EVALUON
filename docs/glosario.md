@@ -553,7 +553,7 @@ Qué significa cada prefijo:
 | **T-470** | 032 | Mostrar en la ficha del punto qué confirmó y qué no la segunda lectura, las dos conclusiones y la nota del modelo | terminada |
 | **T-471** | 032 | Probar que ningún «Cumple» nuevo se salta la segunda lectura y que ninguna regla nueva usa palabras del texto libre del… | terminada |
 | **T-472** | 032 | Aplicar las reglas nuevas a las salidas guardadas del caso real, sin evaluar, y contar por causa qué puntos cambiarían | bloqueada |
-| **T-473** | 032 | Completar el piloto, abrir la versión nueva de la matriz, evaluar las tres ofertas y medir una sola vez contra el umbral | en curso |
+| **T-473** | 032 | Completar el piloto, abrir la versión nueva de la matriz, evaluar las tres ofertas y medir una sola vez contra el umbral | terminada |
 | **T-474** | 032 | Admitir en la base la cita del Portal de clase «requisito de participación», que la regla de presentación necesita… | terminada |
 | **T-475** | 032 | Mandar a «Para revisar» el punto cuya condición quedó «no se da» por un «no consta» con párrafo copiado y sin nada del… | terminada |
 | **T-476** | 032 | Mandar a revisión el «no consta» con párrafo escrito y no encontrado, guardar en campos cerrados la respuesta del… | terminada |
