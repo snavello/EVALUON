@@ -214,4 +214,7 @@ Ficha (T-470):
 
 ## Cierre (Coordinador)
 
+Después de la medición de la feature (T-473), como paso aparte: activar en el piloto la etapa del verificador externo y medir cuántos «Cumple» objeta (ADR-0104, punto 10). No se mezcla con la medición de la feature.
+
+
 Además de la suite completa, el control de números, la auditoría y el tablero: rehacer el documento del procedimiento con el caso real (capturas, mapa de números y anexo de hallazgos) y hacerlo verificar dato por dato, porque esta feature mueve los números y agrega textos en pantalla (pedido del responsable del 2026-12-09). El documento es local y no va al repositorio.
