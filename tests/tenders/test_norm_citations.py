@@ -405,3 +405,44 @@ def test_forms_of_the_real_tender_text(name, text, expected):
     de más y el artículo huérfano que hereda la norma del siguiente de su oración (sin otra norma en
     el medio y sin «de/del …» que lo ate a otro documento)."""
     assert keys(text) == [(n, a, i) for n, a, i in expected]
+
+
+D = "Decreto 310/2018"
+
+
+@pytest.mark.parametrize("text", [
+    "Presentar el artículo 5 la circular y el artículo 7 del Decreto 310/2018.",
+    "Ver art. 5 N.º 2/2020 de la circular; art. 7 de la Ley 25.164/99.",
+    "El artículo 5; la cláusula 9 del PBCP; el artículo 7 del Decreto 310/2018.",
+    "Ver artículo 5 ley 25 y artículo 7 del Decreto 310/2018.",
+    "Ver art. 5 Ley General; art. 7 del Decreto 310/2018.",
+    "Ver art. 6 manual de procedimientos y artículo 7 del Decreto 310/2018.",
+    "Ver art. 5 en la Licitación Nro. 4/2024, art. 7 de la Ley 25.164/99.",
+    "Ver el artículo 5, la circular 3 y el artículo 7 del Decreto 310/2018.",
+    "Ver el artículo 5, el contrato y el artículo 7 del Decreto 310/2018.",
+    "Ver el artículo 5, la oferta presentada, y el artículo 7 del Decreto 310/2018.",
+    "Ver el artículo 5, lo previsto en el presente pliego y el artículo 7 del Decreto 310/2018.",
+    "Ver el artículo 5, la resolución 12 y el artículo 7 del Decreto 310/2018.",
+    "Ver el artículo 5, de la ficha, y el artículo 7 del Decreto 310/2018.",
+])
+def test_orphan_does_not_inherit_a_foreign_norm(text):
+    """REQ-238 (H-467-5): sin coma o «y» justo después, con «;», con otro documento o norma
+    en el medio, o con «de/del», el artículo huérfano no hereda: solo sale el que tiene su norma."""
+    assert [k[1] for k in keys(text)] == ["7"]
+
+
+def test_orphan_inheritance_does_not_cross_a_sentence():
+    """REQ-238: la herencia es dentro de la oración: un artículo de la oración anterior no hereda."""
+    assert keys("Ver el artículo 5, y más cosas. Además el artículo 7 del Decreto 310/2018.") == [
+        (D, "7", "")]
+
+
+def test_orphan_inheritance_respects_the_maximum_distance():
+    """REQ-238: hasta `MAX_ORPHAN_SPAN` caracteres hereda; más allá, no."""
+    def text(words):
+        return "Ver el artículo 5, " + "palabra " * words + "y el artículo 7 del Decreto 310/2018."
+
+    near, far = text(55), text(70)
+    assert len(near) < nc.MAX_ORPHAN_SPAN + 60 and len(far) > nc.MAX_ORPHAN_SPAN + 60
+    assert [k[1] for k in keys(near)] == ["5", "7"]
+    assert [k[1] for k in keys(far)] == ["7"]

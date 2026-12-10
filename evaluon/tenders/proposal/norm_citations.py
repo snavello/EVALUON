@@ -101,9 +101,19 @@ _NORM = re.compile(
     r"\b(?P<type>decreto|disposicion|ley|resolucion(?:\s+general)?|decision\s+administrativa)\b"
     r"[^0-9]{0,40}?(?P<num>\d{1,3}(?:\.\d{3})+|\d{1,5})\s*/\s*(?P<year>\d{4}|\d{2})\b(?!\s*/)")
 _SENTENCE_END = re.compile(r"\.\s+(?=[A-ZÁÉÍÓÚ][a-záéíóú]+)")
-# Un artículo «huérfano»: lo que le sigue no es «de/del …» (que lo ata a un documento, sea la
-# norma, «del contrato», «de la circular» o «del presente pliego»).
-_NOT_OF = re.compile(r"[\s,;]*(?![\s,;])(?!(?:de|del)\b)")
+# Un artículo «huérfano» (sin norma propia) hereda la de un artículo posterior de su oración solo si:
+# (1) justo después de su número y sus complementos viene una coma o «y»/«e» y no «de/del …»
+#     (que lo ata a un documento: la norma, «del contrato», «de la circular»);
+# (2) entre ambos no hay punto y coma ni palabra de otro documento (`_OTHER_DOC`: circular,
+#     cláusula, contrato, oferta, licitación, manual, PBCP, «presente/este pliego», un tipo de norma
+#     con o sin número, «N.º/Nro. + número»);
+# (3) no hay otra norma con año en el medio (es la misma norma del siguiente) y la distancia no
+#     pasa de `MAX_ORPHAN_SPAN`; y todo en la misma oración.
+_ORPHAN_START = re.compile(r"\s*(?:,|(?:y|e)\b)[\s,]*(?![\s,])(?!(?:de|del)\b)")
+_OTHER_DOC = re.compile(
+    r"\b(?:circular\w*|clausulas?|contratos?|ofertas?|licitacion\w*|manual\w*|pbcp"
+    r"|(?:presente|este)\s+pliego|leyes|ley|decretos?|resoluc\w+|disposic\w+"
+    r"|decision(?:es)?\s+administrativa\w*|(?:n[º°]|nro\.?)\s*\d)")
 
 # El PUENTE: lo único que puede haber entre el artículo (con su inciso o párrafo) y la norma que
 # lo aprueba o lo contiene. Lista cerrada de formas del pliego, sobre el texto sin tildes; otra
@@ -202,7 +212,7 @@ def parse(text):
     """Los artículos con norma de número y año que cita `text`, en el orden del texto y sin
     repetir. Solo expresiones sobre el texto del pliego; una cita sin norma no sale. Un artículo
     con la norma al final de una lista («artículos 16, …, 17 y 18 del Anexo de la Disposición X»)
-    la hereda si lo que le sigue no es «de/del …» y no hay otra norma en el medio."""
+    la hereda con las condiciones de `_ORPHAN_START` y `_OTHER_DOC`."""
     original = text or ""
     folded = fold(original)
     found, seen = [], set()
@@ -224,14 +234,16 @@ def parse(text):
             norm = next((n for n in norms if n.start() >= mention.end()), None)
             bridged = (norm is not None and norm.start() - mention.end() <= MAX_GAP
                        and _is_bridge(part[mention.end():norm.start()]))
-            orphan = bool(_NOT_OF.match(part, mention.end())) and norm is not None
+            orphan = bool(_ORPHAN_START.match(part, mention.end())) and norm is not None
             mentions.append({"start": start, "end": mention.end(), "elements": elements,
                              "norm": norm, "chosen": norm if bridged else None,
                              "orphan": orphan and not bridged})
         for index in range(len(mentions) - 2, -1, -1):
             this, nxt = mentions[index], mentions[index + 1]
+            between = part[this["end"]:nxt["start"]]
             if (this["orphan"] and nxt["chosen"] is not None and nxt["chosen"] is this["norm"]
-                    and nxt["start"] - this["end"] <= MAX_ORPHAN_SPAN):
+                    and nxt["start"] - this["end"] <= MAX_ORPHAN_SPAN
+                    and ";" not in between and not _OTHER_DOC.search(between)):
                 this["chosen"] = this["norm"]
         for item in mentions:
             norm = item["chosen"]
