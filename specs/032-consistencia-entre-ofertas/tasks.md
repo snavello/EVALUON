@@ -2,7 +2,7 @@
 
 Plan: `specs/032-consistencia-entre-ofertas/plan.md`
 
-Despliegue: pendiente
+Despliegue: aprobado 2026-12-10
 
 > El tablero (`docs/tablero.md`) se genera de este archivo. Al aprobarse el despliegue, la línea de arriba pasa a `Despliegue: aprobado AAAA-MM-DD`.
 
@@ -55,11 +55,11 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 | T-469 | Dar al modelo primero los artículos que el requisito cita y registrar cuáles recibió | REQ-238 | T-467 | terminada |
 | T-470 | Mostrar en la ficha del punto qué confirmó y qué no la segunda lectura, las dos conclusiones y la nota del modelo | REQ-235, REQ-236, REQ-237 | T-464, T-465, T-466 | terminada |
 | T-471 | Probar que ningún «Cumple» nuevo se salta la segunda lectura y que ninguna regla nueva usa palabras del texto libre del modelo | REQ-239 | T-464, T-465, T-466 | terminada |
-| T-472 | Aplicar las reglas nuevas a las salidas guardadas del caso real, sin evaluar, y contar por causa qué puntos cambiarían | REQ-233, REQ-234, REQ-235, REQ-237, REQ-238, REQ-239 | T-461, T-463, T-464, T-465, T-466, T-467, T-468, T-469, T-470, T-471 | pendiente |
-| T-473 | Completar el piloto, abrir la versión nueva de la matriz, evaluar las tres ofertas y medir una sola vez contra el umbral | REQ-233, REQ-234, REQ-235, REQ-236, REQ-237, REQ-238, REQ-239 | T-461, T-472 | pendiente |
+| T-472 | Aplicar las reglas nuevas a las salidas guardadas del caso real, sin evaluar, y contar por causa qué puntos cambiarían | REQ-233, REQ-234, REQ-235, REQ-237, REQ-238, REQ-239 | T-461, T-463, T-464, T-465, T-466, T-467, T-468, T-469, T-470, T-471 | bloqueada |
+| T-473 | Completar el piloto, abrir la versión nueva de la matriz, evaluar las tres ofertas y medir una sola vez contra el umbral | REQ-233, REQ-234, REQ-235, REQ-236, REQ-237, REQ-238, REQ-239 | T-461, T-472 | en curso |
 | T-474 | Admitir en la base la cita del Portal de clase «requisito de participación», que la regla de presentación necesita guardar | REQ-233 | T-462 | terminada |
 | T-475 | Mandar a «Para revisar» el punto cuya condición quedó «no se da» por un «no consta» con párrafo copiado y sin nada del tema en la lectura del requisito | REQ-234 | T-465 | terminada |
-| T-476 | Mandar a revisión el «no consta» con párrafo escrito y no encontrado, guardar en campos cerrados la respuesta del control local y usarla en la ficha, y poner al día la medición | REQ-234, REQ-236, REQ-239 | T-470, T-471, T-475 | en curso |
+| T-476 | Mandar a revisión el «no consta» con párrafo escrito y no encontrado, guardar en campos cerrados la respuesta del control local y usarla en la ficha, y poner al día la medición | REQ-234, REQ-236, REQ-239 | T-470, T-471, T-475 | terminada |
 
 **Qué se puede hacer en paralelo** (sin dependencia entre sí y sin archivos compartidos):
 
@@ -220,7 +220,9 @@ Aprobadas el 2026-12-10 («Están ok todas»):
 17. Artículos a la vista (ficha, «Ver el detalle»): «Al evaluar este punto, el sistema tuvo a la vista: [norma, art. N] y [norma, art. N].» Si quedaron artículos afuera por el tope: «Quedó afuera 1 artículo citado por el requisito, por el límite de lo que se le da a leer al sistema.»
 La frase 7 queda como salió: empieza «Sin dato suficiente para decidir.» y nombra «el requisito [técnico | administrativo | económico] [N]».
 
-Pendiente de aprobación: el texto del párrafo escrito y no encontrado (T-476).
+Aprobada por delegación (ADR-0106, punto 5), párrafo escrito y no encontrado (ficha): «Falta saber si este punto aplica. La lectura no encontró que se dé la condición, pero escribió un párrafo que el sistema no pudo ubicar en los archivos de la oferta. Indique si el punto rige para esta oferta.»
+
+T-472 (ensayo sin placa) no se hace: la reemplaza la prueba directa con la oferta más chica dentro de T-473 (ADR-0106, punto 6). Figura «bloqueada» porque el tablero no tiene un estado «retirada».
 
 ## Cierre (Coordinador)
 
