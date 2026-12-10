@@ -561,17 +561,17 @@ Qué significa cada prefijo:
 | **T-474** | 032 | Admitir en la base la cita del Portal de clase «requisito de participación», que la regla de presentación necesita… | terminada |
 | **T-475** | 032 | Mandar a «Para revisar» el punto cuya condición quedó «no se da» por un «no consta» con párrafo copiado y sin nada del… | terminada |
 | **T-476** | 032 | Mandar a revisión el «no consta» con párrafo escrito y no encontrado, guardar en campos cerrados la respuesta del… | terminada |
-| **T-478** | 033 | Contar, sin modificar nada ni enviar nada, cuántos «Cumple» del caso real son candidatos, cuáles se descartan y por qué… | en verificación |
-| **T-479** | 033 | Agregar al esquema la etapa de la autorización y el pedido de cola de la segunda lectura | en curso |
-| **T-480** | 033 | Hacer que la puerta exija la autorización también a esta etapa, la deje solo en modo directo y excluya los documentos… | pendiente |
-| **T-481** | 033 | Hacer que el verificador use la decisión previa y la autorización, guarde solo los puntos enviados sin pisar decisiones… | pendiente |
-| **T-482** | 033 | Armar la lista de lo que saldría, con su costo estimado, y la autorización del evaluador para esta etapa | pendiente |
-| **T-483** | 033 | Hacer que el servicio con salida atienda el pedido: enviar punto por punto, guardar todo en una transacción y permitir… | pendiente |
-| **T-484** | 033 | Mostrar en la sección «Evaluación y dictamen» el mosaico de la segunda lectura, con la lista, el aviso, el costo y el… | pendiente |
-| **T-485** | 033 | Probar que no queda un tercer camino por el que esta etapa envíe algo sin autorización ni protección por clase | pendiente |
-| **T-486** | 033 | Poner al día los comentarios del servicio de envío y el instructivo para que nombren las dos etapas | pendiente |
-| **T-487** | 033 | Calcular, sin enviar nada, lo que saldría de los 8 puntos del caso real y comprobar que el mensaje de cada uno no cambió | pendiente |
-| **T-488** | 033 | Desplegar al piloto, dejar que un evaluador autorice y haga el envío real desde la pantalla y medir una sola vez contra… | pendiente |
+| **T-478** | 033 | Contar, sin modificar nada ni enviar nada, cuántos «Cumple» del caso real son candidatos, cuáles se descartan y por qué… | terminada |
+| **T-479** | 033 | Agregar al esquema la etapa de la autorización y el pedido de cola de la segunda lectura | terminada |
+| **T-480** | 033 | Hacer que la puerta exija la autorización también a esta etapa, la deje solo en modo directo y excluya los documentos… | terminada |
+| **T-481** | 033 | Hacer que el verificador use la decisión previa y la autorización, guarde solo los puntos enviados sin pisar decisiones… | terminada |
+| **T-482** | 033 | Armar la lista de lo que saldría, con su costo estimado, y la autorización del evaluador para esta etapa | terminada |
+| **T-483** | 033 | Hacer que el servicio con salida atienda el pedido: enviar punto por punto, guardar todo en una transacción y permitir… | terminada |
+| **T-484** | 033 | Mostrar en la sección «Evaluación y dictamen» el mosaico de la segunda lectura, con la lista, el aviso, el costo y el… | terminada |
+| **T-485** | 033 | Probar que no queda un tercer camino por el que esta etapa envíe algo sin autorización ni protección por clase | terminada |
+| **T-486** | 033 | Poner al día los comentarios del servicio de envío y el instructivo para que nombren las dos etapas | terminada |
+| **T-487** | 033 | Calcular, sin enviar nada, lo que saldría de los 8 puntos del caso real y comprobar que el mensaje de cada uno no cambió | terminada |
+| **T-488** | 033 | Desplegar al piloto, dejar que un evaluador autorice y haga el envío real desde la pantalla y medir una sola vez contra… | en curso |
 | **T-490** | 034 | Escribir la función única que clasifica un punto como probable a partir de lo ya guardado, y sumar su conteo al comando… | terminada |
 | **T-491** | 034 | Ensayar la función, solo lectura, sobre la evaluación guardada del caso real y comparar con los diez puntos de la spec | terminada |
 | **T-492** | 034 | Llevar la cuenta única de cinco a siete resultados y hacer que todas las pantallas lean la clasificación de la misma… | terminada |
