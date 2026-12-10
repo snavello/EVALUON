@@ -15,8 +15,9 @@ con el modelo (P3):
 | algún grupo dice `si` con una cita ubicada (y ninguno dice `no` con cita ubicada) | **se da** |
 | un grupo dice `si` y otro `no`, los dos con cita ubicada | no se sabe (se contradicen) |
 | algún grupo dice `no` con cita ubicada (de la oferta o del Portal), ninguno dice `si`, ninguno señaló una contradicción y se leyó toda la oferta | **no se da**, con la cita |
-| ningún grupo cita nada ni dice `si`, y se leyó toda la oferta (`criteria.complete`) | **no se da**, con los documentos leídos nombrados |
-| un `si` sin cita ubicada, un `no_consta` que cita dos textos (se contradicen), un `no_consta` con una cita (no dijo si se da), una cita que no se ubicó | no se sabe |
+| ningún grupo dice `si` ni `no` con cita ubicada y se leyó toda la oferta (`criteria.complete`): todos `no_consta`, con o sin un párrafo copiado al lado (T-465, REQ-234) | **no se da**, con los documentos leídos nombrados; el párrafo ubicado se guarda como `texto_mirado` y no decide |
+| un `si` sin cita ubicada, un `no_consta` que cita dos textos (se contradicen), una cita de un `no` que no se ubicó | no se sabe |
+| un `no_consta` con un párrafo y la lectura incompleta o un `no` con cita ubicada al lado | no se sabe |
 | lectura incompleta, un grupo con la salida inválida o sin respuesta | no se sabe |
 
 El silencio solo vale con la lectura completa de la oferta, tal como está hoy: sin páginas sin leer,
@@ -35,6 +36,17 @@ condición no se da. **Sin condición usable, nunca «No aplica»**: un requisit
 `depends_on`, o con uno de una palabra o de menos de `MIN_CHARS` caracteres (la clasificación acepta
 cualquier tramo literal: aviso H-1 de la verificación de T-388), se evalúa normal y queda una anomalía.
 Si el requisito trae una opción con nombre, la condición es «La oferta usa la opción «…»».
+
+**Manda la condición, salvo contradicción (T-465, REQ-235; ADR-0104, decisión 3).** Si la condición no se da
+y eso se funda en una cita (de la oferta o del Portal; `BASIS_QUOTE`) y la oferta se leyó completa, las
+conclusiones de la lectura propia ya no la frenan: si no se le oponen (concluyó «cumple» o solo trajo
+citas y datos sueltos) el punto es «No aplica» y `facts.condicion_verificada.lectura_propia` guarda la
+conclusión dejada de lado; si concluyó «no cumple» (resultado, propuesto, grupo o condición) o el campo
+cerrado `usa_opcion` dice `si`, va a «Para revisar» por `_unsure` con
+`por_que_no_se_sabe = lectura_contradice_condicion`, el nombre «Falta saber si este punto aplica»
+(`condicion_sin_determinar`) y las dos conclusiones guardadas. Una conclusión que no se pudo sostener
+(`_unsound`) sigue bloqueando. La condición fundada en «no consta» (`BASIS_READING`) conserva la doble
+llave tal como está. Ninguna regla lee palabras del texto libre del modelo: solo campos cerrados.
 
 **La misma cita no es «tema mostrado» (T-411, ajuste A).** Si la condición «no se da» por una cita de
 la oferta, las citas de la lectura propia del requisito que son ESE mismo texto no cuentan en la doble
@@ -105,6 +117,8 @@ ANOMALY_YES_WITHOUT_QUOTE = "condicion_si_sin_cita"
 ANOMALY_NO_WITHOUT_QUOTE = "condicion_no_sin_cita"
 ANOMALY_UNANSWERED = "condicion_sin_respuesta"
 
+# La condición no se da y la lectura del requisito concluyó otra cosa (REQ-235, T-465).
+WHY_CONTRADICTS = "lectura_contradice_condicion"
 # Por qué no se sabe, dicho para la explicación de la celda (lenguaje llano).
 WHY = {
     "lectura_incompleta": "hay partes de la oferta que no se pudieron leer",
@@ -122,6 +136,9 @@ WHY = {
     "no_entra": "la condición es demasiado larga para comprobarla junto con los documentos",
     "no_se_comprobo": "la condición no se comprobó",
 }
+# La causa de T-465 va aparte de `WHY`: la frase llana de la ficha (`opinion.UNKNOWN_CONDITION`) es de T-470.
+WHY_OWN = {WHY_CONTRADICTS: ("la oferta muestra que la condición no se da, pero la lectura del requisito "
+                              "concluyó que no se cumple")}
 # La causa que cuenta como lectura incompleta (la duda se llama así) y las demás.
 INCOMPLETE_WHY = ("lectura_incompleta",)
 # Los motivos con que otra regla o el flujo ya decidió el punto: no se pisan.
@@ -245,13 +262,16 @@ def decide(answers, *, complete):
         # La instrucción pide citar los dos textos de una contradicción (T-401, H4): con uno solo no lo es.
         return ANSWER_UNKNOWN, "", "contradiccion"
     if any(a.raw == "no_consta" and a.wrote for a in answers):
-        located = any(a.raw == "no_consta" and a.wrote and a.quotes for a in answers)
-        return ANSWER_UNKNOWN, "", "cita_sin_respuesta" if located else "citas_sin_ubicar"
+        # REQ-234 (T-465): con la oferta leída completa y sin un `no` con cita ubicada, el campo cerrado
+        # `no_consta` manda: el párrafo copiado al lado no decide (sigue abajo, como si no lo hubiera).
+        if not complete or "no" in effective:
+            located = any(a.raw == "no_consta" and a.wrote and a.quotes for a in answers)
+            return ANSWER_UNKNOWN, "", "cita_sin_respuesta" if located else "citas_sin_ubicar"
     if "no" in effective:
         if not complete:
             return ANSWER_UNKNOWN, "", "lectura_incompleta"
         return ANSWER_NOT_GIVEN, BASIS_QUOTE, ""
-    if any(a.wrote for a in answers):
+    if any(a.wrote for a in answers if a.raw != "no_consta"):
         return ANSWER_UNKNOWN, "", "citas_sin_ubicar"
     if not complete:
         return ANSWER_UNKNOWN, "", "lectura_incompleta"
@@ -273,6 +293,7 @@ class Verdict:
     groups: list = field(default_factory=list)
     requests: int = 0
     instruction: dict | None = None
+    looked: list = field(default_factory=list)
 
     def record(self):
         """`facts.condicion_verificada` (P6): todo lo que se comprobó, para reconstruirlo."""
@@ -281,6 +302,8 @@ class Verdict:
                 "fundamento": self.basis, "por_que_no_se_sabe": self.why,
                 "citas": list(self.quotes), "documentos_leidos": list(self.documents),
                 "grupos": [g.record() for g in self.groups], "pedidos": self.requests}
+        if self.looked:
+            data["texto_mirado"] = list(self.looked)
         if self.instruction:
             data["instruccion"] = dict(self.instruction)
         return data
@@ -293,8 +316,13 @@ def verdict_of(condition, answers, *, complete, documents, requests=0, instructi
     if answer != ANSWER_UNKNOWN and basis == BASIS_QUOTE:
         wanted = "si" if answer == ANSWER_GIVEN else "no"
         quotes = [q for a in answers if a.effective == wanted for q in a.quotes]
+    looked = []
+    if answer == ANSWER_NOT_GIVEN and basis == BASIS_READING:
+        # REQ-234: el párrafo que el sistema ubicó en los archivos se guarda para mostrarlo como lo que
+        # miró; no decide. Uno que no se ubicó solo se cuenta (`citas_escritas`, `citas_ubicadas`).
+        looked = [q for a in answers if a.raw == "no_consta" for q in a.quotes]
     return Verdict(condition, answer, basis, why, quotes, list(documents), list(answers), requests,
-                   instruction)
+                   instruction, looked)
 
 
 def portal_verdict(condition, offer, *, documents=()):
@@ -540,11 +568,13 @@ def _quote_text(quote):
     return f"la oferta dice: «{quote['texto']}»{where}"
 
 
-def _not_applicable(pair, ctx, verdict, ignored=(), aside=None):
+def _not_applicable(pair, ctx, verdict, ignored=(), aside=None, set_aside=False):
     combined = pair.combined
     text = verdict.condition.text
     titles = criteria.documents_read(ctx)
     record = verdict.record()
+    if set_aside:
+        record["lectura_propia"] = _own_record(pair)   # REQ-235: la conclusión que se dejó de lado
     if ignored:
         record["lectura_propia_mismo_texto"] = list(ignored)
     if aside:
@@ -564,16 +594,59 @@ def _not_applicable(pair, ctx, verdict, ignored=(), aside=None):
                "condicion_verificada": record, "documentos_leidos": titles})
 
 
+def _own_record(pair):
+    """La conclusión de la lectura propia del requisito, para guardarla junto a la de la condición (P6)."""
+    combined = pair.combined
+    record = {"resultado": combined.outcome, "citas": len(combined.citations or [])}
+    if combined.proposed:
+        record["propuesto"] = combined.proposed
+    return record
+
+
+def _own_conclusions(pair):
+    """Las conclusiones («cumple» o «no cumple») de la lectura propia: del resultado, de lo propuesto, de
+    cada grupo y de cada condición que revisó el modelo. Solo campos cerrados."""
+    combined = pair.combined
+    found = {combined.outcome, combined.proposed}
+    found |= {getattr(g, "result", "") for g in getattr(pair, "groups", None) or []}
+    records = [item for items in (getattr(pair, "conditions", None) or {}).values()
+               for item in items] + criteria.conditions_of(pair)
+    for item in records:
+        found |= {item.get("resultado_modelo"), item.get("resultado")}
+    return {c for c in found if _concluded(c)}
+
+
+def _unsound(pair):
+    """Si la conclusión de la lectura propia no se pudo sostener o el par lo trata otra regla o causa: sigue
+    bloqueando el «No aplica» (`_protected` y las dudas de la lectura)."""
+    return _protected(pair) or pair.combined.doubt in (
+        combine.NO_CITATION, combine.UNCORROBORATED, combine.CONTRADICTION, combine.NOT_EVALUATED,
+        combine.DOUBT)
+
+
+def _decided_by_condition(pair, verdict):
+    """REQ-235 (T-465; ADR-0104, decisión 3): con la condición que no se da fundada en una cita de la
+    oferta o en un dato del Portal, manda la condición. Devuelve `"no_aplica"` si la lectura propia no se
+    le opone (concluyó «cumple» o solo trajo citas y datos sueltos), `"contradice"` si concluyó «no
+    cumple» o marcó `usa_opcion = si`, y `None` si no se suelta (fundada en «no consta», una conclusión que
+    no se pudo sostener o una lectura que no se hizo). Solo con campos cerrados."""
+    if verdict.basis != BASIS_QUOTE or _unsound(pair):
+        return None
+    if combine.OUT_NO_CUMPLE in _own_conclusions(pair) or "si" in (
+            getattr(pair, "option_use", None) or {}).values():
+        return "contradice"
+    return "no_aplica"
+
+
 def _unsure(pair, verdict, why):
     combined = pair.combined
     text = verdict.condition.text
-    reason = WHY.get(why, WHY["no_se_comprobo"])
+    reason = WHY_OWN.get(why) or WHY.get(why, WHY["no_se_comprobo"])
     incomplete = why in INCOMPLETE_WHY
     record = {**verdict.record(), "respuesta": ANSWER_UNKNOWN, "respuesta_del_paso": verdict.answer,
               "por_que_no_se_sabe": why}
-    if combined.outcome == combine.OUT_NO_CUMPLE:
-        record["lectura_propia"] = {"resultado": combined.outcome,
-                                    "citas": len(combined.citations or [])}
+    if combined.outcome == combine.OUT_NO_CUMPLE or why == WHY_CONTRADICTS:
+        record["lectura_propia"] = _own_record(pair)
     return replace(
         combined, outcome=combine.OUT_NO_DETERMINADO,
         doubt=combine.INCOMPLETE if incomplete else combine.NO_DATA, ask=True, proposed="",
@@ -626,7 +699,14 @@ def rule(pair, ctx):
     else:
         ignored, aside = [], {}
         if shows_topic(pair, verdict, ignored, ctx, aside):
-            return None
+            # REQ-235: la lectura propia muestra su tema; manda la condición si se funda en una cita o en
+            # el Portal y la lectura completa, salvo contradicción.
+            decided = _decided_by_condition(pair, verdict) if criteria.complete(combined) else None
+            if decided == "no_aplica":
+                return _not_applicable(pair, ctx, verdict, ignored, aside, set_aside=True)
+            if decided != "contradice":
+                return None
+            return _unsure(pair, verdict, WHY_CONTRADICTS)
         if criteria.complete(combined):
             return _not_applicable(pair, ctx, verdict, ignored, aside)
         why = "lectura_incompleta"
