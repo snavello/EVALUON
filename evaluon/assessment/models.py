@@ -276,6 +276,8 @@ class PortalKind(models.TextChoices):
     COTIZACION = "cotizacion", "Cotización"
     TOTAL = "total", "Total"
     CUIT = "cuit", "CUIT"
+    # T-474 (spec 032, REQ-233): requisitos de participación leídos de la página del Portal.
+    REQUISITO = "requisito", "requisito de participación"
 
 
 # Campos propios de cada clase de cita: los de su clase se exigen y los demás quedan vacíos.
