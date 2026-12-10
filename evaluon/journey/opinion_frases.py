@@ -82,7 +82,7 @@ PORTAL_ELECTRONIC_MANY = ('El Portal no pide presentar nada en Mesa de Entrada: 
                           'dicen "Requiere adjuntar documentación electrónica".')
 PORTAL_ELECTRONIC_ONE = ('El Portal no pide presentar nada en Mesa de Entrada: el requisito que lista dice '
                          '"Requiere adjuntar documentación electrónica".')  # singular de la frase 6
-PORTAL_DESK_SENTENCE = ("El Portal pide presentar en Mesa de Entrada el requisito {where}. "
+PORTAL_DESK_SENTENCE = ("El Portal pide presentar en Mesa de Entrada {where}. "
                         "¿Consta esa presentación?")
 NOT_APPLICABLE_OWN_CUMPLE = ("Este punto rige solo si {cond}, y {who} que no. La lectura del requisito había "
                              "concluido que cumple.")
@@ -286,10 +286,22 @@ def _portal_forms(facts):
     return op._list(facts.get("requisitos_portal"))
 
 
+# Las tres partes de los requisitos de participación del Portal (`portal/parsing/pagina.py`), en singular.
+PORTAL_SECTIONS = {"economicos": "económico", "tecnicos": "técnico", "administrativos": "administrativo"}
+
+
 def _desk_where(facts):
-    """«Técnicos 2 y Económicos 3»: sección y número de los requisitos del Portal que piden Mesa de Entrada."""
-    return " y ".join(f"{op._text(e.get('seccion'))} {e.get('numero')}".strip()
-                      for e in _portal_forms(facts) if e.get("forma") == presentation.FORM_DESK)
+    """«el requisito técnico 1 y el requisito económico 3»: los requisitos del Portal que piden Mesa de
+    Entrada. Una sección que no es una de las tres: «el requisito N de la sección «…»»."""
+    names = []
+    for entry in _portal_forms(facts):
+        if entry.get("forma") != presentation.FORM_DESK:
+            continue
+        section, number = op._text(entry.get("seccion")), entry.get("numero")
+        known = PORTAL_SECTIONS.get(section)
+        names.append(f"el requisito {known} {number}" if known
+                     else f"el requisito {number} de la sección «{section}»")
+    return " y ".join(names)
 
 
 def _own_cumple(facts):

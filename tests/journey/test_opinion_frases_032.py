@@ -41,7 +41,7 @@ ELECTRONICA = "Requiere adjuntar documentación electrónica"
 
 def lista_portal(*formas):
     """`facts.requisitos_portal` de la regla de presentación: sección, número y forma de cada uno."""
-    secciones = ("Administrativos", "Técnicos", "Económicos")
+    secciones = ("administrativos", "tecnicos", "economicos")
     return [{"seccion": secciones[i % 3], "numero": i + 1, "forma": forma}
             for i, forma in enumerate(formas)]
 
@@ -77,7 +77,7 @@ def test_req236_frase_7_el_portal_pide_papel_nombra_el_requisito(caso):
                    facts={"regla": RULE_PORTAL_DESK,
                           "requisitos_portal": lista_portal(FORM_ELECTRONIC, FORM_DESK)})
     ver(caso, 22, result,
-        f"{NOMBRE_SD}. El Portal pide presentar en Mesa de Entrada el requisito Técnicos 2. "
+        f"{NOMBRE_SD}. El Portal pide presentar en Mesa de Entrada el requisito técnico 2. "
         "¿Consta esa presentación?", "Qué hacer: responda la pregunta del punto.")
 
 
@@ -88,8 +88,18 @@ def test_req236_frase_7_con_varios_requisitos_los_une_con_y(caso):
                    facts={"regla": RULE_PORTAL_DESK,
                           "requisitos_portal": lista_portal(FORM_DESK, FORM_ELECTRONIC, FORM_DESK)})
     ver(caso, 22, result,
-        f"{NOMBRE_SD}. El Portal pide presentar en Mesa de Entrada el requisito Administrativos 1 y "
-        "Económicos 3. ¿Consta esa presentación?", "Qué hacer: responda la pregunta del punto.")
+        f"{NOMBRE_SD}. El Portal pide presentar en Mesa de Entrada el requisito administrativo 1 y "
+        "el requisito económico 3. ¿Consta esa presentación?", "Qué hacer: responda la pregunta del punto.")
+
+
+def test_req236_frase_7_una_seccion_desconocida_se_dice_con_su_nombre(caso):
+    """REQ-233 (frase 7): una sección que no es una de las tres se dice «el requisito N de la sección «…»»."""
+    lista = [{"seccion": "otra parte", "numero": 4, "forma": FORM_DESK}]
+    result = punto(caso, "garantía de mantenimiento", Outcome.NO_DETERMINADO, Doubt.SIN_DATO,
+                   explanation="Inventado.", facts={"regla": RULE_PORTAL_DESK, "requisitos_portal": lista})
+    assert opinion.build([result])[result.pk].summary.sentence == (
+        "El Portal pide presentar en Mesa de Entrada el requisito 4 de la sección «otra parte». "
+        "¿Consta esa presentación?")
 
 
 # --- Frase 8: «No aplica» aunque la lectura había concluido «cumple» (REQ-235) ----------------------
@@ -233,7 +243,19 @@ def test_req234_frase_10_bajo_la_opinion_dice_que_miro_con_su_archivo_y_pagina(c
     pagina = linea.split("pág. ")[1].split(" ")[0]
     ver(caso, 8, result,
         "No aplica. Este punto rige solo si el oferente es MiPyME, y nada en la oferta dice que sea así.",
-        f"Lo que el sistema miró: «{PERSONAL}», oferta.pdf y página {pagina}. · ver", enlaces=[enlace])
+        f"Lo que el sistema miró: «{PERSONAL}», oferta.pdf y página {pagina} · ver", enlaces=[enlace])
+
+
+def test_req234_frase_10_sin_enlace_cierra_con_punto(caso):
+    """REQ-234 (frase 10): sin el enlace «ver» (quien no puede abrir el original) la frase cierra con punto."""
+    from django.template.loader import render_to_string
+    registro = _mirado(caso, [de_oferta("oferta.pdf", 1, PERSONAL)])
+    result = punto(caso, "certificado MiPyME", Outcome.CUMPLE, explanation="No aplica: …",
+                   facts={"regla": not_applicable.CONDITION_RULE, "aplica": False,
+                          "condicion_verificada": registro})
+    view = opinion.build([result])[result.pk]
+    html = render_to_string("journey/_opinion.html", {"o": view, "sin_original": True})
+    assert f"oferta.pdf y página 1.</p>" in html and "· ver" not in html
 
 
 def test_req234_frase_10_sin_texto_mirado_no_hay_linea(caso):
@@ -263,7 +285,7 @@ def test_req234_causa_de_t475_no_consta_con_texto_mirado_dice_su_texto_provisori
         "La lectura no encontró que se dé la condición, pero copió un párrafo de la oferta que conviene "
         "mirar. Indique si el punto rige para esta oferta.")
     ver(caso, 25, result, f"{NOMBRE_CS}. {opinion_frases.PENDING_NO_CONSTA_MIRADO}",
-        f"Lo que el sistema miró: «{PERSONAL}», oferta.pdf y página {pagina}. · ver", enlaces=[enlace])
+        f"Lo que el sistema miró: «{PERSONAL}», oferta.pdf y página {pagina} · ver", enlaces=[enlace])
 
 
 # --- Frases 11 y 12: «probablemente cumple» con la respuesta de la segunda lectura (REQ-236) --------
