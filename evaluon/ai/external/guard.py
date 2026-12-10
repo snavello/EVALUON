@@ -44,20 +44,26 @@ Reglas (ADR-0067), todas en `build`; si alguna falla, el pedido entero no sale:
    motivo y lo que se comprobó (`ledger.record_blocked`), y `build` devuelve `Blocked` con la
    anomalía `externo_bloqueado` para que la etapa siga por el camino local, sin bajar la celda.
 
-5. **Autorización del evaluador** (T-425; ADR-0100; `puerta-v3`), **solo para la etapa
-   `relectura`** (las demás no la miran): el pedido sale únicamente con una autorización
-   (`second_pass.Authorization`, que se vuelve a leer de la base) del mismo procedimiento y de la
-   misma oferta, cuya lista incluya el punto de la celda; cada pieza de documento de la oferta
-   tiene que estar entre los archivos que salen de esa oferta (y no entre los que quitó el
-   evaluador), con la huella del archivo de la lista, vigente, y con la última clase de su
-   lectura vigente en `otro`; y la autorización no puede haber servido ya para ese punto.
-   Todo se decide con datos de la base, nunca con texto libre. Falla cerrada: ante cualquier
-   duda (también una lista mal formada) el pedido se bloquea. Motivos: `sin_autorizacion`,
-   `autorizacion_de_otro_procedimiento`, `autorizacion_de_otra_oferta`, `punto_no_autorizado`,
-   `documento_no_autorizado`, `clase_no_permitida`, `documento_cambiado`, `autorizacion_usada`.
+5. **Autorización del evaluador** (T-425; ADR-0100; T-480, ADR-0107 y ADR-0108; `puerta-v3`),
+   **para las etapas `relectura` y `verificador`** (las demás no la miran): el pedido sale
+   únicamente con una autorización (`second_pass.Authorization`, que se vuelve a leer de la base)
+   **de la misma etapa** (`Authorization.stage`; una de la relectura no sirve para el verificador ni
+   al revés), del mismo procedimiento y de la misma oferta, cuya lista incluya el punto de la celda;
+   cada pieza de documento de la oferta tiene que estar entre los archivos que salen de esa oferta
+   (y no entre los que quitó el evaluador), con la huella del archivo de la lista, vigente, y con la
+   última clase de su lectura vigente en `otro` (sin clasificar, `dudoso` y las clases reservadas no
+   salen); y la autorización no puede haber servido ya para ese punto. **Solo para el verificador**,
+   además: la lista dice `"etapa": "verificador"`, el punto no figura entre los no enviados y cada
+   documento del pedido es uno de los `documentos` de ESE punto (uno autorizado para otro punto no
+   sale con este). Todo se decide con datos de la base, nunca con texto libre. Falla cerrada: ante
+   cualquier duda (también una lista mal formada) el pedido se bloquea. Motivos: `sin_autorizacion`,
+   `autorizacion_de_otra_etapa`, `autorizacion_de_otro_procedimiento`, `autorizacion_de_otra_oferta`,
+   `punto_no_autorizado`, `documento_no_autorizado`, `clase_no_permitida` (con la clase),
+   `documento_cambiado`, `autorizacion_usada`.
    Una autorización sirve una vez **por punto** (autorización, oferta y requisito), no por el
-   `custom_id`; el libro lo vuelve a comprobar al mandar (`ledger._claim`). Una etapa con
-   `relectura` en el nombre pero de otro grupo (`matriz_relectura`) es `etapa_no_permitida`.
+   `custom_id`; el libro lo vuelve a comprobar al mandar (`ledger._claim`), y por eso las dos etapas
+   son solo de modo directo (`ledger.DIRECT_ONLY_STAGES`). Una etapa con `relectura` o `verificador`
+   en el nombre pero de otro grupo (`matriz_relectura`, `matriz_verificador`) es `etapa_no_permitida`.
    La regla se suma a las demás: la hoja de compliance, el informe técnico y lo sugerido siguen
    bloqueados por las reglas 1 y 2 aunque figuren en la lista.
 
@@ -102,6 +108,10 @@ COMPLIANCE = "compliance"
 # La regla 5 (autorización del evaluador) vale solo para esta etapa (ADR-0100) y solo deja salir
 # documentos de esta clase (ADR-0101).
 AUTHORIZED_STAGE = ledger.RELECTURA
+# T-480 (ADR-0107, ADR-0108): la segunda lectura de los «Cumple» (`verificador`) pasa por la misma
+# regla 5, con la autorización de su propia etapa.
+VERIFIER_STAGE = ledger.VERIFICADOR
+AUTHORIZED_STAGES = frozenset({AUTHORIZED_STAGE, VERIFIER_STAGE})
 ALLOWED_CLASS = "otro"
 
 # Motivos de bloqueo (los guarda el registro y los recibe la etapa).
@@ -129,6 +139,7 @@ R_CLASS = "clase_no_permitida"
 R_DOCUMENT_CHANGED = "documento_cambiado"
 R_AUTH_USED = "autorizacion_usada"
 R_STAGE = "etapa_no_permitida"
+R_AUTH_OTHER_STAGE = "autorizacion_de_otra_etapa"
 
 EXCLUSIONS = (R_COMMISSION, R_TECHNICAL, R_CATALOG, R_MODEL, R_CELL)
 
@@ -428,9 +439,10 @@ class _Check:
         elif procedure_id != self.procedure_id:
             self.fail(R_REQUIREMENT_OTHER, requisito=requirement_id)
 
-    def authorization(self, pieces, authorization_id, requirement_id):
-        """La regla 5 (T-425; ADR-0100): todo se vuelve a leer de la base; la autorización que
-        llega es solo un número."""
+    def authorization(self, pieces, authorization_id, requirement_id, group=AUTHORIZED_STAGE):
+        """La regla 5 (T-425; ADR-0100; T-480, ADR-0108): todo se vuelve a leer de la base; la
+        autorización que llega es solo un número. `group` es la etapa del pedido: la autorización
+        tiene que ser de esa etapa (una de la relectura no sirve para el verificador ni al revés)."""
         from evaluon.offers.services import document_history
         from evaluon.second_pass.models import Authorization
 
@@ -441,10 +453,17 @@ class _Check:
         if row is None:
             self.fail(R_NO_AUTHORIZATION, autorizacion=authorization_id)
             return
+        if row.stage != group:
+            self.fail(R_AUTH_OTHER_STAGE, autorizacion=row.pk, etapa=group)
+            return
         if row.procedure_id != self.procedure_id:
             self.fail(R_AUTH_OTHER_PROCEDURE, autorizacion=row.pk)
             return
         plan = row.plan if isinstance(row.plan, dict) else {}
+        if group == VERIFIER_STAGE and plan.get("etapa") != VERIFIER_STAGE:
+            # La lista de esta etapa dice de qué etapa es; sin eso, no vale (falla cerrada).
+            self.fail(R_AUTH_OTHER_STAGE, autorizacion=row.pk, etapa=group)
+            return
         offers = plan.get("ofertas")
         entry = next((e for e in (offers if isinstance(offers, list) else [])
                       if isinstance(e, dict) and self.offer_id is not None
@@ -454,6 +473,13 @@ class _Check:
             return
         if requirement_id is None or requirement_id not in _ids(entry.get("puntos"), "requisito"):
             self.fail(R_POINT, autorizacion=row.pk, requisito=requirement_id)
+        # Solo el verificador: el punto no puede figurar además entre los no enviados.
+        if group == VERIFIER_STAGE and requirement_id in _ids(
+                entry.get("puntos_no_enviados"), "requisito"):
+            self.fail(R_POINT, autorizacion=row.pk, requisito=requirement_id)
+        # Solo el verificador: los documentos del pedido son los que cita ESE punto.
+        point_documents = (self._point_documents(entry, requirement_id)
+                           if group == VERIFIER_STAGE else None)
         if requirement_id is not None and ledger.authorization_used(
                 row.pk, self.offer_id, requirement_id):
             self.fail(R_AUTH_USED, autorizacion=row.pk)
@@ -468,7 +494,8 @@ class _Check:
         rows = {d.pk: d for d in OfferDocument.objects.filter(pk__in=document_ids)}
         for document_id in document_ids:
             item = salen.get(document_id)
-            if item is None or document_id in removed:
+            if item is None or document_id in removed or (
+                    point_documents is not None and document_id not in point_documents):
                 self.fail(R_DOCUMENT_NOT_AUTHORIZED, documento=document_id)
                 continue
             document = rows.get(document_id)
@@ -478,8 +505,23 @@ class _Check:
             if (not isinstance(sha, str) or not sha or document.file_sha256 != sha
                     or document_history.state(document) != document_history.STATE_CURRENT):
                 self.fail(R_DOCUMENT_CHANGED, documento=document_id)
-            if _current_class(document_id) != ALLOWED_CLASS:
-                self.fail(R_CLASS, documento=document_id)
+            kind = _current_class(document_id)
+            if kind != ALLOWED_CLASS:
+                self.fail(R_CLASS, documento=document_id, clase=kind)
+
+    @staticmethod
+    def _point_documents(entry, requirement_id):
+        """Los ids de `documentos` del punto del pedido (si el punto figura más de una vez, solo los
+        que están en todas). Sin punto o con una lista mal formada, vacío: nada sale."""
+        points = entry.get("puntos")
+        found = None
+        for point in points if isinstance(points, list) else []:
+            if not isinstance(point, dict) or _int(point.get("requisito")) != requirement_id:
+                continue
+            listed = point.get("documentos")
+            ids = {_int(value) for value in (listed if isinstance(listed, list) else [])} - {None}
+            found = ids if found is None else found & ids
+        return found or set()
 
     def record(self):
         record = {"version": VERSION, "documentos": list(self.documents.values()),
@@ -535,7 +577,7 @@ def build(*, stage, custom_id, procedure, system, messages, max_tokens, offer=No
     (objetos o ids). `model`, `effort` y `thinking`, por omisión los de la etapa
     (`EXTERNAL_MODELS`, `EXTERNAL_EFFORT`, `EXTERNAL_THINKING`). `measurement`, `channel` y `user`
     van al registro del bloqueo. `authorization`: la autorización del evaluador (objeto o id);
-    la regla 5 solo la mira para la etapa `relectura` y para las demás se ignora. Un dato mal
+    la regla 5 la mira para las etapas `relectura` y `verificador` y para las demás se ignora. Un dato mal
     formado (texto suelto, rol desconocido) es
     `TypeError` o `ValueError`: no es un bloqueo, es un error de quien llama.
     """
@@ -550,7 +592,7 @@ def build(*, stage, custom_id, procedure, system, messages, max_tokens, offer=No
     effort = effort or settings.EXTERNAL_EFFORT.get(group)
     thinking = thinking or settings.EXTERNAL_THINKING.get(group, "off")
     requirement_id = _pk(cell.requirement) if cell is not None else None
-    needs_authorization = group == AUTHORIZED_STAGE
+    needs_authorization = group in AUTHORIZED_STAGES
     authorization_id = None
     if needs_authorization and authorization is not None:
         try:
@@ -563,15 +605,15 @@ def build(*, stage, custom_id, procedure, system, messages, max_tokens, offer=No
     every = system_pieces + [p for _, pieces in message_pieces for p in pieces]
 
     check = _Check(procedure_id, offer_id)
-    if group != AUTHORIZED_STAGE and AUTHORIZED_STAGE in str(stage).lower():
-        # Un nombre que contiene `relectura` pero es de otro grupo esquivaría la regla 5
-        # (`stage_group` corta en el primer guion bajo): no sale (H-425-3).
+    if any(name in str(stage).lower() and group != name for name in AUTHORIZED_STAGES):
+        # Un nombre que contiene `relectura` o `verificador` pero es de otro grupo esquivaría la
+        # regla 5 (`stage_group` corta en el primer guion bajo): no sale (H-425-3; T-480).
         check.fail(R_STAGE, etapa=str(stage))
     check.pieces(every)
     if cell is not None:
         check.cell(cell)
     if needs_authorization:
-        check.authorization(every, authorization_id, requirement_id)
+        check.authorization(every, authorization_id, requirement_id, group)
     system_text = "".join(p.text for p in system_pieces)
     texts = [(role, "".join(p.text for p in pieces)) for role, pieces in message_pieces]
     filter_record = check.record()

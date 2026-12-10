@@ -99,8 +99,10 @@ def text_of(document):
 
 
 def ask(case, pieces, *, custom_id="pedido-1", cell=None, offer=True, system=None,
-        measurement=MEASUREMENT, stage="verificador", instruction_version="verificador-v1"):
-    """Arma un pedido del verificador con la puerta (como lo hará T-299)."""
+        measurement=MEASUREMENT, stage="matriz_extraccion", instruction_version="verificador-v1"):
+    """Arma un pedido con la puerta. Las reglas 1 a 4 valen para toda etapa: se prueban con una
+    etapa sin autorización del evaluador. Desde T-480 (REQ-241) el `verificador` exige la regla 5
+    y se prueba en `tests/second_pass/test_guard_verificador.py`."""
     return guard.build(
         stage=stage, custom_id=custom_id, procedure=case.procedure,
         offer=case.offer if offer else None, cell=cell,
