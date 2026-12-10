@@ -37,10 +37,11 @@
     {% if technical %}
     <p class="suave">Esta fila se decide con el ok del informe técnico del área.</p>
     {% else %}
-    {% if review.state == "propuesto" %}<p class="op-falta">{% include "journey/_icono.html" with icon="nodet" name="Por decidir" %} Falta su decisión: confirmar, corregir o rechazar la propuesta.</p>{% else %}<p>{% include "journey/_icono.html" with icon="cumple" name="Decidido" %} {{ decided }}</p>{% endif %}
+    {% if review.state == "propuesto" %}<p class="op-falta">{% include "journey/_icono.html" with icon="nodet" name="Por decidir" %} {% if opinion.probable %}Falta su decisión: confirme, corrija o rechace lo que el sistema ve probable.{% else %}Falta su decisión: confirmar, corregir o rechazar la propuesta.{% endif %}</p>{% else %}<p>{% include "journey/_icono.html" with icon="cumple" name="Decidido" %} {{ decided }}</p>{% endif %}
     {% if can_decide %}
     <div class="bloque-pie acciones-fila"{% if desde == "cuadro" %} id="cu-decidir"{% endif %}>
-      <form class="en-linea" method="post" action="{% url 'expedientes:s4_decidir' pid page.result.pk %}">{% csrf_token %}<input type="hidden" name="action" value="confirmar"><input type="hidden" name="desde" value="{{ desde|default:'par' }}">{% if filtro %}<input type="hidden" name="filtro" value="{{ filtro }}">{% endif %}<button class="btn primario" type="submit">Confirmar</button></form>
+      {% if opinion.probable %}{% url 'expedientes:s4_decidir' pid page.result.pk as url_decidir %}{% include "journey/_confirmar_probable.html" with url=url_decidir kind=opinion.probable desde=desde|default:'par' grande=True %}
+      {% else %}      <form class="en-linea" method="post" action="{% url 'expedientes:s4_decidir' pid page.result.pk %}">{% csrf_token %}<input type="hidden" name="action" value="confirmar"><input type="hidden" name="desde" value="{{ desde|default:'par' }}">{% if filtro %}<input type="hidden" name="filtro" value="{{ filtro }}">{% endif %}<button class="btn primario" type="submit">Confirmar</button></form>{% endif %}
       <details class="acc"><summary class="btn secundario">Corregir</summary>
         <form method="post" action="{% url 'expedientes:s4_decidir' pid page.result.pk %}">{% csrf_token %}
           <input type="hidden" name="action" value="corregir"><input type="hidden" name="desde" value="{{ desde|default:'par' }}">{% if filtro %}<input type="hidden" name="filtro" value="{{ filtro }}">{% endif %}

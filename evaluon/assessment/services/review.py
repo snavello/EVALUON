@@ -203,6 +203,49 @@ def confirm(user, result_id, *, note="", channel=Channel.SCREEN):
     return decide(user, result_id, Action.CONFIRMAR, note=note, channel=channel)
 
 
+# --- Confirmar un probable (feature 034, T-496, REQ-250; ADR-0110) -----------------------------------
+
+PROBABLE_OPERATION = "evaluon.assessment.services.review.confirm_probable"
+PROBABLE_NOTE = "Confirmo lo que encontró el sistema."
+
+
+def confirm_probable(user, result_id, kind, *, note="", channel=Channel.SCREEN):
+    """Confirma lo que el sistema veía probable (`kind`: `cumple` o `no_cumple`): registra una decisión de la
+    Comisión (corregir, con el resultado que el sistema veía) por el camino de siempre (`_decide`), con la
+    nota editable (por omisión, `PROBABLE_NOTE`) y la marca de que venía de un probable en el registro de
+    auditoría (`detail.probable`: la inclinación y la versión de la regla). Vuelve a calcular acá, en el
+    servidor, que el punto sigue siendo un probable de ese signo y que nadie lo decidió; si no, rechaza sin
+    escribir la decisión. Sin esquema nuevo."""
+    from evaluon.assessment import inclination  # importa los modelos: se carga al usarlo
+
+    require_commission_role(user, CommissionRole.EVALUATOR, operation=PROBABLE_OPERATION,
+                            channel=channel)
+    note = (note or "").strip() or PROBABLE_NOTE
+    detail = {"result": result_id, "probable": {"inclinacion": str(kind)}}
+    try:
+        with transaction.atomic():
+            if kind not in (Outcome.CUMPLE, Outcome.NO_CUMPLE):
+                raise ReviewRefused("Elija si confirma que cumple o que no cumple.", "unknown_probable",
+                                    "outcome_after")
+            try:
+                result = Result.objects.select_for_update(of=("self",)).get(pk=int(result_id))
+            except (Result.DoesNotExist, TypeError, ValueError):
+                raise ReviewRefused("No hay un resultado con ese número.", "result_not_found", "result")
+            if current_decision(result) is not None:
+                raise ReviewRefused("Este punto ya tiene una decisión de la Comisión.", "decided", "result")
+            seen = inclination.inclination(inclination.of_results([result])[result.pk])
+            if seen != str(kind):
+                raise ReviewRefused(
+                    "El sistema ya no ve este punto como probable de ese resultado: revíselo de nuevo.",
+                    "not_probable", "result", detail={"inclinacion_actual": seen})
+            marca = {"probable": {"inclinacion": seen, "version": inclination.INCLINATION_VERSION}}
+            return _decide(user, result.pk, Action.CORREGIR, str(kind), note, channel,
+                           extra_detail=marca)
+    except ReviewRefused as error:
+        _refuse_record(error, "confirmar_probable", channel, user, detail)
+        raise
+
+
 # --- Confirmar en bloque (feature 027, T-383, REQ-204) -------------------------------------------
 
 BLOCK_OPERATION = "evaluon.assessment.services.review.confirm_many"

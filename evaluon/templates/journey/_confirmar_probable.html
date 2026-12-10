@@ -1,0 +1,7 @@
+{% comment %}T-496 (REQ-250, ADR-0110): «Confirmar que cumple» o «Confirmar que no cumple» de un punto que el sistema ve probable. Registra una decisión de la Comisión con ese resultado (con la nota, que se puede cambiar, y la marca de que venía de un probable). Recibe `url` (la ruta de decisión del punto), `kind` (`cumple` o `no_cumple`), `desde` y, si hay, `filtro`, y `grande` (el botón de la página del punto). Solo presentación: lo decide el servidor, que vuelve a comprobar que el punto sigue siendo probable.{% endcomment %}<details class="acc"><summary class="btn primario{% if not grande %} chico{% endif %}">Confirmar que {% if kind == "cumple" %}cumple{% else %}no cumple{% endif %}</summary>
+  <form method="post" action="{{ url }}">{% csrf_token %}
+    <input type="hidden" name="action" value="confirmar"><input type="hidden" name="probable" value="{{ kind }}"><input type="hidden" name="desde" value="{{ desde }}">{% if filtro %}<input type="hidden" name="filtro" value="{{ filtro }}">{% endif %}
+    <label>Nota (la puede cambiar) <textarea name="note" rows="2">Confirmo lo que encontró el sistema.</textarea></label>
+    <p class="ayuda">Queda la decisión de la Comisión con ese resultado, quién y cuándo.</p>
+    <button class="btn primario chico" type="submit">Guardar la confirmación</button>
+  </form></details>

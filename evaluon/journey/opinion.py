@@ -84,9 +84,8 @@ NOT_APPLICABLE_LOOK = ("na", "r-nodet")
 # (`por_hacer.TONOS`, REQ-198): el ícono (el «?» de siempre, en ese color) y la clase que tiñe la caja.
 TONE_LOOK = {"nd": ("nodet", "r-nodet"), "mute": ("nodet-mute", "r-mute"),
              "ext": ("nodet-ext", "r-ext"),
-             # T-492: los dos probables. Hasta que la pieza de la ficha (E) les ponga su caja y su
-             # estilo (`r-prob-cumple`, `r-prob-nocumple`) se ven como hasta ahora.
-             "okp": ("nodet", "r-nodet"), "nop": ("nodet", "r-nodet")}
+             # T-496: los dos probables, con la caja de su estado (`r-prob-cumple`, `r-prob-nocumple`).
+             "okp": ("prob-cumple", "r-prob-cumple"), "nop": ("prob-nocumple", "r-prob-nocumple")}
 
 
 def undetermined_look(clave):
@@ -862,6 +861,38 @@ class Opinion:
     reach: object = None  # `Reach`: las páginas sin leer de este punto y si podían responderlo (REQ-208)
     # Feature 034 (T-492): la evidencia guardada (`inclination.Evidence`) de la que sale el nombre del punto.
     evidence: object = None
+
+    @property
+    def probable(self):
+        """Hacia dónde se inclina el punto si es «Probablemente cumple» (`"cumple"`) o «Probablemente no
+        cumple» (`"no_cumple"`); vacío si no es un probable (T-496)."""
+        return {por_hacer.PC: inclination.CUMPLE, por_hacer.PN: inclination.NO_CUMPLE}.get(self.cause, "")
+
+    @property
+    def both_senses(self):
+        """Hay evidencia en los dos sentidos y el punto sigue «Para revisar» (REQ-248, T-496)."""
+        found = self.evidence
+        against = found is not None and (found.for_no_cumple or getattr(found, "blocked", ""))
+        return bool(found is not None and found.candidate and found.for_cumple and against)
+
+    @cached_property
+    def reads(self):
+        """Lo que la ficha dice de la evidencia de un probable o de un punto con los dos sentidos (el
+        archivo con su nombre, la página y el fragmento literal): se lee del paso guardado solo si hace
+        falta (T-496)."""
+        from evaluon.journey import opinion_evidencia  # importa este módulo: se carga al usarlo
+        if not (self.probable or self.both_senses):
+            return opinion_evidencia.Reads()
+        return opinion_evidencia.reads_of(self.result, self.evidence)
+
+    @cached_property
+    def read_fragments(self):
+        """Los fragmentos literales de lo que encontró el sistema (P3) que la lista «Qué encontró en la
+        oferta» todavía no muestra: los del paso de lectura que no están entre las citas del resultado."""
+        shown = {(q.citation.document_id, q.citation.page) for q in self.quotes}
+        found = [item for item in (self.reads.cumple, self.reads.no_cumple)
+                 if item.fragment and (item.document_id, item.page) not in shown]
+        return [item for i, item in enumerate(found) if item not in found[:i]]
 
     @cached_property
     def norms_seen(self):

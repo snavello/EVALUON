@@ -215,6 +215,11 @@ class Ficha:
         return self.causa in (por_hacer.PC, por_hacer.PN)
 
     @property
+    def confirma(self):
+        """Lo que confirma la Comisión en un probable: `"cumple"` o `"no_cumple"`; vacío si no lo es (T-496)."""
+        return {por_hacer.PC: "cumple", por_hacer.PN: "no_cumple"}.get(self.causa, "")
+
+    @property
     def questions(self):
         return [line for line in self.lines if line.kind == "pregunta"]
 
@@ -622,14 +627,13 @@ class Tarjeta:
 
 
 # El estado de cada punto en el encabezado de su ficha, con los nombres de la cuenta única.
-# T-492: los dos probables se ven como «para revisar» (ícono y caja ocre) hasta que la pieza de las
-# pantallas de detalle (C3) les ponga su color y su marca.
+# T-496: los dos probables, con el ícono y la caja de su estado (`prob-cumple`, `r-prob-cumple`...).
 _ICONO = {"cumple": "cumple", "no_cumple": "nocumple", "no_aplica": "na", "revisar": "nodet",
-          "espera": "pend", "prob_cumple": "nodet", "prob_no_cumple": "nodet"}
+          "espera": "pend", "prob_cumple": "prob-cumple", "prob_no_cumple": "prob-nocumple"}
 # La clase de la caja «Opinión del sistema» de cada estado (T-455): un color por estado, el mismo de la
 # tabla del resumen y del Cuadro (`journey/opinion.css`).
 _CAJA = {"cumple": "r-cumple", "no_cumple": "r-nocumple", "no_aplica": "r-na", "revisar": "r-nodet",
-         "espera": "r-espera", "prob_cumple": "r-nodet", "prob_no_cumple": "r-nodet"}
+         "espera": "r-espera", "prob_cumple": "r-prob-cumple", "prob_no_cumple": "r-prob-nocumple"}
 
 
 def fichas_de(user, procedure, page, puntos, *, por_decidir=None, ademas=()):
