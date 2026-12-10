@@ -61,29 +61,40 @@ def put(requirement, entries):
 
 
 CASES = [
-    ("resuelta con inciso", entry("7", inciso="m"),
-     ["Artículo asociado: art. 7, inciso m, de la norma Decreto 1100/2000. El sistema lo tiene "
-      "a la vista al evaluar."]),
-    ("resuelta sin inciso", entry("7"),
-     ["Artículo asociado: art. 7, de la norma Decreto 1100/2000. El sistema lo tiene a la "
-      "vista al evaluar."]),
-    ("norma no cargada", entry("7", "norma_no_cargada", norma="Decreto 77/1999"),
-     ["Este requisito cita la norma Decreto 77/1999, que no está en la normativa del sistema: "
-      "se evalúa sin ese texto."]),
-    ("artículo no hallado", entry("99", "articulo_no_hallado"),
-     ["Cita el artículo 99 de la norma Decreto 1100/2000, pero el sistema no lo encontró en "
-      "esa norma. Revise la cita."]),
-    ("inciso no hallado", entry("7", "inciso_no_hallado", inciso="z"),
-     ["Artículo asociado: art. 7, de la norma Decreto 1100/2000. El sistema lo tiene a la "
-      "vista al evaluar.",
+    ("resuelta con inciso", entry("7", inciso="m", norma="Disposición 32/2023"),
+     ["Artículo asociado: art. 7, inciso m, de la Disposición 32/2023. El sistema lo tiene a "
+      "la vista al evaluar."]),
+    ("resuelta sin inciso, sin coma", entry("7"),
+     ["Artículo asociado: art. 7 del Decreto 1100/2000. El sistema lo tiene a la vista al "
+      "evaluar."]),
+    ("norma no cargada, la", entry("7", "norma_no_cargada", norma="Ley 77/1999"),
+     ["Este requisito cita la Ley 77/1999, que no está en la normativa del sistema: se "
+      "evalúa sin ese texto."]),
+    ("norma no cargada, el", entry("7", "norma_no_cargada", norma="Decreto 77/1999"),
+     ["Este requisito cita el Decreto 77/1999, que no está en la normativa del sistema: se "
+      "evalúa sin ese texto."]),
+    ("artículo no hallado", entry("99", "articulo_no_hallado", norma="Resolución General 5/2020"),
+     ["Cita el artículo 99 de la Resolución General 5/2020, pero el sistema no lo encontró "
+      "en esa norma. Revise la cita."]),
+    ("inciso no hallado", entry("7", "inciso_no_hallado", inciso="z",
+                                norma="Decisión Administrativa 3/2021"),
+     ["Artículo asociado: art. 7 de la Decisión Administrativa 3/2021. El sistema lo tiene a "
+      "la vista al evaluar.",
       "Se asoció el artículo 7 completo: el inciso z no se pudo ubicar."]),
     ("con cambios", entry("7", "con_cambios"),
      ["El artículo 7 tiene modificaciones vigentes: se muestra, pero el sistema no lo usa al "
       "evaluar."]),
-    # Sin frase aprobada: provisoriamente la 3 (ver `matrix_page.norm_citation_lines`).
-    ("ambigua (frase 3 provisoria)", entry("5", "ambigua"),
-     ["Cita el artículo 5 de la norma Decreto 1100/2000, pero el sistema no lo encontró en "
-      "esa norma. Revise la cita."]),
+    # Frase pendiente de aprobación del responsable (`PHRASE_AMBIGUOUS_PENDING`).
+    ("ambigua (frase propuesta)", entry("5", "ambigua", norma="Resolución 8/2019"),
+     ["La cita del artículo 5 de la Resolución 8/2019 puede corresponder a más de un texto "
+      "del sistema: no se asoció ninguno. Revise la cita."]),
+    ("tipo fuera de la lista", entry("5", "articulo_no_hallado", norma="Circular 8/2019"),
+     ["Cita el artículo 5 de la norma Circular 8/2019, pero el sistema no lo encontró en esa "
+      "norma. Revise la cita."]),
+    ("tipo fuera de la lista, norma no cargada", entry("5", "norma_no_cargada",
+                                                      norma="Circular 8/2019"),
+     ["Este requisito cita la norma Circular 8/2019, que no está en la normativa del "
+      "sistema: se evalúa sin ese texto."]),
 ]
 
 
@@ -98,8 +109,8 @@ def test_each_state_shows_its_approved_phrase(client, procedure, requirement, ev
     for phrase in phrases:
         assert phrase in text
     for internal in ("norma_no_cargada", "articulo_no_hallado", "inciso_no_hallado",
-                     "con_cambios", "resuelta", "ambigua", "unit_id", "quitada"):
-        assert internal not in text.replace("ambigua (frase", "")
+                     "con_cambios", "resuelta", "unit_id", "quitada"):
+        assert internal not in text
 
 
 def test_the_associated_article_text_can_be_opened(client, procedure, requirement, unit,
@@ -123,12 +134,12 @@ def test_the_evaluator_sees_quitar_in_a_draft_and_the_operator_does_not(
     log_in(client, evaluator_user)
     html = page(client, procedure).content.decode()
     assert html.count('name="norm_citation"') == 2
-    assert 'aria-label="Quitar el artículo 7 de la norma Decreto 1100/2000"' in html
+    assert 'aria-label="Quitar el artículo 7 del Decreto 1100/2000"' in html
     client.logout()
     log_in(client, operator_user)
     response = page(client, procedure)
     assert 'name="norm_citation"' not in response.content.decode()
-    assert "Artículo asociado: art. 7" in visible(response)
+    assert "Artículo asociado: art. 7 del Decreto" in visible(response)
 
 
 def test_a_validated_matrix_shows_the_articles_without_quitar(client, procedure, requirement,
@@ -138,7 +149,7 @@ def test_a_validated_matrix_shows_the_articles_without_quitar(client, procedure,
     validate(requirement, evaluator_user)
     log_in(client, evaluator_user)
     response = page(client, procedure)
-    assert "Artículo asociado: art. 7" in visible(response)
+    assert "Artículo asociado: art. 7 del Decreto" in visible(response)
     assert 'name="norm_citation"' not in response.content.decode()
 
 
@@ -155,7 +166,7 @@ def test_quitar_removes_the_line_and_leaves_the_history(client, procedure, requi
     after = client.get(response["Location"])
     text = visible(after)
     assert "Se quitó el artículo citado del requisito" in text
-    assert "art. 7, de la norma" not in text and "art. 9, de la norma" in text
+    assert "art. 7 del Decreto" not in text and "art. 9 del Decreto" in text
     requirement.refresh_from_db()
     assert [c["quitada"] for c in requirement.norm_citations] == [True, False]
     change = requirement.changes.get(action="corregir")

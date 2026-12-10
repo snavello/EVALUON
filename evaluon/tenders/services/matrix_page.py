@@ -507,23 +507,42 @@ def proposed_class_reason(requirement):
 # --- Artículos de norma citados por el requisito (REQ-238; T-468) --------------------------------
 #
 # Las frases 1 a 5 son las aprobadas por el responsable el 2026-12-09: solo se completa lo que va
-# entre llaves. En `{norma}` va «norma » seguido del nombre (p. ej. «norma Decreto 1100/2000»),
-# porque el nombre del tipo no siempre es femenino («la Decreto»).
-PHRASE_ASSOCIATED = ("Artículo asociado: art. {articulo}{inciso}, de la {norma}. El sistema lo "
-                     "tiene a la vista al evaluar.")
-PHRASE_NORM_NOT_LOADED = ("Este requisito cita la {norma}, que no está en la normativa del "
+# entre llaves. `{de_norma}` es «de la Disposición 32/2023», «del Decreto 1/2000»...; la norma se
+# escribe tal como está guardada en `norma` (tipo, número y año), con el artículo que corresponde
+# al tipo (lista cerrada `NORM_ARTICLES`).
+PHRASE_ASSOCIATED = ("Artículo asociado: art. {article}{de_norma}. El sistema lo tiene a la "
+                     "vista al evaluar.")
+PHRASE_NORM_NOT_LOADED = ("Este requisito cita {la_norma}, que no está en la normativa del "
                           "sistema: se evalúa sin ese texto.")
-PHRASE_ARTICLE_NOT_FOUND = ("Cita el artículo {articulo} de la {norma}, pero el sistema no lo "
+PHRASE_ARTICLE_NOT_FOUND = ("Cita el artículo {articulo} {de_norma}, pero el sistema no lo "
                             "encontró en esa norma. Revise la cita.")
 PHRASE_INCISO_NOT_FOUND = ("Se asoció el artículo {articulo} completo: el inciso {inciso} no se "
                            "pudo ubicar.")
 PHRASE_WITH_CHANGES = ("El artículo {articulo} tiene modificaciones vigentes: se muestra, pero "
                        "el sistema no lo usa al evaluar.")
-# SIN FRASE APROBADA (pendiente del responsable): estado `ambigua` (dos unidades posibles para la
-# misma cita) y el aviso de las que superan el tope. Provisoriamente `ambigua` se muestra con la
-# frase 3 y el aviso del tope usa esta redacción propuesta.
-PHRASE_OUTSIDE_CAP = ("Cita {total} artículos: al evaluar, el sistema usa los primeros {limit} "
-                      "del texto y no usará {outside}.")
+# Pendiente de aprobación del responsable: estado `ambigua` (dos unidades posibles para la misma
+# cita; no se asocia ninguna). Es la frase propuesta en el informe de T-468.
+PHRASE_AMBIGUOUS_PENDING = ("La cita del artículo {articulo} {de_norma} puede corresponder a "
+                            "más de un texto del sistema: no se asoció ninguno. Revise la cita.")
+# Pendiente de aprobación del responsable: aviso de más artículos citados que el tope.
+PHRASE_OUTSIDE_CAP_PENDING = ("Cita {total} artículos: al evaluar, el sistema usa los primeros "
+                              "{limit} del texto y no usará {outside}.")
+
+# Artículo de cada tipo de norma: (el que va con «de», el que va con «cita»).
+NORM_ARTICLES = {"Resolución General": ("de la", "la"), "Decisión Administrativa": ("de la", "la"),
+                 "Disposición": ("de la", "la"), "Decreto": ("del", "el"),
+                 "Ley": ("de la", "la"), "Resolución": ("de la", "la")}
+
+
+def _norm_words(entry):
+    """`(«de la Disposición 32/2023», «la Disposición 32/2023»)`. Un tipo fuera de la lista cae a
+    «de la norma …»."""
+    norma = str(entry.get("norma", "")).strip()
+    for kind, (de, el) in NORM_ARTICLES.items():
+        if norma.startswith(kind + " "):
+            return f"{de} {norma}", f"{el} {norma}"
+    return f"de la norma {norma}", f"la norma {norma}"
+
 
 ASSOCIATED_STATES = ("resuelta", "inciso_no_hallado")
 
@@ -541,28 +560,25 @@ class NormCitationView:
     place: str = ""
 
 
-def _norm_name(entry):
-    return f"norma {entry.get('norma', '')}".strip()
-
-
 def norm_citation_lines(entry):
-    """Las frases aprobadas que corresponden al estado de la cita `entry`."""
+    """Las frases que corresponden al estado de la cita `entry`."""
     state = entry.get("estado")
     articulo, inciso = entry.get("articulo", ""), entry.get("inciso", "")
-    norma = _norm_name(entry)
+    de_norma, la_norma = _norm_words(entry)
     if state == "resuelta":
-        return [PHRASE_ASSOCIATED.format(
-            articulo=articulo, inciso=f", inciso {inciso}" if inciso else "", norma=norma)]
+        head = f"{articulo}, inciso {inciso}," if inciso else articulo
+        return [PHRASE_ASSOCIATED.format(article=head, de_norma=f" {de_norma}")]
     if state == "inciso_no_hallado":
         # El artículo se asoció entero: la frase 1 va sin inciso, la 4 dice cuál no se ubicó.
-        return [PHRASE_ASSOCIATED.format(articulo=articulo, inciso="", norma=norma),
+        return [PHRASE_ASSOCIATED.format(article=articulo, de_norma=f" {de_norma}"),
                 PHRASE_INCISO_NOT_FOUND.format(articulo=articulo, inciso=inciso)]
     if state == "norma_no_cargada":
-        return [PHRASE_NORM_NOT_LOADED.format(norma=norma)]
+        return [PHRASE_NORM_NOT_LOADED.format(la_norma=la_norma)]
     if state == "con_cambios":
         return [PHRASE_WITH_CHANGES.format(articulo=articulo)]
-    # `articulo_no_hallado` y, mientras no haya frase aprobada, `ambigua` (ver arriba).
-    return [PHRASE_ARTICLE_NOT_FOUND.format(articulo=articulo, norma=norma)]
+    if state == "ambigua":
+        return [PHRASE_AMBIGUOUS_PENDING.format(articulo=articulo, de_norma=de_norma)]
+    return [PHRASE_ARTICLE_NOT_FOUND.format(articulo=articulo, de_norma=de_norma)]
 
 
 def norm_citation_views(requirement):
@@ -576,16 +592,17 @@ def norm_citation_views(requirement):
     for index, entry in live:
         unit = units.get(entry.get("unit_id"))
         articulo, inciso = entry.get("articulo", ""), entry.get("inciso", "")
-        label = f"artículo {articulo}{f', inciso {inciso}' if inciso else ''} de la "                 f"{_norm_name(entry)}"
+        inciso_text = f", inciso {inciso}" if inciso else ""
+        label = f"artículo {articulo}{inciso_text} {_norm_words(entry)[0]}"
         views.append(NormCitationView(
             index=index, lines=norm_citation_lines(entry), label=label,
             text=unit.text if unit is not None else "",
             place=unit.path if unit is not None else ""))
-    limit = settings.ASSESSMENT_NORM_UNITS_MAX
+    limit = getattr(settings, "ASSESSMENT_CITED_UNITS_MAX", 4)
     given = [e for _, e in live if e.get("estado") in ASSOCIATED_STATES]
     outside = ""
     if len(given) > limit:
-        outside = PHRASE_OUTSIDE_CAP.format(total=len(given), limit=limit,
+        outside = PHRASE_OUTSIDE_CAP_PENDING.format(total=len(given), limit=limit,
                                             outside=len(given) - limit)
     return views, outside
 
