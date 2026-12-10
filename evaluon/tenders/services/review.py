@@ -454,7 +454,7 @@ def _remove_norm_citations(requirement, indexes):
     chosen = []
     for raw in indexes:
         text = str(raw).strip()
-        if not text.isdigit() or int(text) >= len(entries):
+        if not (text.isascii() and text.isdigit()) or int(text) >= len(entries):
             raise ReviewRefused(
                 "Ese artículo citado no está en el requisito: recargue la pantalla.",
                 "norm_citation_unknown", "norm_citations_removed")

@@ -69,12 +69,12 @@ def test_several_at_once_and_an_already_removed_one_is_refused(evaluator_user, c
     with pytest.raises(review.ReviewRefused) as error:
         review.correct(evaluator_user, requirement.pk, norm_citations_removed=[0])
     assert error.value.reason == "norm_citation_already_removed"
-    for bad in ([5], ["x"], [-1]):
+    for bad in ([5], ["x"], [-1], ["²"], ["١"]):
         with pytest.raises(review.ReviewRefused) as error:
             review.correct(evaluator_user, requirement.pk, norm_citations_removed=bad)
         assert error.value.reason == "norm_citation_unknown"
     assert counts() == before
-    assert rejected("norm_citation_unknown").count() == 3
+    assert rejected("norm_citation_unknown").count() == 5
     requirement.refresh_from_db()
     assert [c["quitada"] for c in requirement.norm_citations] == [True, False, True]
 

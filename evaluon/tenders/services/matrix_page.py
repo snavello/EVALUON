@@ -599,7 +599,10 @@ def norm_citation_views(requirement):
             text=unit.text if unit is not None else "",
             place=unit.path if unit is not None else ""))
     limit = getattr(settings, "ASSESSMENT_CITED_UNITS_MAX", 4)
-    given = [e for _, e in live if e.get("estado") in ASSOCIATED_STATES]
+    # Unidades distintas, como hace la evaluación: dos citas al mismo artículo cuentan una vez.
+    given = list(dict.fromkeys(
+        e.get("unit_id") or ("sin-unidad", i) for i, e in live
+        if e.get("estado") in ASSOCIATED_STATES))
     outside = ""
     if len(given) > limit:
         outside = PHRASE_OUTSIDE_CAP_PENDING.format(total=len(given), limit=limit,

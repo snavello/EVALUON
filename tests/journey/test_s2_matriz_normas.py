@@ -221,3 +221,31 @@ def test_the_counts_and_filters_do_not_change(client, procedure, requirement, ev
         return summary, buttons, rows_of(html)
 
     assert counts(before) == counts(after)
+
+
+def test_the_cap_notice_counts_distinct_units_and_not_changed_ones(client, procedure, requirement,
+                                                                  unit, evaluator_user):
+    """REQ-238: dos citas al mismo artículo (misma unidad) cuentan una; una cita `con_cambios` no
+    cuenta para el tope, porque el modelo no la recibe."""
+    log_in(client, evaluator_user)
+    notice = r"Cita \d+ artículos"
+    same = [entry("7", unit_id=unit), entry("7", inciso="m", unit_id=unit)]
+    others = [entry(str(n), unit_id=1000 + n) for n in range(1, 4)]
+    put(requirement, same + others)  # 4 unidades distintas, 5 citas
+    assert not re.search(notice, visible(page(client, procedure)))
+    put(requirement, others + [entry("8", unit_id=2000), entry("9", unit_id=2001)])  # 5 distintas
+    assert ("Cita 5 artículos: al evaluar, el sistema usa los primeros 4 del texto y no usará 1."
+            in visible(page(client, procedure)))
+    put(requirement, others + [entry("8", unit_id=2000), entry("9", "con_cambios", unit_id=2001)])
+    assert not re.search(notice, visible(page(client, procedure)))
+
+
+def test_a_get_to_quitar_is_not_allowed(client, procedure, requirement, evaluator_user):
+    """REQ-238: «Quitar» solo se acepta por POST."""
+    put(requirement, [entry("7")])
+    log_in(client, evaluator_user)
+    response = client.get(
+        reverse("expedientes:s2_quitar_norma", args=[procedure.pk, requirement.pk]))
+    assert response.status_code == 405
+    requirement.refresh_from_db()
+    assert requirement.norm_citations[0]["quitada"] is False
