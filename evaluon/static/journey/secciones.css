@@ -172,6 +172,10 @@ body.app a.btn.secundario, .btn.secundario { background: var(--tile); color: var
 /* El «?» de un sin determinar, en el tono de su causa (REQ-198, `por_hacer.TONOS`). */
 .est.nodet-mute { color: var(--s2); }
 .est.nodet-ext { color: var(--ext); }
+/* T-497: los dos probables, con el mismo círculo y un anillo punteado alrededor (no dependen solo del color). */
+.est.nodet-okp, .est.prob-cumple { color: var(--ok); }
+.est.nodet-nop, .est.prob-nocumple { color: var(--no); }
+.est.nodet-okp, .est.nodet-nop, .est.prob-cumple, .est.prob-nocumple { outline: 2px dotted currentColor; outline-offset: 1px; }
 .est.pend { color: var(--ev-icono-pendiente); }
 .est.na { color: var(--s2); }  /* T-455: «No aplica» es gris; el azul es de «Espera un documento» */
 .est::after {

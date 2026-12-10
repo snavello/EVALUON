@@ -9,6 +9,8 @@
 
 /* ---------- Gráficos: el color sale de la clase (charts.CLASSES) ---------- */
 .g-ok { color: var(--ok); }
+.g-okp { color: var(--okp-ink); }  /* T-497: la tinta; un verde más claro no llega a 3:1 sobre --tile-h */
+.g-nop { color: var(--nop-ink); }
 .g-no { color: var(--no); }
 .g-nd { color: var(--nd); }
 .g-pe { color: var(--pe); }
@@ -39,6 +41,8 @@
 .tile.acento-nd { box-shadow: inset 4px 0 0 var(--nd); }
 .tile.acento-mute { box-shadow: inset 4px 0 0 var(--s2); }
 .tile.acento-ext { box-shadow: inset 4px 0 0 var(--ext); }
+.tile.acento-okp { box-shadow: inset 4px 0 0 var(--okp-ink); }
+.tile.acento-nop { box-shadow: inset 4px 0 0 var(--nop-ink); }
 .tile.w4 { grid-column: span 4; }
 .tile:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .tile[aria-expanded="true"] { background: var(--tile-h); }
