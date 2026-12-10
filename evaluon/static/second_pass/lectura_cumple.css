@@ -1,0 +1,22 @@
+/* La pantalla «Segunda lectura de los «Cumple»» (feature 033, T-484): lo que agrega a `segunda_lectura.css`
+   (la tabla de los puntos que saldrían y el estado del envío). Solo tokens que ya existen. */
+.slc-tabla { width: 100%; border-collapse: collapse; margin: 0 0 14px; font-size: var(--ev-t-sm); background: var(--bg); }
+.slc-tabla th, .slc-tabla td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.slc-tabla thead th { font-size: var(--ev-t-2xs); font-weight: 600; letter-spacing: var(--ev-espaciado-etiqueta); text-transform: uppercase; color: var(--ink-2); }
+.slc-tabla tbody th { font-weight: 400; max-width: 34rem; }
+.slc-tabla tbody th b { font-weight: 600; }
+.slc-oferta .slc-motivo { margin: 16px 0 6px; font-size: var(--ev-t-base); font-weight: 600; line-height: 1.35; }
+.slc-tabla th:last-child, .slc-tabla td:last-child { white-space: nowrap; }
+.slc-regla { margin-top: 4px; }
+.slc-estado { margin: 0 0 16px; padding: 12px 16px; border-radius: var(--ev-radio-btn); background: var(--bg); border: 1px solid var(--line); border-left: 4px solid var(--ink-3); }
+.slc-estado .sl-aviso { margin-bottom: 8px; }
+.slc-estado .sl-fila:last-child { margin-bottom: 0; }
+.slc-fallo { border-left-color: var(--no); }
+.slc-termino { border-left-color: var(--ink); }
+.slc-en_espera, .slc-leyendo { border-left-color: var(--nd); }
+@media (max-width: 640px) {
+  .slc-tabla thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .slc-tabla tr { display: block; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .slc-tabla th, .slc-tabla td { display: block; border: 0; padding: 2px 10px; }
+}
+.slc-tabla .suave { white-space: nowrap; }
