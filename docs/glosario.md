@@ -72,7 +72,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (481)
+## Tareas (483)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -541,6 +541,8 @@ Qué significa cada prefijo:
 | **T-457** | 031 | Aclarar tres textos de pantalla: tarjeta sin propuesta, páginas leídas con dudas y partes para volver a mirar | terminada |
 | **T-458** | 031 | Dejar un solo nombre («Confirmar en conjunto») y ajustar cinco textos y cuentas de exposición | terminada |
 | **T-459** | 031 | Explicar las marcas de las celdas del Cuadro y estrechar el formato de montos sueltos | terminada |
+| **T-460** | 031 | Decir que el pliego general y su disposición ya están en la normativa, en lugar de «faltan 2» | terminada |
+| **T-477** | 031 | Corregir seis textos de pantalla vistos tras el despliegue de la 032 (decisión de «probablemente cumple», condición… | terminada |
 | **T-461** | 032 | Medir de qué causa viene cada diferencia entre ofertas del caso real, sin modificar nada, y dejar la lista de partida | terminada |
 | **T-462** | 032 | Agregar al esquema las dos columnas nuevas, subir la versión de las reglas y copiar los artículos citados a la versión… | terminada |
 | **T-463** | 032 | Leer de la página del Portal qué requisitos de participación se presentan en forma electrónica o en Mesa de Entrada, y… | terminada |
