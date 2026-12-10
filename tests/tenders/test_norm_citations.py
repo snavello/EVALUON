@@ -91,8 +91,9 @@ def test_article_without_norm_number_and_year_is_not_associated():
 
 
 def test_article_followed_by_days_or_bis_is_not_taken_as_an_article():
-    """REQ-238: «artículo 5, 10 días» no suma el 10; «artículo 7 bis» no se confunde con el 7."""
-    assert [k[1] for k in keys("art. 5 y 10 días de la Ley 1000/2010")] == ["5"]
+    """REQ-238: «artículo 5 y 10 días» no suma el 10 (y, con «10 días» en el medio, tampoco se asocia
+    el 5: no es un puente); «artículo 7 bis» no se confunde con el 7."""
+    assert keys("art. 5 y 10 días de la Ley 1000/2010") == []
     assert keys("art. 7 bis de la Ley 1000/2010") == []
 
 
@@ -296,3 +297,63 @@ def test_the_proposal_fills_the_draft_when_it_is_built(cites_the_payment, base, 
     [entry] = cited[0].norm_citations
     assert entry["estado"] == nc.RESUELTA and entry["corpus_version"] == case.run.corpus_version
     assert case.run.counts["norm_citations"]["citas"] == 1
+
+
+# --- Formas del Pliego Único y del puente (verificación de T-467, H-467-1 a H-467-4) ---------------
+
+UNICO = ("del Pliego Único de Bases y Condiciones Generales aprobado por Disposición N° 70/2023 "
+         "(SDG XYZ)")
+
+
+@pytest.mark.parametrize("name, text, expected", [
+    ("A", "El artículo 38, séptimo párrafo, del Anexo de la Disposición N° 900/2021 (ENTE) y del "
+          f"artículo 7 inciso d) {UNICO}.",
+     [("Disposición 900/2021", "38", ""), ("Disposición 70/2023", "7", "d")]),
+    ("B", "El punto g) del artículo 65 del Anexo aprobado por Disposición N° 900/2021 (ENTE).",
+     [("Disposición 900/2021", "65", "g")]),
+    ("B2", "El artículo 65, punto g) del Anexo aprobado por Disposición N° 900/2021 (ENTE).",
+     [("Disposición 900/2021", "65", "g")]),
+    ("C", "Los artículos 16, 17 y 18 del Anexo de la Disposición 900/2021.",
+     [("Disposición 900/2021", "16", ""), ("Disposición 900/2021", "17", ""),
+      ("Disposición 900/2021", "18", "")]),
+    ("D", "El inciso e) del artículo 18 del Anexo de la Disposición N° 900/2021.",
+     [("Disposición 900/2021", "18", "e")]),
+    ("D2", "El inciso e) del artículo 18.", []),
+    ("E", "Lo dispuesto en el artículo 2° del Decreto N° 310/2018.",
+     [("Decreto 310/2018", "2", "")]),
+    ("F", "El art. 43 del Anexo de la Disposición N° 900/2021 (ENTE) y el artículo 11 del Pliego "
+          "Único de Bases y Condiciones Generales, Disposición N° 70/2023.",
+     [("Disposición 900/2021", "43", ""), ("Disposición 70/2023", "11", "")]),
+    ("G", f"El artículo 7 {UNICO}.", [("Disposición 70/2023", "7", "")]),
+    ("H", "El artículo 3 del contrato se rige por lo dispuesto en el Decreto 310/2018.", []),
+    ("I", "Pliego Único de Bases y Condiciones Generales (Disposición 70/2023), artículo 7 "
+          "inciso d).", []),
+    ("J", f"El artículo 7 {UNICO} y el artículo 12 del presente pliego.",
+     [("Disposición 70/2023", "7", "")]),
+    ("J2", "El artículo 12 de este pliego y la Disposición 70/2023.", []),
+    ("J3", "El artículo 12 del pliego y la Disposición 70/2023.", []),
+    ("K", "El artículo 4 de la circular y el Decreto 310/2018.", []),
+    ("K2", "El artículo 4 de la oferta presentada conforme el Decreto 310/2018.", []),
+])
+def test_forms_of_the_single_tender_document_and_the_bridge(name, text, expected):
+    """REQ-238: las citas al Pliego Único aprobado por una disposición salen asociadas a esa
+    disposición; la referencia interna («presente pliego», «contrato», «circular», «oferta») no,
+    y la norma escrita antes del artículo (I) no está cubierta."""
+    assert keys(text) == [(n, a, i) for n, a, i in expected]
+
+
+def test_effective_from_is_enforced(make_norm, make_document, make_reading):
+    """REQ-238 (H-467-4): un documento que rige desde después de la fecha no cuenta; desde ese día,
+    sí."""
+    norm = make_norm(norm_type="decreto", number="4100", year=2005)
+    make_reading(make_document(norm, effective_from=date(2022, 1, 1)),
+                 [("art-2", "ARTICULO 2.- Dos.")])
+    assert resolve("art. 2 del Decreto 4100/2005", on=date(2021, 12, 31))[0]["estado"] == (
+        nc.NORMA_NO_CARGADA)
+    assert resolve("art. 2 del Decreto 4100/2005", on=date(2022, 1, 1))[0]["estado"] == nc.RESUELTA
+
+
+def test_punto_without_the_unit_is_inciso_no_hallado(base):
+    """REQ-238 (H-467-3): «punto g)» se trata como inciso; si no existe, se asocia el artículo."""
+    [entry] = resolve("El punto g) del artículo 7 del Decreto 1100/2000")
+    assert (entry["inciso"], entry["estado"]) == ("g", nc.INCISO_NO_HALLADO)

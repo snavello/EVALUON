@@ -18,14 +18,19 @@ original):
 - la norma: `decreto`, `disposición`, `ley`, `resolución` (también `resolución general`) o
   `decisión administrativa`, con número y año (`297/03`, `1023/2001`, `25.164/99`); año de dos
   cifras: 50 o más es 19xx, menos es 20xx;
-- cada artículo se asocia con la primera norma que lo sigue en la misma oración: «art. 38 y
+- `punto g)` pegado a un artículo vale como inciso;
+- cada artículo se asocia con la primera norma que lo sigue en la misma oración, siempre que lo
+  de en medio sea un puente de la lista cerrada (ver `_BRIDGE_*`: preposiciones, «Anexo», «Pliego
+  Único de Bases y Condiciones Generales [aprobado por]», «Reglamento … aprobado por», «aprobado
+  por», «N.º», «séptimo párrafo», otras citas de artículo y paréntesis de organismo): «art. 38 y
   art. 7 inc. d) del Decreto 1023/01» da los dos artículos del Decreto, y «art. 38 de la Ley
   1/2000 y art. 7 del Decreto 2/2001», cada uno con la suya.
 
 **Qué no reconoce** (no asocia ni avisa): un artículo sin una norma con número y año en la
-misma oración («artículo 12 del presente pliego»); un nombre de norma sin número; la norma
+misma oración o con otra cosa en medio («artículo 12 del presente pliego», «artículo 3 del
+contrato … Decreto 1023/2001»); un nombre de norma sin número; la norma
 escrita antes del artículo («conforme el Decreto 1023/01, art. 38»); `bis`, `ter` y similares;
-punto, apartado o párrafo en lugar de inciso; un `a` entre dos números sin ser rango claro; una
+apartado o párrafo en lugar de inciso; un `a` entre dos números sin ser rango claro; una
 lista de artículos separada solo por comas («16, 17, 18»); si un inciso sigue a una lista de
 varios artículos, vale para el último.
 
@@ -68,16 +73,41 @@ _NUMS = (rf"(?:{_NUM}{_ORD}(?:\s*,\s*{_NUM}{_ORD})*\s+(?:y|e)\s+{_NUM}{_ORD}"
 _ITEM = r"(?:[a-z]|\d{1,2})\)?(?![a-z0-9])"
 _SEP = r"(?:\s*,\s*|\s+(?:y|e|o)\s+)"
 _ITEMS = rf"{_ITEM}(?:{_SEP}{_ITEM})*"
+_KW = rf"(?:incs?(?:isos?)?\.?\s*(?P<incs>{_ITEMS})|puntos?\s*(?P<pts>[a-z])\))"
 _ART = re.compile(
     rf"\b(?:arts?\.?|articulos?)\s*(?:n(?:ro)?\.?\s*[º°]?\s*)?(?P<nums>{_NUMS})"
-    rf"(?:\s*,?\s*incs?(?:isos?)?\.?\s*(?P<incs>{_ITEMS}))?")
-_INC_BEFORE = re.compile(
-    rf"\bincs?(?:isos?)?\.?\s*(?P<incs>{_ITEMS})\s*,?\s*(?:del|de\s+el)\s*$")
+    rf"(?:\s*,?\s*{_KW})?")
+_INC_BEFORE = re.compile(rf"\b{_KW}\s*,?\s*(?:del|de\s+el)\s*$")
+_INC_ANY = re.compile(rf"\b{_KW}\s*,?\s*(?:del|de\s+el)\b")
 _NORM = re.compile(
     r"\b(?P<type>decreto|disposicion|ley|resolucion(?:\s+general)?|decision\s+administrativa)\b"
     r"[^0-9]{0,40}?(?P<num>\d{1,3}(?:\.\d{3})+|\d{1,5})\s*/\s*(?P<year>\d{4}|\d{2})\b(?!\s*/)")
 _SENTENCE_END = re.compile(r"\.\s+(?=[A-ZÁÉÍÓÚ][a-záéíóú]+)")
-_INTERNAL = re.compile(r"\b(?:pliego|presente)\b")
+
+# El PUENTE: lo único que puede haber entre el artículo (con su inciso o párrafo) y la norma que
+# lo aprueba o lo contiene. Lista cerrada de formas del pliego, sobre el texto sin tildes; otra
+# cosa en el medio («del contrato», «la circular», «la oferta», «presente pliego») y el artículo
+# no se asocia. Antes de comparar se quitan los paréntesis (organismo: «(AFIP)») y las otras citas
+# de artículo de la misma lista («16, 17 y 18», «art. 7 inc. d)»).
+_BRIDGE_COMMON = (
+    r"(?:y|e|de|del|la|el|los|las|al|a|,|;|n[º°o]?\.?"
+    r"|(?:primer|segundo|tercer|cuarto|quinto|sexto|septimo|octavo|noveno|decimo|ultimo)"
+    r"\s+parrafo|parrafo|anexo(?:\s+(?:[ivx]+|unico|\d+))?"
+    r"|aprobad[oa]s?\s+por"
+    r"|reglamento(?:\s+[a-z]+){0,8}?\s+aprobado\s+por)")
+# El Pliego Único (o un pliego) solo va al final y, de nombrar la norma, es porque ella lo aprueba.
+_BRIDGE_PLIEGO = (r"pliego(?:\s+unico)?(?:\s+de\s+bases\s+y\s+condiciones"
+                  r"(?:\s+generales|\s+particulares)?)?(?:\s+aprobad[oa]\s+por)?")
+_BRIDGE = re.compile(rf"(?:{_BRIDGE_COMMON}\s*)*(?:{_BRIDGE_PLIEGO}\s*,?\s*)?")
+_PAREN = re.compile(r"\([^)]{0,60}\)")
+
+
+def _is_bridge(text):
+    """Si `text` (lo que hay entre un artículo y una norma) es solo un puente de la lista cerrada."""
+    text = _PAREN.sub(" ", text)
+    text = _ART.sub(" ", _INC_ANY.sub(" ", text))
+    text = re.sub(r"\s+", " ", text).strip()
+    return _BRIDGE.fullmatch(text) is not None
 
 _LABELS = {"decreto": "Decreto", "disposicion": "Disposición", "ley": "Ley",
            "resolucion": "Resolución", "resolucion general": "Resolución General",
@@ -149,17 +179,17 @@ def parse(text):
             continue
         for mention in _ART.finditer(part):
             start = mention.start()
-            incs = mention.group("incs")
+            incs = mention.group("incs") or mention.group("pts")
             if incs is None:
                 before = _INC_BEFORE.search(part[max(0, start - 80):start])
                 if before:
-                    incs = before.group("incs")
+                    incs = before.group("incs") or before.group("pts")
                     start = max(0, start - 80) + before.start()
             norm = next((n for n in norms if n.start() >= mention.end()), None)
             if norm is None:
                 continue
             gap = part[mention.end():norm.start()]
-            if len(gap) > MAX_GAP or _INTERNAL.search(gap):
+            if len(gap) > MAX_GAP or not _is_bridge(gap):
                 continue
             numbers = _numbers(mention.group("nums"))
             letters = ([x.strip(" )") for x in re.split(_SEP, incs)] if incs else [])
