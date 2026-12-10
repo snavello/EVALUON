@@ -59,7 +59,7 @@ ARTICULO = "articulo_citado"
 CAUSES = (EXTERNO_MODELO, PRESENTACION, NO_CONSTA, CONDICION_FRENADA, SEGUNDA_LECTURA, ARTICULO)
 NO_CAUSE = "sin_causa"
 # T-490: por qué un punto «Para revisar» no se inclina a ningún lado.
-INCLINATION_WHY = ("sin_evidencia", "dos_sentidos", "formato_anterior")
+INCLINATION_WHY = ("sin_evidencia", "dos_sentidos", "formato_anterior", "contradiccion_sin_evidencia")
 
 _RULE_EXTERNAL_MODEL = "externo_modelo"
 _RULE_PRESENTATION_MARK = "presentacion_fisica_sin_marca"
@@ -147,7 +147,10 @@ def _inclination_fields(screen, evidence):
     kind = inclination.inclination(evidence)
     if kind:
         return {"inclination": kind}
-    if evidence.for_cumple and evidence.for_no_cumple:
+    if evidence.blocked:
+        # Una contradicción registrada bloquea; es «dos sentidos» solo si además hay evidencia a favor.
+        why = "dos_sentidos" if evidence.for_cumple else "contradiccion_sin_evidencia"
+    elif evidence.for_cumple and evidence.for_no_cumple:
         why = "dos_sentidos"
     elif evidence.old_format and not evidence.for_no_cumple:
         why = "formato_anterior"
@@ -423,7 +426,8 @@ def _render_probables(report, label):
              f"[{label}] puntos Probablemente no cumple: {len(down)} (requisito, oferta) {down}",
              f"[{label}] puntos Para revisar sin inclinación: {sum(len(k) for k in apart.values())}"]
     for why, text in (("sin_evidencia", "sin evidencia"), ("dos_sentidos", "evidencia en los dos sentidos"),
-                      ("formato_anterior", "de formato anterior (corrida sin la forma actual)")):
+                      ("formato_anterior", "de formato anterior (corrida sin la forma actual)"),
+                      ("contradiccion_sin_evidencia", "contradicción registrada, sin evidencia")):
         lines.append(f"[{label}]   {text}: {len(apart[why])} (requisito, oferta) {apart[why]}")
     return lines
 

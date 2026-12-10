@@ -16,9 +16,11 @@ Es una lectura de lo ya guardado: no escribe nada ni vuelve a evaluar. Mira solo
   si algún paso de grupo del punto tiene la forma actual (trae la clave `resultado_derivado`); las
   corridas anteriores a T-237 quedan «sin evidencia» (`Evidence.old_format`).
 - Evidencia PARA NO CUMPLE: algún grupo con `parsed.resultado == "no_cumple"`; alguna condición con
-  `resultado_modelo` o `resultado` «no_cumple»; `Result.outcome == no_cumple`;
-  `Result.doubt == contradiccion`; o `condicion_verificada.por_que_no_se_sabe` en `contradiccion` o
-  `lectura_contradice_condicion`.
+  `resultado_modelo` o `resultado` «no_cumple» (del resultado o del propio grupo); o
+  `Result.outcome == no_cumple`.
+- BLOQUEO: `Result.doubt == contradiccion`, o `condicion_verificada.por_que_no_se_sabe` en `contradiccion`
+  o `lectura_contradice_condicion`. Una contradicción no prueba que no cumple: el punto queda sin
+  inclinación haya o no evidencia a favor (`Evidence.blocked` dice el motivo).
 - Con la primera y sin la segunda: `cumple`. Al revés: `no_cumple`. Las dos o ninguna: vacío (el punto
   sigue «Para revisar» con su motivo de hoy).
 
@@ -52,7 +54,7 @@ NO_CUMPLE = "no_cumple"
 
 _PORTAL_RULES = ("portal_cumple", "portal_cita_agregada", "portal_cubre_parte")
 _RULE_PARTIAL = "portal_cubre_parte"
-_WHY_AGAINST = ("contradiccion", "lectura_contradice_condicion")
+_WHY_BLOCK = ("contradiccion", "lectura_contradice_condicion")
 # Motivos de duda de un punto que no se clasifica: espera un documento o no se pudo evaluar.
 _NOT_CANDIDATE_DOUBTS = ("externo", "pendiente_informe_tecnico", "no_se_pudo_evaluar")
 
@@ -76,6 +78,10 @@ class Evidence:
     for_no_cumple: bool = False
     # Evidencia de lectura «cumple» con cita que no vale por ser de la forma anterior.
     old_format: bool = False
+    # Una contradicción registrada (`contradiccion` en `Result.doubt`, o `contradiccion` /
+    # `lectura_contradice_condicion` en `por_que_no_se_sabe`): no prueba que no cumple, es no saber. Bloquea
+    # toda inclinación; vale el motivo cerrado, o vacío.
+    blocked: str = ""
     version: str = INCLINATION_VERSION
     # Lo que la ficha va a mostrar.
     cumple_group: object = None
@@ -117,10 +123,12 @@ def evidence_of(outcome, doubt, facts, groups=(), portal_kind=None):
     groups = list(groups)
     conditions = _list(facts.get("condiciones"))
 
-    against = (outcome == NO_CUMPLE or doubt == "contradiccion"
+    verified_why = _dict(facts.get("condicion_verificada")).get("por_que_no_se_sabe")
+    blocked = ("contradiccion" if doubt == "contradiccion"
+               else verified_why if verified_why in _WHY_BLOCK else "")
+    against = (outcome == NO_CUMPLE
                or any(g.answer == NO_CUMPLE or _conditions_against(_list(g.conditions)) for g in groups)
-               or _conditions_against(conditions)
-               or _dict(facts.get("condicion_verificada")).get("por_que_no_se_sabe") in _WHY_AGAINST)
+               or _conditions_against(conditions))
 
     first = None
     for group in sorted(groups, key=lambda g: g.group_index):
@@ -142,13 +150,13 @@ def evidence_of(outcome, doubt, facts, groups=(), portal_kind=None):
                 "cumple_page": located[0].get("pagina") if located else None}
     if portal_rule:
         data["portal"] = portal_kind or ""
-    return Evidence(candidate=candidate, for_cumple=for_cumple, for_no_cumple=bool(against),
+    return Evidence(candidate=candidate, for_cumple=for_cumple, for_no_cumple=bool(against), blocked=blocked,
                     old_format=first is not None and not for_cumple, **data)
 
 
 def inclination(evidence):
     """`"cumple"`, `"no_cumple"` o `""` (sin inclinación: sigue «Para revisar»)."""
-    if evidence is None or not evidence.candidate:
+    if evidence is None or not evidence.candidate or evidence.blocked:
         return ""
     if evidence.for_cumple and not evidence.for_no_cumple:
         return CUMPLE

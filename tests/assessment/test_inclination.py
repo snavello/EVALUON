@@ -65,10 +65,35 @@ def test_no_cumple_by_group_condition_or_cause():
     assert kind(groups=[g(answer="no_cumple", located=())]) == "no_cumple"
     for field in ("resultado_modelo", "resultado"):
         assert kind(facts={"condiciones": [{field: "no_cumple"}]}) == "no_cumple"
-    assert kind(doubt="contradiccion") == "no_cumple"
-    for why in ("contradiccion", "lectura_contradice_condicion"):
-        assert kind(doubt="sin_dato", facts={"condicion_verificada": {"por_que_no_se_sabe": why}}) == "no_cumple"
     assert kind(outcome="no_cumple", doubt="") == ""  # ya determinado: no se clasifica
+
+
+def _why(why):
+    return {"condicion_verificada": {"por_que_no_se_sabe": why}}
+
+
+def test_a_contradiction_blocks_and_is_never_evidence_for_no_cumple():
+    """REQ-247, REQ-248: una contradicción registrada es no saber: sin evidencia a favor no es «no cumple»;
+    con evidencia a favor tampoco hay inclinación; con un «no cumple» real y contradicción, bloquea."""
+    marks = [{"doubt": "contradiccion"}] + [
+        {"doubt": "sin_dato", "facts": _why(w)} for w in ("contradiccion", "lectura_contradice_condicion")]
+    for mark in marks:
+        assert kind(**mark) == ""
+        e = evidence_of("no_determinado", mark["doubt"], mark.get("facts", {}), [])
+        assert (e.for_no_cumple, e.for_cumple, e.blocked) == (False, False, e.blocked) and e.blocked
+        assert kind(groups=[g()], **mark) == ""
+        assert evidence_of("no_determinado", mark["doubt"], mark.get("facts", {}), [g()]).for_cumple
+        assert kind(groups=[g(answer="no_cumple", located=())], **mark) == ""
+    assert evidence_of("no_determinado", "contradiccion", {}, []).blocked == "contradiccion"
+    assert evidence_of("no_determinado", "sin_dato", _why("lectura_contradice_condicion"),
+                       []).blocked == "lectura_contradice_condicion"
+    assert evidence_of("no_determinado", "sin_corroborar", {}, [g()]).blocked == ""
+
+
+def test_a_real_no_cumple_without_evidence_for_cumple_is_probably_no_cumple():
+    """REQ-247: un «no cumple» de grupo o de condición, sin contradicción ni evidencia a favor."""
+    assert kind(groups=[g(answer="no_cumple", located=())]) == "no_cumple"
+    assert kind(doubt="sin_dato", facts={"condiciones": [{"resultado": "no_cumple"}]}) == "no_cumple"
 
 
 def test_a_no_consta_group_with_a_cite_is_not_evidence_for_cumple():
@@ -97,9 +122,7 @@ def test_a_group_whose_own_conditions_say_no_cumple_is_evidence_against():
 
 def test_evidence_in_both_directions_or_none_gives_no_inclination():
     """REQ-248: las dos evidencias, o ninguna, dejan el punto sin inclinación."""
-    both = evidence_of("no_determinado", "sin_dato",
-                       {"condicion_verificada": {"por_que_no_se_sabe": "lectura_contradice_condicion"}},
-                       [g()])
+    both = evidence_of("no_determinado", "sin_dato", {"condiciones": [{"resultado": "no_cumple"}]}, [g()])
     assert (both.for_cumple, both.for_no_cumple) == (True, True) and inc.inclination(both) == ""
     assert kind(groups=[g(answer="no_consta", located=())]) == ""
     assert kind() == ""
@@ -289,7 +312,7 @@ def test_the_measurement_report_counts_probables_and_unclassified_without_text(w
     n = [x.number for x in r]
     make_result(world, r[0]); make_step(world, r[0], 0, parsed())                         # probablemente cumple
     make_result(world, r[1], facts={"condiciones": [{"resultado": "no_cumple"}]})         # probablemente no cumple
-    make_result(world, r[2])                                                              # sin evidencia
+    make_result(world, r[2], doubt="contradiccion")                                       # contradicción sin evidencia
     make_result(world, r[3], doubt="contradiccion"); make_step(world, r[3], 0, parsed())  # dos sentidos
     make_result(world, r[4]); make_step(world, r[4], 0, parsed(derived=None))             # formato anterior
     text = chr(10).join(_report_lines(world))
@@ -298,9 +321,10 @@ def test_the_measurement_report_counts_probables_and_unclassified_without_text(w
         f"puntos Probablemente cumple: 1 (requisito, oferta) [({n[0]}, {offer})] (regla probables-v1)",
         f"puntos Probablemente no cumple: 1 (requisito, oferta) [({n[1]}, {offer})]",
         "puntos Para revisar sin inclinación: 3",
-        f"  sin evidencia: 1 (requisito, oferta) [({n[2]}, {offer})]",
+        f"  sin evidencia: 0 (requisito, oferta) []",
         f"  evidencia en los dos sentidos: 1 (requisito, oferta) [({n[3]}, {offer})]",
         f"  de formato anterior (corrida sin la forma actual): 1 (requisito, oferta) [({n[4]}, {offer})]",
+        f"  contradicción registrada, sin evidencia: 1 (requisito, oferta) [({n[2]}, {offer})]",
     ]
     for line in expected:
         assert f"] {line}" in text, line
