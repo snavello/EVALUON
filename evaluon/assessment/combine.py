@@ -641,8 +641,12 @@ def apply_contrast(combined, answer, reason=""):
         return combined
     note = f"El contraste no corroboró la conclusión ({answer}): {reason}".rstrip(": ")
     explanation = f"{combined.explanation} {note}".strip()
+    # T-476 (REQ-236; ADR-0104, decisión 4): lo que respondió el contraste queda en campos cerrados, con la
+    # misma forma que `facts["verificador"]`, para que la ficha no lea la explicación. No decide nada.
+    record = {"respuesta": answer, "falta": reason, "antes": {"resultado": combined.outcome}}
     return replace(combined, outcome=OUT_NO_DETERMINADO, doubt=UNCORROBORATED,
-                   explanation=explanation, question="", ask=True, proposed=combined.outcome)
+                   explanation=explanation, question="", ask=True, proposed=combined.outcome,
+                   facts={**(combined.facts or {}), "contraste": record})
 
 
 # Un motivo que habla de la calidad de la lectura no es una contradicción de la oferta (T-164).
