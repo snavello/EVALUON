@@ -384,7 +384,9 @@ def _portal_where(view, evidence):
     tomó, como en las demás citas del Portal (P3)."""
     label, date = "", ""
     for group in view.portal:
-        label = " ".join(op._text(group.label).split()) or label
+        # T-498 (REQ-251): el rótulo guardado empieza con «Portal: »; la frase ya dice «el Portal de Compras».
+        label = re.sub(r"^\s*Portal\s*:\s*", "", " ".join(op._text(group.label).split()),
+                       flags=re.I) or label
         page = getattr(getattr(group.item, "page", None), "fetched_at", None)
         if page is not None:
             date = f" (página consultada el {op.timezone.localtime(page):%d/%m/%Y %H:%M})"
@@ -488,6 +490,10 @@ def situation_of(view):
         return 17
     if result.doubt == Doubt.EXTERNO:
         return 16
+    if view.probable:
+        # T-498 (REQ-251): un punto que la cuenta llama «Probablemente cumple / no cumple» siempre dice la frase
+        # del probable (evidencia y duda), aunque su regla o su motivo sean los de otra situación.
+        return 20
     if rule == presentation.RULE_PORTAL_DESK and _desk_where(facts):
         return 22
     if rule == condition_rule.RULE_UNSURE:
