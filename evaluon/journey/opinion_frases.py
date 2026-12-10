@@ -50,7 +50,8 @@ palabras del texto libre; «cárguela o intime» queda solo en la 10.
 import re
 from dataclasses import dataclass, field
 
-from evaluon.assessment import calculations, condition as condition_rule, guarantee_form, not_applicable
+from evaluon.assessment import (
+    calculations, condition as condition_rule, guarantee_form, not_applicable, presentation)
 from evaluon.assessment.absence import RULE as ABSENCE_RULE
 from evaluon.assessment.models import Doubt, Outcome
 from evaluon.assessment.signature import RULE as SIGNATURE_RULE
@@ -74,6 +75,33 @@ TODO_OPPOSED = "decida cuál de los dos textos rige."
 SENTENCE_RERUN = "El sistema no llegó a evaluar este punto."
 SENTENCE_WAITING = ("Lo decide el área técnica; cuando cargue su informe, el punto se completa.")
 NOT_APPLICABLE_NAME = "No aplica"
+
+# --- Las frases de la feature 032 (T-470; ADR-0104, decisión 8: «1 ok las 13 frases», literales) --------
+# Solo se completa lo que va entre llaves.
+PORTAL_ELECTRONIC_MANY = ('El Portal no pide presentar nada en Mesa de Entrada: los {n} requisitos que lista '
+                          'dicen "Requiere adjuntar documentación electrónica".')
+PORTAL_ELECTRONIC_ONE = ('El Portal no pide presentar nada en Mesa de Entrada: el requisito que lista dice '
+                         '"Requiere adjuntar documentación electrónica".')  # singular de la frase 6
+PORTAL_DESK_SENTENCE = ("El Portal pide presentar en Mesa de Entrada {where}. "
+                        "¿Consta esa presentación?")
+NOT_APPLICABLE_OWN_CUMPLE = ("Este punto rige solo si {cond}, y {who} que no. La lectura del requisito había "
+                             "concluido que cumple.")
+CONTRADICTS_SENTENCE = ("{Who} que la condición no se da, pero la lectura concluyó que no cumple. Indique "
+                        "si el punto rige para esta oferta.")
+WHO_PORTAL, WHO_OFFER = "el Portal muestra", "la oferta dice"
+LOOKED_AT = "Lo que el sistema miró"
+SECOND_PARTIAL = "La segunda lectura lo confirmó en parte; no confirmó: {falta}."
+SECOND_NO = "La segunda lectura no lo confirmó: {falta}."
+SECOND_PARTIAL_NO_SAID = "La segunda lectura lo confirmó en parte y no dijo qué parte."
+SECOND_NO_NO_SAID = "La segunda lectura no lo confirmó y no dijo qué parte."
+EXTERNAL_NOTE = ("Nota: al leer esta oferta, el sistema opinó que esto podría verificarse con una consulta "
+                 "externa. El pliego no lo pide así, y por eso el punto se evalúa con lo que trae la oferta.")
+MISSING_MAX = 300  # `verifier.MISSING_MAX_CHARS`: lo que falta ya viene recortado
+# PENDIENTE DE APROBACIÓN DEL RESPONSABLE (causa de T-475, `condicion_sin_determinar` con párrafo mirado):
+# no hay frase aprobada; este texto es provisorio y se reemplaza por la que apruebe.
+WHY_NO_CONSTA_MIRADO = "no_consta_con_texto_mirado"
+PENDING_NO_CONSTA_MIRADO = ("La lectura no encontró que se dé la condición, pero copió un párrafo de la "
+                            "oferta que conviene mirar. Indique si el punto rige para esta oferta.")
 ALIAS = re.compile(r"\bD\d{1,3}\b")
 SENTENCE_MAX = 220  # una sola oración: más larga se corta
 
@@ -99,6 +127,8 @@ class Summary:
     note: str = ""  # la línea 2 cuando no hay cita: «Se leyeron completos…», «Dato del Portal…»
     todo: str = ""  # la línea 3, sin «Qué hacer:»
     todo_link: object = None  # `(id del archivo, página)` de «ver» en la línea 3
+    looked: object = None  # `Cite` de «Lo que el sistema miró» (frase 10), bajo la opinión
+    notes: list = field(default_factory=list)  # líneas de nota bajo la opinión (frase 13)
 
 
 # --- Pequeñas ayudas ---------------------------------------------------------------------------------
@@ -251,6 +281,80 @@ def _unread_gaps(view):
     return []
 
 
+def _portal_forms(facts):
+    """Los requisitos de participación que el Portal lista (`facts.requisitos_portal`), cada uno con su forma."""
+    return op._list(facts.get("requisitos_portal"))
+
+
+# Las tres partes de los requisitos de participación del Portal (`portal/parsing/pagina.py`), en singular.
+PORTAL_SECTIONS = {"economicos": "económico", "tecnicos": "técnico", "administrativos": "administrativo"}
+
+
+def _desk_where(facts):
+    """«el requisito técnico 1 y el requisito económico 3»: los requisitos del Portal que piden Mesa de
+    Entrada. Una sección que no es una de las tres: «el requisito N de la sección «…»»."""
+    names = []
+    for entry in _portal_forms(facts):
+        if entry.get("forma") != presentation.FORM_DESK:
+            continue
+        section, number = op._text(entry.get("seccion")), entry.get("numero")
+        known = PORTAL_SECTIONS.get(section)
+        names.append(f"el requisito {known} {number}" if known
+                     else f"el requisito {number} de la sección «{section}»")
+    return " y ".join(names)
+
+
+def _own_cumple(facts):
+    """La lectura propia del requisito que se dejó de lado concluyó «cumple» (campo cerrado)."""
+    own = op._dict(op._dict(facts.get("condicion_verificada")).get("lectura_propia"))
+    return own.get("resultado") == Outcome.CUMPLE.value
+
+
+def _who(facts):
+    """«el Portal muestra» si la condición se fundó solo en datos del Portal; «la oferta dice» si lo hizo con
+    una cita de la oferta; vacío si no hay citas guardadas (`tipo` de cada cita)."""
+    kinds = [c.get("tipo") for c in op._list(op._dict(facts.get("condicion_verificada")).get("citas"))
+             if op._text(c.get("texto"))]
+    if not kinds:
+        return ""
+    return WHO_PORTAL if all(k == "portal" for k in kinds) else WHO_OFFER
+
+
+def _unsure_why(facts):
+    return op._text(op._dict(facts.get("condicion_verificada")).get("por_que_no_se_sabe"))
+
+
+def _looked_cite(view, ids):
+    """La frase 10: el primer párrafo que el sistema miró (`condicion_verificada.texto_mirado`) como cita."""
+    for quote in op._list(op._dict(_facts(view).get("condicion_verificada")).get("texto_mirado")):
+        if op._text(quote.get("texto")):
+            if quote.get("tipo") == "portal":
+                return Cite(_head(quote.get("texto")), "Portal de Compras")
+            return _fact_cite(quote, ids)
+    return None
+
+
+def _second_reading(view):
+    """Frases 11 y 12: lo que concluyó la primera lectura y lo que dijo la segunda (`facts.verificador`,
+    `respuesta` `parcial` o `no`). Vacío si el punto no pasó por ahí. Lo que falta se muestra tal cual."""
+    verified = op._dict(_facts(view).get("verificador"))
+    answer = verified.get("respuesta")
+    said = por_hacer.first_conclusion(_facts(view))
+    if answer not in ("parcial", "no") or not said:
+        return ""
+    where = ""
+    if view.quotes:
+        citation = view.quotes[0].citation
+        where = f" según {citation.document.title}" + (f", página {citation.page}" if citation.page else "")
+    missing = " ".join(op.local_format(view.say(op._text(verified.get("falta")))).split())
+    missing = cut_text(missing, MISSING_MAX).rstrip(" .") if missing else ""
+    if answer == "parcial":
+        closing = (SECOND_PARTIAL.format(falta=missing) if missing else SECOND_PARTIAL_NO_SAID)
+    else:
+        closing = SECOND_NO.format(falta=missing) if missing else SECOND_NO_NO_SAID
+    return f"La lectura concluyó que {said}{where}. {closing}"
+
+
 def situation_of(view):
     """El número (1 a 18) de la situación de la página aprobada a la que corresponde `view`."""
     result = view.result
@@ -259,9 +363,13 @@ def situation_of(view):
         return 18
     if not_applicable.shows_not_applicable(result):
         if rule == not_applicable.CONDITION_RULE:
+            if _own_cumple(facts) and _who(facts):
+                return 23
             return 7 if view.ground is not None and view.ground.proofs else 8
         return 9  # la forma de garantía; la opción no usada (retirada) se dice igual
     if result.outcome == Outcome.CUMPLE:
+        if rule == presentation.RULE_PORTAL_ELECTRONIC and _portal_forms(facts):
+            return 21
         if rule == SIGNATURE_RULE:
             return 3
         if view.account is not None and view.account.done:
@@ -273,6 +381,14 @@ def situation_of(view):
         return 17
     if result.doubt == Doubt.EXTERNO:
         return 16
+    if rule == presentation.RULE_PORTAL_DESK and _desk_where(facts):
+        return 22
+    if rule == condition_rule.RULE_UNSURE:
+        why = _unsure_why(facts)
+        if why == condition_rule.WHY_CONTRADICTS and _who(facts):
+            return 24
+        if why == WHY_NO_CONSTA_MIRADO:
+            return 25
     if view.clash:
         return 12
     if rule == condition_rule.RULE_UNSURE or result.doubt == Doubt.CONTRADICCION:
@@ -606,6 +722,22 @@ def summary_of(view):
     elif number == 6:
         sentence = _account_sentence(view)
         cites = _account_cite(view, ids) or ([_quote_cite(view.quotes[0])] if view.quotes else [])
+    elif number == 21:
+        count = len(_portal_forms(_facts(view)))
+        sentence = (PORTAL_ELECTRONIC_ONE if count == 1 else PORTAL_ELECTRONIC_MANY.format(n=count))
+    elif number == 22:
+        sentence = PORTAL_DESK_SENTENCE.format(where=_desk_where(_facts(view)))
+        todo = TODO_ANSWER
+    elif number == 23:
+        name = NOT_APPLICABLE_NAME
+        sentence = NOT_APPLICABLE_OWN_CUMPLE.format(cond=_inline_condition(_condition_of(view)),
+                                                    who=_who(_facts(view)))
+        cites = _condition_cites(view, ids)
+    elif number == 24:
+        sentence = CONTRADICTS_SENTENCE.format(Who=op._capital(_who(_facts(view))))
+        cites = _condition_cites(view, ids)
+    elif number == 25:
+        sentence = PENDING_NO_CONSTA_MIRADO
     elif number in (7, 8):
         name = NOT_APPLICABLE_NAME
         sentence = _not_applicable_condition(view, number == 7)
@@ -645,9 +777,14 @@ def summary_of(view):
         sentence, todo = SENTENCE_RERUN, TODO_RERUN
     elif number == 20:
         sentence, todo = _probable(view)
+        sentence = _second_reading(view) or sentence
         cites = [_quote_cite(view.quotes[0])] if view.quotes else []
     elif number == 19:
         sentence, note, todo = _no_data(view)
     else:
         sentence = SENTENCE_WAITING
-    return Summary(number, name, sentence, cites, note, todo, link)
+    notes = []
+    if _facts(view).get("externo_nota", {}) and op._dict(_facts(view).get("externo_nota")).get(
+            "marcado_por_el_modelo") is True and result.doubt != Doubt.EXTERNO:
+        notes.append(EXTERNAL_NOTE)  # frase 13 (A4 de T-466)
+    return Summary(number, name, sentence, cites, note, todo, link, _looked_cite(view, ids), notes)

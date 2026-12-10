@@ -833,6 +833,11 @@ class Opinion:
     reach: object = None  # `Reach`: las páginas sin leer de este punto y si podían responderlo (REQ-208)
 
     @cached_property
+    def norms_seen(self):
+        """T-470: la línea de «Ver el detalle» con los artículos que el sistema tuvo a la vista."""
+        return norms_seen_line(self.result)
+
+    @cached_property
     def pliego_pide(self):
         """Lo que pide el punto del pliego, para la línea «El pliego pide:» arriba de la opinión (T-413): la
         oración entera del requisito (o la cita guardada); cortada en palabra entera si pasa de
@@ -1377,6 +1382,12 @@ UNKNOWN_CONDITION = {
     "sin_lectura": "no hay archivos de la oferta para leer",
     "no_entra": "la condición es demasiado larga para comprobarla junto con los archivos",
     "no_se_comprobo": "la condición no se comprobó",
+    # T-465 (REQ-235): la condición sí se comprobó y la lectura del requisito la contradice (`WHY_OWN`).
+    "lectura_contradice_condicion": ("la condición no se da según lo leído, pero la lectura del "
+                                     "requisito concluyó que no cumple"),
+    # T-475 (REQ-234, ADR-0104 punto 9): la lectura no encontró la condición pero copió un párrafo.
+    "no_consta_con_texto_mirado": ("la lectura no encontró que se dé la condición, pero copió un "
+                                   "párrafo de la oferta que conviene mirar"),
 }
 
 
@@ -1393,6 +1404,35 @@ def unknown_condition_line(result):
                                 UNKNOWN_CONDITION["no_se_comprobo"])
     return MissingLine([(f"No se pudo saber si se da la condición «{text}» ", False),
                         (f"· {why}.", True)])
+
+
+# PENDIENTE DE APROBACIÓN DEL RESPONSABLE (T-470, REQ-238): no hay frase aprobada para esta línea.
+NORMS_SEEN = "Al evaluar este punto, el sistema tuvo a la vista: {listed}."
+NORMS_LEFT_OUT = (" Quedó afuera 1 artículo citado por el requisito, por el límite de lo que se le da a "
+                  "leer al sistema.")
+NORMS_LEFT_OUT_MANY = (" Quedaron afuera {n} artículos citados por el requisito, por el límite de lo "
+                       "que se le da a leer al sistema.")
+
+
+def norms_seen_line(result):
+    """Los artículos de norma que el sistema tuvo a la vista al evaluar el punto (`facts.normas_citadas`,
+    T-469), sin repetir y en su orden. Vacío si el campo falta (el punto no se leyó con normas citadas: no se
+    dice nada) o no trae unidades."""
+    found = _dict(_dict(getattr(result, "facts", None)).get("normas_citadas"))
+    names = []
+    for unit in _list(found.get("unidades")):
+        name = " ".join(_text(_dict(unit).get("norma")).split())
+        if name and name not in names:
+            names.append(name)
+    if not names:
+        return ""
+    line = NORMS_SEEN.format(listed=_join(names))
+    left = _int(found.get("citadas_afuera")) or 0
+    if left == 1:
+        line += NORMS_LEFT_OUT
+    elif left > 1:
+        line += NORMS_LEFT_OUT_MANY.format(n=left)
+    return line
 
 
 def clash_quotes(facts):
@@ -1439,6 +1479,8 @@ UNKNOWN_SHORT = {
     "sin_lectura": "no hay archivos de la oferta para leer",
     "no_entra": "no entra junto con los archivos",
     "no_se_comprobo": "no se comprobó",
+    "lectura_contradice_condicion": "la lectura del requisito concluyó que no cumple",
+    "no_consta_con_texto_mirado": "la lectura copió un párrafo de la oferta que conviene mirar",
 }
 
 
