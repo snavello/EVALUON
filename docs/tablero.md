@@ -40,6 +40,7 @@ flowchart LR
   F030["▶ 030 · Segunda pasada con un modelo…"]:::active
   F031["▶ 031 · Vista simple del evaluador"]:::active
   F032["▶ 032 · El mismo requisito, tratado i…"]:::active
+  F033["▶ 033 · Segunda lectura externa de lo…"]:::active
   F001 --> F002
   F003 --> F002
   F001 --> F003
@@ -83,6 +84,7 @@ flowchart LR
   F028 --> F030
   F030 --> F031
   F031 --> F032
+  F032 --> F033
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -124,6 +126,7 @@ flowchart LR
 | [030 · Segunda pasada con un modelo externo](#030) | Los puntos que la lectura local deja sin determinar se pueden consultar a un modelo externo, solo con documentos publicados de la oferta y solo si un evaluador lo autoriza en pantalla viendo qué sale; la respuesta vuelve como propuesta con su cita y queda registrado quién autorizó, qué salió y cuánto costó (ADR-0096; adelanta la medición de modelo externo prevista en la 029) | 4 de 7 · Desarrollo | 14/17 | ████████░░ 82% |
 | [031 · Vista simple del evaluador](#031) | Cada sección abre con un resumen simple en vez de mosaicos: qué hay cargado, cómo está cada oferta en cinco estados con una sola cuenta para todas las pantallas, qué falta para dictaminar y la lista de puntos a la vista; todo número lleva a su detalle y coincide con él | 2 de 7 · Plan | 20/20 | ██████████ 100% |
 | [032 · El mismo requisito, tratado igual en todas las ofertas](#032) | Seis decisiones (ADR-0104): la marca de presentación sale del Portal, «no consta» se decide por la respuesta cerrada, manda la condición, consulta externa solo por el texto del pliego, el artículo citado se asocia solo, y «probablemente cumple» dice qué se confirmó | 4 de 7 · Desarrollo | 15/16 | █████████░ 94% |
+| [033 · Segunda lectura externa de los «Cumple», con las protecciones de la relectura](#033) | La segunda lectura externa de los «Cumple» no envía documentos de clases reservadas, exige la autorización del evaluador en pantalla y se puede pedir sobre una evaluación ya guardada (ADR-0107) | 1 de 7 · Spec | — | — |
 
 <a id="001"></a>
 
@@ -2936,3 +2939,38 @@ flowchart TD
 | REQ-237 | Un punto queda como consulta externa (espera la hoja de compliance) solo si el texto del pliego nombra una consulta del catálogo, y entonces rige para todas las ofertas. Si el modelo opina que algo se verifica afuera, eso se muestra como nota en la ficha y el punto sigue su lectura. Todo punto que espera la hoja dice qué consulta espera. | T-461, T-466, T-470, T-472, T-473 | ✕ bloqueado |
 | REQ-238 | Cuando el texto de un requisito cita un artículo de una norma que está en la base de normativa, el sistema debe asociar ese artículo al requisito al armar la matriz, mostrarlo en la matriz para que la Comisión lo confirme o lo quite, y dárselo al modelo al evaluar antes que los artículos genéricos. Si la norma citada no está en la base, la matriz lo avisa. | T-461, T-462, T-467, T-468, T-469, T-472, T-473 | ✕ bloqueado |
 | REQ-239 | Ninguno de estos cambios puede proponer «Cumple» sin pasar por la segunda lectura cuando ella corresponde, ni apoyar una regla en palabras del texto libre que escribe el modelo (ADR-0095). | T-461, T-464, T-465, T-471, T-472, T-473, T-476 | ✕ bloqueado |
+
+<a id="033"></a>
+
+## 033 · Segunda lectura externa de los «Cumple», con las protecciones de la relectura
+
+**Etapa actual:** 1 de 7 · Spec (spec en borrador) · [carpeta](../specs/033-segunda-lectura-externa-protegida)
+
+```mermaid
+flowchart LR
+  E0["▶ 1. Spec"]:::active --> E1["○ 2. Plan"]:::todo --> E2["○ 3. Tareas"]:::todo --> E3["○ 4. Desarrollo"]:::todo --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
+  classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
+  classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
+  classDef blocked fill:#cf222e,stroke:#a40e26,color:#ffffff
+  classDef todo fill:#eaeef2,stroke:#8c959f,color:#24292f
+```
+
+### Qué falta
+
+- **Próximo paso:** Aprobar la spec (compuerta del responsable).
+
+### Qué se hizo
+
+- Nada terminado todavía.
+
+### Requisitos
+
+| Requisito | Descripción | Tareas | Estado |
+|---|---|---|---|
+| REQ-240 | La segunda lectura externa de los «Cumple» no debe enviar ningún texto de un documento cuya clase sea identidad, tributario, previsional, sanciones o compliance. El punto que cite un documento así no se envía y queda registrado con el motivo. Un documento sin clasificar se trata como reservado. | — | — |
+| REQ-241 | Nada de esta etapa sale sin una autorización de un evaluador dada en pantalla para ese procedimiento. Antes de autorizar, la pantalla muestra: cuántos puntos se enviarían y cuáles, de qué documentos de cada oferta sale cada cita y su clase, los puntos que no se envían y por qué, el costo estimado y el tope, y un aviso claro de que el texto citado y el nombre de los documentos salen tal cual, sin reemplazar nombres ni datos de contacto. La autorización queda registrada con quién, cuándo y para qué puntos. | — | — |
+| REQ-242 | El evaluador debe poder pedir esta segunda lectura desde la pantalla sobre una evaluación ya guardada, sin volver a evaluar. Corre en el proceso del sistema que ya tiene permitida la salida externa, no en el que lee las ofertas. | — | — |
+| REQ-243 | El resultado se agrega sin borrar nada: cada punto enviado queda con la respuesta de la segunda lectura; el que no se confirma pasa a «Probablemente cumple, a verificar» con lo que faltó (REQ-236). Las decisiones que la Comisión ya haya tomado sobre un punto no se pierden ni se pisan. | — | — |
+| REQ-244 | La etapa respeta los topes de gasto vigentes y se detiene sin enviar si el costo estimado los supera. Si una respuesta falla, no queda un resultado a medias: o se guarda todo el lote del procedimiento o no se guarda nada, y se puede reintentar sin pagar de nuevo lo ya respondido. | — | — |
+| REQ-245 | La misma protección por clase de documento rige si la etapa corre dentro de una evaluación completa. No puede quedar un camino de esta etapa que salga sin REQ-240 y REQ-241. | — | — |

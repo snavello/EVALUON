@@ -35,7 +35,7 @@ Qué significa cada prefijo:
 | **P10** |  | Simplicidad |  |
 | **P11** |  | Compuertas humanas |  |
 
-## Features (32)
+## Features (33)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -63,6 +63,7 @@ Qué significa cada prefijo:
 | **030** | 030 | Segunda pasada con un modelo externo: Los puntos que la lectura local deja sin determinar se pueden consultar a un modelo externo, solo con… |  |
 | **031** | 031 | Vista simple del evaluador: Cada sección abre con un resumen simple en vez de mosaicos: qué hay cargado, cómo está cada oferta en cinco… |  |
 | **032** | 032 | El mismo requisito, tratado igual en todas las ofertas: Seis decisiones (ADR-0104): la marca de presentación sale del Portal, «no consta» se decide por la respuesta… |  |
+| **033** | 033 | Segunda lectura externa de los «Cumple», con las protecciones de la relectura: La segunda lectura externa de los «Cumple» no envía documentos de clases reservadas, exige la autorización… |  |
 | **004** | 004 | Evaluación asistida de ofertas: Por cada oferta y cada requisito de la matriz, una propuesta de cumple, no cumple o no determinado con su… |  |
 | **005** | 005 | Hojas de compliance: La carga, por la Comisión, del documento de compliance de cada oferta: lo verificado en sistemas no… |  |
 | **009** | 009 | Validación continua con la Comisión: Un circuito único para que la Comisión responda y valide preguntas y respuestas del sistema, y registre sus… |  |
@@ -560,7 +561,7 @@ Qué significa cada prefijo:
 | **T-475** | 032 | Mandar a «Para revisar» el punto cuya condición quedó «no se da» por un «no consta» con párrafo copiado y sin nada del… | terminada |
 | **T-476** | 032 | Mandar a revisión el «no consta» con párrafo escrito y no encontrado, guardar en campos cerrados la respuesta del… | terminada |
 
-## Requisitos (239)
+## Requisitos (245)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -803,8 +804,14 @@ Qué significa cada prefijo:
 | **REQ-237** | 032 | Un punto queda como consulta externa (espera la hoja de compliance) solo si el texto del pliego nombra una consulta del… |  |
 | **REQ-238** | 032 | Cuando el texto de un requisito cita un artículo de una norma que está en la base de normativa, el sistema debe asociar… |  |
 | **REQ-239** | 032 | Ninguno de estos cambios puede proponer «Cumple» sin pasar por la segunda lectura cuando ella corresponde, ni apoyar… |  |
+| **REQ-240** | 033 | La segunda lectura externa de los «Cumple» no debe enviar ningún texto de un documento cuya clase sea identidad… |  |
+| **REQ-241** | 033 | Nada de esta etapa sale sin una autorización de un evaluador dada en pantalla para ese procedimiento. Antes de… |  |
+| **REQ-242** | 033 | El evaluador debe poder pedir esta segunda lectura desde la pantalla sobre una evaluación ya guardada, sin volver a… |  |
+| **REQ-243** | 033 | El resultado se agrega sin borrar nada: cada punto enviado queda con la respuesta de la segunda lectura; el que no se… |  |
+| **REQ-244** | 033 | La etapa respeta los topes de gasto vigentes y se detiene sin enviar si el costo estimado los supera. Si una respuesta… |  |
+| **REQ-245** | 033 | La misma protección por clase de documento rige si la etapa corre dentro de una evaluación completa. No puede quedar un… |  |
 
-## Decisiones (ADR) (106)
+## Decisiones (ADR) (107)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -914,6 +921,7 @@ Qué significa cada prefijo:
 | **ADR-0104** |  | Seis decisiones para que el mismo requisito se trate igual en todas las ofertas | aceptado |
 | **ADR-0105** |  | El artículo citado y los requisitos del Portal se guardan en el dato que ya existe | aceptado |
 | **ADR-0106** |  | Cierre de la feature 032: el responsable delega las decisiones que faltan y aprueba el despliegue | aceptado |
+| **ADR-0107** |  | La segunda lectura externa de los «Cumple» no se corre hasta que tenga las protecciones de la relectura | aceptado |
 
 ## Decisiones y definiciones de las instrucciones (D-NN) (99)
 
