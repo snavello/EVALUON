@@ -10,8 +10,8 @@ no se guarda nada). Vuelve a armar la lista (`reading_plan.build`) y rechaza, co
   `externo`);
 - la huella no es la que el evaluador vio (`lista_cambiada`);
 - no hay ningún punto que pueda salir (`sin_puntos`);
-- ya hay una autorización de esta etapa para el procedimiento, sin usar, con alguno de estos puntos
-  (`autorizacion_vigente`: un punto con un hecho de pedido de esa autorización cuenta como usado);
+- ya hay una autorización de esta etapa para el procedimiento sin guardar (`autorizacion_vigente`: la que
+  todavía no tiene su guardado, aunque sus puntos ya se hayan pagado; se reintenta, no se repaga);
 - el estimado no tiene precio (`sin_precio`) o la configuración de precios o de topes no sirve
   (`configuracion`);
 - el estimado más lo ya gastado pasa el tope del procedimiento o el del mes (`tope_superado`).
@@ -31,9 +31,9 @@ from django.db import transaction
 
 from evaluon.accounts.models import CommissionRole
 from evaluon.accounts.permissions import require_commission_role
-from evaluon.ai.external import client, ledger
+from evaluon.ai.external import client
 from evaluon.audit import services as audit
-from evaluon.audit.models import Channel, EventType, Outcome
+from evaluon.audit.models import AuditEvent, Channel, EventType, Outcome
 from evaluon.second_pass import eligibility, reading_plan
 from evaluon.second_pass.models import Authorization, Mode, Stage
 from evaluon.tenders.models import Procedure
@@ -50,6 +50,7 @@ REFUSALS = (FUNCION_APAGADA, LISTA_CAMBIADA, SIN_PUNTOS, AUTORIZACION_VIGENTE, S
             CONFIGURACION, TOPE_SUPERADO)
 
 OPERATION_AUTHORIZE = "evaluon.second_pass.reading_authorize.authorize"
+PHASE_SAVE = "guardado"   # la fase del hecho `second_pass_prop` que cierra la segunda lectura
 
 
 class AuthorizationRefused(Exception):
@@ -111,23 +112,29 @@ def _id(value):
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def _open_authorization(procedure, points):
-    """Una autorización de esta etapa para el procedimiento con alguno de `points` (pares
-    `(oferta, requisito)`) sin usar, o `None`. Un punto ya usado (con un hecho de pedido de esa
-    autorización, el que sea su resultado salvo `bloqueado`) no cuenta. Una lista mal formada se
-    ignora."""
+def saved_events(authorization):
+    """Los hechos `second_pass_prop` de guardado de la autorización (el que cierra la segunda lectura).
+    Viven acá y no en `reading_run` para que `_open_authorization` los lea sin un ciclo de importación;
+    `reading_run` los reexporta."""
+    return AuditEvent.objects.filter(
+        event_type=EventType.SECOND_PASS_PROP, outcome=Outcome.OK,
+        detail__etapa=reading_plan.STAGE, detail__fase=PHASE_SAVE,
+        detail__autorizacion=authorization.pk)
+
+
+def is_saved(authorization):
+    """La autorización ya tiene su guardado: no se envía ni se guarda nada más con ella."""
+    return saved_events(authorization).exists()
+
+
+def _open_authorization(procedure):
+    """Una autorización de esta etapa para el procedimiento que todavía no tiene su guardado, o `None`.
+    «Abierta» es eso y nada más: aunque todos sus puntos ya se hayan pagado (un guardado que falló), otra
+    autorización repagaría lo mismo; lo pagado se reintenta con la misma autorización (T-485)."""
     rows = Authorization.objects.filter(procedure=procedure, stage=Stage.VERIFICADOR)
     for row in rows.order_by("pk"):
-        offers = row.plan.get("ofertas") if isinstance(row.plan, dict) else None
-        for entry in offers if isinstance(offers, list) else []:
-            if not isinstance(entry, dict):
-                continue
-            listed = entry.get("puntos")
-            for point in listed if isinstance(listed, list) else []:
-                key = (_id(entry.get("oferta")), _id(point.get("requisito")) if isinstance(
-                    point, dict) else None)
-                if key in points and not ledger.authorization_used(row.pk, *key):
-                    return row
+        if not is_saved(row):
+            return row
     return None
 
 
@@ -153,9 +160,7 @@ def _save(user, procedure, list_sha256, channel):
             raise _Stop(LISTA_CAMBIADA, listing, visto=str(list_sha256))
         if listing.points == 0 or listing.files == 0:
             raise _Stop(SIN_PUNTOS, listing)
-        points = {(entry["oferta"], point["requisito"]) for entry in listing.plan["ofertas"]
-                  for point in entry["puntos"]}
-        if _open_authorization(procedure, points) is not None:
+        if _open_authorization(procedure) is not None:
             raise _Stop(AUTORIZACION_VIGENTE, listing)
         if listing.misconfigured:
             raise _Stop(CONFIGURACION, listing)

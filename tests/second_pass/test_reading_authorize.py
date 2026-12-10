@@ -208,31 +208,41 @@ def test_a_model_without_a_price_or_a_bad_configuration_is_rejected(case, monkey
     assert sp.Authorization.objects.count() == 0 and tm.Job.objects.count() == case.jobs0
 
 
-def test_a_second_authorization_for_the_same_unused_points_is_rejected(case):
-    """REQ-244: con una autorización de esta etapa vigente y sin usar para los mismos puntos, otra se
-    rechaza (`autorizacion_vigente`); cuando sus puntos ya se usaron (hay un hecho de pedido), no
-    traba. Una autorización de la relectura no cuenta."""
+def test_a_second_authorization_while_one_is_unsaved_is_rejected_even_if_all_its_points_were_paid(case):
+    """REQ-244 (T-485): «abierta» es una autorización de esta etapa sin guardado, aunque todos sus puntos ya
+    estén pagados (un guardado que falló): otra autorización repagaría lo mismo. Solo el guardado
+    (`second_pass_prop` de la fase `guardado`) la cierra."""
     first = authorize_it(case)
     with pytest.raises(AuthorizationRefused) as refused:
         authorize_it(case)
     assert refused.value.reason == "autorizacion_vigente"
     assert sp.Authorization.objects.count() == 1
-    # un punto usado y los otros no: sigue trabado por los que quedan
-    audit.record(EventType.EXTERNAL_REQUEST, outcome=Outcome.OK, channel=Channel.COMMAND,
-                 detail={"autorizacion": first.pk, "oferta": case.a.pk,
-                         "requisito": case.r[0].pk, "resultado": "ok"})
-    with pytest.raises(AuthorizationRefused):
-        authorize_it(case)
-    # un pedido bloqueado no cuenta como usado
+    # un pedido bloqueado y uno con error: siguen trabando
     audit.record(EventType.EXTERNAL_REQUEST, outcome=Outcome.REJECTED, channel=Channel.COMMAND,
                  detail={"autorizacion": first.pk, "oferta": case.a.pk,
                          "requisito": case.r[1].pk, "resultado": "bloqueado"})
     with pytest.raises(AuthorizationRefused):
         authorize_it(case)
-    for oferta, requisito in ((case.a.pk, case.r[1].pk), (case.b.pk, case.r[6].pk)):
+    # TODOS los puntos pagados y sin guardado: antes no trababa y repagaba; ahora sigue trabado
+    for oferta, requisito in ((case.a.pk, case.r[0].pk), (case.a.pk, case.r[1].pk),
+                              (case.b.pk, case.r[6].pk)):
         audit.record(EventType.EXTERNAL_REQUEST, outcome=Outcome.OK, channel=Channel.COMMAND,
                      detail={"autorizacion": first.pk, "oferta": oferta, "requisito": requisito,
-                             "resultado": "error"})
+                             "resultado": "ok"})
+    with pytest.raises(AuthorizationRefused) as refused:
+        authorize_it(case)
+    assert refused.value.reason == "autorizacion_vigente"
+    assert sp.Authorization.objects.count() == 1
+    # el guardado de OTRA autorización o de otra etapa no la cierra
+    audit.record(EventType.SECOND_PASS_PROP, outcome=Outcome.OK, channel=Channel.COMMAND,
+                 detail={"etapa": "verificador", "fase": "guardado", "autorizacion": first.pk + 1000})
+    audit.record(EventType.SECOND_PASS_PROP, outcome=Outcome.OK, channel=Channel.COMMAND,
+                 detail={"etapa": "relectura", "fase": "guardado", "autorizacion": first.pk})
+    with pytest.raises(AuthorizationRefused):
+        authorize_it(case)
+    # con su guardado ya no está abierta
+    audit.record(EventType.SECOND_PASS_PROP, outcome=Outcome.OK, channel=Channel.COMMAND,
+                 detail={"etapa": "verificador", "fase": "guardado", "autorizacion": first.pk})
     second = authorize_it(case)
     assert second.pk != first.pk and sp.Authorization.objects.count() == 2
 
