@@ -22,12 +22,14 @@ from dataclasses import dataclass, field
 from functools import reduce
 from operator import or_
 
+from django.conf import settings
 from django.db.models import F, Prefetch, Q
 
 from evaluon.accounts.models import CommissionRole
 from evaluon.accounts.permissions import require_commission_role
 from evaluon.assessment.services import external_stages
 from evaluon.audit.models import Channel
+from evaluon.norms.models import Unit
 from evaluon.norms.reading import DocumentReading, Line, Page, Word
 from evaluon.norms.splitting.canonical import build_canonical_text
 from evaluon.tenders import jobs
@@ -277,6 +279,10 @@ class RequirementRow:
     applicability_name: str = ""
     depends_on: str = ""
     applicability_reason: str = ""
+    # Los artículos de norma que el requisito cita (REQ-238; T-468): una línea por artículo y el
+    # aviso de cuántos no recibirá el modelo.
+    norm_citations: list = field(default_factory=list)
+    norm_citations_outside: str = ""
 
 
 @dataclass
@@ -498,6 +504,112 @@ def proposed_class_reason(requirement):
     return " ".join(str(found.get("motivo") or "").split())
 
 
+# --- Artículos de norma citados por el requisito (REQ-238; T-468) --------------------------------
+#
+# Las frases 1 a 5 son las aprobadas por el responsable el 2026-12-09: solo se completa lo que va
+# entre llaves. `{de_norma}` es «de la Disposición 32/2023», «del Decreto 1/2000»...; la norma se
+# escribe tal como está guardada en `norma` (tipo, número y año), con el artículo que corresponde
+# al tipo (lista cerrada `NORM_ARTICLES`).
+PHRASE_ASSOCIATED = ("Artículo asociado: art. {article}{de_norma}. El sistema lo tiene a la "
+                     "vista al evaluar.")
+PHRASE_NORM_NOT_LOADED = ("Este requisito cita {la_norma}, que no está en la normativa del "
+                          "sistema: se evalúa sin ese texto.")
+PHRASE_ARTICLE_NOT_FOUND = ("Cita el artículo {articulo} {de_norma}, pero el sistema no lo "
+                            "encontró en esa norma. Revise la cita.")
+PHRASE_INCISO_NOT_FOUND = ("Se asoció el artículo {articulo} completo: el inciso {inciso} no se "
+                           "pudo ubicar.")
+PHRASE_WITH_CHANGES = ("El artículo {articulo} tiene modificaciones vigentes: se muestra, pero "
+                       "el sistema no lo usa al evaluar.")
+# Pendiente de aprobación del responsable: estado `ambigua` (dos unidades posibles para la misma
+# cita; no se asocia ninguna). Es la frase propuesta en el informe de T-468.
+PHRASE_AMBIGUOUS_PENDING = ("La cita del artículo {articulo} {de_norma} puede corresponder a "
+                            "más de un texto del sistema: no se asoció ninguno. Revise la cita.")
+# Pendiente de aprobación del responsable: aviso de más artículos citados que el tope.
+PHRASE_OUTSIDE_CAP_PENDING = ("Cita {total} artículos: al evaluar, el sistema usa los primeros "
+                              "{limit} del texto y no usará {outside}.")
+
+# Artículo de cada tipo de norma: (el que va con «de», el que va con «cita»).
+NORM_ARTICLES = {"Resolución General": ("de la", "la"), "Decisión Administrativa": ("de la", "la"),
+                 "Disposición": ("de la", "la"), "Decreto": ("del", "el"),
+                 "Ley": ("de la", "la"), "Resolución": ("de la", "la")}
+
+
+def _norm_words(entry):
+    """`(«de la Disposición 32/2023», «la Disposición 32/2023»)`. Un tipo fuera de la lista cae a
+    «de la norma …»."""
+    norma = str(entry.get("norma", "")).strip()
+    for kind, (de, el) in NORM_ARTICLES.items():
+        if norma.startswith(kind + " "):
+            return f"{de} {norma}", f"{el} {norma}"
+    return f"de la norma {norma}", f"la norma {norma}"
+
+
+ASSOCIATED_STATES = ("resuelta", "inciso_no_hallado")
+
+
+@dataclass
+class NormCitationView:
+    """Una línea de artículo citado en la matriz. `index` es su lugar en
+    `Requirement.norm_citations` (lo que se manda para quitarla); `text` es el texto del
+    artículo asociado, si hay uno para mostrar."""
+
+    index: int
+    lines: list
+    label: str  # cómo nombrar el artículo para quien lee con lector de pantalla
+    text: str = ""
+    place: str = ""
+
+
+def norm_citation_lines(entry):
+    """Las frases que corresponden al estado de la cita `entry`."""
+    state = entry.get("estado")
+    articulo, inciso = entry.get("articulo", ""), entry.get("inciso", "")
+    de_norma, la_norma = _norm_words(entry)
+    if state == "resuelta":
+        head = f"{articulo}, inciso {inciso}," if inciso else articulo
+        return [PHRASE_ASSOCIATED.format(article=head, de_norma=f" {de_norma}")]
+    if state == "inciso_no_hallado":
+        # El artículo se asoció entero: la frase 1 va sin inciso, la 4 dice cuál no se ubicó.
+        return [PHRASE_ASSOCIATED.format(article=articulo, de_norma=f" {de_norma}"),
+                PHRASE_INCISO_NOT_FOUND.format(articulo=articulo, inciso=inciso)]
+    if state == "norma_no_cargada":
+        return [PHRASE_NORM_NOT_LOADED.format(la_norma=la_norma)]
+    if state == "con_cambios":
+        return [PHRASE_WITH_CHANGES.format(articulo=articulo)]
+    if state == "ambigua":
+        return [PHRASE_AMBIGUOUS_PENDING.format(articulo=articulo, de_norma=de_norma)]
+    return [PHRASE_ARTICLE_NOT_FOUND.format(articulo=articulo, de_norma=de_norma)]
+
+
+def norm_citation_views(requirement):
+    """`(líneas, aviso del tope)` de los artículos que cita `requirement`. Las citas quitadas no se
+    muestran (quedan en el historial). El aviso es vacío si el modelo recibe todas las citadas."""
+    entries = list(requirement.norm_citations or [])
+    live = [(i, e) for i, e in enumerate(entries) if not e.get("quitada")]
+    units = {u.pk: u for u in Unit.objects.filter(
+        pk__in=[e.get("unit_id") for _, e in live if e.get("unit_id")])}
+    views = []
+    for index, entry in live:
+        unit = units.get(entry.get("unit_id"))
+        articulo, inciso = entry.get("articulo", ""), entry.get("inciso", "")
+        inciso_text = f", inciso {inciso}" if inciso else ""
+        label = f"artículo {articulo}{inciso_text} {_norm_words(entry)[0]}"
+        views.append(NormCitationView(
+            index=index, lines=norm_citation_lines(entry), label=label,
+            text=unit.text if unit is not None else "",
+            place=unit.path if unit is not None else ""))
+    limit = getattr(settings, "ASSESSMENT_CITED_UNITS_MAX", 4)
+    # Unidades distintas, como hace la evaluación: dos citas al mismo artículo cuentan una vez.
+    given = list(dict.fromkeys(
+        e.get("unit_id") or ("sin-unidad", i) for i, e in live
+        if e.get("estado") in ASSOCIATED_STATES))
+    outside = ""
+    if len(given) > limit:
+        outside = PHRASE_OUTSIDE_CAP_PENDING.format(total=len(given), limit=limit,
+                                            outside=len(given) - limit)
+    return views, outside
+
+
 def requirement_row(requirement, pages, review=None):
     """Una fila de la matriz: sus citas y, si es o fue una sugerencia, su motivo, el indicio y
     el respaldo normativo (REQ-035, REQ-036)."""
@@ -507,6 +619,7 @@ def requirement_row(requirement, pages, review=None):
     row.applicability_name = review_service.APPLICABILITY_NAMES[requirement.applicability]
     row.depends_on = requirement.depends_on
     row.applicability_reason = proposed_class_reason(requirement)
+    row.norm_citations, row.norm_citations_outside = norm_citation_views(requirement)
     row.review_notes = (review or {}).get(requirement.number, [])
     if requirement.origin == RequirementOrigin.CIRCULAR and quotes:
         document = quotes_first(requirement).segment.reading.document
