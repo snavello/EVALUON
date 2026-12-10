@@ -301,3 +301,44 @@ def test_req250_un_resultado_viejo_confirmado_de_la_forma_de_siempre_no_cambia(c
     assert ok and "Se confirmó la propuesta" in texto
     assert am.Decision.objects.get(result=result).action == "confirmar"
     assert not AuditEvent.objects.filter(detail__result=result.pk, detail__has_key="probable").exists()
+
+
+# --- REQ-250: la decisión de la Comisión y la espera mandan también en la ficha ------------------------------
+
+
+def test_req250_un_probable_rechazado_no_se_nombra_ni_se_ofrece_como_probable_en_la_ficha(caso):
+    """REQ-250: con evidencia a favor y la decisión «rechazar», la ficha no dice «Probablemente cumple» ni
+    ofrece «Confirmar que cumple»; la cuenta lo da «Para revisar»."""
+    result = _pc(caso)
+    from tests.journey.test_opinion_fundada import par_page
+    ok, _ = notice(caso.client, _post(caso, result, action="rechazar", note="No corresponde."))
+    assert ok
+    pagina_html = par_page(caso.client, caso.procedure, result)
+    texto = visible(pagina_html)
+    assert "Confirmar que cumple" not in texto and 'name="probable"' not in pagina_html
+    bloque = visible(_vistas(caso.client, caso.procedure, result)["punto"])
+    assert NOMBRE_PC not in bloque and "Hay evidencia de que cumple" not in bloque
+    assert "Rechazado" in texto  # la decisión de la Comisión se muestra como siempre
+
+
+def test_req250_un_probable_corregido_a_cumple_figura_como_decidido_cumple(caso):
+    """REQ-250: «corregir a cumple»: la ficha lo muestra decidido «Cumple», sin nombre de probable."""
+    result = _pc(caso)
+    from tests.journey.test_opinion_fundada import par_page
+    ok, _ = notice(caso.client, _post(caso, result, action="corregir", outcome_after="cumple",
+                                      note="Lo verifiqué en el original."))
+    assert ok
+    texto = visible(par_page(caso.client, caso.procedure, result))
+    assert "Corregido por" in texto and "resultado: Cumple" in texto
+    assert "Confirmar que cumple" not in texto
+    assert NOMBRE_PC not in visible(_vistas(caso.client, caso.procedure, result)["punto"])
+
+
+def test_req250_el_probable_sin_decision_conserva_su_nombre_con_los_estados_de_la_cuenta(caso):
+    """REQ-250: pasando el estado visible, el probable de la cuenta sigue siendo «Probablemente cumple»; uno
+    que la cuenta da en otro estado se ve como antes de la feature."""
+    result = _pc(caso)
+    assert opinion.build([result], estados={result.pk: por_hacer.PC})[result.pk].name == NOMBRE_PC
+    assert opinion.build([result], sin_inclinar={result.pk})[result.pk].name != NOMBRE_PC
+    assert opinion.build([result], estados={result.pk: por_hacer.ESP},
+                         sin_inclinar={result.pk})[result.pk].name == opinion.WAITING

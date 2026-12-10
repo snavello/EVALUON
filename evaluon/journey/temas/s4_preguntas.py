@@ -210,7 +210,7 @@ class Ficha:
 
     @property
     def probable(self):
-        """El punto es «Probablemente cumple / no cumple, a verificar»: la conclusión de la primera
+        """El punto es «Probablemente cumple / no cumple»: la conclusión de la primera
         lectura que la segunda no pudo confirmar (T-477, REQ-228). Se lee la causa de la cuenta."""
         return self.causa in (por_hacer.PC, por_hacer.PN)
 
@@ -500,7 +500,9 @@ def _add_context(fichas, user, procedure, page):
     fallbacks = {pk: s4_propuesta._excerpt(text.quotes[0].text)
                  for pk, text in texts.items() if text.quotes}
     opinions = opinion.build(results.values(), sentences=sentences, fallbacks=fallbacks,
-                             conditions=s4_propuesta.condition_views)
+                             conditions=s4_propuesta.condition_views,
+                             estados=por_hacer.de(page).estados_de_resultados,
+                             sin_inclinar=por_hacer.de(page).sin_inclinar)
     cells = {cell.result.pk: cell for cell in page.cells.values() if cell.result is not None}
     for ficha in fichas:
         result = ficha.result
