@@ -1,6 +1,6 @@
 # Plan 034 · «Probablemente cumple» y «Probablemente no cumple», a la vista
 
-Estado: borrador · Fecha: 2026-12-10 · Aprobó: —
+Estado: aprobado por delegación del responsable el 2026-12-10 («Trabaja con autonomía y termina de una vez sin consultarme, nos la pasamos haciendo y aprobando planes y no se avanza»); incluye los nombres, marcas y frases de pantalla del anexo · Fecha: 2026-12-10
 
 Spec: `specs/034-probables-a-la-vista/spec.md` (REQ-246 a REQ-252; en borrador, el responsable aprobó la definición y está por aprobar la spec: si la spec cambia, se ajusta este plan). Decisión de origen: ADR-0109. Carril completo (ADR-0081): toca cómo se nombra y se cuenta el resultado de un punto y qué decide la Comisión sobre él. Los estilos van con verificación liviana.
 
