@@ -97,16 +97,22 @@ def test_the_gate_still_sees_the_model_mark(offer, operator_user, procedure, mod
     assert verifier.skip_reason(cell) == verifier.SKIP_EXTERNAL
 
 
-def test_the_marked_point_is_contrasted_like_any_other(offer, operator_user, procedure, model):
-    """REQ-237, REQ-239: el punto marcado sin catálogo sigue su lectura normal, incluido el
-    contraste: un contraste que no corrobora lo deja `sin_corroborar`, no «Cumple»."""
+@pytest.mark.parametrize("reply, want", [
+    ("si", ("cumple", "")),
+    ("parcial", ("no_determinado", "sin_corroborar")),
+    ("no", ("no_determinado", "sin_corroborar"))])
+def test_the_marked_point_is_contrasted_like_any_other(
+        reply, want, offer, operator_user, procedure, model):
+    """REQ-237, REQ-239: el punto marcado sin catálogo sigue su lectura normal, incluido el contraste (la
+    respuesta del contraste es `{"respuesta": ...}`): `si` lo deja «Cumple»; `parcial` o `no` lo dejan
+    `sin_corroborar`, no «Cumple»."""
     model.evaluates(lambda call: says("cumple", call.quote(DECLARATION), external=True)
                     if DEBT in call.requirement else None)
-    model.contrasts(lambda contrast: "no")
+    model.contrasts(lambda contrast: {"respuesta": reply, "motivo": "Motivo inventado."})
     _, runs = run_all(operator_user, procedure)
     result = results_of(runs[0])[number_of(procedure, DEBT)]
     assert model.contrast_calls
-    assert (result.outcome, result.doubt) == ("no_determinado", "sin_corroborar")
+    assert (result.outcome, result.doubt) == want
     assert result.facts["externo_nota"] == {"marcado_por_el_modelo": True}
 
 

@@ -779,6 +779,25 @@ def _canonical_document(name, equivalents):
     return name
 
 
+def _requirements_cite_matches(cite, offer):
+    """La cita de clase `requisito` nombra, con su forma de presentación, cada requisito de
+    `PortalProcedureData.requirements` (T-471, H1). Sin dato leído o sin requisitos, falso."""
+    from evaluon.assessment import presentation
+    from evaluon.portal.models import PortalProcedureData
+
+    data = PortalProcedureData.objects.filter(procedure_id=offer.procedure_id).first()
+    value = data.requirements if data else None
+    items = value.get("items") if isinstance(value, dict) and value.get("leida") is True else None
+    if not isinstance(items, list) or not items or data.item_id != cite.portal_item_id:
+        return False
+    try:
+        return all(presentation.PORTAL_REQUIREMENT_FORM.format(
+            name=presentation._requirement_name(entry), form=presentation.FORM_NAMES[entry["forma"]])
+            in cite.text for entry in items)
+    except (KeyError, TypeError):
+        return False
+
+
 def _portal_cite_is_literal(cite, offer):
     """La cita del Portal es igual al dato de su fila: el monto, el total, el precio o el CUIT
     de la fila de la que sale (`portal_item`) está en el texto de la cita (T-170)."""
@@ -791,6 +810,10 @@ def _portal_cite_is_literal(cite, offer):
         values = [d.total for d in item.offer_data.all()]
     elif kind == am.PortalKind.CUIT:
         return any(portal_value_in(kind, cite.text, d.cuit) for d in item.offer_data.all())
+    elif kind == am.PortalKind.REQUISITO:
+        # T-471 (H1): la escribe la regla de presentación, no el modelo; es literal si nombra cada
+        # requisito del dato guardado de los requisitos de participación (sin dato, no lo es).
+        return _requirements_cite_matches(cite, offer)
     else:
         from evaluon.portal.models import PortalQuote
         quotes = PortalQuote.objects.filter(offer=offer, line__item=item)
