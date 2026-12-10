@@ -129,7 +129,7 @@ flowchart LR
 | [031 · Vista simple del evaluador](#031) | Cada sección abre con un resumen simple en vez de mosaicos: qué hay cargado, cómo está cada oferta en cinco estados con una sola cuenta para todas las pantallas, qué falta para dictaminar y la lista de puntos a la vista; todo número lleva a su detalle y coincide con él | 2 de 7 · Plan | 20/20 | ██████████ 100% |
 | [032 · El mismo requisito, tratado igual en todas las ofertas](#032) | Seis decisiones (ADR-0104): la marca de presentación sale del Portal, «no consta» se decide por la respuesta cerrada, manda la condición, consulta externa solo por el texto del pliego, el artículo citado se asocia solo, y «probablemente cumple» dice qué se confirmó | 4 de 7 · Desarrollo | 15/16 | █████████░ 94% |
 | [033 · Segunda lectura externa de los «Cumple», con las protecciones de la relectura](#033) | La segunda lectura externa de los «Cumple» no envía documentos de clases reservadas, exige la autorización del evaluador en pantalla y se puede pedir sobre una evaluación ya guardada (ADR-0107) | 4 de 7 · Desarrollo | 0/11 | ░░░░░░░░░░ 0% |
-| [034 · «Probablemente cumple» y «Probablemente no cumple», a la vista](#034) | Con evidencia para cumple y ninguna para no cumple, el punto es «Probablemente cumple»; los probables se muestran y cuentan como resultados propios en todas las pantallas, sobre la evaluación ya guardada (ADR-0109) | 2 de 7 · Plan | — | — |
+| [034 · «Probablemente cumple» y «Probablemente no cumple», a la vista](#034) | Con evidencia para cumple y ninguna para no cumple, el punto es «Probablemente cumple»; los probables se muestran y cuentan como resultados propios en todas las pantallas, sobre la evaluación ya guardada (ADR-0109) | 3 de 7 · Tareas | — | — |
 
 <a id="001"></a>
 
@@ -3032,11 +3032,11 @@ flowchart TD
 
 ## 034 · «Probablemente cumple» y «Probablemente no cumple», a la vista
 
-**Etapa actual:** 2 de 7 · Plan · [carpeta](../specs/034-probables-a-la-vista)
+**Etapa actual:** 3 de 7 · Tareas · [carpeta](../specs/034-probables-a-la-vista)
 
 ```mermaid
 flowchart LR
-  E0["✓ 1. Spec"]:::done --> E1["▶ 2. Plan"]:::active --> E2["○ 3. Tareas"]:::todo --> E3["○ 4. Desarrollo"]:::todo --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["▶ 3. Tareas"]:::active --> E3["○ 4. Desarrollo"]:::todo --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -3046,17 +3046,17 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** El planificador entrega `plan.md` (en el carril liviano, el «Plan corto» de la spec); lo aprueba el responsable.
+- **Próximo paso:** El planificador desglosa el plan en `tasks.md`.
 
 ### Qué se hizo
 
-- Etapas completas: Spec.
+- Etapas completas: Spec, Plan.
 
 ### Requisitos
 
 | Requisito | Descripción | Tareas | Estado |
 |---|---|---|---|
-| REQ-246 | Un punto es «Probablemente cumple» cuando el sistema no puede darlo por «Cumple», hay evidencia para cumple (alguna lectura concluyó «cumple» y encontró una cita en la oferta, o hay un dato del Portal que lo apoya) y no hay evidencia para no cumple (ninguna lectura ni condición dio «no cumple»). | — | — |
+| REQ-246 | Un punto es «Probablemente cumple» cuando el sistema no puede darlo por «Cumple», hay evidencia para cumple (alguna lectura concluyó «cumple» y encontró una cita en la oferta, o hay un dato del Portal que lo apoya) y no hay evidencia para no cumple (ninguna lectura ni condición dio «no cumple», y no hay una contradicción registrada entre lecturas ni entre la lectura y la condición del requisito). | — | — |
 | REQ-247 | Un punto es «Probablemente no cumple» cuando el sistema no puede darlo por «No cumple», hay evidencia para no cumple y no hay evidencia para cumple. | — | — |
 | REQ-248 | Con evidencia en los dos sentidos, o sin ninguna, el punto sigue «Para revisar» con su motivo de hoy. Cuando hay evidencia en los dos sentidos, la ficha muestra las dos. | — | — |
 | REQ-249 | «Probablemente cumple» y «Probablemente no cumple» se muestran y se cuentan como resultados propios, junto a «Cumple», «No cumple», «No aplica», «Para revisar» y «Espera un documento», en todas las pantallas donde hoy se ven los cinco: resumen del procedimiento, tabla por oferta, tarjetas de «Ofertas», listas de puntos y sus filtros, Cuadro de cumplimiento y «Qué falta para dictaminar». Los siete suman el total de puntos, igual en todas las pantallas. | — | — |
