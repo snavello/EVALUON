@@ -111,6 +111,21 @@ def test_a_cited_text_above_its_own_limit_is_cut_and_marked(req, law):
     assert got.record()["recortadas"] == 1
 
 
+@pytest.mark.parametrize("size, cut", [(4000, False), (4001, True)])
+def test_the_exact_limit_goes_whole_and_one_more_is_cut(make_norm, make_document, make_reading,
+                                                        req, size, cut):
+    """REQ-238: una unidad de exactamente 4.000 caracteres va entera; de 4.001 se recorta."""
+    reading = make_reading(make_document(make_norm(citation="Ley 8/2099")),
+                           [("art-1", "x" * size)])
+    unit = reading.units_by_key["art-1"]
+    assert len(unit.text) == size
+    set_citations(req, [entry(unit)])
+    [ground] = grounds.norm_grounds(req)
+    assert ground.truncated is cut
+    assert (len(ground.text) > size) is cut
+    assert ground.text.startswith(unit.text[:4000])
+
+
 def test_a_unit_cited_and_associated_goes_once_as_cited(req, law):
     """REQ-238: la misma unidad citada y asociada (matriz o consecuencia) va una sola vez."""
     add_support(req, law["art-4"], "Ley 9/2099, art. 4")
@@ -193,4 +208,42 @@ def test_a_requirement_without_citations_saves_no_record(
     add_support(req, law["art-4"], "Ley 9/2099, art. 4")
     model.evaluates(lambda call: None)
     _, runs = run_all(operator_user, procedure, offers=[offer])
+    assert "normas_citadas" not in results_of(runs[0])[req.number].facts
+
+
+def test_a_rule_that_decides_after_the_reading_keeps_the_record(
+        offer, operator_user, procedure, model, law, monkeypatch):  # noqa: F811
+    """REQ-238 y P6: las reglas corren después de la lectura y el modelo sí recibió la
+    normativa: el registro está aunque decida una regla por código."""
+    from dataclasses import replace
+    req = requirement_of(procedure, NEEDLE)
+    set_citations(req, [entry(law["art-3"])])
+
+    def decide(pair, ctx):
+        if pair.requirement.pk != req.pk:
+            return None
+        pair.combined = replace(pair.combined, facts={**pair.combined.facts, "regla": "de_prueba"})
+        return "de_prueba"
+
+    monkeypatch.setattr(evaluate.rules, "apply", decide)
+    model.evaluates(lambda call: None)
+    _, runs = run_all(operator_user, procedure, offers=[offer])
+    result = results_of(runs[0])[req.number]
+    assert result.facts["regla"] == "de_prueba"
+    assert [u["unit_id"] for u in result.facts["normas_citadas"]["unidades"]] == [law["art-3"].pk]
+
+
+def test_a_point_that_was_not_read_has_no_record(
+        offer, operator_user, procedure, model, law, monkeypatch):  # noqa: F811
+    """REQ-238 y P6: si el pedido no entra en el contexto y no se le mandó nada al modelo, el
+    registro no dice que se dio la normativa."""
+    req = requirement_of(procedure, NEEDLE)
+    set_citations(req, [entry(law["art-3"])])
+    original = evaluate._pair_budget
+    monkeypatch.setattr(evaluate, "_pair_budget",
+                        lambda ctx, pair: 0 if pair.requirement.pk == req.pk
+                        else original(ctx, pair))
+    model.evaluates(lambda call: None)
+    _, runs = run_all(operator_user, procedure, offers=[offer])
+    assert not any(NEEDLE in c.requirement for c in model.calls)
     assert "normas_citadas" not in results_of(runs[0])[req.number].facts

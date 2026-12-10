@@ -295,7 +295,8 @@ def norm_grounds(requirement, limit=None):
     limit = limit or settings.ASSESSMENT_NORM_UNITS_MAX
     cited, left_out = _cited_grounds(requirement)
     grounds, seen = [], {g.unit.pk for g in cited}
-    supports = NormSupport.objects.filter(requirement=requirement).select_related("unit")         .order_by("-score", "pk")
+    supports = NormSupport.objects.filter(requirement=requirement).select_related("unit") \
+        .order_by("-score", "pk")
     for support in supports:
         if support.unit_id not in seen:
             seen.add(support.unit_id)
@@ -306,7 +307,8 @@ def norm_grounds(requirement, limit=None):
     suggested = chosen or [c for c in consequences if c.origin == ConsequenceOrigin.SISTEMA]
     for consequence in suggested:
         for ground in consequence.grounds:
-            unit_id = ground.get("unit") if isinstance(ground, dict)                 and ground.get("source") == "norma" else None
+            unit_id = ground.get("unit") if isinstance(ground, dict) \
+                and ground.get("source") == "norma" else None
             if unit_id is None or unit_id in seen:
                 continue
             unit = Unit.objects.select_related("reading__document__norm").filter(

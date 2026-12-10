@@ -437,6 +437,8 @@ class PairData:
     text: object
     answers: list = field(default_factory=list)
     norms: list = field(default_factory=list)
+    # REQ-238 (P6): `True` si se le mandó al modelo al menos un pedido de lectura con `norms`.
+    norms_given: bool = False
     groups: list = field(default_factory=list)
     combined: object = None
     anomalies: list = field(default_factory=list)
@@ -873,6 +875,7 @@ def _group_result(ctx, pair, group_index, pieces, relevance_note):
         step = StepData(Purpose.GRUPO, pair.requirement, group_index=group_index,
                         documents=pieces_record, retry_of=previous)
         position = ctx.add(step)
+        pair.norms_given = True
         try:
             result = _generate(messages, schema, step, ctx,
                                max_tokens=prompting.evaluation_max_tokens(),
@@ -1992,9 +1995,10 @@ def _save_pair(run, offer, pair, procedure):
         # mostrarlas por separado en la celda (REQ-104). Si decidió una regla, no se muestran:
         # la celda dice la regla.
         facts = {**facts, "condiciones": conditions}
-    if pair.rule is None and getattr(pair.norms, "has_citations", False):
-        # REQ-238 (P6): qué unidades de norma recibió el modelo y de dónde salió cada una. Un
-        # requisito sin artículos citados no guarda nada: queda como antes.
+    if pair.norms_given and getattr(pair.norms, "has_citations", False):
+        # REQ-238 (P6): qué unidades de norma recibió el modelo y de dónde salió cada una, decida
+        # quien decida el punto (las reglas corren después de la lectura). Un punto que no se leyó
+        # o un requisito sin artículos citados no guardan nada: queda como antes.
         facts = {**facts, "normas_citadas": pair.norms.record()}
     result = Result.objects.create(
         run=run, offer=offer, requirement=pair.requirement, outcome=combined.outcome,
