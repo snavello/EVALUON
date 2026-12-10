@@ -71,6 +71,30 @@ def test_no_cumple_by_group_condition_or_cause():
     assert kind(outcome="no_cumple", doubt="") == ""  # ya determinado: no se clasifica
 
 
+def test_a_no_consta_group_with_a_cite_is_not_evidence_for_cumple():
+    """REQ-246: solo un grupo que respondió «cumple» es evidencia a favor; «no consta» con cita, no."""
+    assert kind(groups=[g(answer="no_consta")]) == ""
+    assert kind(groups=[g(answer=None)]) == ""
+
+
+def test_portal_partial_needs_the_final_condition_to_be_cumple():
+    """REQ-246: con la cita pero con la condición final distinta de «cumple», no hay evidencia."""
+    facts = {"regla": "portal_cubre_parte",
+             "condiciones": [{"resultado": "no_determinado", "resultado_modelo": "cumple",
+                              "cita": {"tipo": "oferta"}}]}
+    assert kind(facts=facts, portal="garantia") == ""
+
+
+def test_a_group_whose_own_conditions_say_no_cumple_is_evidence_against():
+    """REQ-248: el grupo dijo «cumple» pero una de SUS condiciones dio «no cumple»: los dos sentidos."""
+    for field in ("resultado", "resultado_modelo"):
+        group = GroupRead(0, "cumple", True, (CITE,), 0, ({field: "cumple"}, {field: "no_cumple"}))
+        e = evidence_of("no_determinado", "sin_corroborar", {}, [group])
+        assert (e.for_cumple, e.for_no_cumple) == (True, True) and inc.inclination(e) == ""
+    ok = GroupRead(0, "cumple", True, (CITE,), 0, ({"resultado": "cumple"},))
+    assert kind(groups=[ok]) == "cumple"
+
+
 def test_evidence_in_both_directions_or_none_gives_no_inclination():
     """REQ-248: las dos evidencias, o ninguna, dejan el punto sin inclinación."""
     both = evidence_of("no_determinado", "sin_dato",
@@ -223,20 +247,62 @@ def test_loader_reads_without_writing(world):
     assert (am.Result.objects.count(), am.Step.objects.count()) == before
 
 
-def test_the_measurement_report_counts_probables_and_unclassified_without_text(world):
-    """REQ-246 a REQ-248: el informe cuenta los probables y los sin inclinación, con sus listas."""
-    r = world.requirements
-    make_result(world, r[0]); make_step(world, r[0], 0, parsed())                       # probablemente cumple
-    make_result(world, r[1], facts={"condiciones": [{"resultado": "no_cumple"}]})        # probablemente no cumple
-    make_result(world, r[2])                                                             # sin evidencia
-    if len(r) > 3:
-        make_result(world, r[3], doubt="contradiccion"); make_step(world, r[3], 0, parsed())  # dos sentidos
+def _portal_cite(world, result, order, kind_, item):
+    am.Citation.objects.create(result=result, order=order, kind=am.CitationKind.PORTAL, text="dato inventado",
+                               portal_item=item, portal_kind=kind_)
+
+
+def test_loader_filters_portal_cites_by_class_and_takes_the_first(world):
+    """REQ-246: la cita del Portal es la primera de clase Portal; una cita de la oferta no cuenta."""
+    first, second = world.requirements[:2]
+    item = _portal_item(world)
+    a = make_result(world, first, facts={"regla": "portal_cumple"})
+    _portal_cite(world, a, 2, "total", item)
+    _portal_cite(world, a, 3, "cuit", item)
+    b = make_result(world, second, facts={"regla": "portal_cumple"})  # sin cita del Portal
+    found = inc.of_results([a, b])
+    assert found[a.pk].portal == "total" and inc.inclination(found[a.pk]) == "cumple"
+    assert inc.inclination(found[b.pk]) == ""
+
+
+def test_loader_reads_the_conditions_of_the_group_without_more_queries(world, django_assert_num_queries):
+    """REQ-248: la condición «no cumple» del propio grupo llega por la misma consulta."""
+    r = world.requirements[0]
+    a = make_result(world, r)
+    step = parsed()
+    step["condiciones"] = [{"resultado": "cumple"}, {"resultado": "no_cumple"}]
+    make_step(world, r, 0, step)
+    with django_assert_num_queries(1):
+        found = inc.of_results([a])
+    assert found[a.pk].for_cumple and found[a.pk].for_no_cumple and inc.inclination(found[a.pk]) == ""
+
+
+def _report_lines(world):
     out = io.StringIO()
     call_command("medir_consistencia", procedimiento=world.matrix.procedure.number, stdout=out)
-    text = out.getvalue()
-    number = lambda i: r[i].number  # noqa: E731
-    assert f"puntos Probablemente cumple: 1 (requisito, oferta) [({number(0)}, 1)]" in text
-    assert f"puntos Probablemente no cumple: 1 (requisito, oferta) [({number(1)}, 1)]" in text
-    assert "puntos Para revisar sin inclinación:" in text
-    assert "sin evidencia:" in text and "evidencia en los dos sentidos:" in text
-    assert "formato anterior" in text
+    return out.getvalue().splitlines()
+
+
+def test_the_measurement_report_counts_probables_and_unclassified_without_text(world):
+    """REQ-246 a REQ-248: el informe da las cifras y las listas de cada renglón y la suma cierra."""
+    r = world.requirements
+    n = [x.number for x in r]
+    make_result(world, r[0]); make_step(world, r[0], 0, parsed())                         # probablemente cumple
+    make_result(world, r[1], facts={"condiciones": [{"resultado": "no_cumple"}]})         # probablemente no cumple
+    make_result(world, r[2])                                                              # sin evidencia
+    make_result(world, r[3], doubt="contradiccion"); make_step(world, r[3], 0, parsed())  # dos sentidos
+    make_result(world, r[4]); make_step(world, r[4], 0, parsed(derived=None))             # formato anterior
+    text = chr(10).join(_report_lines(world))
+    offer = world.offer.number
+    expected = [
+        f"puntos Probablemente cumple: 1 (requisito, oferta) [({n[0]}, {offer})] (regla probables-v1)",
+        f"puntos Probablemente no cumple: 1 (requisito, oferta) [({n[1]}, {offer})]",
+        "puntos Para revisar sin inclinación: 3",
+        f"  sin evidencia: 1 (requisito, oferta) [({n[2]}, {offer})]",
+        f"  evidencia en los dos sentidos: 1 (requisito, oferta) [({n[3]}, {offer})]",
+        f"  de formato anterior (corrida sin la forma actual): 1 (requisito, oferta) [({n[4]}, {offer})]",
+    ]
+    for line in expected:
+        assert f"] {line}" in text, line
+    # La suma: probables + sin inclinación = los puntos «Para revisar» de la pantalla (5 en este caso).
+    assert "puntos «Para revisar» (la cuenta de la pantalla): 5" in text

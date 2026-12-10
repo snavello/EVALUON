@@ -66,6 +66,7 @@ class GroupRead:
     has_derived: bool = False      # trae la clave `resultado_derivado` (forma actual)
     located: tuple = ()            # parsed.citas_ubicadas
     portal: int = 0                # cuántas parsed.citas_portal
+    conditions: tuple = ()         # parsed.condiciones (las del propio grupo)
 
 
 @dataclass(frozen=True)
@@ -117,7 +118,7 @@ def evidence_of(outcome, doubt, facts, groups=(), portal_kind=None):
     conditions = _list(facts.get("condiciones"))
 
     against = (outcome == NO_CUMPLE or doubt == "contradiccion"
-               or any(g.answer == NO_CUMPLE for g in groups)
+               or any(g.answer == NO_CUMPLE or _conditions_against(_list(g.conditions)) for g in groups)
                or _conditions_against(conditions)
                or _dict(facts.get("condicion_verificada")).get("por_que_no_se_sabe") in _WHY_AGAINST)
 
@@ -174,9 +175,10 @@ def of_results(results):
                 .annotate(derived=Case(When(parsed__has_key="resultado_derivado", then=Value(True)),
                                        default=Value(False), output_field=BooleanField()),
                           answer=F("parsed__resultado"), located=F("parsed__citas_ubicadas"),
-                          portal_cites=F("parsed__citas_portal"))
+                          portal_cites=F("parsed__citas_portal"),
+                          group_conditions=F("parsed__condiciones"))
                 .order_by("id").values("run_id", "requirement_id", "group_index", "derived", "answer",
-                                       "located", "portal_cites"))
+                                       "located", "portal_cites", "group_conditions"))
         last = {}
         for row in rows:  # el de mayor id de cada grupo es el último intento
             last[(row["run_id"], row["requirement_id"], row["group_index"])] = row
@@ -185,7 +187,8 @@ def of_results(results):
                 steps.setdefault((run_id, requirement_id), []).append(GroupRead(
                     group_index=index if index is not None else 0, answer=row["answer"],
                     has_derived=bool(row["derived"]), located=tuple(_list(row["located"])),
-                    portal=len(_list(row["portal_cites"]))))
+                    portal=len(_list(row["portal_cites"])),
+                    conditions=tuple(_list(row["group_conditions"]))))
     needs_portal = [r.pk for r in candidates if _dict(r.facts).get("regla") in _PORTAL_RULES]
     portal = {}
     if needs_portal:
