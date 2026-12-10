@@ -1,6 +1,6 @@
 # Spec 033 · Segunda lectura externa de los «Cumple», con las protecciones de la relectura
 
-Estado: borrador · Fecha: 2026-12-10 · Aprobó: —
+Estado: aprobada por el responsable el 2026-12-10 («Aprobada», por el carril completo) · Fecha: 2026-12-10
 
 > Carril completo: toca la seguridad de lo que sale a un servicio externo. Decisión de origen: ADR-0107.
 
