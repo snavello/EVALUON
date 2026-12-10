@@ -10,6 +10,7 @@ provisorio, rotulado «pendiente de aprobación del responsable».
 import pytest
 
 from evaluon.assessment import combine, condition, not_applicable
+from evaluon.assessment import models as am
 from evaluon.assessment.models import Doubt, Outcome
 from evaluon.assessment.presentation import (
     FORM_DESK, FORM_ELECTRONIC, RULE_PORTAL_DESK, RULE_PORTAL_ELECTRONIC)
@@ -470,6 +471,12 @@ def test_req239_la_presentacion_por_el_portal_sin_corroborar_se_nombra_por_su_pr
     result = punto(caso, "garantía de mantenimiento", Outcome.NO_DETERMINADO, Doubt.SIN_CORROBORAR,
                    explanation="Inventado.",
                    facts={"regla": RULE_PORTAL_ELECTRONIC, "verificador": verificador})
+    if antes:  # T-492: la evidencia sale del paso de grupo guardado, no de `verificador.antes`
+        am.Step.objects.create(
+            run=result.run, offer=result.offer, requirement=result.requirement, purpose="grupo",
+            group_index=0, parsed={"resultado": antes, "resultado_derivado": antes,
+                                   "citas_ubicadas": [{"documento": 1, "pagina": 1}],
+                                   "citas_portal": []})
     assert por_hacer.cause_of(result, False, evidencia(result)) == clave
     assert opinion.name_of(result, evidence=evidencia(result)) == nombre
     assert cuenta_estado(clave) == "revisar"
