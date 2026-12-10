@@ -684,3 +684,70 @@ def test_the_relectura_job_refuses_an_authorization_of_this_stage(case):  # noqa
         run.run_second_pass(stray)
 
     assert not case.fake.messages and not requests()
+
+
+# --- Ajustes de la verificación (033-ajustes) -------------------------------------------------------------------
+
+
+def test_a_second_run_of_the_same_job_writes_no_second_save_fact(case):  # noqa: F811
+    """REQ-243: el guardado es idempotente: si otra corrida del mismo pedido llega al guardado cuando la
+    autorización ya está guardada, no escribe un segundo hecho `ok` ni pisa el primero, y las cifras que lee la
+    pantalla son las del primero."""
+    authorization, _ = authorize_it(case)
+    assert serve().status == tm.JobStatus.DONE
+    first = props(Outcome.OK, fase="guardado")
+    assert len(first) == 1
+    counts = reading_run.status_of(authorization).counts
+    runs = derived(authorization).count()
+    late = jobs.enqueue(tm.JobKind.SECOND_READING, procedure=case.procedure, requested_by=case.user,
+                        target_id=authorization.pk)
+    original = reading_run._check
+    try:
+        reading_run._check = lambda job, auth: None   # la corrida que se pisó ya había pasado la comprobación
+        with pytest.raises(reading_run.ReadingFailed) as failed:
+            reading_run.run_second_reading(late)
+    finally:
+        reading_run._check = original
+    assert failed.value.reason == reading_run.YA_GUARDADA
+    assert len(props(Outcome.OK, fase="guardado")) == 1 and derived(authorization).count() == runs
+    assert reading_run.status_of(authorization).counts == counts
+
+
+def test_the_status_reads_the_figures_of_the_first_save_fact(case):  # noqa: F811
+    """REQ-243: aunque hubiera un segundo hecho de guardado `ok`, el estado lee las cifras del primero."""
+    authorization, job = authorize_it(case)
+    serve()
+    first = reading_run.status_of(authorization).counts
+    job.refresh_from_db()
+    reading_run._record(job, authorization, Outcome.OK, phase=reading_run.PHASE_SAVE,
+                        counts={**first, "confirmados": 99})
+    assert reading_run.status_of(authorization).counts == first
+
+
+def test_retry_called_directly_by_a_user_without_the_evaluator_role_is_rejected_and_recorded(  # noqa: F811
+        case):
+    """REQ-244: `reading_run.retry` llamado por un operador lanza `RoleRejected`, deja su hecho `rejected` y
+    no encola nada."""
+    authorization, job = authorize_it(case)
+    tm.Job.objects.filter(pk=job.pk).update(status=tm.JobStatus.FAILED,
+                                            error="ReadingFailed: fallo_el_guardado")
+    before = AuditEvent.objects.filter(event_type=EventType.REJECTED).count()
+    with pytest.raises(RoleRejected):
+        reading_run.retry(case.operator, authorization)
+    assert AuditEvent.objects.filter(event_type=EventType.REJECTED).count() == before + 1
+    assert tm.Job.objects.filter(kind=tm.JobKind.SECOND_READING).count() == 1
+
+
+def test_two_retries_in_a_row_leave_one_job(case):  # noqa: F811
+    """REQ-244: dos reintentos seguidos de la misma autorización dejan un solo pedido nuevo; el segundo se
+    rechaza con `pedido_abierto`."""
+    authorization, job = authorize_it(case)
+    tm.Job.objects.filter(pk=job.pk).update(status=tm.JobStatus.FAILED,
+                                            error="ReadingFailed: fallo_el_envio")
+    reading_run.retry(case.user, authorization)
+    with pytest.raises(reading_run.ReadingRefused) as refused:
+        reading_run.retry(case.user, authorization)
+    assert refused.value.reason == reading_run.PEDIDO_ABIERTO
+    assert tm.Job.objects.filter(kind=tm.JobKind.SECOND_READING).count() == 2
+    assert tm.Job.objects.filter(kind=tm.JobKind.SECOND_READING,
+                                 status=tm.JobStatus.QUEUED).count() == 1

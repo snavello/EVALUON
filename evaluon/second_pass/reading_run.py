@@ -175,7 +175,7 @@ def failure_reason(job):
 def status_of(authorization):
     """`State` de la autorización (objeto o número)."""
     authorization = _row(authorization)
-    event = saved_events(authorization).order_by("-pk").first()
+    event = saved_events(authorization).order_by("pk").first()   # el PRIMER hecho de guardado
     if event is not None:
         return State(TERMINADA, counts=dict(event.detail.get("counts") or {}),
                      job=_jobs_of(authorization).order_by("-pk").first())
@@ -367,6 +367,11 @@ def run_second_reading(job, *, clock=time.monotonic):
         phase = PHASE_SAVE
         jobs.report(job, "Guardando la segunda lectura.", points, points)
         with transaction.atomic():
+            # El guardado es idempotente: con la autorización bloqueada, si otra corrida del mismo pedido ya
+            # guardó, no se escribe un segundo hecho ni se pisa el primero.
+            Authorization.objects.select_for_update().get(pk=authorization.pk)
+            if is_saved(authorization):
+                raise verifier.AlreadySaved(f"La autorización {authorization.pk} ya está guardada.")
             saved = verifier.save_second_reading(authorization, work, dones, user=job.requested_by,
                                                  channel=Channel.COMMAND)
             counts = total_counts(saved)
