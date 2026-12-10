@@ -1,5 +1,5 @@
 """Lo que repiten los detalles de «Evaluación y dictamen» con las palabras de la cuenta única (feature 031,
-T-453; REQ-225, REQ-226, REQ-231): la tabla «Resultado por oferta» (los mismos cinco estados del resumen,
+T-453; REQ-225, REQ-226, REQ-231): la tabla «Resultado por oferta» (los mismos siete estados del resumen,
 con su desglose por causa agrupado bajo el estado) y los números del orden económico. Todo sale de
 `journey/cuenta.py`; nada se recalcula por otro camino. Solo lee."""
 
@@ -36,7 +36,7 @@ def causas(puntos, estado):
     if estado == cuentas.ESPERA:
         return tuple(f"{hallados[c]} {texto}" for c, texto in _CAUSAS_ESPERA if hallados[c])
     partes = [por_hacer.cuenta(c, hallados[c]) for c in por_hacer.SIN_DETERMINAR
-              if c != por_hacer.DF and hallados[c]]
+              if c not in (por_hacer.DF, por_hacer.PC, por_hacer.PN) and hallados[c]]
     if hallados[por_hacer.PE]:
         partes.append(f"{hallados[por_hacer.PE]} sin resultado")
     return tuple(partes)

@@ -362,7 +362,7 @@ def _paso6(c):
 def _quedan_puntos_sin_resolver(cuenta):
     """T-455: con el dictamen cargado, el sistema todavía tiene puntos para revisar, propuestos sin
     confirmar o que esperan un documento. Solo cambia el texto del paso, no su estado."""
-    return bool(cuenta.para_revisar or cuenta.propuestos or cuenta.totales[cuenta_unica.ESPERA])
+    return bool(cuenta.para_revisar or cuenta.probables or cuenta.propuestos or cuenta.totales[cuenta_unica.ESPERA])
 
 
 def _paso7(c, cuatro, seis, cargado):

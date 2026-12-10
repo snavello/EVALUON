@@ -1,5 +1,5 @@
 """Las frases de los pasos 4 y 6 de la portada, armadas desde `journey/cuenta.py` (feature 031, T-450;
-REQ-225, REQ-226, REQ-231): los mismos cinco estados, con los mismos nombres y los mismos números que el
+REQ-225, REQ-226, REQ-231): los mismos siete estados, con los mismos nombres y los mismos números que el
 resumen del evaluador. Ningún número se recalcula por otro camino. Solo lee."""
 
 from collections import Counter
@@ -22,17 +22,20 @@ def _de(estado, n):
 
 def renglon_paso4(cuenta):
     """«28 cumplen · 0 no cumplen · 21 no aplican · 20 para revisar · 27 esperan un documento». Los dos
-    probables (T-492) se nombran solo cuando hay alguno: la pieza de las frases de la portada (C1) decide
-    cómo se dicen; hasta entonces, sin ellos esta línea es la de siempre."""
+    probables («10 probablemente cumplen») se nombran solo cuando hay alguno: sin ellos es la línea de siempre."""
     return " · ".join(_de(e, cuenta.totales[e]) for e in cuentas.ESTADOS
                       if cuenta.totales[e] or e not in cuentas.PROBABLES_ESTADOS)
 
 
 def renglon_paso6(cuenta):
-    """«20 para revisar · 49 propuestos sin confirmar · 27 esperan un documento» (solo lo que no es cero)."""
+    """«15 para revisar · 10 probables a verificar · 49 propuestos sin confirmar · 26 esperan un documento»
+    (solo lo que no es cero)."""
     partes = []
     if cuenta.totales[cuentas.REVISAR]:
         partes.append(_de(cuentas.REVISAR, cuenta.totales[cuentas.REVISAR]))
+    if cuenta.probables:
+        n = cuenta.probables
+        partes.append(f"{n} {'probable' if n == 1 else 'probables'} a verificar")
     if cuenta.propuestos:
         n = cuenta.propuestos
         partes.append(f"{n} {'propuesto' if n == 1 else 'propuestos'} sin confirmar")
@@ -47,7 +50,8 @@ def _enumerar(partes):
 
 def _causas_de_revisar(cuenta):
     causas = Counter(p.causa for p in cuenta.puntos if p.estado == cuentas.REVISAR)
-    partes = [por_hacer.cuenta(c, causas[c]) for c in por_hacer.SIN_DETERMINAR if causas[c]]
+    partes = [por_hacer.cuenta(c, causas[c]) for c in por_hacer.SIN_DETERMINAR
+              if causas[c] and c not in (por_hacer.PC, por_hacer.PN)]
     if causas[por_hacer.PE]:
         partes.append(f"{causas[por_hacer.PE]} sin resultado")
     return partes

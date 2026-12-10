@@ -514,7 +514,7 @@ def _chips(filtro, cuenta_, procedure):
     por_oferta = [{"nombre": nombre, "url": resumen_evaluador.lista_url(procedure, numero, filtro.estado),
                    "activo": (numero or None) == filtro.oferta} for nombre, numero in ofertas]
     estados = [(e, cuenta.NOMBRES[e]) for e in cuenta.ESTADOS] + [
-        (e, cuenta.NOMBRES_EXTRA[e]) for e in (cuenta.PROPUESTOS,)]
+        (e, cuenta.NOMBRES_EXTRA[e]) for e in (cuenta.PROPUESTOS, cuenta.PROBABLES)]
     por_estado = [{"nombre": nombre,
                    "n": len(cuenta.filas(cuenta_, filtro.oferta, e)),
                    "url": resumen_evaluador.lista_url(procedure, filtro.oferta, e),
