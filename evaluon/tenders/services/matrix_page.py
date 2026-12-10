@@ -22,12 +22,14 @@ from dataclasses import dataclass, field
 from functools import reduce
 from operator import or_
 
+from django.conf import settings
 from django.db.models import F, Prefetch, Q
 
 from evaluon.accounts.models import CommissionRole
 from evaluon.accounts.permissions import require_commission_role
 from evaluon.assessment.services import external_stages
 from evaluon.audit.models import Channel
+from evaluon.norms.models import Unit
 from evaluon.norms.reading import DocumentReading, Line, Page, Word
 from evaluon.norms.splitting.canonical import build_canonical_text
 from evaluon.tenders import jobs
@@ -277,6 +279,10 @@ class RequirementRow:
     applicability_name: str = ""
     depends_on: str = ""
     applicability_reason: str = ""
+    # Los artículos de norma que el requisito cita (REQ-238; T-468): una línea por artículo y el
+    # aviso de cuántos no recibirá el modelo.
+    norm_citations: list = field(default_factory=list)
+    norm_citations_outside: str = ""
 
 
 @dataclass
@@ -498,6 +504,92 @@ def proposed_class_reason(requirement):
     return " ".join(str(found.get("motivo") or "").split())
 
 
+# --- Artículos de norma citados por el requisito (REQ-238; T-468) --------------------------------
+#
+# Las frases 1 a 5 son las aprobadas por el responsable el 2026-12-09: solo se completa lo que va
+# entre llaves. En `{norma}` va «norma » seguido del nombre (p. ej. «norma Decreto 1100/2000»),
+# porque el nombre del tipo no siempre es femenino («la Decreto»).
+PHRASE_ASSOCIATED = ("Artículo asociado: art. {articulo}{inciso}, de la {norma}. El sistema lo "
+                     "tiene a la vista al evaluar.")
+PHRASE_NORM_NOT_LOADED = ("Este requisito cita la {norma}, que no está en la normativa del "
+                          "sistema: se evalúa sin ese texto.")
+PHRASE_ARTICLE_NOT_FOUND = ("Cita el artículo {articulo} de la {norma}, pero el sistema no lo "
+                            "encontró en esa norma. Revise la cita.")
+PHRASE_INCISO_NOT_FOUND = ("Se asoció el artículo {articulo} completo: el inciso {inciso} no se "
+                           "pudo ubicar.")
+PHRASE_WITH_CHANGES = ("El artículo {articulo} tiene modificaciones vigentes: se muestra, pero "
+                       "el sistema no lo usa al evaluar.")
+# SIN FRASE APROBADA (pendiente del responsable): estado `ambigua` (dos unidades posibles para la
+# misma cita) y el aviso de las que superan el tope. Provisoriamente `ambigua` se muestra con la
+# frase 3 y el aviso del tope usa esta redacción propuesta.
+PHRASE_OUTSIDE_CAP = ("Cita {total} artículos: al evaluar, el sistema usa los primeros {limit} "
+                      "del texto y no usará {outside}.")
+
+ASSOCIATED_STATES = ("resuelta", "inciso_no_hallado")
+
+
+@dataclass
+class NormCitationView:
+    """Una línea de artículo citado en la matriz. `index` es su lugar en
+    `Requirement.norm_citations` (lo que se manda para quitarla); `text` es el texto del
+    artículo asociado, si hay uno para mostrar."""
+
+    index: int
+    lines: list
+    label: str  # cómo nombrar el artículo para quien lee con lector de pantalla
+    text: str = ""
+    place: str = ""
+
+
+def _norm_name(entry):
+    return f"norma {entry.get('norma', '')}".strip()
+
+
+def norm_citation_lines(entry):
+    """Las frases aprobadas que corresponden al estado de la cita `entry`."""
+    state = entry.get("estado")
+    articulo, inciso = entry.get("articulo", ""), entry.get("inciso", "")
+    norma = _norm_name(entry)
+    if state == "resuelta":
+        return [PHRASE_ASSOCIATED.format(
+            articulo=articulo, inciso=f", inciso {inciso}" if inciso else "", norma=norma)]
+    if state == "inciso_no_hallado":
+        # El artículo se asoció entero: la frase 1 va sin inciso, la 4 dice cuál no se ubicó.
+        return [PHRASE_ASSOCIATED.format(articulo=articulo, inciso="", norma=norma),
+                PHRASE_INCISO_NOT_FOUND.format(articulo=articulo, inciso=inciso)]
+    if state == "norma_no_cargada":
+        return [PHRASE_NORM_NOT_LOADED.format(norma=norma)]
+    if state == "con_cambios":
+        return [PHRASE_WITH_CHANGES.format(articulo=articulo)]
+    # `articulo_no_hallado` y, mientras no haya frase aprobada, `ambigua` (ver arriba).
+    return [PHRASE_ARTICLE_NOT_FOUND.format(articulo=articulo, norma=norma)]
+
+
+def norm_citation_views(requirement):
+    """`(líneas, aviso del tope)` de los artículos que cita `requirement`. Las citas quitadas no se
+    muestran (quedan en el historial). El aviso es vacío si el modelo recibe todas las citadas."""
+    entries = list(requirement.norm_citations or [])
+    live = [(i, e) for i, e in enumerate(entries) if not e.get("quitada")]
+    units = {u.pk: u for u in Unit.objects.filter(
+        pk__in=[e.get("unit_id") for _, e in live if e.get("unit_id")])}
+    views = []
+    for index, entry in live:
+        unit = units.get(entry.get("unit_id"))
+        articulo, inciso = entry.get("articulo", ""), entry.get("inciso", "")
+        label = f"artículo {articulo}{f', inciso {inciso}' if inciso else ''} de la "                 f"{_norm_name(entry)}"
+        views.append(NormCitationView(
+            index=index, lines=norm_citation_lines(entry), label=label,
+            text=unit.text if unit is not None else "",
+            place=unit.path if unit is not None else ""))
+    limit = settings.ASSESSMENT_NORM_UNITS_MAX
+    given = [e for _, e in live if e.get("estado") in ASSOCIATED_STATES]
+    outside = ""
+    if len(given) > limit:
+        outside = PHRASE_OUTSIDE_CAP.format(total=len(given), limit=limit,
+                                            outside=len(given) - limit)
+    return views, outside
+
+
 def requirement_row(requirement, pages, review=None):
     """Una fila de la matriz: sus citas y, si es o fue una sugerencia, su motivo, el indicio y
     el respaldo normativo (REQ-035, REQ-036)."""
@@ -507,6 +599,7 @@ def requirement_row(requirement, pages, review=None):
     row.applicability_name = review_service.APPLICABILITY_NAMES[requirement.applicability]
     row.depends_on = requirement.depends_on
     row.applicability_reason = proposed_class_reason(requirement)
+    row.norm_citations, row.norm_citations_outside = norm_citation_views(requirement)
     row.review_notes = (review or {}).get(requirement.number, [])
     if requirement.origin == RequirementOrigin.CIRCULAR and quotes:
         document = quotes_first(requirement).segment.reading.document

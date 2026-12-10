@@ -253,6 +253,24 @@ def correct(request, procedure_id, requirement_id):
 
 @require_POST
 @evaluator_only
+def remove_norm_citation(request, procedure_id, requirement_id):
+    """Quita de un requisito un artículo de norma que cita (REQ-238; T-468). Solo en borrador y
+    solo el evaluador; queda en el historial con el antes, el después, quién y cuándo."""
+    procedure = _procedure(procedure_id)
+    requirement = _requirement(procedure, requirement_id)
+    indexes = [i for i in request.POST.getlist("norm_citation")]
+
+    def action():
+        return review_service.correct(request.user, requirement.pk,
+                                      norm_citations_removed=indexes, channel=CHANNEL)
+
+    return _act(procedure, action, lambda done: (
+        f"Se quitó el artículo citado del requisito {requirement.number}. No se borra: queda en "
+        "el historial, con quién y cuándo."))
+
+
+@require_POST
+@evaluator_only
 def remove(request, procedure_id, requirement_id):
     procedure = _procedure(procedure_id)
     requirement = _requirement(procedure, requirement_id)
@@ -409,6 +427,8 @@ urlpatterns = [
     path("matriz/nueva-version/", open_new, name="s2_nueva_version"),
     path("matriz/validar/<int:version_id>/", validate, name="s2_validar"),
     path("matriz/requisito/<int:requirement_id>/corregir/", correct, name="s2_corregir"),
+    path("matriz/requisito/<int:requirement_id>/quitar-norma/", remove_norm_citation,
+         name="s2_quitar_norma"),
     path("matriz/requisito/<int:requirement_id>/quitar/", remove, name="s2_quitar"),
     path("matriz/requisito/<int:requirement_id>/restituir/", restore, name="s2_restituir"),
     path("matriz/requisito/<int:requirement_id>/consecuencia/", choose_consequence,

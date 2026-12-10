@@ -113,6 +113,7 @@ def _snapshot(requirement):
         "items": list(requirement.items),
         "applicability": requirement.applicability,
         "depends_on": requirement.depends_on,
+        "norm_citations": [dict(c) for c in (requirement.norm_citations or [])],
         "state": requirement.state,
         "quotes": [_quote_view(q) for q in
                    requirement.quotes.select_related("segment").order_by("order")],
@@ -384,7 +385,7 @@ def remove_group(user, version_id, group, *, state=RequirementState.PROPUESTO,
 
 def correct(user, requirement_id, *, category=None, items=None, segment=None, quote=None,
             add_segments=(), remove_quotes=(), applicability=None, depends_on=None,
-            channel=Channel.SCREEN):
+            norm_citations_removed=(), channel=Channel.SCREEN):
     """Corrige un requisito.
 
     - Formal o económico: `category` (formal, económico o técnico), `items` (renglones) y
@@ -397,6 +398,11 @@ def correct(user, requirement_id, *, category=None, items=None, segment=None, qu
       `Applicability`) y `depends_on` (un tramo literal de la cita, solo si la clase es
       condicional; al salir de condicional se borra). Una fila técnica queda «obligatorio
       para todos».
+    - Artículos de norma citados (REQ-238, ADR-0105): `norm_citations_removed` son los índices,
+      en `Requirement.norm_citations`, de las citas que se quitan. Quitar marca la entrada
+      `quitada` (no se borra) y queda en el historial con el antes y el después. Una cita
+      quitada deja de asociarse al requisito. Solo en borrador y solo el evaluador, como el
+      resto de la corrección.
     """
     detail = {"requirement": requirement_id}
 
@@ -406,6 +412,7 @@ def correct(user, requirement_id, *, category=None, items=None, segment=None, qu
             raise ReviewRefused("El requisito está quitado: restitúyalo para corregirlo.",
                                 "requirement_removed")
         before = _snapshot(requirement)
+        _remove_norm_citations(requirement, norm_citations_removed)
         if requirement.category == TECHNICAL:
             _refuse_technical_class(applicability, depends_on)
             touched = _correct_technical(requirement, version, add_segments,
@@ -436,6 +443,30 @@ def correct(user, requirement_id, *, category=None, items=None, segment=None, qu
 
     return _run(user, CommissionRole.EVALUATOR, CORRECT_OPERATION, ChangeAction.CORREGIR,
                 channel, detail, work)
+
+
+def _remove_norm_citations(requirement, indexes):
+    """Marca `quitada` las citas de `norm_citations` que están en `indexes` (REQ-238). Un
+    índice que no existe o una cita ya quitada se rechaza y no se cambia nada."""
+    if not indexes:
+        return
+    entries = [dict(entry) for entry in (requirement.norm_citations or [])]
+    chosen = []
+    for raw in indexes:
+        text = str(raw).strip()
+        if not text.isdigit() or int(text) >= len(entries):
+            raise ReviewRefused(
+                "Ese artículo citado no está en el requisito: recargue la pantalla.",
+                "norm_citation_unknown", "norm_citations_removed")
+        chosen.append(int(text))
+    for index in dict.fromkeys(chosen):
+        if entries[index].get("quitada"):
+            raise ReviewRefused(
+                "Ese artículo citado ya estaba quitado.", "norm_citation_already_removed",
+                "norm_citations_removed")
+        entries[index]["quitada"] = True
+    requirement.norm_citations = entries
+    requirement.save(update_fields=["norm_citations"])
 
 
 def _refuse_technical_class(applicability, depends_on):
