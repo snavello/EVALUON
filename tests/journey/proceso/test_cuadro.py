@@ -333,15 +333,17 @@ def test_la_hoja_y_la_plantilla_no_traen_colores_sueltos_ni_estilos_en_linea():
 
 
 def test_la_linea_secundaria_del_pie_dice_cada_cifra_en_su_lugar(client, caso_varios_en_curso):
-    """REQ-152, REQ-225: «Cumple N de M» y «No cumple N · No aplica N · Para revisar N · Espera un
-    documento N» de cada oferta, los cinco estados de la cuenta, con cada cifra en su lugar (Oferta 1: 3
-    de 9, 1, 0, 2, 3; Oferta 2: 2 de 9, 0, 0, 4, 3); si se cruzan dos, falla."""
+    """REQ-152, REQ-225, REQ-249: «Cumple N de M» y, debajo, los otros seis estados de la cuenta (los dos
+    probables entre ellos), con cada cifra en su lugar (Oferta 1: 3 de 9, 0, 1, 0, 0, 2, 3; Oferta 2: 2
+    de 9, 0, 0, 0, 0, 4, 3); si se cruzan dos, falla."""
     caso = caso_varios_en_curso
     entrar(client, caso.user)
     html = client.get(url_de(caso.procedure)).content.decode()
-    assert ("<b>Cumple 3 de 9</b><small>No cumple 1 · No aplica 0 · Para revisar 2 · "
+    assert ("<b>Cumple 3 de 9</b><small>Probablemente cumple 0 · No cumple 1 · "
+            "Probablemente no cumple 0 · No aplica 0 · Para revisar 2 · "
             "Espera un documento 3</small>") in html
-    assert ("<b>Cumple 2 de 9</b><small>No cumple 0 · No aplica 0 · Para revisar 4 · "
+    assert ("<b>Cumple 2 de 9</b><small>Probablemente cumple 0 · No cumple 0 · "
+            "Probablemente no cumple 0 · No aplica 0 · Para revisar 4 · "
             "Espera un documento 3</small>") in html
     assert "Sin resultado" not in html[html.index("<tfoot>"):]  # ninguna oferta tiene puntos sin resultado
 

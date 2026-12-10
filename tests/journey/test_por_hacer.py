@@ -315,7 +315,7 @@ def test_req189_la_lista_de_procedimientos_dice_lo_mismo(client, caso, cuentas):
 
 
 def test_req189_el_cuadro_da_los_numeros_del_modulo(client, caso, cuentas):
-    """REQ-189 (criterio 1), REQ-198, REQ-225: los números de los filtros (los cinco estados) y del pie del
+    """REQ-189 (criterio 1), REQ-198, REQ-225: los números de los filtros (los siete estados) y del pie del
     cuadro son los del módulo; la celda dice el nombre de su estado y, debajo, su causa."""
     html = _pagina(client, caso, "cuadro")
     filtros = {a.group(1): int(a.group(2)) for a in re.finditer(
@@ -328,16 +328,20 @@ def test_req189_el_cuadro_da_los_numeros_del_modulo(client, caso, cuentas):
                        "Espera un documento": r["esp"] + r["df"],
                        "Propuestos por el sistema, sin confirmar": (
                            cuentas.cumple_sin_confirmar + cuentas.no_cumple_sin_confirmar
-                           + cuentas.no_aplica_sin_confirmar)}
-    assert sum(n for k, n in filtros.items() if k not in ("Todos", "Propuestos por el sistema, sin confirmar")
-               ) == cuentas.total_puntos
+                           + cuentas.no_aplica_sin_confirmar),
+                       "Probables, a verificar": r.get("pc", 0) + r.get("pn", 0)}
+    assert sum(n for k, n in filtros.items() if k not in (
+        "Todos", "Propuestos por el sistema, sin confirmar", "Probables, a verificar")
+    ) == cuentas.total_puntos
     texto = _texto(html[html.index('<div class="cu-dos'):])
     assert "Con algo pendiente" not in texto and "A decidir" not in texto
-    # El pie, por oferta: los cinco estados.
+    # El pie, por oferta: los siete estados.
     for numero, contados in cuentas.por_oferta.items():
-        pr = sum(contados.get(k, 0) for k in ("ne", "cs", "fd", "pc", "pn", "ei", "nse", "pe"))
+        pr = sum(contados.get(k, 0) for k in ("ne", "cs", "fd", "ei", "nse", "pe"))
         total = sum(contados.get(k, 0) for k in contados if k != "esp") + contados["esp"]
-        assert (f"<b>Cumple {contados['ok']} de {total}</b><small>No cumple {contados['no']} · "
+        assert (f"<b>Cumple {contados['ok']} de {total}</b><small>"
+                f"Probablemente cumple {contados.get('pc', 0)} · No cumple {contados['no']} · "
+                f"Probablemente no cumple {contados.get('pn', 0)} · "
                 f"No aplica {contados.get('na', 0)} · Para revisar {pr} · "
                 f"Espera un documento {contados['esp'] + contados['df']}</small>") in html
     # La celda: el nombre de su estado y, debajo, su causa o «propuesto por el sistema, sin confirmar».

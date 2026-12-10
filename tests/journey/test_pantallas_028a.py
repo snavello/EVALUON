@@ -152,11 +152,12 @@ def test_req211_el_cuadro_lo_nombra_lo_filtra_y_lo_cuenta_una_vez(client, con_ns
     assert filtros[NOMBRE] == 3  # T-446: las causas de «Para revisar»
     assert filtros[EI] == 0
     assert html.count(f'<small class="cu-nota">{NOMBRE}</small>') == 3  # la celda y su causa debajo
-    # Las causas, en su orden, con «No se pudo evaluar» al final.
+    # Las causas, en su orden, con «No se pudo evaluar» al final; los dos probables ya no son causas de
+    # «Para revisar» (034, REQ-249: son estados propios).
     causas = re.findall(r'<a class="rv-chip" href="[^"]*causa=[^"]*"[^>]*>([^<]*?) \(\d+\)</a>', html)
-    assert causas[:8] == ["Sin dato suficiente para decidir", "Falta saber si este punto aplica",
-                          "Falta el documento", "Probablemente cumple, a verificar",
-                          "Probablemente no cumple, a verificar", EI, NOMBRE][:7] + causas[7:8]
+    assert causas[:5] == ["Sin dato suficiente para decidir", "Falta saber si este punto aplica",
+                          "Falta el documento", EI, NOMBRE]
+    assert not [c for c in causas if "robablemente" in c]
     filtrado = pagina(client, con_nse, "cuadro", query="?filtro=no-se-pudo-evaluar")
     assert re.findall(r'class="cu-cel nd[^"]*"[^>]*>[^<]*<span class="cu-sr">[^<]*</span>'
                       r'Para revisar<small class="cu-nota">' + NOMBRE, filtrado)
