@@ -55,15 +55,16 @@ def test_req225_el_orden_economico_dice_los_para_revisar_de_la_cuenta(client, ca
         assert f"{mezcla} para revisar" not in situacion
 
 
-def test_req225_resultado_por_oferta_es_la_tabla_de_cinco_estados(client, caso):  # noqa: F811
-    """REQ-225: «Resultado por oferta» tiene los cinco estados, sin las columnas viejas, y sus números
+def test_req225_resultado_por_oferta_es_la_tabla_de_siete_estados(client, caso):  # noqa: F811
+    """REQ-225: «Resultado por oferta» tiene los siete estados, sin las columnas viejas, y sus números
     son los de la cuenta, por oferta y en total."""
     c = cuenta_de(caso)
     html = evaluacion(client, caso)
     tabla = html[html.index('data-pieza="tabla-estados"'):]
     tabla = tabla[:tabla.index("</table>")]
     cabeza = texto(tabla[tabla.index("<thead>"):tabla.index("</thead>")])
-    assert cabeza == "Oferta Cumple No cumple No aplica Para revisar Espera un documento"
+    assert cabeza == ("Oferta Cumple Probablemente cumple No cumple Probablemente no cumple No aplica "
+                      "Para revisar Espera un documento")
     for viejo in ("Por decidir", "Decididos", "Sin resultado", "Espera el informe técnico",
                   "Probablemente cumple, a verificar", "Se resuelve con una consulta externa"):
         assert viejo not in tabla

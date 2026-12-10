@@ -155,8 +155,10 @@ def test_req205_un_alias_suelto_se_dice_con_el_nombre_del_archivo():
 # --- La cuenta única no cambia ----------------------------------------------------------------------
 
 
-def test_req231_los_cinco_estados_de_la_cuenta_no_cambian():
-    """REQ-231: claves y nombres fijos de la cuenta única."""
-    assert cuenta.ESTADOS == (cuenta.CUMPLE, cuenta.NO_CUMPLE, cuenta.NO_APLICA, cuenta.REVISAR, cuenta.ESPERA)
+def test_req231_los_siete_estados_de_la_cuenta_no_cambian():
+    """REQ-231, REQ-249: claves y nombres fijos de la cuenta única."""
+    assert cuenta.ESTADOS == (cuenta.CUMPLE, cuenta.PROB_CUMPLE, cuenta.NO_CUMPLE, cuenta.PROB_NO_CUMPLE,
+                              cuenta.NO_APLICA, cuenta.REVISAR, cuenta.ESPERA)
     assert [cuenta.NOMBRES[e] for e in cuenta.ESTADOS] == [
-        "Cumple", "No cumple", "No aplica", "Para revisar", "Espera un documento"]
+        "Cumple", "Probablemente cumple", "No cumple", "Probablemente no cumple", "No aplica",
+        "Para revisar", "Espera un documento"]
