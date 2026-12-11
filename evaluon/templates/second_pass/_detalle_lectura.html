@@ -10,21 +10,34 @@
   {% if lc.only_evaluator %}<p class="sl-aviso">{{ lc.only_evaluator }}</p>{% endif %}
 
   {% if lc.status %}
-  <div class="sl-clasif slc-estado slc-{{ lc.status.kind }}"{% if lc.status.kind != "termino" %} role="status"{% endif %}>
-    <p class="sl-aviso">{{ lc.status.headline }}</p>
-    {% if lc.status.kind == "leyendo" %}
-    <div class="sl-avance"><div class="sl-pista" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ lc.status.percent }}" aria-label="{{ lc.status.progress_label }}"><span class="sl-pista-v p{{ lc.status.percent }}"></span></div><p class="sl-avance-t">{{ lc.status.progress_label }}</p></div>
+  <div class="sl-clasif slc-estado slc-{{ lc.status.kind }}"{% if lc.status.in_flight %} id="slc-estado" data-slc-modo="envio" data-slc-url="{{ lc.state_url }}" data-slc-ancla="d-segunda-lectura-cumple"{% endif %}{% if lc.status.kind != "termino" %} role="status"{% endif %}>
+    <div class="slc-cab">
+      <span class="slc-icono{% if lc.status.in_flight %} slc-reloj{% endif %}" aria-hidden="true"></span>
+      <div class="slc-textos">
+        <p class="sl-aviso slc-frase" data-slc="frase">{{ lc.status.headline }}</p>
+        {% if lc.status.in_flight %}<p class="slc-tiempo" data-slc="tiempo">{{ lc.status.elapsed }}</p>{% endif %}
+      </div>
+    </div>
+    {% if lc.status.in_flight %}
+    <ol class="slc-pasos" aria-label="Pasos del envío">{% for key, label, state in lc.status.steps %}<li class="slc-paso slc-paso-{{ state }}" data-slc-paso="{{ key }}"{% if state == "actual" %} aria-current="step"{% endif %}>{{ label }}</li>{% endfor %}</ol>
+    <div class="sl-avance"{% if lc.status.kind != "leyendo" %} hidden{% endif %} data-slc="avance"><div class="sl-pista" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ lc.status.percent }}" aria-label="{{ lc.status.progress_label }}" data-slc="pista"><span class="sl-pista-v p{{ lc.status.percent }}" data-slc="barra"></span></div><p class="sl-avance-t" data-slc="avance-t">{{ lc.status.progress_label }}</p></div>
+    <p class="slc-actualizar"><a href="{{ lc.update_url }}">Actualizar</a></p>
     {% endif %}
     {% if lc.status.can_retry %}<form method="post" action="{{ lc.retry_url }}" class="sl-fila">{% csrf_token %}<button class="btn primario" type="submit">Reintentar</button></form>{% endif %}
   </div>
   {% endif %}
 
   {% if lc.classifying %}
-  <div class="sl-clasif" role="status">
-    <p class="sl-aviso"><b>Estamos revisando de qué trata cada archivo citado.</b> Puede seguir trabajando.</p>
-    <div class="sl-avance"><div class="sl-pista" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ lc.percent }}" aria-label="{{ lc.progress_label }}"><span class="sl-pista-v p{{ lc.percent }}"></span></div><p class="sl-avance-t">{{ lc.progress_label }}</p></div>
+  <div class="sl-clasif slc-estado slc-leyendo" id="slc-estado" role="status" data-slc-modo="clasif" data-slc-url="{{ lc.state_url }}" data-slc-ancla="d-segunda-lectura-cumple">
+    <div class="slc-cab">
+      <span class="slc-icono slc-reloj" aria-hidden="true"></span>
+      <div class="slc-textos"><p class="sl-aviso slc-frase"><b>Estamos revisando de qué trata cada archivo citado.</b> Puede seguir trabajando.</p></div>
+    </div>
+    <div class="sl-avance" data-slc="avance"><div class="sl-pista" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ lc.percent }}" aria-label="{{ lc.progress_label }}" data-slc="pista"><span class="sl-pista-v p{{ lc.percent }}" data-slc="barra"></span></div><p class="sl-avance-t" data-slc="avance-t">{{ lc.progress_label }}</p></div>
+    <p class="slc-actualizar"><a href="{{ lc.update_url }}">Actualizar</a></p>
   </div>
   {% endif %}
+  {% if lc.status.in_flight or lc.classifying %}<script src="{% static 'second_pass/lectura_estado.js' %}" defer></script>{% endif %}
 
   {% if lc.show_list %}
   {% for tone, text in lc.alerts %}{% if tone == "nd" or not lc.points %}<div class="sl-alerta sl-alerta-{{ tone }}" role="alert"><p><b>{{ text }}</b></p></div>{% endif %}{% endfor %}

@@ -506,6 +506,7 @@ ACCESOS = (("Informe técnico", "d-s4-informe"), ("Observaciones", "d-s4-descart
            ("Dictamen", "d-s4-dictamen"), ("Exportar", "d-s4-exportar"),
            ("Segunda lectura", "d-segunda-lectura"),
            ("Segunda lectura de los «Cumple»", "d-segunda-lectura-cumple"))
+SEGUNDA_LECTURA = ("d-segunda-lectura", "d-segunda-lectura-cumple")
 
 
 def _chips(filtro, cuenta_, procedure):
@@ -557,7 +558,10 @@ def _evaluacion_simple(request, overview, context, contexts, previa):
     accesos.append({"nombre": "Más detalle", "url": "#mas-detalle"})
     propios = {detail for _, detail in ACCESOS}
     abre = context.get("abre") or ""
+    # T-502 (REQ-241): los mosaicos ya armados de la segunda lectura; apagada, no hay ninguno.
+    segunda_lectura = [t for t in context["board"] if t.detail in SEGUNDA_LECTURA]
     return {
+        "segunda_lectura": segunda_lectura,
         "evaluador": resumen_evaluador.build(request.user, procedure, cuenta_),
         "lista": {"titulo": resumen_evaluador.titulo_de(filtro, len(puntos)), "tarjetas": tarjetas,
                   "chips_oferta": por_oferta, "chips_estado": por_estado, "filtro": filtro,

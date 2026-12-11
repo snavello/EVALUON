@@ -129,3 +129,4 @@ body.app .rv-caja a.btn.secundario, body.procedimientos .rv-caja a.btn.secundari
 .ph .dec:has(> .rv-marca[data-estado]):hover, .ph .dec:has(> .rv-marca[data-estado]):focus-within, .ph .dec:has(> .rv-marca[data-estado]):target,
 .ph .dec.rv-actual:has(> .rv-marca[data-estado]), .ph .dec:has(> .rv-marca[data-estado]):has(details[open]) {
   border-color: var(--rv); box-shadow: 0 0 0 1px var(--rv), 0 6px 18px color-mix(in srgb, var(--rv) 30%, transparent); }
+.rv-nota { margin: 12px 0 0; color: var(--ink-2); font-size: var(--ev-t-sm); }
