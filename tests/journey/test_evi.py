@@ -281,7 +281,8 @@ def test_req165_el_boton_no_suma_consultas_a_la_pagina(caso_varios_en_curso, rf)
         assert len(consultas) == 0
         assert datos["url"] == reverse("expedientes:evi_procedimiento",
                                        args=[caso_varios_en_curso.procedure.pk])
-    assert journey_context._evi(None) == {"url": reverse("expedientes:evi"), "pasos": ""}
+    assert journey_context._evi(None) == {"url": reverse("expedientes:evi"), "pasos": "", "ruta": "",
+                                          "requisito": "", "oferta": ""}
 
 
 # --- REQ-166 · el recorrido ---------------------------------------------------------------------
@@ -342,7 +343,8 @@ def test_req167_los_seis_terminos_estan_explicados(client, caso_recien_cargado):
                    "Qué es el informe técnico", "Qué es una subsanación", "Qué es un dictamen"):
         assert titulo in texto
     todos = [t for p in textos.PASOS.values() for t in p.terminos]
-    assert len(todos) == 7 and all(len(t.texto) > 60 for t in todos)
+    # T-500 sumó cuatro: los siete resultados, cómo se confirma un probable, las observaciones y la segunda lectura.
+    assert len(todos) == 11 and all(len(t.texto) > 60 for t in todos)
 
 
 def test_req167_los_textos_salen_de_un_solo_archivo():

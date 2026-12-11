@@ -215,8 +215,19 @@
     if (document.fonts && document.fonts.ready) { document.fonts.ready.then(function () { trazar(); iluminar(); }); }
   }
 
+  /* Lo que el botón sabe de la pantalla (T-500): los pasos, el nombre de la ruta y, en la ficha de un punto, su
+     requisito y su oferta. El servidor los valida: lo que no reconoce cae a las preguntas del procedimiento. */
+  function consulta() {
+    var partes = [];
+    [["pasos", boton.dataset.pasos], ["ruta", boton.dataset.ruta], ["requisito", boton.dataset.requisito],
+     ["oferta", boton.dataset.oferta]].forEach(function (par) {
+      if (par[1]) { partes.push(par[0] + "=" + encodeURIComponent(par[1])); }
+    });
+    return partes.length ? "?" + partes.join("&") : "";
+  }
+
   function pedir() {
-    var url = boton.dataset.url + (boton.dataset.pasos ? "?pasos=" + encodeURIComponent(boton.dataset.pasos) : "");
+    var url = boton.dataset.url + consulta();
     var numero = ++S.pedido;
     fetch(url, {credentials: "same-origin", headers: {"X-Requested-With": "fetch"}})
       .then(function (r) { if (!r.ok) { throw new Error("estado " + r.status); } return r.text(); })
@@ -245,6 +256,9 @@
     var cuerpo = new FormData();
     var token = bloque.querySelector('input[name="csrfmiddlewaretoken"]');
     cuerpo.append("pregunta", texto);
+    ["ruta", "requisito", "oferta"].forEach(function (campo) {
+      if (boton.dataset[campo]) { cuerpo.append(campo, boton.dataset[campo]); }
+    });
     var aviso = function (clase, mensaje) {
       var p = document.createElement("p");
       p.className = clase; p.textContent = mensaje;

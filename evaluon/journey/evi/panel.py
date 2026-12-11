@@ -101,7 +101,7 @@ def contexto(proceso=None, aqui=()):
         "primero": aqui[0] if aqui else 0,
         "circuito": {"titulo": textos.CIRCUITO_TITULO, "que_es": textos.CIRCUITO_QUE_ES,
                      "como_se_lee": textos.CIRCUITO_COMO_SE_LEE, "quien_decide": textos.CIRCUITO_QUIEN_DECIDE,
-                     "para_recorrer": textos.CIRCUITO_PARA_RECORRER},
+                     "normativas": textos.CIRCUITO_NORMATIVAS, "para_recorrer": textos.CIRCUITO_PARA_RECORRER},
         "estados": [(e.value, e.texto) for e in pasos.Estado],
         "estados_significado": {"titulo": textos.ESTADOS_TITULO, "lista": textos.ESTADOS_SIGNIFICADO},
     }

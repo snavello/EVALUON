@@ -35,7 +35,7 @@ Qué significa cada prefijo:
 | **P10** |  | Simplicidad |  |
 | **P11** |  | Compuertas humanas |  |
 
-## Features (34)
+## Features (35)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -65,6 +65,7 @@ Qué significa cada prefijo:
 | **032** | 032 | El mismo requisito, tratado igual en todas las ofertas: Seis decisiones (ADR-0104): la marca de presentación sale del Portal, «no consta» se decide por la respuesta… |  |
 | **033** | 033 | Segunda lectura externa de los «Cumple», con las protecciones de la relectura: La segunda lectura externa de los «Cumple» no envía documentos de clases reservadas, exige la autorización… |  |
 | **034** | 034 | «Probablemente cumple» y «Probablemente no cumple», a la vista: Con evidencia para cumple y ninguna para no cumple, el punto es «Probablemente cumple»; los probables se… |  |
+| **035** | 035 | Evi al día, con preguntas de la pantalla y respuesta por punto: Evi explica los siete resultados y la segunda lectura, ofrece preguntas de la pantalla abierta y responde por… |  |
 | **004** | 004 | Evaluación asistida de ofertas: Por cada oferta y cada requisito de la matriz, una propuesta de cumple, no cumple o no determinado con su… |  |
 | **005** | 005 | Hojas de compliance: La carga, por la Comisión, del documento de compliance de cada oferta: lo verificado en sistemas no… |  |
 | **009** | 009 | Validación continua con la Comisión: Un circuito único para que la Comisión responda y valide preguntas y respuestas del sistema, y registre sus… |  |
@@ -74,7 +75,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (504)
+## Tareas (506)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -582,8 +583,10 @@ Qué significa cada prefijo:
 | **T-497** | 034 | Dar color y marca propios a los dos resultados probables en todas las pantallas | terminada |
 | **T-498** | 034 | Hacer que los controles de números comparen los siete resultados entre pantallas | terminada |
 | **T-499** | 034 | Desplegar sin volver a evaluar, medir una vez contra el umbral y mirar las pantallas en el piloto | terminada |
+| **T-500** | 035 | Poner la guía de Evi al día, ofrecer las preguntas de la pantalla abierta y pasarle al modelo local el punto por el que… | terminada |
+| **T-501** | 035 | Medir una vez con la IA local y el procedimiento del piloto contra el umbral de la spec, y desplegar | terminada |
 
-## Requisitos (252)
+## Requisitos (257)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -839,6 +842,11 @@ Qué significa cada prefijo:
 | **REQ-250** | 034 | Un «probable» no cuenta como «Cumple» ni como «No cumple», no entra en la confirmación en conjunto y queda pendiente de… |  |
 | **REQ-251** | 034 | La ficha de un «probable» dice en una oración qué evidencia hay y cuál es la duda. |  |
 | **REQ-252** | 034 | La clasificación sale de campos cerrados de lo ya guardado y se aplica a la evaluación existente sin volver a evaluar.… |  |
+| **REQ-253** | 035 | La guía de Evi nombra y explica lo que hoy muestran las pantallas, con los mismos nombres: los siete resultados de un… |  |
+| **REQ-254** | 035 | Las preguntas de ejemplo que ofrece Evi son las de la pantalla desde la que se abre: procedimiento, pliego y matriz… |  |
+| **REQ-255** | 035 | Con un procedimiento abierto, si la pregunta nombra un punto (por número de requisito, con o sin número de oferta) o… |  |
+| **REQ-256** | 035 | Evi sigue sin decidir ni recomendar: cuenta qué propone el sistema para el punto y por qué, y dice que la decisión es… |  |
+| **REQ-257** | 035 | El punto se identifica por datos cerrados: los números de la pregunta contrastados con la matriz validada y las ofertas… |  |
 
 ## Decisiones (ADR) (110)
 

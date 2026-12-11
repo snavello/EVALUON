@@ -40,6 +40,10 @@ CIRCUITO_QUE_ES = ("Un procedimiento recorre siete pasos: se cargan los datos y 
 CIRCUITO_COMO_SE_LEE = ("No hace falta ir en orden: varios pasos pueden estar en marcha a la vez, y cada uno "
                         "muestra su propio estado.")
 CIRCUITO_QUIEN_DECIDE = Termino("Quién decide", "El sistema propone y la Comisión decide.")
+CIRCUITO_NORMATIVAS = Termino("Qué es Normativas", "Las normas de compras no están atadas a un procedimiento: "
+                              "sirven para todos. En Normativas se sube una norma, se lee su informe de lectura, "
+                              "se la valida y queda en la lista de normas. Cada procedimiento muestra qué normas "
+                              "lo rigen según la fecha en que se autorizó.")
 ESTADOS_TITULO = "Qué significa cada estado"
 ESTADOS_SIGNIFICADO = (
     ("Hecho", "Lo que pide el paso ya está completo. Puede volver a «En curso» si aparece algo nuevo, como una "
@@ -117,6 +121,20 @@ PASOS = {
                     "que se propone. Aparte, «No se pudo evaluar» quiere decir que el sistema no llegó a evaluar ese "
                     "punto: no es una opinión sobre la oferta, y se puede volver a intentar desde el "
                     "Cuadro de cumplimiento."),
+            Termino("Qué son los siete resultados de un punto",
+                    "Un punto es un requisito mirado en una oferta. El sistema propone para cada punto uno de "
+                    "siete resultados, y las pantallas los nombran igual. «Cumple»: el sistema encontró lo que "
+                    "el pliego pide. «Probablemente cumple»: encontró evidencia de que cumple y ninguna de que "
+                    "no cumple, pero le queda una duda; hay que verificarlo. «No cumple»: el sistema encontró "
+                    "que la oferta no cumple lo que el pliego pide. «Probablemente no cumple»: lo mismo, al "
+                    "revés. «No aplica»: el requisito no rige para esa oferta, porque no se da la condición "
+                    "que el pliego pone. «Para revisar»: el sistema no pudo decidir solo; el punto dice su "
+                    "motivo, por ejemplo «Sin dato suficiente para decidir» o «Falta el documento». «Espera un "
+                    "documento»: el punto se resuelve con un documento que todavía no está, que es el informe "
+                    "técnico del área («Espera el informe técnico») o la hoja de compliance («Se resuelve con "
+                    "una consulta externa»). Si la Comisión ya decidió un punto, vale su decisión. Si "
+                    "rechazó la propuesta, el punto queda «Sin resultado» (cuenta como «Para revisar») hasta "
+                    "que se evalúe de nuevo. En todos los casos el sistema propone y la Comisión decide."),
             Termino("Qué es una hoja de compliance",
                     "Es un documento que se sube una vez por oferta. Reúne los chequeos que la Comisión hace "
                     "en sistemas externos: registro de proveedores, sanciones, deudas y validez de la póliza. "
@@ -146,7 +164,22 @@ PASOS = {
                "Revise los «no cumple» que propuso el sistema.",
                "Confirme los «cumple».",
                "Revise los puntos para revisar, confirme lo que propone el sistema y resuelva las observaciones."),
-        terminos=(Termino("Qué es una subsanación",
+        terminos=(Termino("Cómo se confirma un «Probablemente cumple» o un «Probablemente no cumple»",
+                          "Se abre la ficha del punto, desde el Cuadro de cumplimiento o desde la lista de lo que "
+                          "hay por hacer. La ficha muestra lo que el sistema encontró, en qué archivo y página, y "
+                          "la duda que le queda. Un evaluador de la Comisión puede tocar «Confirmar que cumple» o "
+                          "«Confirmar que no cumple» (según el caso), cambiar la nota si quiere y guardar la "
+                          "confirmación. También puede corregir el resultado o rechazar la propuesta. Queda "
+                          "registrado quién decidió y cuándo. Mientras nadie lo confirme, el punto sigue "
+                          "pendiente: el sistema no lo confirma por su cuenta."),
+                   Termino("Qué es una observación",
+                           "Es lo que el sistema propone sobre una oferta entera o sobre un renglón cuando "
+                           "encuentra un motivo para dejarlo fuera del orden económico. Lo que antes se llamaba "
+                           "descarte hoy se llama «observación» en todas las pantallas. Las observaciones sin decidir figuran en «Observaciones por decidir», "
+                           "dentro de lo que hay por hacer. Un evaluador de la Comisión la confirma o la "
+                           "rechaza; una oferta o un renglón con la observación confirmada no entra en el "
+                           "orden económico."),
+                   Termino("Qué es una subsanación",
                           "Si el pliego pide un documento y la oferta no lo trae, el resultado es «Falta "
                           "el documento», no «No cumple». La Comisión puede "
                           "pedir que se subsane. "
@@ -161,7 +194,24 @@ PASOS = {
                "Cargue el dictamen: tómelo del Portal o suba el archivo.",
                "Si el Portal ya publicó uno, apruebe su carga.",
                "Exporte la planilla y el cuadro comparativo si los necesita."),
-        terminos=(Termino("Qué es un dictamen",
+        terminos=(Termino("Qué es la segunda lectura de los «Cumple»",
+                          "Es la segunda opinión de un modelo externo. Está en «Evaluación y dictamen», con el "
+                          "nombre «Segunda lectura de los «Cumple»». Un "
+                          "servicio externo vuelve a leer la cita de cada punto que el sistema dio por «Cumple» y "
+                          "dice si la sostiene. Cómo se pide: abra «Evaluación y dictamen», despliegue «Segunda "
+                          "lectura de los «Cumple»», mire la lista de lo que saldría y el costo estimado, y use "
+                          "«Autorizar el envío». Condiciones: la autoriza un evaluador de la Comisión; entran solo "
+                          "los «Cumple» que tienen una cita para releer, que la Comisión todavía no decidió y que "
+                          "no tuvieron ya una segunda lectura. El resultado se guarda aparte: no cambia por su cuenta ninguna "
+                          "decisión de la Comisión. Lo que sale es la oración citada de la oferta con la anterior "
+                          "y la siguiente, el nombre de cada archivo y los datos del Portal citados, tal cual "
+                          "figuran. Nunca salen los documentos de identidad, los tributarios, los previsionales, "
+                          "los de sanciones, los que el sistema no pudo clasificar con seguridad, los que "
+                          "todavía no se clasificaron ni la hoja de compliance. Solo sale lo que un evaluador de "
+                          "la Comisión autoriza: ve la lista exacta de puntos y archivos y la autoriza; si la "
+                          "lista cambió, tiene que mirarla de nuevo; sin su autorización no sale nada. Hay un "
+                          "tope de gasto por procedimiento y por mes."),
+                   Termino("Qué es un dictamen",
                           "Lo redacta la Comisión; el sistema no lo escribe. Una vez cargado, el procedimiento "
                           "sale de la lista de abiertos."),)),
 }
@@ -169,8 +219,6 @@ PASOS = {
 # «Pregúntele a Evi» (REQ-171 a REQ-173; T-368, ADR-0082): lo que dice el bloque de preguntas.
 PREGUNTA_TITULO = "Pregúntele a Evi"
 PREGUNTA_ROTULO = "Experimental"
-PREGUNTA_EJEMPLOS = ("¿Qué quiere decir «Evidencia insuficiente en la oferta»?", "¿Qué hago primero en un procedimiento recién cargado?",
-                     "¿Qué es una subsanación?")
 PREGUNTA_PENSANDO = "Evi está pensando…"
 PREGUNTA_AVISO = ("Respuesta generada por la IA local. Puede equivocarse: no reemplaza al pliego ni a la decisión "
                   "de la Comisión.")
