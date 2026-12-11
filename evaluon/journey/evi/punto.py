@@ -27,6 +27,7 @@ corta, el bloque lo dice.
 """
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 
 from django.core.exceptions import PermissionDenied
@@ -51,6 +52,17 @@ _OFERTA = re.compile(rf"\bofertas?\s*{_NUMERO}{_LISTA}", re.I)
 _FORMA_LEGAL = re.compile(r"[\s,]*\b(?:S\.?\s?A\.?\s?S?\.?|S\.?\s?R\.?\s?L\.?|S\.?\s?C\.?\s?A\.?|S\.?\s?H\.?|UTE|LTDA\.?)\s*$",
                           re.I)
 _LETRA = "A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ"
+# Un nombre de archivo suele perder las tildes («Pérez» → «perez_»): cada letra con tilde coincide también sin ella.
+_SIN_TILDE = {"a": "aáàäâ", "e": "eéèëê", "i": "iíìïî", "o": "oóòöô", "u": "uúùüû", "n": "nñ"}
+
+
+def _plegado(texto):
+    """El patrón de `texto` que acepta cada letra con o sin tilde (sin distinguir mayúsculas: el patrón es `re.I`)."""
+    salida = []
+    for c in texto:
+        base = unicodedata.normalize("NFD", c)[0].lower()
+        salida.append(f"[{_SIN_TILDE[base]}]" if base in _SIN_TILDE else re.escape(c))
+    return "".join(salida)
 
 
 def numeros_de(pregunta):
@@ -74,7 +86,7 @@ def _anonimizador(procedure):
         for variante in variantes:
             if len(variante) < 3:
                 continue
-            partes = [re.escape(p) for p in variante.split(" ")]
+            partes = [_plegado(p) for p in variante.split(" ")]
             patron = rf"(?<![{_LETRA}])" + r"[\s_\-]+".join(partes) + rf"(?![{_LETRA}])"
             reglas.append((len(variante), re.compile(patron, re.I), f"Oferta {oferta.number}"))
     reglas.sort(key=lambda regla: -regla[0])  # el nombre más largo primero
