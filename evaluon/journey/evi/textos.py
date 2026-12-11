@@ -195,9 +195,14 @@ PASOS = {
                "Si el Portal ya publicó uno, apruebe su carga.",
                "Exporte la planilla y el cuadro comparativo si los necesita."),
         terminos=(Termino("Qué es la segunda lectura de los «Cumple»",
-                          "Está en «Evaluación y dictamen», con el nombre «Segunda lectura de los «Cumple»». Un "
+                          "Es la segunda opinión de un modelo externo. Está en «Evaluación y dictamen», con el "
+                          "nombre «Segunda lectura de los «Cumple»». Un "
                           "servicio externo vuelve a leer la cita de cada punto que el sistema dio por «Cumple» y "
-                          "dice si la sostiene. El resultado se guarda aparte: no cambia por su cuenta ninguna "
+                          "dice si la sostiene. Cómo se pide: abra «Evaluación y dictamen», despliegue «Segunda "
+                          "lectura de los «Cumple»», mire la lista de lo que saldría y el costo estimado, y use "
+                          "«Autorizar el envío». Condiciones: la autoriza un evaluador de la Comisión; entran solo "
+                          "los «Cumple» que tienen una cita para releer, que la Comisión todavía no decidió y que "
+                          "no tuvieron ya una segunda lectura. El resultado se guarda aparte: no cambia por su cuenta ninguna "
                           "decisión de la Comisión. Lo que sale es la oración citada de la oferta con la anterior "
                           "y la siguiente, el nombre de cada archivo y los datos del Portal citados, tal cual "
                           "figuran. Nunca salen los documentos de identidad, los tributarios, los previsionales, "
