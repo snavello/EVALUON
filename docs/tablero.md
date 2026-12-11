@@ -132,7 +132,7 @@ flowchart LR
 | [032 · El mismo requisito, tratado igual en todas las ofertas](#032) | Seis decisiones (ADR-0104): la marca de presentación sale del Portal, «no consta» se decide por la respuesta cerrada, manda la condición, consulta externa solo por el texto del pliego, el artículo citado se asocia solo, y «probablemente cumple» dice qué se confirmó | 4 de 7 · Desarrollo | 15/16 | █████████░ 94% |
 | [033 · Segunda lectura externa de los «Cumple», con las protecciones de la relectura](#033) | La segunda lectura externa de los «Cumple» no envía documentos de clases reservadas, exige la autorización del evaluador en pantalla y se puede pedir sobre una evaluación ya guardada (ADR-0107) | 4 de 7 · Desarrollo | 10/11 | █████████░ 91% |
 | [034 · «Probablemente cumple» y «Probablemente no cumple», a la vista](#034) | Con evidencia para cumple y ninguna para no cumple, el punto es «Probablemente cumple»; los probables se muestran y cuentan como resultados propios en todas las pantallas, sobre la evaluación ya guardada (ADR-0109) | Terminada | 10/10 | ██████████ 100% |
-| [035 · Evi al día, con preguntas de la pantalla y respuesta por punto](#035) | Evi explica los siete resultados y la segunda lectura, ofrece preguntas de la pantalla abierta y responde por un punto del procedimiento con lo que el sistema ya propone, sin decidir | 4 de 7 · Desarrollo | 0/2 | ░░░░░░░░░░ 0% |
+| [035 · Evi al día, con preguntas de la pantalla y respuesta por punto](#035) | Evi explica los siete resultados y la segunda lectura, ofrece preguntas de la pantalla abierta y responde por un punto del procedimiento con lo que el sistema ya propone, sin decidir | 6 de 7 · Auditoría | 2/2 | ██████████ 100% |
 
 <a id="001"></a>
 
@@ -3116,11 +3116,11 @@ flowchart TD
 
 ## 035 · Evi al día, con preguntas de la pantalla y respuesta por punto
 
-**Etapa actual:** 4 de 7 · Desarrollo · [carpeta](../specs/035-evi-al-dia-y-por-punto)
+**Etapa actual:** 6 de 7 · Auditoría · [carpeta](../specs/035-evi-al-dia-y-por-punto)
 
 ```mermaid
 flowchart LR
-  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["▶ 4. Desarrollo"]:::active --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["✓ 5. Verificación"]:::done --> E5["▶ 6. Auditoría"]:::active --> E6["○ 7. Despliegue"]:::todo
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -3130,20 +3130,20 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Desarrollar: 2 tareas sin terminar.
-- ▶ T-500 · Poner la guía de Evi al día, ofrecer las preguntas de la pantalla abierta y pasarle al modelo local el punto por el que se pregunta, con la instrucción nueva (en curso)
-- ○ T-501 · Medir una vez con la IA local y el procedimiento del piloto contra el umbral de la spec, y desplegar (pendiente)
+- **Próximo paso:** Auditoría: dictamen del auditor en `docs/auditorias/`.
 
 ### Qué se hizo
 
-- Etapas completas: Spec, Plan, Tareas.
+- Etapas completas: Spec, Plan, Tareas, Desarrollo, Verificación.
+- ✓ T-500 · Poner la guía de Evi al día, ofrecer las preguntas de la pantalla abierta y pasarle al modelo local el punto por el que se pregunta, con la instrucción nueva (`b3c48908` 2026-12-11, `4d996826` 2026-12-11, `b9bf8902` 2026-12-11)
+- ✓ T-501 · Medir una vez con la IA local y el procedimiento del piloto contra el umbral de la spec, y desplegar
 
 ### Mapa de tareas
 
 ```mermaid
 flowchart TD
-  T500["▶ T-500 · Poner la guía de Evi al día, ofrecer las pr…"]:::active
-  T501["○ T-501 · Medir una vez con la IA local y el procedim…"]:::todo
+  T500["✓ T-500 · Poner la guía de Evi al día, ofrecer las pr…"]:::done
+  T501["✓ T-501 · Medir una vez con la IA local y el procedim…"]:::done
   T500 --> T501
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
@@ -3156,8 +3156,8 @@ flowchart TD
 
 | Requisito | Descripción | Tareas | Estado |
 |---|---|---|---|
-| REQ-253 | La guía de Evi nombra y explica lo que hoy muestran las pantallas, con los mismos nombres: los siete resultados de un punto («Cumple», «Probablemente cumple», «No cumple», «Probablemente no cumple», «No aplica», «Para revisar», «En espera» con el nombre exacto de la pantalla), cómo se confirma un probable, las observaciones, y la segunda lectura de los «Cumple» (qué sale, qué nunca sale y que solo sale lo que el evaluador autoriza). No queda en la guía ningún nombre que las pantallas ya no usan. | T-500 | ▶ en proceso |
-| REQ-254 | Las preguntas de ejemplo que ofrece Evi son las de la pantalla desde la que se abre: procedimiento, pliego y matriz, ofertas, cuadro de cumplimiento, ficha de un punto, evaluación y dictamen, normativas, y las generales cuando no hay procedimiento abierto. Tres por pantalla. En la ficha de un punto, las preguntas nombran ese punto. | T-500 | ▶ en proceso |
-| REQ-255 | Con un procedimiento abierto, si la pregunta nombra un punto (por número de requisito, con o sin número de oferta) o Evi se abrió desde la ficha de un punto, Evi recibe lo que el sistema ya muestra de ese punto (el requisito, el resultado con su nombre de pantalla, la oración de opinión del sistema con su evidencia y, si la hay, la decisión de la Comisión) y responde sobre ese punto. Si la pregunta nombra un requisito sin oferta, recibe el punto de cada oferta. Sin punto nombrado, recibe además la cuenta de los siete resultados por oferta. Lo que recibe sale de lo mismo que arman las pantallas, no de un cálculo propio. | T-500, T-501 | ▶ en proceso |
-| REQ-256 | Evi sigue sin decidir ni recomendar: cuenta qué propone el sistema para el punto y por qué, y dice que la decisión es de la Comisión. No nombra a los oferentes (dice «Oferta N»). Todo se procesa con la IA local; nada sale del equipo. La respuesta dice en qué se basó. | T-500, T-501 | ▶ en proceso |
-| REQ-257 | El punto se identifica por datos cerrados: los números de la pregunta contrastados con la matriz validada y las ofertas del procedimiento, o el punto de la pantalla. Un número que no existe no trae ningún punto y Evi lo dice. El registro de cada pregunta guarda qué puntos se le pasaron. | T-500 | ▶ en proceso |
+| REQ-253 | La guía de Evi nombra y explica lo que hoy muestran las pantallas, con los mismos nombres: los siete resultados de un punto («Cumple», «Probablemente cumple», «No cumple», «Probablemente no cumple», «No aplica», «Para revisar», «En espera» con el nombre exacto de la pantalla), cómo se confirma un probable, las observaciones, y la segunda lectura de los «Cumple» (qué sale, qué nunca sale y que solo sale lo que el evaluador autoriza). No queda en la guía ningún nombre que las pantallas ya no usan. | T-500 | ✓ cubierto |
+| REQ-254 | Las preguntas de ejemplo que ofrece Evi son las de la pantalla desde la que se abre: procedimiento, pliego y matriz, ofertas, cuadro de cumplimiento, ficha de un punto, evaluación y dictamen, normativas, y las generales cuando no hay procedimiento abierto. Tres por pantalla. En la ficha de un punto, las preguntas nombran ese punto. | T-500 | ✓ cubierto |
+| REQ-255 | Con un procedimiento abierto, si la pregunta nombra un punto (por número de requisito, con o sin número de oferta) o Evi se abrió desde la ficha de un punto, Evi recibe lo que el sistema ya muestra de ese punto (el requisito, el resultado con su nombre de pantalla, la oración de opinión del sistema con su evidencia y, si la hay, la decisión de la Comisión) y responde sobre ese punto. Si la pregunta nombra un requisito sin oferta, recibe el punto de cada oferta. Sin punto nombrado, recibe además la cuenta de los siete resultados por oferta. Lo que recibe sale de lo mismo que arman las pantallas, no de un cálculo propio. | T-500, T-501 | ✓ cubierto |
+| REQ-256 | Evi sigue sin decidir ni recomendar: cuenta qué propone el sistema para el punto y por qué, y dice que la decisión es de la Comisión. No nombra a los oferentes (dice «Oferta N»). Todo se procesa con la IA local; nada sale del equipo. La respuesta dice en qué se basó. | T-500, T-501 | ✓ cubierto |
+| REQ-257 | El punto se identifica por datos cerrados: los números de la pregunta contrastados con la matriz validada y las ofertas del procedimiento, o el punto de la pantalla. Un número que no existe no trae ningún punto y Evi lo dice. El registro de cada pregunta guarda qué puntos se le pasaron. | T-500 | ✓ cubierto |
