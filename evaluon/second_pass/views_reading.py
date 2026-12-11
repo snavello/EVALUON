@@ -293,10 +293,11 @@ def status_of(procedure):
         current = min(done + 1, total) if total else 0
         saving = bool(total) and done >= total   # todo leído: lo que sigue es guardar
         step = PASO_GUARDANDO if saving else PASO_LEYENDO
+        headline = ("Guardando el resultado. La evaluación local no cambia hasta que termine." if saving
+                    else f"Leyendo el punto {num(current)} de {num(total)}. La evaluación local no cambia "
+                         "hasta que termine.")
         return Status(
-            LEYENDO,
-            f"Leyendo el punto {num(current)} de {num(total)}. La evaluación local no cambia hasta que "
-            "termine.", percent=_percent(done, total),
+            LEYENDO, headline, percent=_percent(done, total),
             progress_label=f"{num(done)} de {num(total)} puntos leídos", step=step,
             steps=steps_of(step, current, total), seconds=_seconds_since(state.job))
     if state.status == reading_run.TERMINADA:

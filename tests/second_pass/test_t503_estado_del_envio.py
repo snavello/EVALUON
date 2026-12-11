@@ -92,6 +92,7 @@ def test_the_route_tells_the_reading_state(case, client):  # noqa: F811
     jobs.report(reading_jobs().get(), "Mandando", 3, 3)
     data = state(client, case)
     assert data["step"] == "guardando" and steps(data)["leyendo"] == "hecho"
+    assert data["headline"].startswith("Guardando el resultado.")
     assert data["elapsed"].startswith("Hace ")
 
 
