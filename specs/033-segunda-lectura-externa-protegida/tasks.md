@@ -62,7 +62,9 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 | T-485 | Probar que no queda un tercer camino por el que esta etapa envíe algo sin autorización ni protección por clase | REQ-245, REQ-240, REQ-241 | T-481, T-483 | terminada |
 | T-486 | Poner al día los comentarios del servicio de envío y el instructivo para que nombren las dos etapas | REQ-241, REQ-242 | T-483 | terminada |
 | T-487 | Calcular, sin enviar nada, lo que saldría de los 8 puntos del caso real y comprobar que el mensaje de cada uno no cambió | REQ-240, REQ-241, REQ-244 | T-482, T-483 | terminada |
-| T-488 | Desplegar al piloto, dejar que un evaluador autorice y haga el envío real desde la pantalla y medir una sola vez contra el umbral | REQ-240, REQ-241, REQ-242, REQ-243, REQ-244, REQ-245 | T-484, T-485, T-486, T-487 | en curso |
+| T-488 | Desplegar al piloto, dejar que un evaluador autorice y haga el envío real desde la pantalla y medir una sola vez contra el umbral | REQ-240, REQ-241, REQ-242, REQ-243, REQ-244, REQ-245 | T-484, T-485, T-486, T-487 | terminada |
+| T-502 | Poner arriba de la lista de puntos, en «Evaluación y dictamen», el recuadro con los accesos a la segunda lectura con un modelo externo | REQ-241 | T-484 | terminada |
+| T-503 | Mostrar el envío en curso con un indicador animado, el paso actual y el tiempo, y actualizarlo solo | REQ-242 | T-484 | terminada |
 
 **Qué se puede hacer en paralelo** (sin dependencia entre sí y sin archivos compartidos):
 

@@ -75,7 +75,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (506)
+## Tareas (508)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -572,7 +572,9 @@ Qué significa cada prefijo:
 | **T-485** | 033 | Probar que no queda un tercer camino por el que esta etapa envíe algo sin autorización ni protección por clase | terminada |
 | **T-486** | 033 | Poner al día los comentarios del servicio de envío y el instructivo para que nombren las dos etapas | terminada |
 | **T-487** | 033 | Calcular, sin enviar nada, lo que saldría de los 8 puntos del caso real y comprobar que el mensaje de cada uno no cambió | terminada |
-| **T-488** | 033 | Desplegar al piloto, dejar que un evaluador autorice y haga el envío real desde la pantalla y medir una sola vez contra… | en curso |
+| **T-488** | 033 | Desplegar al piloto, dejar que un evaluador autorice y haga el envío real desde la pantalla y medir una sola vez contra… | terminada |
+| **T-502** | 033 | Poner arriba de la lista de puntos, en «Evaluación y dictamen», el recuadro con los accesos a la segunda lectura con un… | terminada |
+| **T-503** | 033 | Mostrar el envío en curso con un indicador animado, el paso actual y el tiempo, y actualizarlo solo | terminada |
 | **T-490** | 034 | Escribir la función única que clasifica un punto como probable a partir de lo ya guardado, y sumar su conteo al comando… | terminada |
 | **T-491** | 034 | Ensayar la función, solo lectura, sobre la evaluación guardada del caso real y comparar con los diez puntos de la spec | terminada |
 | **T-492** | 034 | Llevar la cuenta única de cinco a siete resultados y hacer que todas las pantallas lean la clasificación de la misma… | terminada |
