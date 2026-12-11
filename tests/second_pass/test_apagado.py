@@ -65,6 +65,6 @@ def test_the_route_prefix_exists_and_has_only_the_authorization_screen_yet():
     from evaluon.second_pass import urls, urls_authorize, urls_proposal
 
     assert urls.app_name == "second_pass"
-    assert [p.name for p in urls_authorize.urlpatterns] == ["preparar", "ver", "autorizar"]
+    assert [p.name for p in urls_authorize.urlpatterns] == ["preparar", "ver", "autorizar", "estado"]  # T-504: estado, GET de solo lectura
     assert [pattern.name for pattern in urls_proposal.urlpatterns] == [
         "propuesta_aceptar", "propuesta_rechazar"]

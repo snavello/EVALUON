@@ -10,7 +10,7 @@
   {% if lc.only_evaluator %}<p class="sl-aviso">{{ lc.only_evaluator }}</p>{% endif %}
 
   {% if lc.status %}
-  <div class="sl-clasif slc-estado slc-{{ lc.status.kind }}"{% if lc.status.in_flight %} id="slc-estado" data-slc-modo="envio" data-slc-url="{{ lc.state_url }}" data-slc-ancla="d-segunda-lectura-cumple"{% endif %}{% if lc.status.kind != "termino" %} role="status"{% endif %}>
+  <div class="sl-clasif slc-estado slc-{{ lc.status.kind }}"{% if lc.status.in_flight %} data-slc-modo="envio" data-slc-url="{{ lc.state_url }}" data-slc-ancla="d-segunda-lectura-cumple"{% endif %}{% if lc.status.kind != "termino" %} role="status"{% endif %}>
     <div class="slc-cab">
       <span class="slc-icono{% if lc.status.in_flight %} slc-reloj{% endif %}" aria-hidden="true"></span>
       <div class="slc-textos">
@@ -28,7 +28,7 @@
   {% endif %}
 
   {% if lc.classifying %}
-  <div class="sl-clasif slc-estado slc-leyendo" id="slc-estado" role="status" data-slc-modo="clasif" data-slc-url="{{ lc.state_url }}" data-slc-ancla="d-segunda-lectura-cumple">
+  <div class="sl-clasif slc-estado slc-leyendo" role="status" data-slc-modo="clasif" data-slc-url="{{ lc.state_url }}" data-slc-ancla="d-segunda-lectura-cumple">
     <div class="slc-cab">
       <span class="slc-icono slc-reloj" aria-hidden="true"></span>
       <div class="slc-textos"><p class="sl-aviso slc-frase"><b>Estamos revisando de qué trata cada archivo citado.</b> Puede seguir trabajando.</p></div>

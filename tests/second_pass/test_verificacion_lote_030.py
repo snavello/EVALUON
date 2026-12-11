@@ -244,6 +244,10 @@ def test_no_view_of_the_feature_has_an_effect_on_a_get():
     (la sección y el punto) no escriben."""
     from evaluon.second_pass import urls_authorize, urls_proposal, views_proposal
     for pattern in (*urls_authorize.urlpatterns, *urls_proposal.urlpatterns):
+        if pattern.name == "estado":   # T-504: GET de solo lectura (`test_t504_estado_segunda_lectura.py`)
+            assert re.search(r"@require_GET\s+def state_view\b",
+                             inspect.getsource(inspect.getmodule(pattern.callback)))
+            continue
         view = pattern.callback
         source = inspect.getsource(inspect.getmodule(view))
         name = view.__name__
