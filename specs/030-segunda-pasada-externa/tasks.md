@@ -58,6 +58,7 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 | T-437 | Medir con el caso real contra el criterio numérico de la spec | REQ-215, REQ-216, REQ-217, REQ-218, REQ-219, REQ-220 | T-436 | terminada |
 | T-438 | Auditar las fallas funcionales y la exposición de datos de la feature | REQ-216, REQ-217, REQ-220, REQ-221 | T-437 | pendiente |
 | T-439 | Desplegar en el piloto con su runbook de habilitación, uso y apagado | REQ-216, REQ-221 | T-438 | terminada |
+| T-504 | Mostrar en «Segunda lectura» lo que está en curso con el indicador animado y actualizarlo solo | REQ-216 | T-431 | terminada |
 
 **Qué se puede hacer en paralelo** (sin dependencia entre sí y sin archivos compartidos):
 

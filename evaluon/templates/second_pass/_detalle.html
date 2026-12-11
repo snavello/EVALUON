@@ -2,6 +2,7 @@
 <link rel="stylesheet" href="{% static 'journey/fuentes.css' %}">
 <link rel="stylesheet" href="{% static 'journey/por_hacer_lista.css' %}">
 <link rel="stylesheet" href="{% static 'second_pass/segunda_lectura.css' %}">
+<link rel="stylesheet" href="{% static 'second_pass/lectura_cumple.css' %}">
 {% segunda_lectura as sl %}
 <div class="ph sl-pantalla" id="segunda-lectura">
   {% if sl.show_count %}
@@ -11,11 +12,21 @@
   {% if sl.only_evaluator %}<p class="sl-aviso">{{ sl.only_evaluator }}</p>{% endif %}
 
   {% for a in sl.alerts %}{% if not a.near_cost %}
+  {% if a.key == "sin_respuesta" or a.key == "clasif_fallo" %}
+  <div class="sl-clasif slc-estado slc-fallo" role="status">
+    <div class="slc-cab">
+      <span class="slc-icono" aria-hidden="true"></span>
+      <div class="slc-textos"><p class="sl-aviso slc-frase">{{ a.title }} {{ a.rest }}</p></div>
+    </div>
+    <form method="post" action="{{ sl.prepare_url }}" class="sl-fila">{% csrf_token %}<button class="btn primario chico" type="submit">Ver qué saldría</button></form>
+  </div>
+  {% else %}
   <div class="sl-alerta sl-alerta-{{ a.tone }}" role="alert">
     <p><b>{{ a.title }}</b> {{ a.rest }}</p>
     {% if a.button == "ver" %}<p class="sl-fila"><a class="btn primario chico" href="{{ sl.reload_url }}">Ver qué saldría</a></p>
     {% elif a.button == "preparar" %}<form method="post" action="{{ sl.prepare_url }}" class="sl-fila">{% csrf_token %}<button class="btn primario chico" type="submit">Ver qué saldría</button></form>{% endif %}
   </div>
+  {% endif %}
   {% endif %}{% endfor %}
 
   {% if sl.state == "antes" %}
@@ -25,16 +36,40 @@
   </form>
   {% endif %}
 
-  {% if sl.state == "clasificando" or sl.state == "enviando" %}
-  <div class="sl-clasif">
-    <p class="sl-aviso"><b>{{ sl.headline }}</b> {{ sl.headline_rest }}</p>
-    <div class="sl-avance"><div class="sl-pista" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ sl.percent }}" aria-label="{{ sl.progress_label }}"><span class="sl-pista-v p{{ sl.percent }}"></span></div><p class="sl-avance-t">{{ sl.progress_label }}</p></div>
+  {% if sl.state == "clasificando" %}
+  <div class="sl-clasif slc-estado slc-leyendo" role="status" data-slc-modo="clasif" data-slc-url="{{ sl.state_url }}" data-slc-ancla="d-segunda-lectura">
+    <div class="slc-cab">
+      <span class="slc-icono slc-reloj" aria-hidden="true"></span>
+      <div class="slc-textos"><p class="sl-aviso slc-frase" data-slc="frase">{{ sl.headline }} {{ sl.headline_rest }}</p></div>
+    </div>
+    <div class="sl-avance" data-slc="avance"><div class="sl-pista" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ sl.percent }}" aria-label="{{ sl.progress_label }}" data-slc="pista"><span class="sl-pista-v p{{ sl.percent }}" data-slc="barra"></span></div><p class="sl-avance-t" data-slc="avance-t">{{ sl.progress_label }}</p></div>
+    <p class="slc-actualizar"><a href="{{ sl.update_url }}">Actualizar</a></p>
   </div>
+  <script src="{% static 'second_pass/lectura_estado.js' %}" defer></script>
+  {% endif %}
+
+  {% if sl.state == "enviando" %}
+  <div class="sl-clasif slc-estado slc-{{ sl.kind }}" role="status" data-slc-modo="envio" data-slc-url="{{ sl.state_url }}" data-slc-ancla="d-segunda-lectura">
+    <div class="slc-cab">
+      <span class="slc-icono slc-reloj" aria-hidden="true"></span>
+      <div class="slc-textos">
+        <p class="sl-aviso slc-frase" data-slc="frase">{{ sl.headline }} {{ sl.headline_rest }}</p>
+        <p class="slc-tiempo" data-slc="tiempo">{{ sl.elapsed }}</p>
+      </div>
+    </div>
+    <ol class="slc-pasos" aria-label="Pasos del envío">{% for key, label, state in sl.steps %}<li class="slc-paso slc-paso-{{ state }}" data-slc-paso="{{ key }}"{% if state == "actual" %} aria-current="step"{% endif %}>{{ label }}</li>{% endfor %}</ol>
+    <div class="sl-avance"{% if sl.kind != "leyendo" %} hidden{% endif %} data-slc="avance"><div class="sl-pista" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ sl.percent }}" aria-label="{{ sl.progress_label }}" data-slc="pista"><span class="sl-pista-v p{{ sl.percent }}" data-slc="barra"></span></div><p class="sl-avance-t" data-slc="avance-t">{{ sl.progress_label }}</p></div>
+    <p class="slc-actualizar"><a href="{{ sl.update_url }}">Actualizar</a></p>
+  </div>
+  <script src="{% static 'second_pass/lectura_estado.js' %}" defer></script>
   {% endif %}
 
   {% if sl.state == "terminado" %}
-  <div class="sl-resumen">
-    <p class="sl-aviso"><b>{{ sl.headline }}</b> {{ sl.headline_rest }}</p>
+  <div class="sl-clasif slc-estado slc-termino sl-resumen">
+    <div class="slc-cab">
+      <span class="slc-icono" aria-hidden="true"></span>
+      <div class="slc-textos"><p class="sl-aviso slc-frase">{{ sl.headline }} {{ sl.headline_rest }}</p></div>
+    </div>
     <p class="ph-que">{{ sl.summary_rest }}</p>
     <p class="sl-fila"><a class="btn secundario" href="{{ sl.points_url }}">Ir a los puntos</a></p>
   </div>

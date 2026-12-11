@@ -26,10 +26,10 @@ from dataclasses import dataclass, field
 from decimal import ROUND_UP, Decimal
 from urllib.parse import urlencode
 
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from evaluon.accounts.models import CommissionRole
 from evaluon.accounts.permissions import require_commission_role
@@ -48,6 +48,7 @@ KEY = "segunda_lectura"
 TITLE = "Segunda lectura"
 DETAIL = detail_id(KEY)  # d-segunda-lectura
 TEMPLATE = "second_pass/_detalle.html"
+OPERATION_STATE = "evaluon.second_pass.views_authorize.state"
 
 # Los parámetros de la dirección con que la pantalla se recarga: lo quitado y el motivo de un rechazo.
 PARAM_REMOVED = "sl_quitar"
@@ -253,6 +254,17 @@ class Screen:
     summary: str = ""
     summary_rest: str = ""
     points_url: str = ""
+    # El indicador del envío en curso (T-504, REQ-216): el mismo que el de la segunda lectura de los «Cumple».
+    state_url: str = ""
+    update_url: str = ""
+    kind: str = ""
+    steps: list = field(default_factory=list)
+    seconds: int = 0
+
+    @property
+    def elapsed(self):
+        from evaluon.second_pass.views_reading import elapsed_text  # lo comparte con la otra pantalla
+        return elapsed_text(self.seconds) if self.state == ENVIANDO else ""
 
     @property
     def show_count(self):
@@ -343,6 +355,7 @@ def build_screen(user, procedure, *, removed=(), reason=""):
         prepare_url=reverse("second_pass:preparar", args=[procedure.pk]),
         see_url=reverse("second_pass:ver", args=[procedure.pk]),
         authorize_url=reverse("second_pass:autorizar", args=[procedure.pk]),
+        state_url=reverse("second_pass:estado", args=[procedure.pk]), update_url=detail_url(procedure),
         not_consulted=not_consulted_sentence(counts))
     screen.lead, screen.rest = _lead(n)
     if not evaluator:
@@ -376,17 +389,20 @@ def build_screen(user, procedure, *, removed=(), reason=""):
     return screen
 
 
-def _fill_classifying(screen, job):
+def _classify_progress(job):
+    """`(porcentaje, rótulo)` de la revisión de archivos en curso."""
     progress = job.progress if isinstance(job.progress, dict) else {}
-    screen.headline = "Estamos revisando de qué trata cada archivo."
-    screen.headline_rest = "Puede seguir trabajando."
     done, total = progress.get("done"), progress.get("total")
     if isinstance(done, int) and isinstance(total, int) and total > 0:
-        screen.percent = _percent(done, total)
         scope = str(progress.get("scope") or "")
-        screen.progress_label = (f"{scope} · " if scope else "") + f"{done} de {total} archivos revisados"
-    else:
-        screen.progress_label = "Todavía no se revisó ningún archivo."
+        return _percent(done, total), (f"{scope} · " if scope else "") + f"{done} de {total} archivos revisados"
+    return 0, "Todavía no se revisó ningún archivo."
+
+
+def _fill_classifying(screen, job):
+    screen.headline = "Estamos revisando de qué trata cada archivo."
+    screen.headline_rest = "Puede seguir trabajando."
+    screen.percent, screen.progress_label = _classify_progress(job)
 
 
 def _percent(done, total):
@@ -404,19 +420,37 @@ def _points_of(authorization):
     return sum(len(entry.get("puntos", [])) for entry in authorization.plan.get("ofertas", []))
 
 
-def _fill_sending(screen, procedure, job):
+SAVING_SENTENCE = "Guardando el resultado."
+
+
+def _sending(job):
+    """Lo que se sabe del envío en curso: el estado, la frase, el avance y el paso (T-504). Con todos los
+    puntos leídos lo que sigue es guardar. Los pasos son los de la segunda lectura de los «Cumple»."""
+    from evaluon.second_pass import views_reading as reading  # lo comparte con la otra pantalla
     authorization = _authorization(job)
     total = _points_of(authorization)
     done = Proposal.objects.filter(authorization=authorization).count() if authorization else 0
     current = min(done + 1, total) if total else 0
+    seconds = reading._seconds_since(job)
+    percent, label = (_percent(done, total) if total else 0), f"{done} de {total} puntos leídos"
+    rest = "La evaluación local no cambia."
     if job.status == JobStatus.QUEUED:
-        screen.headline = "El envío está en espera."
-        screen.headline_rest = "La evaluación local no cambia."
-    else:
-        screen.headline = f"Leyendo el punto {current} de {total}." if total else "Leyendo los puntos."
-        screen.headline_rest = "La evaluación local no cambia."
-    screen.percent = _percent(done, total) if total else 0
-    screen.progress_label = f"{done} de {total} puntos leídos"
+        return dict(kind=reading.EN_ESPERA, headline="El envío está en espera.", rest=rest, percent=percent,
+                    progress_label=label, step=reading.PASO_COLA,
+                    steps=reading.steps_of(reading.PASO_COLA), seconds=seconds)
+    saving = bool(total) and done >= total
+    step = reading.PASO_GUARDANDO if saving else reading.PASO_LEYENDO
+    headline = (SAVING_SENTENCE if saving else
+                f"Leyendo el punto {current} de {total}." if total else "Leyendo los puntos.")
+    return dict(kind=reading.LEYENDO, headline=headline, rest=rest, percent=percent, progress_label=label,
+                step=step, steps=reading.steps_of(step, current, total), seconds=seconds)
+
+
+def _fill_sending(screen, procedure, job):
+    data = _sending(job)
+    screen.kind, screen.steps, screen.seconds = data["kind"], data["steps"], data["seconds"]
+    screen.headline, screen.headline_rest = data["headline"], data["rest"]
+    screen.percent, screen.progress_label = data["percent"], data["progress_label"]
 
 
 def _fill_summary(screen, procedure, job):
@@ -586,3 +620,32 @@ def authorize_view(request, procedure_id):
             raise Http404("No existe.")
         return redirect(detail_url(procedure, removed, refused.reason))
     return redirect(detail_url(procedure))
+
+
+@_enabled
+@require_GET
+def state_view(request, procedure_id):
+    """El estado del envío o de la revisión de archivos en curso como JSON, para que la pantalla se
+    actualice sola (T-504, REQ-216). Solo lee: no guarda ni manda nada y no lleva texto de documentos ni
+    nombres de archivos u oferentes. Solo un evaluador (otro rol: 403 y queda el hecho `rejected`). Sin
+    autorización: `{"kind": null}`. Lleva las mismas claves que la ruta de la otra pantalla."""
+    procedure = _procedure(procedure_id)
+    require_commission_role(request.user, CommissionRole.EVALUATOR, operation=OPERATION_STATE,
+                            channel=CHANNEL)
+    state, classify, second = _state(procedure)
+    body = {"kind": None, "clasificando": None}
+    if state == ENVIANDO:
+        from evaluon.second_pass import views_reading as reading
+        data = _sending(second)
+        body = {"kind": data["kind"], "headline": f"{data['headline']} {data['rest']}",
+                "percent": data["percent"], "progress_label": data["progress_label"],
+                "step": data["step"],
+                "steps": [{"key": k, "label": label, "state": st} for k, label, st in data["steps"]],
+                "seconds": data["seconds"], "elapsed": reading.elapsed_text(data["seconds"]),
+                "can_retry": False, "clasificando": None}
+    elif state == CLASIFICANDO:
+        percent, label = _classify_progress(classify)
+        body["clasificando"] = {"percent": percent, "progress_label": label}
+    response = JsonResponse(body)
+    response["Cache-Control"] = "no-store"
+    return response
