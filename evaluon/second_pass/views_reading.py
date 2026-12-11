@@ -27,11 +27,11 @@ from datetime import timedelta
 from decimal import Decimal
 from urllib.parse import urlencode
 
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from evaluon.accounts.models import CommissionRole
 from evaluon.accounts.permissions import require_commission_role
@@ -55,6 +55,7 @@ PARAM_REASON = "slc_motivo"
 OPERATION_PREPARE = "evaluon.second_pass.views_reading.prepare"
 OPERATION_SEE = "evaluon.second_pass.views_reading.see"
 OPERATION_RETRY = "evaluon.second_pass.views_reading.retry"
+OPERATION_STATE = "evaluon.second_pass.views_reading.state"
 WAIT_MINUTES = 5   # pasado este tiempo en cola, el servicio de envío «no respondió» (frase 11)
 UNFINISHED = (JobStatus.QUEUED, JobStatus.RUNNING)
 
@@ -158,6 +159,36 @@ class OfferBox:
     blocked: list
 
 
+# Los pasos del envío en fila (T-503, REQ-242): el actual va resaltado.
+PASO_COLA, PASO_LEYENDO, PASO_GUARDANDO, PASO_TERMINO = "cola", "leyendo", "guardando", "termino"
+PASOS = (PASO_COLA, PASO_LEYENDO, PASO_GUARDANDO, PASO_TERMINO)
+PASO_ROTULOS = {PASO_COLA: "En cola", PASO_LEYENDO: "Leyendo los puntos",
+                PASO_GUARDANDO: "Guardando el resultado", PASO_TERMINO: "Terminó"}
+IN_FLIGHT = (EN_ESPERA, LEYENDO)
+
+
+def steps_of(step, current=0, total=0):
+    """`[(clave, rótulo, estado)]` con estado «hecho», «actual» o «pendiente»; el de lectura lleva el punto
+    de la cuenta cuando ya empezó."""
+    at = PASOS.index(step)
+    out = []
+    for index, key in enumerate(PASOS):
+        label = PASO_ROTULOS[key]
+        if key == PASO_LEYENDO and current and total:
+            label = f"{label} ({num(current)} de {num(total)})"
+        out.append((key, label, "hecho" if index < at else "actual" if index == at else "pendiente"))
+    return out
+
+
+def elapsed_text(seconds):
+    """«Hace 12 s» o «Hace 3 min»."""
+    return f"Hace {seconds} s" if seconds < 60 else f"Hace {seconds // 60} min"
+
+
+def _seconds_since(job):
+    return max(0, int((timezone.now() - job.requested_at).total_seconds())) if job is not None else 0
+
+
 @dataclass
 class Status:
     kind: str
@@ -166,6 +197,24 @@ class Status:
     percent: int = 0
     progress_label: str = ""
     can_retry: bool = False
+    step: str = ""
+    steps: list = field(default_factory=list)
+    seconds: int = 0
+
+    @property
+    def in_flight(self):
+        return self.kind in IN_FLIGHT
+
+    @property
+    def elapsed(self):
+        return elapsed_text(self.seconds) if self.in_flight else ""
+
+    def as_json(self):
+        """Lo que lee la pantalla para actualizarse: sin texto de documentos ni nombres."""
+        return {"kind": self.kind, "headline": self.headline, "percent": self.percent,
+                "progress_label": self.progress_label, "step": self.step,
+                "steps": [{"key": k, "label": label, "state": state} for k, label, state in self.steps],
+                "seconds": self.seconds, "elapsed": self.elapsed, "can_retry": self.can_retry}
 
 
 @dataclass
@@ -191,6 +240,8 @@ class Screen:
     sha: str = ""
     # Las rutas.
     refresh_url: str = ""
+    update_url: str = ""
+    state_url: str = ""
     can_prepare: bool = False
     authorize_url: str = ""
     retry_url: str = ""
@@ -230,19 +281,24 @@ def status_of(procedure):
     state = reading_run.status_of(authorization)
     if state.status == reading_run.EN_COLA:
         waited = timezone.now() - state.job.requested_at
+        seconds = _seconds_since(state.job)
+        steps = steps_of(PASO_COLA)
         if waited > timedelta(minutes=WAIT_MINUTES):
-            return Status(EN_ESPERA, P11_SIN_RESPUESTA)
-        return Status(EN_ESPERA, EN_COLA)
+            return Status(EN_ESPERA, P11_SIN_RESPUESTA, step=PASO_COLA, steps=steps, seconds=seconds)
+        return Status(EN_ESPERA, EN_COLA, step=PASO_COLA, steps=steps, seconds=seconds)
     if state.status == reading_run.EN_CURSO:
         total = _points_of(authorization)
         progress = state.job.progress if isinstance(state.job.progress, dict) else {}
         done = progress.get("done") if isinstance(progress.get("done"), int) else 0
         current = min(done + 1, total) if total else 0
+        saving = bool(total) and done >= total   # todo leído: lo que sigue es guardar
+        step = PASO_GUARDANDO if saving else PASO_LEYENDO
         return Status(
             LEYENDO,
             f"Leyendo el punto {num(current)} de {num(total)}. La evaluación local no cambia hasta que "
             "termine.", percent=_percent(done, total),
-            progress_label=f"{num(done)} de {num(total)} puntos leídos")
+            progress_label=f"{num(done)} de {num(total)} puntos leídos", step=step,
+            steps=steps_of(step, current, total), seconds=_seconds_since(state.job))
     if state.status == reading_run.TERMINADA:
         return Status(TERMINO, finished_text(state.counts or {}))
     if state.status == reading_run.FALLIDA:
@@ -296,6 +352,17 @@ def finished_text(counts):
 def _classify_job(procedure):
     return (Job.objects.filter(kind=JobKind.CLASSIFY_DOCUMENTS, procedure=procedure, status__in=UNFINISHED)
             .order_by("requested_at", "id").first())
+
+
+def _classify_progress(job):
+    """`(porcentaje, rótulo)` de la revisión de archivos en curso."""
+    progress = job.progress if isinstance(job.progress, dict) else {}
+    done, total = progress.get("done"), progress.get("total")
+    if isinstance(done, int) and isinstance(total, int) and total > 0:
+        scope = str(progress.get("scope") or "")
+        return _percent(done, total), ((f"{scope} · " if scope else "")
+                                       + f"{num(done)} de {num(total)} archivos revisados")
+    return 0, "Todavía no se revisó ningún archivo."
 
 
 def lead_of(points):
@@ -427,6 +494,7 @@ def build_screen(user, procedure, *, reason=""):
     screen = Screen(
         procedure=procedure, evaluator=evaluator, points=listing.points, lead=lead_of(listing.points),
         refresh_url=reverse("second_pass:lectura_ver", args=[procedure.pk]),
+        update_url=detail_url(procedure), state_url=reverse("second_pass:lectura_estado", args=[procedure.pk]),
         authorize_url=reverse("second_pass:lectura_autorizar", args=[procedure.pk]),
         retry_url=reverse("second_pass:lectura_reintentar", args=[procedure.pk]))
     if not evaluator:
@@ -447,15 +515,7 @@ def build_screen(user, procedure, *, reason=""):
     job = _classify_job(procedure)
     if job is not None:
         screen.classifying = True
-        progress = job.progress if isinstance(job.progress, dict) else {}
-        done, total = progress.get("done"), progress.get("total")
-        if isinstance(done, int) and isinstance(total, int) and total > 0:
-            screen.percent = _percent(done, total)
-            scope = str(progress.get("scope") or "")
-            screen.progress_label = ((f"{scope} · " if scope else "")
-                                     + f"{num(done)} de {num(total)} archivos revisados")
-        else:
-            screen.progress_label = "Todavía no se revisó ningún archivo."
+        screen.percent, screen.progress_label = _classify_progress(job)
     if listing.by_reason.get(reading_gate.UNCLASSIFIED) and job is None:
         screen.refresh_url = reverse("second_pass:lectura_preparar", args=[procedure.pk])
         screen.can_prepare = True
@@ -550,6 +610,28 @@ def see(request, procedure_id):
     require_commission_role(request.user, CommissionRole.EVALUATOR, operation=OPERATION_SEE,
                             channel=CHANNEL)
     return redirect(detail_url(procedure))
+
+
+@_enabled
+@require_GET
+def state_view(request, procedure_id):
+    """El estado del envío en curso como JSON, para que la pantalla se actualice sola (T-503, REQ-242). Solo
+    lee: no guarda ni manda nada, y no lleva texto de documentos ni nombres de archivos u oferentes. Solo un
+    evaluador (otro rol: 403 y queda el hecho `rejected`). Sin autorización: `{"kind": null}`."""
+    procedure = _procedure(procedure_id)
+    require_commission_role(request.user, CommissionRole.EVALUATOR, operation=OPERATION_STATE,
+                            channel=CHANNEL)
+    status = status_of(procedure)
+    body = status.as_json() if status is not None else {"kind": None}
+    body["clasificando"] = None
+    if status is None or not status.in_flight:
+        job = _classify_job(procedure)
+        if job is not None:
+            percent, label = _classify_progress(job)
+            body["clasificando"] = {"percent": percent, "progress_label": label}
+    response = JsonResponse(body)
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 @_enabled

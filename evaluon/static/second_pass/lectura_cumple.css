@@ -20,3 +20,31 @@
   .slc-tabla th, .slc-tabla td { display: block; border: 0; padding: 2px 10px; }
 }
 .slc-tabla .suave { white-space: nowrap; }
+
+/* El indicador del envío (T-503, REQ-242): reloj animado, la frase en grande, el tiempo y los pasos en fila.
+   Sin estilos ni scripts en línea. El estado nunca va solo en el color: cada uno tiene su texto y su símbolo. */
+.slc-cab { display: flex; align-items: center; gap: 14px; margin: 0 0 10px; }
+.slc-textos { min-width: 0; }
+.slc-estado .slc-frase { margin: 0; font-size: var(--ev-t-lg, 1.125rem); font-weight: 600; line-height: 1.35; }
+.slc-tiempo { margin: 2px 0 0; font-size: var(--ev-t-sm); color: var(--ink-2); }
+.slc-icono { flex: none; box-sizing: border-box; width: 2.5rem; height: 2.5rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 1.25rem; font-weight: 700; line-height: 1; color: #FFFFFF; }
+.slc-reloj { color: transparent; border: 4px solid var(--line); border-top-color: var(--nd); animation: slc-gira 1.1s linear infinite; }
+.slc-fallo .slc-icono { background: var(--no); }
+.slc-fallo .slc-icono::before { content: "!"; }
+.slc-termino .slc-icono { background: var(--ok); }
+.slc-termino .slc-icono::before { content: "\2713"; }
+.slc-termino { border-left-color: var(--ok); }
+@keyframes slc-gira { to { transform: rotate(360deg); } }
+@keyframes slc-pulsa { 50% { opacity: .45; } }
+.slc-pasos { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0 0 12px; padding: 0; font-size: var(--ev-t-sm); }
+.slc-paso { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); background: var(--bg); }
+.slc-paso-hecho::before { content: "\2713\00a0"; }
+.slc-paso-actual { border-color: var(--ink); color: var(--ink); font-weight: 700; background: var(--nd-bg); }
+.slc-paso-actual::before { content: "\25B6\00a0"; font-size: .75em; }
+.slc-estado:not(.slc-fallo):not(.slc-termino) .slc-paso-actual { animation: slc-pulsa 1.6s ease-in-out infinite; }
+.slc-actualizar { margin: 8px 0 0; font-size: var(--ev-t-sm); }
+.slc-actualizar a { color: var(--ink); text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) {
+  .slc-reloj, .slc-estado .slc-paso-actual { animation: none; }
+  .slc-reloj { border-top-color: var(--nd); border-right-color: var(--nd); }
+}
