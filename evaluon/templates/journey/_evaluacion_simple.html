@@ -1,5 +1,16 @@
 {% load static %}{% comment %}«Evaluación y dictamen» en la vista simple (feature 031, T-442; REQ-227, REQ-228): el resumen, la lista de puntos y, al final, los accesos directos a los detalles de siempre (informe técnico, observaciones, dictamen, exportar, segunda lectura, Cuadro de cumplimiento y «Más detalle»). Reemplaza al tablero de mosaicos. Cada detalle es el mismo (mismo id `d-…`, mismos formularios) dentro de un `<details>`: el enlace de un acceso, o una dirección con su `#d-…`, lo abre aunque no haya JavaScript. Variables: `evaluador`, `lista`, `t`, `accesos`, `details`, `mas_detalle`.{% endcomment %}
 {% include "journey/_resumen_evaluador.html" %}
+{% if segunda_lectura %}<section class="rv-caja" id="rv-segunda-lectura" aria-labelledby="rv-segunda-lectura-t">
+  <h2 id="rv-segunda-lectura-t">Segunda lectura con un modelo externo</h2>
+  <ul class="rv-falta">
+    {% for s in segunda_lectura %}<li>
+      <span class="rv-n">{{ s.big }}</span>
+      <span class="rv-q">{{ s.title }} <small>{{ s.unit }} · {{ s.sub }}</small></span>
+      <a class="btn secundario chico" href="#{{ s.detail }}">Ver y autorizar</a>
+    </li>{% endfor %}
+  </ul>
+  <p class="rv-nota">Nada sale del equipo hasta que usted lo autorice en esa pantalla.</p>
+</section>{% endif %}
 {% include "journey/_lista_puntos.html" %}
 <section class="rv-caja rv-accesos" id="rv-accesos" aria-labelledby="rv-accesos-t">
   <h2 id="rv-accesos-t">Accesos directos</h2>
