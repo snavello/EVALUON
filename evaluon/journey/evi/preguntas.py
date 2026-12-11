@@ -3,10 +3,13 @@ local.
 
 Es una función experimental, por el carril liviano. Lo que la separa de todo lo demás:
 
-- Instrucción propia (`prompts/evi-v1.txt`), en su carpeta. Una versión publicada no se modifica: un cambio es
-  un archivo nuevo. Ninguna otra etapa la usa, y esta no usa las de la evaluación, la matriz ni la Consulta.
-- Contexto: SOLO los textos fijos de `textos.py` y, con un procedimiento abierto, el estado que arma `panel.py`
-  (el de la portada). Nada de pliegos, ofertas ni normativa, y sin recuperación (ni embeddings ni reranker).
+- Instrucción propia (`prompts/evi-v2.txt`; la v1 sigue publicada), en su carpeta. Una versión publicada no se
+  modifica: un cambio es un archivo nuevo. Ninguna otra etapa la usa, y esta no usa las de la evaluación, la
+  matriz ni la Consulta.
+- Contexto: los textos fijos de `textos.py`; con un procedimiento abierto, el estado que arma `panel.py` (el de
+  la portada) y, desde la feature 035 (T-500), lo que el sistema muestra de los puntos por los que se pregunta o,
+  sin punto, la cuenta de resultados por oferta (`punto.py`). Nada de pliegos, ofertas ni normativa leídos por
+  su cuenta, y sin recuperación (ni embeddings ni reranker). Ningún nombre de oferente llega al modelo.
 - Solo la IA local (P4, P5): el pedido sale por `generation.generate`, el motor de `GENERATION_URL`. Este módulo
   no importa `evaluon.ai.external`.
 - Un solo motor (ADR-0057): como la Consulta, si el motor de lotes está ocupado con un trabajo o no responde
@@ -29,7 +32,7 @@ from evaluon.ai import AIServiceError, generation
 from evaluon.journey.evi import panel, textos
 from evaluon.journey.proceso import pasos
 
-PROMPT_VERSION = "evi-v1"
+PROMPT_VERSION = "evi-v2"
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 
 MAX_QUESTION_CHARS = 300
@@ -79,6 +82,7 @@ def guia():
     lineas = ["GUÍA DE EVI", "",
               f"{textos.CIRCUITO_TITULO}. {textos.CIRCUITO_QUE_ES}", f"Cómo se lee: {textos.CIRCUITO_COMO_SE_LEE}",
               f"{textos.CIRCUITO_QUIEN_DECIDE.titulo}: {textos.CIRCUITO_QUIEN_DECIDE.texto}",
+              f"{textos.CIRCUITO_NORMATIVAS.titulo}: {textos.CIRCUITO_NORMATIVAS.texto}",
               f"{textos.ESTADOS_TITULO}:"]
     lineas += [f"- {nombre}: {texto}" for nombre, texto in textos.ESTADOS_SIGNIFICADO]
     lineas.append("")
@@ -116,20 +120,31 @@ def estado(proceso):
     return "\n".join(lineas)
 
 
-def mensajes(pregunta, proceso=None):
-    """Los dos mensajes del pedido: la instrucción y, aparte, la guía, el estado (si hay) y la pregunta."""
+def mensajes(pregunta, proceso=None, contexto=None):
+    """Los dos mensajes del pedido: la instrucción y, aparte, la guía, el estado (si hay), los puntos o la cuenta
+    por oferta (`contexto`, de `punto.contexto`) y la pregunta. Con `contexto`, el nombre de cada oferente del
+    procedimiento se reemplaza por «Oferta N» en todo lo que va al modelo, la pregunta incluida (REQ-256)."""
     partes = [guia()]
     if proceso is not None:
         partes.append(estado(proceso))
+    if contexto is not None:
+        partes += contexto.bloques()
     partes.append(f"PREGUNTA\n{pregunta}\nFIN DE LA PREGUNTA")
+    usuario = "\n\n".join(partes)
+    if contexto is not None:
+        usuario = contexto.anonimizar(usuario)
     return [{"role": "system", "content": instrucciones()},
-            {"role": "user", "content": "\n\n".join(partes)}]
+            {"role": "user", "content": usuario}]
 
 
-def fuente(proceso=None):
+def fuente(proceso=None, contexto=None):
+    """«Basada en: …»: la guía, el estado y, si hubo, lo que el sistema muestra de cada punto pasado o la cuenta."""
     if proceso is None:
         return GUIDE_SOURCE
-    return f"{GUIDE_SOURCE} y el estado del procedimiento {proceso.procedure.number}"
+    texto = f"{GUIDE_SOURCE} y el estado del procedimiento {proceso.procedure.number}"
+    if contexto is not None:
+        texto += "".join(f" y {parte}" for parte in contexto.fuente())
+    return texto
 
 
 def validar(pregunta):
@@ -141,12 +156,13 @@ def validar(pregunta):
     return ""
 
 
-def preguntar(pregunta, proceso=None):
+def preguntar(pregunta, proceso=None, contexto=None):
     """Pide la respuesta a la IA local. No lanza: cualquier falla vuelve como `Resultado(ok=False)`.
-    `proceso`: el `calculo.Proceso` del procedimiento abierto, o `None`."""
+    `proceso`: el `calculo.Proceso` del procedimiento abierto, o `None`. `contexto`: lo que arma
+    `punto.contexto` (los puntos o la cuenta por oferta), o `None`."""
     from evaluon.queries import services  # importa el motor y la cola igual que la Consulta
-    pedido = mensajes(pregunta.strip(), proceso)
-    resultado = Resultado(ok=False, fuente=fuente(proceso),
+    pedido = mensajes(pregunta.strip(), proceso, contexto)
+    resultado = Resultado(ok=False, fuente=fuente(proceso, contexto),
                           modelo=generation.model_for(settings.GENERATION_URL),
                           contexto_caracteres=sum(len(m["content"]) for m in pedido))
     inicio = time.monotonic()

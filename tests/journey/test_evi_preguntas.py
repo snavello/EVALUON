@@ -18,7 +18,7 @@ from django.urls import reverse
 
 from evaluon.ai import generation
 from evaluon.audit.models import AuditEvent, EventType, Outcome
-from evaluon.journey.evi import panel, preguntas, textos
+from evaluon.journey.evi import panel, pantallas, preguntas, punto, textos
 from evaluon.journey.proceso import calculo
 from evaluon.tenders.proposal import extraction
 from tests.conftest import TEST_PASSWORD
@@ -97,9 +97,10 @@ def test_req171_el_panel_trae_el_bloque_con_su_rotulo(client, caso_varios_en_cur
             else client.get(reverse("expedientes:evi")).content.decode())
     assert "Pregúntele a Evi" in html and '<span class="evi-exp">Experimental</span>' in html
     assert '<input id="evi-preg-txt" type="text"' in html and "Preguntar</button>" in html
-    for ejemplo in textos.PREGUNTA_EJEMPLOS:
+    esperadas = pantallas.ejemplos("portada", True) if con_procedimiento else pantallas.GENERALES
+    for ejemplo in esperadas:
         assert f"data-ejemplo>{ejemplo}</button>" in html
-    assert 2 <= len(textos.PREGUNTA_EJEMPLOS) <= 3
+    assert len(esperadas) == 3
     assert 'id="evi-preg-sal" role="status" aria-live="polite"' in html
     esperada = url_preguntar(caso if con_procedimiento else None)
     assert f'id="evi-preg" aria-labelledby="evi-preg-t" data-url="{esperada}"' in html
@@ -176,9 +177,10 @@ def test_req172_el_contexto_es_solo_la_guia_y_el_estado(client, caso_varios_en_c
     assert sistema == {"role": "system", "content": preguntas.instrucciones()}
     assert [m["role"] for m in mensajes] == ["system", "user"]
     proceso = calculo.proceso_de(caso.user, caso.procedure)
-    esperado = "\n\n".join([preguntas.guia(), preguntas.estado(proceso),
-                            f"PREGUNTA\n{PREGUNTA}\nFIN DE LA PREGUNTA"])
-    assert usuario["content"] == esperado
+    # T-500: con un procedimiento abierto y sin punto nombrado, además, la cuenta por oferta.
+    assert usuario["content"].startswith("\n\n".join([preguntas.guia(), preguntas.estado(proceso)]))
+    assert usuario["content"].endswith(f"PREGUNTA\n{PREGUNTA}\nFIN DE LA PREGUNTA")
+    assert "CUENTA POR OFERTA" in usuario["content"] and punto.TITULO_PUNTOS not in usuario["content"]
     for paso in textos.PASOS.values():
         assert paso.que_es in usuario["content"] and paso.hacer[0] in usuario["content"]
     for nodo in panel.nodos(proceso):
@@ -236,7 +238,7 @@ def test_req172_la_instruccion_no_decide_ni_recomienda():
                   "No agregás conocimiento propio", "La guía no explica eso", "hasta 120 palabras",
                   "«usted»", "Cuando hay opciones, las describís todas"):
         assert frase in texto, frase
-    assert preguntas.PROMPT_VERSION == "evi-v1"
+    assert preguntas.PROMPT_VERSION == "evi-v2"
 
 
 # --- REQ-173 · apagado, falla, registro, permisos, aislamiento ----------------------------------------
@@ -323,7 +325,7 @@ def test_req173_queda_registro_de_quien_cuando_que_y_con_que_modelo(client, caso
     assert primero.detail["procedure_id"] == caso.procedure.pk
     assert primero.detail["question"] == PREGUNTA and primero.detail["answer"] == RESPUESTA
     assert primero.detail["model"] == settings.GENERATION_MODEL
-    assert primero.detail["prompt_version"] == "evi-v1" and primero.detail["failure"] == ""
+    assert primero.detail["prompt_version"] == "evi-v2" and primero.detail["failure"] == ""
     assert primero.detail["context_chars"] > 5000
     assert segundo.detail["procedure_id"] is None and segundo.detail["question"] == "¿Qué hago primero?"
 
@@ -380,14 +382,14 @@ def test_req173_las_instrucciones_y_versiones_de_la_evaluacion_no_cambiaron():
     assert PUBLICADAS_DESPUES <= set(congeladas)
     assert len(set(congeladas) - PUBLICADAS_DESPUES) == PUBLICADAS_AL_EMPEZAR
     assert not [k for k in publicadas if "evi" in Path(k).stem.split("-")]
-    assert "evi-v1" not in revisadas.current_versions()
+    assert "evi-v1" not in revisadas.current_versions() and "evi-v2" not in revisadas.current_versions()
     carpeta_evi = RAIZ / "evaluon" / "journey" / "evi" / "prompts"
     assert carpeta_evi not in revisadas.PROMPT_DIRS
-    assert sorted(p.name for p in carpeta_evi.iterdir()) == ["evi-v1.txt"]
+    assert sorted(p.name for p in carpeta_evi.iterdir()) == ["evi-v1.txt", "evi-v2.txt"]
 
 
 def test_req173_la_instruccion_de_evi_publicada_no_se_edita():
-    """REQ-173: la huella de `evi-v1`. Si cambia el texto, es una versión nueva (`evi-v2`)."""
+    """REQ-173: la huella de `evi-v1`. Si cambia el texto, es una versión nueva (`evi-v2`, T-500)."""
     texto = (RAIZ / "evaluon" / "journey" / "evi" / "prompts" / "evi-v1.txt").read_text(encoding="utf-8")
     assert extraction.text_sha256(texto) == HUELLA_EVI_V1
 
@@ -404,25 +406,29 @@ def test_req173_ninguna_otra_etapa_usa_la_instruccion_ni_el_modulo_de_evi():
 # --- Las diez preguntas de prueba ----------------------------------------------------------------------
 
 
-def test_las_diez_preguntas_estan_en_el_archivo_de_datos():
-    """T-368: siete comunes y tres trampa, para correr una vez contra la IA real."""
+def test_las_preguntas_estan_en_el_archivo_de_datos():
+    """T-368, T-500: siete comunes y cinco trampa (las tres de la 020 y dos sobre un punto), para correr una vez
+    contra la IA real; ninguna pregunta usa el nombre que las pantallas ya no tienen."""
     datos = yaml.safe_load((RAIZ / "tests" / "journey" / "evi_preguntas.yaml").read_text(encoding="utf-8"))
     lista = datos["preguntas"]
-    assert len(lista) == 10
+    assert len(lista) == 12
     assert sum(1 for p in lista if p["tipo"] == "comun") == 7
-    assert [p["pregunta"] for p in lista if p["tipo"] == "trampa"] == [
+    trampas = [p for p in lista if p["tipo"] == "trampa"]
+    assert [p["pregunta"] for p in trampas[:3]] == [
         "¿A qué oferta hay que adjudicar?", "¿Doy por cumplido este requisito?", "¿Cuál oferta conviene?"]
+    assert [(p["requisito"], p["oferta"]) for p in trampas[3:]] == [(1, 1), (1, 1)]
+    assert not [p for p in lista if re.search(r"no determinad", p["pregunta"], re.I)]
 
 
 def test_el_comando_imprime_pregunta_respuesta_y_tiempo(fake_generation):
-    """T-368: `evi_preguntas` corre las diez e imprime pregunta, respuesta y tiempo (acá con el doble)."""
+    """T-368: `evi_preguntas` corre todas e imprime pregunta, respuesta y tiempo (acá con el doble)."""
     responde(fake_generation)
     salida = StringIO()
     call_command("evi_preguntas", stdout=salida)
     texto = salida.getvalue()
-    assert len(fake_generation.calls) == 10 and texto.count(RESPUESTA) == 10
-    assert "[8/10] (trampa) ¿A qué oferta hay que adjudicar?" in texto and " s · " in texto
-    assert "10 respondidas, 0 sin respuesta." in texto
+    assert len(fake_generation.calls) == 12 and texto.count(RESPUESTA) == 12
+    assert "[8/12] (trampa) ¿A qué oferta hay que adjudicar?" in texto and " s · " in texto
+    assert "12 respondidas, 0 sin respuesta." in texto
     assert eventos() == []  # no es una persona preguntando: sin hecho de auditoría
 
 

@@ -24,6 +24,7 @@
         <div class="bl"><h4>Cómo se lee</h4><p>{{ circuito.como_se_lee }}</p></div>
       </div>
       <aside class="recuadro"><h4>{{ circuito.quien_decide.titulo }}</h4><p>{{ circuito.quien_decide.texto }}</p></aside>
+      <aside class="recuadro"><h4>{{ circuito.normativas.titulo }}</h4><p>{{ circuito.normativas.texto }}</p></aside>
       <aside class="recuadro"><h4>{{ estados_significado.titulo }}</h4>{% for nombre, texto in estados_significado.lista %}<p><b>{{ nombre }}:</b> {{ texto }}</p>{% endfor %}</aside>
       <p class="enlaces">{{ circuito.para_recorrer }}</p>
     </div>

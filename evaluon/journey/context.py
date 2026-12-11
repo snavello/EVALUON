@@ -23,15 +23,21 @@ def _avance(procedure_id):
 
 
 def _evi(match):
-    """Lo que el botón de Evi lleva en la página (T-367): desde dónde pedir su panel y qué pasos resuelve
-    esta pantalla. Sin consultas: sólo mira el nombre de la ruta. El panel se pide al abrirlo."""
+    """Lo que el botón de Evi lleva en la página (T-367, T-500): desde dónde pedir su panel, qué pasos resuelve
+    esta pantalla, el nombre de su ruta y, en la ficha de un punto, la oferta y el requisito de la ruta (para que
+    Evi ofrezca las preguntas de esa pantalla y reciba ese punto). Sin consultas: sólo mira la ruta. El panel se
+    pide al abrirlo."""
     from django.urls import reverse
     from evaluon.journey.evi import pantallas
     procedure_id, pasos = pantallas.de_la_ruta(match)
     if procedure_id is None:
-        return {"url": reverse("expedientes:evi"), "pasos": ""}
+        return {"url": reverse("expedientes:evi"), "pasos": "", "ruta": "", "requisito": "", "oferta": ""}
+    ficha = match.url_name == "s4_par"
     return {"url": reverse("expedientes:evi_procedimiento", args=[procedure_id]),
-            "pasos": ",".join(str(n) for n in pasos)}
+            "pasos": ",".join(str(n) for n in pasos),
+            "ruta": pantallas.ruta_valida(match.url_name),
+            "requisito": match.kwargs.get("requirement_id", "") if ficha else "",
+            "oferta": match.kwargs.get("offer_id", "") if ficha else ""}
 
 
 def shell(request):
