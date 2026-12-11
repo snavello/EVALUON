@@ -6,7 +6,7 @@
     {% for s in segunda_lectura %}<li>
       <span class="rv-n">{{ s.big }}</span>
       <span class="rv-q">{{ s.title }} <small>{{ s.unit }} · {{ s.sub }}</small></span>
-      <a class="btn secundario chico" href="#{{ s.detail }}">Ver y autorizar</a>
+      <a class="btn secundario chico" href="#{{ s.detail }}">{% if s.big %}Ver y autorizar{% else %}Ver{% endif %}</a>
     </li>{% endfor %}
   </ul>
   <p class="rv-nota">Nada sale del equipo hasta que usted lo autorice en esa pantalla.</p>
