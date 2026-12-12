@@ -50,7 +50,7 @@
 .sl-costo b { font-weight: 600; }
 
 /* El resumen del resultado (T-505): una fila por punto consultado. */
-.sl-pantalla .sl-cuenta-res { margin: 8px 0 0; }
+.ph.sl-pantalla .sl-cuenta-res { margin: 8px 0 0; color: var(--ev-texto); font-size: var(--ev-t-base); font-weight: 600; }
 .ph .sl-resumen-filas li > span.sl-res { flex: 1 1 15rem; }
 .ph .sl-resumen-filas li > span.sl-est { flex: 0 1 8rem; font-weight: 600; }
 .ph .sl-resumen-filas li > span.sl-ver { flex: 0 0 auto; text-align: right; }
