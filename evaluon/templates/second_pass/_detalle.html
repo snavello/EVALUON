@@ -71,8 +71,15 @@
       <div class="slc-textos"><p class="sl-aviso slc-frase">{{ sl.headline }} {{ sl.headline_rest }}</p></div>
     </div>
     <p class="ph-que">{{ sl.summary_rest }}</p>
-    <p class="sl-fila"><a class="btn secundario" href="{{ sl.points_url }}">Ir a los puntos</a></p>
+    {% if sl.result_line %}<p class="ph-que sl-cuenta-res">{{ sl.result_line }}</p>{% endif %}
+    {% if sl.commission_line %}<p class="ph-que sl-cuenta-res">{{ sl.commission_line }}</p>{% endif %}
   </div>
+  {% if sl.summary_rows %}
+  <section class="ph-grupo">
+    <header><h3>Los puntos consultados</h3><span class="ph-n">{{ sl.summary_rows|length }}</span></header>
+    <ul class="ph-lista sl-lista sl-resumen-filas" data-sl="filas">{% for r in sl.summary_rows %}<li><span><b>Oferta {{ r.offer }}</b> · requisito {{ r.requirement }}{% if r.label %}, {{ r.label }}{% endif %}</span><span class="sl-res">Propone: {{ r.proposes }}</span><span class="sl-est">{{ r.status }}</span><span class="sl-ver"><a class="btn secundario chico" href="{{ r.url }}">Ver el punto</a></span></li>{% endfor %}</ul>
+  </section>
+  {% endif %}
   {% endif %}
 
   {% if sl.state == "lista" %}

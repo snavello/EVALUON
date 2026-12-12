@@ -40,7 +40,9 @@ from evaluon.journey import points as journey_points
 from evaluon.journey.tablero.tiles import Detail, Tile, detail_id
 from evaluon.offers.models import Document as OfferDocument
 from evaluon.second_pass import authorize, eligibility, plan
-from evaluon.second_pass.models import Authorization, Proposal, ProposalStatus
+from evaluon.second_pass.models import (
+    Authorization, DecisionAction, Proposal, ProposalOutcome, ProposalStatus,
+)
 from evaluon.tenders.models import Job, JobKind, JobStatus, Procedure, Requirement
 
 CHANNEL = Channel.SCREEN
@@ -206,6 +208,18 @@ class PointRow:
 
 
 @dataclass
+class SummaryRow:
+    """Un punto consultado en el resumen del resultado (T-505): qué propone el modelo y qué hizo la Comisión."""
+
+    offer: int
+    requirement: int
+    label: str
+    proposes: str
+    status: str
+    url: str
+
+
+@dataclass
 class Alert:
     key: str
     tone: str
@@ -253,7 +267,11 @@ class Screen:
     progress_label: str = ""
     summary: str = ""
     summary_rest: str = ""
-    points_url: str = ""
+    # El resumen del resultado (estado `terminado`, T-505): la cuenta por resultado, lo que resolvió la
+    # Comisión y una fila por punto consultado.
+    result_line: str = ""
+    commission_line: str = ""
+    summary_rows: list = field(default_factory=list)
     # El indicador del envío en curso (T-504, REQ-216): el mismo que el de la segunda lectura de los «Cumple».
     state_url: str = ""
     update_url: str = ""
@@ -374,7 +392,7 @@ def build_screen(user, procedure, *, removed=(), reason=""):
     elif state == ENVIANDO:
         _fill_sending(screen, procedure, second)
     elif state == TERMINADO:
-        _fill_summary(screen, procedure, second)
+        _fill_summary(screen, user, procedure, second)
     elif state == SIN_RESPUESTA:
         screen.alerts.append(Alert(
             "sin_respuesta", "nd", "El servicio externo no respondió.",
@@ -453,9 +471,62 @@ def _fill_sending(screen, procedure, job):
     screen.percent, screen.progress_label = data["percent"], data["progress_label"]
 
 
-def _fill_summary(screen, procedure, job):
+# Cómo se nombra lo que propone el modelo, en el orden en que se cuenta (T-505).
+PROPOSED_ORDER = ("Cumple", "Probablemente cumple", "No cumple", "Probablemente no cumple", "No aplica",
+                  "No pudo determinarlo", "Sin respuesta")
+_PROPOSED_NAME = {ProposalOutcome.CUMPLE: "Cumple", ProposalOutcome.NO_CUMPLE: "No cumple",
+                  ProposalOutcome.NO_APLICA: "No aplica"}
+_PROBABLY = {ProposalOutcome.CUMPLE: "Probablemente cumple",
+             ProposalOutcome.NO_CUMPLE: "Probablemente no cumple"}
+UNDECIDED, ACCEPTED, REJECTED, NO_PROPOSAL = "Sin decidir", "Aceptada", "Rechazada", "Sin propuesta"
+
+
+def proposed_name(proposal):
+    """Lo que propone el modelo, con los mismos nombres que el bloque del punto (`proposal_block.build`)."""
+    if proposal.status != ProposalStatus.PROPUESTA:
+        return "Sin respuesta"
+    if proposal.outcome in _PROPOSED_NAME:
+        return _PROPOSED_NAME[proposal.outcome]
+    if proposal.outcome == ProposalOutcome.NO_DETERMINADO and proposal.outcome_model in _PROBABLY:
+        return _PROBABLY[proposal.outcome_model]
+    return "No pudo determinarlo"
+
+
+def _list_of(parts):
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " y " + parts[-1]
+
+
+def commission_sentence(accepted, rejected, left):
+    """«La Comisión aceptó A, rechazó R y quedan S sin decidir.», sin las partes en cero."""
+    if not (accepted or rejected or left):
+        return ""
+    if not (accepted or rejected):
+        return "La Comisión todavía no decidió ninguna propuesta."
+    parts = ([f"aceptó {accepted}"] if accepted else []) + ([f"rechazó {rejected}"] if rejected else [])
+    if left:
+        parts.append(f"queda {left} sin decidir" if left == 1 else f"quedan {left} sin decidir")
+    return f"La Comisión {_list_of(parts)}."
+
+
+def _card_url(procedure, offer_number, state, offer_id, requirement_id):
+    """La ficha del punto en la lista de la misma pantalla: el filtro de su oferta y su estado de hoy, con
+    el ancla de su tarjeta (`punto-oferta-requisito`, la de `journey/_lista_puntos.html`). Si no se sabe
+    el estado, cae en la lista de esa oferta."""
+    from evaluon.journey.resumen_evaluador import lista_url  # importa los temas: se carga al usarlo
+    link = lista_url(procedure, offer_number, state)
+    if state is None:
+        return link
+    return link.rsplit("#", 1)[0] + f"#punto-{offer_id}-{requirement_id}"
+
+
+def _fill_summary(screen, user, procedure, job):
+    from evaluon.journey import cuenta  # importa los temas: se carga al usarlo
     authorization = _authorization(job)
-    rows = Proposal.objects.filter(authorization=authorization) if authorization else []
+    rows = []
+    if authorization:
+        rows = sorted(Proposal.objects.filter(authorization=authorization)
+                      .select_related("offer", "requirement").prefetch_related("decisions"),
+                      key=lambda p: (p.offer.number, p.requirement.number, p.pk))
     made = sum(1 for p in rows if p.status == ProposalStatus.PROPUESTA)
     without = sum(1 for p in rows if p.status != ProposalStatus.PROPUESTA)
     spent = ledger.spent_case(procedure.pk)
@@ -467,8 +538,35 @@ def _fill_summary(screen, procedure, job):
     screen.headline_rest = " ".join(parts)
     screen.summary_rest = ("Cada propuesta está en su punto, marcada como del modelo externo. "
                            "No cambia ningún resultado: decide la Comisión.")
-    from evaluon.journey.tablero import resumen  # importa los temas: se carga al usarlo
-    screen.points_url = "#" + resumen.DETAIL_PENDING
+    if not rows:
+        return
+    names = [proposed_name(p) for p in rows]
+    counted = [f"{names.count(n)} {n}" for n in PROPOSED_ORDER if n in names]
+    screen.result_line = f"Por resultado propuesto: {_list_of(counted)}."
+    last = {}
+    for p in rows:  # la última decisión de cada propuesta
+        found = sorted(p.decisions.all(), key=lambda d: (d.at, d.pk))
+        last[p.pk] = found[-1].action if found else None
+    open_ = [p for p in rows if p.status == ProposalStatus.PROPUESTA]
+    screen.commission_line = commission_sentence(
+        sum(1 for p in open_ if last[p.pk] == DecisionAction.ACEPTAR),
+        sum(1 for p in open_ if last[p.pk] == DecisionAction.RECHAZAR),
+        sum(1 for p in open_ if last[p.pk] is None))
+    states = {punto.key: punto.estado for punto in cuenta.of_procedure(user, procedure).puntos}
+    requirements = [p.requirement for p in rows]
+    sentences = journey_points.sentences_of(requirements)
+    for p, name in zip(rows, names):
+        found = journey_points.limit(sentences.get(p.requirement_id, []))
+        label = next((s.label for s in found if s.label), "")
+        action = last[p.pk]
+        status = (NO_PROPOSAL if p.status != ProposalStatus.PROPUESTA else
+                  ACCEPTED if action == DecisionAction.ACEPTAR else
+                  REJECTED if action == DecisionAction.RECHAZAR else UNDECIDED)
+        screen.summary_rows.append(SummaryRow(
+            offer=p.offer.number, requirement=p.requirement.number,
+            label=f"punto {label} del pliego" if label else "", proposes=name, status=status,
+            url=_card_url(procedure, p.offer.number, states.get((p.offer_id, p.requirement_id)),
+                          p.offer_id, p.requirement_id)))
 
 
 def _fill_list(screen, user, procedure, removed, reason):
