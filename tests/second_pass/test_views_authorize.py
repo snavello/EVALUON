@@ -402,7 +402,7 @@ def test_the_summary_when_it_finished(classified_case, client):
             "procedimiento.") in sl
     assert ("Cada propuesta está en su punto, marcada como del modelo externo. No cambia ningún "
             "resultado: decide la Comisión.") in sl
-    assert "Ir a los puntos" in sl and requirement is not None
+    assert "Ir a los puntos" not in sl and requirement is not None
 
 
 def test_the_service_that_did_not_answer(classified_case, client):

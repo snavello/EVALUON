@@ -127,7 +127,7 @@ flowchart LR
 | [027 · Opiniones que orientan y confirmación en bloque](#027) | Toda opinión que no afirma dice qué documento o dato falta, con su nombre, qué punto del pliego lo pide, qué debería contener y en qué archivos se buscó; una consulta externa se nombra como consulta, con su registro; y la Comisión confirma varios puntos de una vez, con aviso de a cuántos se aplica (decisión del responsable del 2026-12-05, ADR-0084, P8 y P9) | Terminada | 2/2 | ██████████ 100% |
 | [028 · El sistema resuelve lo que puede leer](#028) | «No aplica» fundado para las cláusulas condicionales que la oferta no activó y clasificación de cada requisito en la matriz; cumplimiento por ausencia propuesto por el modelo y revisado; la página ilegible afecta solo a lo que su documento podía responder; citas ubicadas aunque difieran en la forma; cuentas hechas por código (decisión del responsable del 2026-12-05, ADR-0084, P2, P3, P4, P6 y P7; carril completo) | 4 de 7 · Desarrollo | 36/39 | █████████░ 92% |
 | 029 · Proponer con dos niveles | El sistema propone en firme o como probable, diciendo qué lo sostiene y qué falta para confirmarlo; cuando la revisión rechaza una cita, recibe la página entera y se busca otra evidencia; y se mide un modelo externo leyendo ofertas públicas, sin datos tributarios del oferente y con aviso de confirmación (decisión del responsable del 2026-12-05, ADR-0084, P12, P5 y P10; carril completo) | No iniciada | — | — |
-| [030 · Segunda pasada con un modelo externo](#030) | Los puntos que la lectura local deja sin determinar se pueden consultar a un modelo externo, solo con documentos publicados de la oferta y solo si un evaluador lo autoriza en pantalla viendo qué sale; la respuesta vuelve como propuesta con su cita y queda registrado quién autorizó, qué salió y cuánto costó (ADR-0096; adelanta la medición de modelo externo prevista en la 029) | 4 de 7 · Desarrollo | 15/18 | ████████░░ 83% |
+| [030 · Segunda pasada con un modelo externo](#030) | Los puntos que la lectura local deja sin determinar se pueden consultar a un modelo externo, solo con documentos publicados de la oferta y solo si un evaluador lo autoriza en pantalla viendo qué sale; la respuesta vuelve como propuesta con su cita y queda registrado quién autorizó, qué salió y cuánto costó (ADR-0096; adelanta la medición de modelo externo prevista en la 029) | 4 de 7 · Desarrollo | 16/19 | ████████░░ 84% |
 | [031 · Vista simple del evaluador](#031) | Cada sección abre con un resumen simple en vez de mosaicos: qué hay cargado, cómo está cada oferta en cinco estados con una sola cuenta para todas las pantallas, qué falta para dictaminar y la lista de puntos a la vista; todo número lleva a su detalle y coincide con él | 2 de 7 · Plan | 20/20 | ██████████ 100% |
 | [032 · El mismo requisito, tratado igual en todas las ofertas](#032) | Seis decisiones (ADR-0104): la marca de presentación sale del Portal, «no consta» se decide por la respuesta cerrada, manda la condición, consulta externa solo por el texto del pliego, el artículo citado se asocia solo, y «probablemente cumple» dice qué se confirmó | 4 de 7 · Desarrollo | 15/16 | █████████░ 94% |
 | [033 · Segunda lectura externa de los «Cumple», con las protecciones de la relectura](#033) | La segunda lectura externa de los «Cumple» no envía documentos de clases reservadas, exige la autorización del evaluador en pantalla y se puede pedir sobre una evaluación ya guardada (ADR-0107) | 7 de 7 · Despliegue | 13/13 | ██████████ 100% |
@@ -2675,6 +2675,7 @@ flowchart LR
 - ✓ T-437 · Medir con el caso real contra el criterio numérico de la spec
 - ✓ T-439 · Desplegar en el piloto con su runbook de habilitación, uso y apagado
 - ✓ T-504 · Mostrar en «Segunda lectura» lo que está en curso con el indicador animado y actualizarlo solo (`b69da2f7` 2026-12-11)
+- ✓ T-505 · Al terminar, mostrar en «Segunda lectura» el resumen del resultado y llevar a cada punto (`86013dab` 2026-12-11, `9bcff6b2` 2026-12-11)
 
 ### Mapa de tareas
 
@@ -2698,6 +2699,7 @@ flowchart TD
   T438["○ T-438 · Auditar las fallas funcionales y la exposic…"]:::todo
   T439["✓ T-439 · Desplegar en el piloto con su runbook de ha…"]:::done
   T504["✓ T-504 · Mostrar en «Segunda lectura» lo que está en…"]:::done
+  T505["✓ T-505 · Al terminar, mostrar en «Segunda lectura» e…"]:::done
   T423 --> T425
   T423 --> T426
   T423 --> T427
@@ -2729,6 +2731,7 @@ flowchart TD
   T437 --> T438
   T438 --> T439
   T431 --> T504
+  T504 --> T505
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -2741,7 +2744,7 @@ flowchart TD
 | Requisito | Descripción | Tareas | Estado |
 |---|---|---|---|
 | REQ-215 | El sistema debe ofrecer la segunda pasada solo para los puntos que la evaluación local dejó sin determinar por una causa de lectura. No la ofrece para los que esperan el informe técnico, los que dependen de una consulta externa ni los que ya tienen resultado. | T-424, T-427, T-431, T-435, T-436, T-437 | ✕ bloqueado |
-| REQ-216 | Antes de enviar, el sistema debe mostrar al evaluador, por oferta, la lista de archivos que saldrían y la de los que no salen con su motivo, los puntos a consultar, el servicio de destino y el costo estimado. Nada sale sin que el evaluador lo autorice en esa pantalla, para ese procedimiento y esa vez. | T-423, T-424, T-425, T-427, T-430, T-431, T-433, T-434, T-436, T-437, T-438, T-439, T-504 | ✕ bloqueado |
+| REQ-216 | Antes de enviar, el sistema debe mostrar al evaluador, por oferta, la lista de archivos que saldrían y la de los que no salen con su motivo, los puntos a consultar, el servicio de destino y el costo estimado. Nada sale sin que el evaluador lo autorice en esa pantalla, para ese procedimiento y esa vez. | T-423, T-424, T-425, T-427, T-430, T-431, T-433, T-434, T-436, T-437, T-438, T-439, T-504, T-505 | ✕ bloqueado |
 | REQ-217 | Nunca salen: la hoja de compliance, los documentos que el sistema sugiere como compliance, las respuestas de la Comisión, el informe técnico, los documentos de cumplimiento tributario, previsional o de sanciones y los documentos de identidad de personas. A estos cuatro últimos los reconoce el sistema, que clasifica cada archivo de la oferta con su lectura local en una lista cerrada; un archivo de clasificación dudosa no sale. El evaluador puede quitar de la lista cualquier otro archivo antes de autorizar; no puede agregar uno excluido. | T-423, T-424, T-425, T-426, T-427, T-431, T-434, T-435, T-436, T-437, T-438 | ✕ bloqueado |
 | REQ-218 | La respuesta del modelo externo debe quedar en el punto como una propuesta marcada con su origen, con resultado, fundamento y citas. No cambia el resultado vigente: lo decide la Comisión. Una cita que no sea texto literal de un archivo enviado se descarta y el punto lo dice. | T-423, T-424, T-428, T-432, T-433, T-434, T-436, T-437 | ✕ bloqueado |
 | REQ-219 | Cuando el requisito remite a otra parte del pliego, el pedido debe llevar también ese texto. | T-429, T-428, T-436, T-437 | ✕ bloqueado |

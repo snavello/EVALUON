@@ -243,7 +243,7 @@ def test_the_screen_finished_has_no_animation(classified_case, client):
     html = detail(page(client, case))
     assert "slc-termino" in html and "slc-reloj" not in html and "lectura_estado.js" not in html
     assert "slc-paso" not in html and "La segunda lectura terminó." in plain(html)
-    assert "Ir a los puntos" in html
+    assert "Ir a los puntos" not in html
 
 
 def test_the_screen_failed_has_no_animation_and_can_retry(classified_case, client):
