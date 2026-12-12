@@ -75,7 +75,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (509)
+## Tareas (510)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -527,6 +527,7 @@ Qué significa cada prefijo:
 | **T-438** | 030 | Auditar las fallas funcionales y la exposición de datos de la feature | pendiente |
 | **T-439** | 030 | Desplegar en el piloto con su runbook de habilitación, uso y apagado | terminada |
 | **T-504** | 030 | Mostrar en «Segunda lectura» lo que está en curso con el indicador animado y actualizarlo solo | terminada |
+| **T-505** | 030 | Al terminar, mostrar en «Segunda lectura» el resumen del resultado y llevar a cada punto | terminada |
 | **T-442** | 031 | Definir la cuenta única de cinco estados, el resumen del evaluador en la portada y en «Evaluación y dictamen», la lista… | terminada |
 | **T-443** | 031 | Reemplazar los mosaicos de «Pliego y matriz» por la vista simple: documentos, requisitos por tipo que suman el total y… | terminada |
 | **T-444** | 031 | Reemplazar los mosaicos de «Ofertas» por una tarjeta por oferta, la comparación de precios y accesos directos | terminada |
