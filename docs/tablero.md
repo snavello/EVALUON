@@ -43,6 +43,7 @@ flowchart LR
   F033["▶ 033 · Segunda lectura externa de lo…"]:::active
   F034["✓ 034 · «Probablemente cumple» y «Pro…"]:::done
   F035["▶ 035 · Evi al día, con preguntas de…"]:::active
+  F036["▶ 036 · Los puntos externos se resuel…"]:::active
   F001 --> F002
   F003 --> F002
   F001 --> F003
@@ -89,6 +90,7 @@ flowchart LR
   F032 --> F033
   F032 --> F034
   F034 --> F035
+  F032 --> F036
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -133,6 +135,7 @@ flowchart LR
 | [033 · Segunda lectura externa de los «Cumple», con las protecciones de la relectura](#033) | La segunda lectura externa de los «Cumple» no envía documentos de clases reservadas, exige la autorización del evaluador en pantalla y se puede pedir sobre una evaluación ya guardada (ADR-0107) | 7 de 7 · Despliegue | 13/13 | ██████████ 100% |
 | [034 · «Probablemente cumple» y «Probablemente no cumple», a la vista](#034) | Con evidencia para cumple y ninguna para no cumple, el punto es «Probablemente cumple»; los probables se muestran y cuentan como resultados propios en todas las pantallas, sobre la evaluación ya guardada (ADR-0109) | Terminada | 10/10 | ██████████ 100% |
 | [035 · Evi al día, con preguntas de la pantalla y respuesta por punto](#035) | Evi explica los siete resultados y la segunda lectura, ofrece preguntas de la pantalla abierta y responde por un punto del procedimiento con lo que el sistema ya propone, sin decidir | 6 de 7 · Auditoría | 2/2 | ██████████ 100% |
+| [036 · Los puntos externos se resuelven con la hoja de compliance cargada](#036) | Con la hoja de la oferta cargada, cada punto que el pliego marca como consulta externa queda «Cumple» o «No cumple» según lo que la hoja asienta, con su cita; si la hoja no lo trata, sigue sin determinar | 2 de 7 · Plan | — | — |
 
 <a id="001"></a>
 
@@ -3173,3 +3176,38 @@ flowchart TD
 | REQ-255 | Con un procedimiento abierto, si la pregunta nombra un punto (por número de requisito, con o sin número de oferta) o Evi se abrió desde la ficha de un punto, Evi recibe lo que el sistema ya muestra de ese punto (el requisito, el resultado con su nombre de pantalla, la oración de opinión del sistema con su evidencia y, si la hay, la decisión de la Comisión) y responde sobre ese punto. Si la pregunta nombra un requisito sin oferta, recibe el punto de cada oferta. Sin punto nombrado, recibe además la cuenta de los siete resultados por oferta. Lo que recibe sale de lo mismo que arman las pantallas, no de un cálculo propio. | T-500, T-501 | ✓ cubierto |
 | REQ-256 | Evi sigue sin decidir ni recomendar: cuenta qué propone el sistema para el punto y por qué, y dice que la decisión es de la Comisión. No nombra a los oferentes (dice «Oferta N»). Todo se procesa con la IA local; nada sale del equipo. La respuesta dice en qué se basó. | T-500, T-501 | ✓ cubierto |
 | REQ-257 | El punto se identifica por datos cerrados: los números de la pregunta contrastados con la matriz validada y las ofertas del procedimiento, o el punto de la pantalla. Un número que no existe no trae ningún punto y Evi lo dice. El registro de cada pregunta guarda qué puntos se le pasaron. | T-500 | ✓ cubierto |
+
+<a id="036"></a>
+
+## 036 · Los puntos externos se resuelven con la hoja de compliance cargada
+
+**Etapa actual:** 2 de 7 · Plan · [carpeta](../specs/036-externos-con-la-hoja-cargada)
+
+```mermaid
+flowchart LR
+  E0["✓ 1. Spec"]:::done --> E1["▶ 2. Plan"]:::active --> E2["○ 3. Tareas"]:::todo --> E3["○ 4. Desarrollo"]:::todo --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
+  classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
+  classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
+  classDef blocked fill:#cf222e,stroke:#a40e26,color:#ffffff
+  classDef todo fill:#eaeef2,stroke:#8c959f,color:#24292f
+```
+
+### Qué falta
+
+- **Próximo paso:** El planificador entrega `plan.md` (en el carril liviano, el «Plan corto» de la spec); lo aprueba el responsable.
+
+### Qué se hizo
+
+- Etapas completas: Spec.
+
+### Requisitos
+
+| Requisito | Descripción | Tareas | Estado |
+|---|---|---|---|
+| REQ-258 | Un punto que el pliego marca como consulta externa (catálogo de REQ-237) y cuya oferta tiene hoja de compliance se resuelve con lo que la hoja asienta para ese control: «Cumple» si asienta que cumple, «No cumple» si asienta que no cumple. El resultado lleva como cita la oración literal de la hoja. | — | — |
+| REQ-259 | Para resolver ese punto, la fuente de la verificación es la hoja. Lo que la oferta declare o acompañe sobre el mismo control no lo resuelve ni lo contradice. El resultado no cambia por la cantidad de documentos de la oferta ni por cómo se repartan para leerlos. | — | — |
+| REQ-260 | Si la hoja no trata el control que pide el punto, o lo asienta como pendiente, el punto queda «no determinado» con la explicación de que la hoja no lo trata (la de REQ-073). El sistema no completa ni infiere el control. | — | — |
+| REQ-261 | Un «Cumple» o «No cumple» apoyado en la hoja exige que la cita se ubique en el texto leído de la hoja. Si no se ubica, el punto no se da por resuelto: queda «no determinado» y lo dice. | — | — |
+| REQ-262 | Un punto externo que además está condicionado (por ejemplo, «en caso de póliza electrónica») conserva lo que ya vale para las condiciones: si la condición no se da, «No aplica»; si se da, se resuelve con la hoja según REQ-258. | — | — |
+| REQ-263 | Sin hoja cargada nada cambia: el punto espera con «Falta la hoja de compliance» (REQ-063). Los puntos que el pliego no marca como externos no cambian con esta feature. | — | — |
