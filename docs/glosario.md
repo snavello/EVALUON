@@ -35,7 +35,7 @@ Qué significa cada prefijo:
 | **P10** |  | Simplicidad |  |
 | **P11** |  | Compuertas humanas |  |
 
-## Features (35)
+## Features (36)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -66,6 +66,7 @@ Qué significa cada prefijo:
 | **033** | 033 | Segunda lectura externa de los «Cumple», con las protecciones de la relectura: La segunda lectura externa de los «Cumple» no envía documentos de clases reservadas, exige la autorización… |  |
 | **034** | 034 | «Probablemente cumple» y «Probablemente no cumple», a la vista: Con evidencia para cumple y ninguna para no cumple, el punto es «Probablemente cumple»; los probables se… |  |
 | **035** | 035 | Evi al día, con preguntas de la pantalla y respuesta por punto: Evi explica los siete resultados y la segunda lectura, ofrece preguntas de la pantalla abierta y responde por… |  |
+| **036** | 036 | Los puntos externos se resuelven con la hoja de compliance cargada: Con la hoja de la oferta cargada, cada punto que el pliego marca como consulta externa queda «Cumple» o «No… |  |
 | **004** | 004 | Evaluación asistida de ofertas: Por cada oferta y cada requisito de la matriz, una propuesta de cumple, no cumple o no determinado con su… |  |
 | **005** | 005 | Hojas de compliance: La carga, por la Comisión, del documento de compliance de cada oferta: lo verificado en sistemas no… |  |
 | **009** | 009 | Validación continua con la Comisión: Un circuito único para que la Comisión responda y valide preguntas y respuestas del sistema, y registre sus… |  |
@@ -75,7 +76,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (510)
+## Tareas (513)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -589,8 +590,11 @@ Qué significa cada prefijo:
 | **T-499** | 034 | Desplegar sin volver a evaluar, medir una vez contra el umbral y mirar las pantallas en el piloto | terminada |
 | **T-500** | 035 | Poner la guía de Evi al día, ofrecer las preguntas de la pantalla abierta y pasarle al modelo local el punto por el que… | terminada |
 | **T-501** | 035 | Medir una vez con la IA local y el procedimiento del piloto contra el umbral de la spec, y desplegar | terminada |
+| **T-506** | 036 | Redactar la instrucción hoja-v1, registrarla con sus controles y subir las reglas a reglas-v26 | pendiente |
+| **T-507** | 036 | Leer el punto externo con hoja en un pedido propio, solo con la hoja, y resolverlo por sus condiciones citadas | pendiente |
+| **T-508** | 036 | Probar que el resultado no depende del reparto de la oferta, que la condición manda y que sin hoja nada cambia | pendiente |
 
-## Requisitos (257)
+## Requisitos (263)
 
 | Código | Feature | Qué es | · |
 |---|---|---|---|
@@ -851,8 +855,14 @@ Qué significa cada prefijo:
 | **REQ-255** | 035 | Con un procedimiento abierto, si la pregunta nombra un punto (por número de requisito, con o sin número de oferta) o… |  |
 | **REQ-256** | 035 | Evi sigue sin decidir ni recomendar: cuenta qué propone el sistema para el punto y por qué, y dice que la decisión es… |  |
 | **REQ-257** | 035 | El punto se identifica por datos cerrados: los números de la pregunta contrastados con la matriz validada y las ofertas… |  |
+| **REQ-258** | 036 | Un punto que el pliego marca como consulta externa (catálogo de REQ-237) y cuya oferta tiene hoja de compliance se… |  |
+| **REQ-259** | 036 | Para resolver ese punto, la fuente de la verificación es la hoja. Lo que la oferta declare o acompañe sobre el mismo… |  |
+| **REQ-260** | 036 | Si la hoja no trata el control que pide el punto, o lo asienta como pendiente, el punto queda «no determinado» con la… |  |
+| **REQ-261** | 036 | Un «Cumple» o «No cumple» apoyado en la hoja exige que la cita se ubique en el texto leído de la hoja. Si no se ubica… |  |
+| **REQ-262** | 036 | Un punto externo que además está condicionado (por ejemplo, «en caso de póliza electrónica») conserva lo que ya vale… |  |
+| **REQ-263** | 036 | Sin hoja cargada nada cambia: el punto espera con «Falta la hoja de compliance» (REQ-063). Los puntos que el pliego no… |  |
 
-## Decisiones (ADR) (110)
+## Decisiones (ADR) (111)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -966,6 +976,7 @@ Qué significa cada prefijo:
 | **ADR-0108** |  | La segunda lectura de los «Cumple» es una etapa con autorización: la puerta la exige, corre solo directa y… | aceptado |
 | **ADR-0109** |  | «Probablemente cumple» y «Probablemente no cumple» son resultados a la vista, y se llega a ellos por evidencia | aceptado |
 | **ADR-0110** |  | La clasificación de «probable» se calcula al leer, y «Confirmar» un probable registra la decisión de la… | aceptado |
+| **ADR-0111** |  | Un punto externo con la hoja cargada se lee en un pedido propio, solo con la hoja y con instrucción propia | aceptado |
 
 ## Decisiones y definiciones de las instrucciones (D-NN) (99)
 
