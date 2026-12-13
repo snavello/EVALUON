@@ -69,6 +69,8 @@ Material de referencia para construir: un caso público completo (pliego, oferta
 
 - **Caso en curso para la prueba a ciegas (2026-10-05).** El responsable reservó un proceso de compra que todavía no terminó, para seguirlo y evaluarlo con el producto más cerrado sin conocer el resultado: `https://afipcompras.afip.gob.ar/PLIEGO/VistaPreviaPliegoCiudadano.aspx?qs=BQoBkoMoEhxvHtev2mhsoLPzLyDZRnlJlJ/3u47YSgnYkqdbRNSGG5hRRUBqIsoU1b8E1T25o2rd23ytZ3mhlSIXalFI7R53b1XoV1Y2GBi/RWbdPEJla29xxLz2|JL1|fYUuzOJhxk=`. Se usa cuando estén la 012, la 004 y la carga de ofertas: importarlo desde el Portal, seguir sus novedades con la revisión diaria y evaluarlo a ciegas. Nadie lo carga ni lo mira antes.
 
+- **Botón «Reevaluar» (2026-12-13).** Decisión literal del responsable: «vamos a pensar para una mas adelante un boton de Reevaluar que vuelva a correr los controles cada vez que la comision lo decida cuando este toda la documentacion complerta». Hoy, al subir la planilla de cumplimiento (hoja de compliance) solo se vuelven a evaluar los puntos que la esperaban; los demás puntos sin resolver no se releen aunque la planilla los trate. Queda para más adelante; toca la lógica de evaluación (carril a definir).
+
 ## Cómo se modifica
 
 Agregar, quitar o reordenar features se hace en esta tabla, con aprobación del responsable. La numeración no se reutiliza.
