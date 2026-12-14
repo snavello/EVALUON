@@ -116,7 +116,7 @@ flowchart LR
 | [014 · Aplicación por secciones](#014) | La aplicación organizada en cinco secciones sin orden obligatorio (procedimiento, pliego y matriz, ofertas, evaluación y dictamen, normativas), cada una con subir archivos o tomarlos del Portal; reemplaza la organización por etapas de la 013 (ADR-0047) | 4 de 7 · Desarrollo | 42/46 | █████████░ 91% |
 | [015 · Uso y elección del modelo](#015) | Corregir cómo se usa el modelo (instrucciones, citas de oración completa, encabezados, dato del Portal, preguntas a la Comisión) y comparar modelos locales con el uso corregido, para que la matriz propuesta y la evaluación sirvan a la Comisión (decisión del responsable del 2026-10-10) | Terminada | 35/35 | ██████████ 100% |
 | [016 · Calidad medible y modelos por clase de dato](#016) | Verdad celda por celda para más casos públicos, instrucciones y reglas simplificadas, y uso medido de un modelo externo por etapa (matriz, verificación de citas) solo donde mejora, con lo reservado siempre local (ADR-0065); se trabaja en un clon aparte del piloto | 4 de 7 · Desarrollo | 28/39 | ███████░░░ 72% |
-| [017 · Tableros de primer nivel y estética nueva](#017) | Cada sección abre con un tablero de información agregada y el detalle se despliega debajo del mosaico; ingreso con pendiente general, orden económico y plazos; estética negro, grises y blanco con verde lima, selector de tema, fotos del perfil con tono unificado y avance de los procesos largos (decisión del responsable del 2026-10-21) | 4 de 7 · Desarrollo | 26/32 | ████████░░ 81% |
+| [017 · Tableros de primer nivel y estética nueva](#017) | Cada sección abre con un tablero de información agregada y el detalle se despliega debajo del mosaico; ingreso con pendiente general, orden económico y plazos; estética negro, grises y blanco con verde lima, selector de tema, fotos del perfil con tono unificado y avance de los procesos largos (decisión del responsable del 2026-10-21) | 4 de 7 · Desarrollo | 27/33 | ████████░░ 82% |
 | [018 · El proceso a la vista](#018) | Inicio con la lista de procedimientos y sus acciones, portada del procedimiento como foto del estado de los siete pasos (varios en curso a la vez) y cuadro de cumplimiento requisitos por ofertas con pliego y oferta lado a lado; solo cambia la exposición (decisión del responsable del 2026-11-17) | Terminada | 24/24 | ██████████ 100% |
 | [019 · Las filas técnicas se deciden solo con el ok del informe técnico](#019) | El sistema rechaza y deja anotado todo pedido de confirmar, corregir o rechazar un cruce de una fila técnica por renglón, llegue por donde llegue; la pantalla no cambia (decisión del responsable del 2026-11-18, carril completo) | Terminada | 3/3 | ██████████ 100% |
 | [020 · Evi, la guía del procedimiento](#020) | Un botón en cada pantalla abre el circuito de los siete pasos con «Usted está aquí», la explicación de cada paso y qué hacer en ese procedimiento; textos fijos, sin IA (decisión del responsable del 2026-11-18, carril liviano). Las preguntas respondidas por la IA local quedan para una segunda entrega experimental | Terminada | 2/2 | ██████████ 100% |
@@ -1804,6 +1804,7 @@ flowchart LR
 - ✓ T-337 · Cuadros de indicadores arriba y detalle debajo en todas las secciones y el primer panel («Qué hay y qué falta», «Pendientes de decidir» con la cuenta por grupo, «Sugerencias del sistema»); pedido del responsable del 2026-10-22 (`4c203cdc` 2026-10-22, `f65b41bc` 2026-10-22)
 - ✓ T-338 · Pliego y matriz más claros: Hay/Falta coherente, cumplimiento desglosado, renglones técnicos con su bien y cláusulas comunes una sola vez (`22894830` 2026-10-22, `1ff8ca1c` 2026-10-22)
 - ✓ T-339 · Renglones técnicos de Evaluación sin repetir (mismo criterio que T-338) (`e0da1c78` 2026-10-22)
+- ✓ T-510 · El efecto de hoja queda solo después del ingreso; entre pantallas el cambio es directo (pedido del responsable del 2026-12-14) (`84a1043c` 2026-12-14)
 
 ### Mapa de tareas
 
@@ -1841,6 +1842,7 @@ flowchart TD
   T337["✓ T-337 · Cuadros de indicadores arriba y detalle deb…"]:::done
   T338["✓ T-338 · Pliego y matriz más claros: Hay/Falta coher…"]:::done
   T339["✓ T-339 · Renglones técnicos de Evaluación sin repeti…"]:::done
+  T510["✓ T-510 · El efecto de hoja queda solo después del in…"]:::done
   T308 --> T311
   T309 --> T311
   T310 --> T311
@@ -1899,6 +1901,7 @@ flowchart TD
   T336 --> T337
   T336 --> T338
   T338 --> T339
+  T311 --> T510
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -1923,7 +1926,7 @@ flowchart TD
 | REQ-136 | Cada usuario tiene en su perfil «Mis fotos»: sube, ve y quita hasta 10 fotos. Si no tiene fotos propias, se muestra la foto de la casa. Las fotos quedan en el equipo, las ve solo su dueño y nunca van al repositorio ni a un servicio externo. | T-308, T-319, T-320, T-332, T-335 | ▶ en proceso |
 | REQ-137 | Al subir una foto, el sistema la ajusta para que todas tengan el mismo tono, saturación, temperatura, brillo y contraste: todas quedan en blanco y negro, con el mismo brillo medio y el mismo contraste que la foto de la casa. | T-319 | ✓ cubierto |
 | REQ-138 | La foto se elige al azar entre las del usuario y cambia solo al cambiar de pantalla, nunca mientras se está en ella. Entra con una animación sutil. | T-308, T-319, T-321 | ✓ cubierto |
-| REQ-139 | Al cambiar de sección, la pantalla pasa con efecto de hoja que gira. Con «reducir movimiento» activado en el equipo, el paso es un fundido corto. | T-311, T-316, T-333 | ▶ en proceso |
+| REQ-139 | Al entrar, la pantalla de ingreso pasa a la primera pantalla con efecto de hoja que gira; entre las demás pantallas el cambio es directo, sin efecto (pedido del responsable del 2026-12-14, T-510; antes el efecto estaba en todo cambio de sección). Con «reducir movimiento» activado en el equipo, el paso es un fundido corto. | T-311, T-316, T-333, T-510 | ▶ en proceso |
 | REQ-140 | Mientras corre un proceso largo (evaluar ofertas, proponer la matriz, leer un documento, explorar el Portal), se ve su avance con la estética nueva: porcentaje, dónde va (por ejemplo, oferta 2 de 3, requisito 14 de 23) y los últimos pasos en lenguaje llano, en el primer panel y como indicador chico en el encabezado de todas las secciones. | T-312, T-330, T-336 | ✓ cubierto |
 | REQ-141 | Los tableros muestran solo datos que el sistema tiene; lo que todavía no existe se muestra como «falta» o «pendiente», nunca con un valor inventado. Toda propuesta del sistema sigue mostrando su fundamento (P3). | T-313, T-314, T-315, T-318, T-322, T-323, T-325, T-326, T-327, T-328, T-329, T-335, T-336 | ✓ cubierto |
 | REQ-142 | La marca sigue siendo el logotipo «EVALU ON» y el isotipo «E + on» aprobados el 2026-10-13, con la misma forma, el efecto vidrio y el halo, recoloreados a la estética nueva: en el tema gris y blanco, la placa EVALU en negro y la de ON en verde lima; en el tema negro, la placa EVALU en gris y la de ON en verde lima. El encabezado muestra la versión del tema elegido y la pestaña del navegador lleva el isotipo. Archivos: `docs/diseno/marca/017/`. | T-310, T-311, T-331 | ▶ en proceso |
