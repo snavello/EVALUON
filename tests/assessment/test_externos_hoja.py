@@ -225,6 +225,12 @@ def test_the_contrast_request_without_the_sheet_is_byte_for_byte_the_same():
     from evaluon.assessment import prompting
     args = ("sistema", "Requisito 1", "cumple", [("Oferta.pdf", 2, "Texto citado.", "antes: «x»")])
     plain = prompting.build_contrast_messages(*args)
+    # Huella del pedido que armaba el código de main antes de la 036 (c6c1e5a1), fijada como literal:
+    # la prueba no se compara contra sí misma (verificación de T-509, H-1).
+    import hashlib
+    import json
+    assert hashlib.sha256(json.dumps(plain, ensure_ascii=False, sort_keys=True).encode()).hexdigest() == (
+        "47cff1b05f241616bc213c0d9fc4251368caefcd31896d12807a0abe167a6d1f")
     assert prompting.build_contrast_messages(*args, sheet_source=False) == plain
     sheet = prompting.build_contrast_messages(*args, sheet_source=True)
     assert sheet != plain and prompting.SHEET_SOURCE_NOTE in sheet[1]["content"]
