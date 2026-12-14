@@ -33,3 +33,4 @@ Estados: pendiente · en curso · en verificación · terminada · bloqueada
 | T-460 | Decir que el pliego general y su disposición ya están en la normativa, en lugar de «faltan 2» | REQ-227 | T-459 | terminada |
 | T-477 | Corregir seis textos de pantalla vistos tras el despliegue de la 032 (decisión de «probablemente cumple», condición entre comillas, evidencia del Portal, montos y nombres de archivo) | REQ-228 | T-470 | terminada |
 | T-511 | La zona «Decisión de la Comisión» va sobre el verde de la marca en la ficha, el detalle del punto y el panel del Cuadro (pedido del responsable del 2026-12-14) | REQ-228 | T-452 | terminada |
+| T-512 | «Accesos directos» en mosaico: icono y una línea de ayuda, dos filas, el más usado primero en oscuro y al doble de ancho (pedido del responsable del 2026-12-14) | REQ-227, REQ-229, REQ-230 | T-511 | terminada |

@@ -130,7 +130,7 @@ flowchart LR
 | [028 · El sistema resuelve lo que puede leer](#028) | «No aplica» fundado para las cláusulas condicionales que la oferta no activó y clasificación de cada requisito en la matriz; cumplimiento por ausencia propuesto por el modelo y revisado; la página ilegible afecta solo a lo que su documento podía responder; citas ubicadas aunque difieran en la forma; cuentas hechas por código (decisión del responsable del 2026-12-05, ADR-0084, P2, P3, P4, P6 y P7; carril completo) | 4 de 7 · Desarrollo | 36/39 | █████████░ 92% |
 | 029 · Proponer con dos niveles | El sistema propone en firme o como probable, diciendo qué lo sostiene y qué falta para confirmarlo; cuando la revisión rechaza una cita, recibe la página entera y se busca otra evidencia; y se mide un modelo externo leyendo ofertas públicas, sin datos tributarios del oferente y con aviso de confirmación (decisión del responsable del 2026-12-05, ADR-0084, P12, P5 y P10; carril completo) | No iniciada | — | — |
 | [030 · Segunda pasada con un modelo externo](#030) | Los puntos que la lectura local deja sin determinar se pueden consultar a un modelo externo, solo con documentos publicados de la oferta y solo si un evaluador lo autoriza en pantalla viendo qué sale; la respuesta vuelve como propuesta con su cita y queda registrado quién autorizó, qué salió y cuánto costó (ADR-0096; adelanta la medición de modelo externo prevista en la 029) | 4 de 7 · Desarrollo | 16/19 | ████████░░ 84% |
-| [031 · Vista simple del evaluador](#031) | Cada sección abre con un resumen simple en vez de mosaicos: qué hay cargado, cómo está cada oferta en cinco estados con una sola cuenta para todas las pantallas, qué falta para dictaminar y la lista de puntos a la vista; todo número lleva a su detalle y coincide con él | 2 de 7 · Plan | 21/21 | ██████████ 100% |
+| [031 · Vista simple del evaluador](#031) | Cada sección abre con un resumen simple en vez de mosaicos: qué hay cargado, cómo está cada oferta en cinco estados con una sola cuenta para todas las pantallas, qué falta para dictaminar y la lista de puntos a la vista; todo número lleva a su detalle y coincide con él | 2 de 7 · Plan | 22/22 | ██████████ 100% |
 | [032 · El mismo requisito, tratado igual en todas las ofertas](#032) | Seis decisiones (ADR-0104): la marca de presentación sale del Portal, «no consta» se decide por la respuesta cerrada, manda la condición, consulta externa solo por el texto del pliego, el artículo citado se asocia solo, y «probablemente cumple» dice qué se confirmó | 4 de 7 · Desarrollo | 15/16 | █████████░ 94% |
 | [033 · Segunda lectura externa de los «Cumple», con las protecciones de la relectura](#033) | La segunda lectura externa de los «Cumple» no envía documentos de clases reservadas, exige la autorización del evaluador en pantalla y se puede pedir sobre una evaluación ya guardada (ADR-0107) | 7 de 7 · Despliegue | 13/13 | ██████████ 100% |
 | [034 · «Probablemente cumple» y «Probablemente no cumple», a la vista](#034) | Con evidencia para cumple y ninguna para no cumple, el punto es «Probablemente cumple»; los probables se muestran y cuentan como resultados propios en todas las pantallas, sobre la evaluación ya guardada (ADR-0109) | Terminada | 10/10 | ██████████ 100% |
@@ -2801,6 +2801,7 @@ flowchart LR
 - ✓ T-460 · Decir que el pliego general y su disposición ya están en la normativa, en lugar de «faltan 2» (`2a779b30` 2026-12-09, `d7422be6` 2026-12-09)
 - ✓ T-477 · Corregir seis textos de pantalla vistos tras el despliegue de la 032 (decisión de «probablemente cumple», condición entre comillas, evidencia del Portal, montos y nombres de archivo) (`c954bfa6` 2026-12-10)
 - ✓ T-511 · La zona «Decisión de la Comisión» va sobre el verde de la marca en la ficha, el detalle del punto y el panel del Cuadro (pedido del responsable del 2026-12-14) (`fa21f78e` 2026-12-14)
+- ✓ T-512 · «Accesos directos» en mosaico: icono y una línea de ayuda, dos filas, el más usado primero en oscuro y al doble de ancho (pedido del responsable del 2026-12-14) (`91ecaa14` 2026-12-14)
 
 ### Mapa de tareas
 
@@ -2827,6 +2828,7 @@ flowchart TD
   T460["✓ T-460 · Decir que el pliego general y su disposició…"]:::done
   T477["✓ T-477 · Corregir seis textos de pantalla vistos tra…"]:::done
   T511["✓ T-511 · La zona «Decisión de la Comisión» va sobre…"]:::done
+  T512["✓ T-512 · «Accesos directos» en mosaico: icono y una…"]:::done
   T442 --> T443
   T442 --> T444
   T442 --> T445
@@ -2847,6 +2849,7 @@ flowchart TD
   T458 --> T459
   T459 --> T460
   T452 --> T511
+  T511 --> T512
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
