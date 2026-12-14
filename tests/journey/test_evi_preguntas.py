@@ -57,6 +57,8 @@ PUBLICADAS_DESPUES = {
     # T-428 (spec 030, REQ-218): la segunda lectura externa de un punto.
     "evaluon/assessment/prompts/relectura-v1.md",
     "evaluon/assessment/prompts/relectura-v2.md",
+    # T-506 (spec 036, REQ-258): la lectura de la hoja de compliance de un punto externo.
+    "evaluon/assessment/prompts/hoja-v1.md",
 }
 
 

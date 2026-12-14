@@ -580,7 +580,9 @@ ASSESSMENT_ABSENCE_REVIEW_MAX_OUTPUT_TOKENS = 1200
 # suelta de la lectura propia sin conclusión ya no impide el «No aplica».
 # T-462 (spec 032, REQ-233, REQ-238; ADR-0104, ADR-0105): `reglas-v25`, deciden las reglas nuevas de
 # presentación con el dato del Portal, la condición y los artículos citados por el requisito.
-ASSESSMENT_RULES_VERSION = "reglas-v25"
+# T-506 (spec 036, REQ-258; ADR-0111): `reglas-v26`, la lectura de la hoja de compliance cambia el camino de un
+# punto externo: con hoja leída se lee en un pedido propio, solo con la hoja, con `hoja-v1`.
+ASSESSMENT_RULES_VERSION = "reglas-v26"
 # Versión de cada instrucción: archivo `evaluon/assessment/prompts/<versión>.md` (T-150). T-281
 # (spec 016, REQ-119; ADR-0070): instrucciones cortas, solo con las definiciones y las decisiones
 # vigentes y el esqueleto de la salida, sin ejemplos (tabla en specs/016-calidad-medible/
@@ -598,6 +600,10 @@ ASSESSMENT_PROMPT_VERSIONS = {
     "condicion": "condicion-v1",
     "ausencia": "ausencia-v1",
     "ausencia_revision": "ausencia-revision-v1",
+    # T-506 (spec 036; ADR-0111): la lectura de un punto externo con la hoja de compliance cargada, en un
+    # pedido propio con las hojas como únicos documentos (REQ-258, REQ-259). Tabla de decisiones en
+    # specs/036-externos-con-la-hoja-cargada/revision-instrucciones.md.
+    "hoja": "hoja-v1",
 }
 
 # Lectura con visión de las páginas dudosas (T-160; ADR-0041). Páginas por oferta que se mandan

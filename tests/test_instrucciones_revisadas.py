@@ -45,6 +45,7 @@ REPORT_016 = ROOT / "specs" / "016-calidad-medible" / "revision-instrucciones.md
 REPORT_028 = (ROOT / "specs" / "028-el-sistema-resuelve-lo-que-puede-leer"
               / "revision-instrucciones.md")
 REPORT_030 = ROOT / "specs" / "030-segunda-pasada-externa" / "revision-instrucciones.md"
+REPORT_036 = ROOT / "specs" / "036-externos-con-la-hoja-cargada" / "revision-instrucciones.md"
 FROZEN = Path(__file__).resolve().parent / "fixtures" / "instrucciones.sha256"
 PROMPT_DIRS = [
     ROOT / "evaluon" / "tenders" / "prompts",
@@ -174,7 +175,7 @@ def test_the_hash_of_a_published_version_is_a_sha256(key):
 
 # --- Informe de la 016: decisiones y oraciones por instrucción (T-278, REQ-119) ------------------------
 
-DECISION_ID = re.compile(r"\bD-\d{2}\b")
+DECISION_ID = re.compile(r"\bD-\d{2,3}\b")
 SOURCES = ("Spec 003", "Spec 004", "Spec 014", "Spec 015",
            "ADR-0043", "ADR-0053", "ADR-0054", "ADR-0058")
 
@@ -202,10 +203,18 @@ def read_report_030():
     return REPORT_030.read_text(encoding="utf-8")
 
 
+def read_report_036():
+    """El informe de la 036 (T-506: la tabla de `hoja-v1`). Se salta si `specs/` no está montada."""
+    if not REPORT_036.is_file():
+        pytest.skip("specs/ no está montada en este entorno: montarla para comprobar el informe")
+    return REPORT_036.read_text(encoding="utf-8")
+
+
 def read_reports():
-    """Los informes de las tablas «oración → decisión»: el de la 016, el de la 028 y el de la 030,
-    juntos (cada versión de `SIMPLIFIED` tiene su sección en uno de los tres)."""
-    return read_report_016() + "\n" + read_report_028() + "\n" + read_report_030()
+    """Los informes de las tablas «oración → decisión»: el de la 016, el de la 028, el de la 030 y el
+    de la 036, juntos (cada versión de `SIMPLIFIED` tiene su sección en uno de los cuatro)."""
+    return (read_report_016() + "\n" + read_report_028() + "\n" + read_report_030() + "\n"
+            + read_report_036())
 
 
 def table_rows(block):
@@ -748,6 +757,18 @@ DERIVED = {
         "ADR-0094 (REQ-214: lo que el pliego impone y la oferta leída completa no contradice se da por "
         "cumplido) y del ADR-0098 (el Portal puede mostrar que la condición no se da); origen: T-428, "
         "redacción de `relectura-v1` y `relectura-v2`")),
+    # T-506 (spec 036): las derivadas de la lectura de la hoja de compliance; siguen pendientes de
+    # confirmación del responsable (`specs/036-externos-con-la-hoja-cargada/revision-instrucciones.md`).
+    # Confirmar una pide cambiar su estado y su fuente acá, en el mismo commit.
+    "D-106": ("pendiente", (
+        "Derivada de D-100 y D-101 (REQ-258 y REQ-259; constitución, P9: el sistema lee lo que la "
+        "Comisión asentó); origen: T-506, redacción de `hoja-v1`")),
+    "D-107": ("pendiente", (
+        "Derivada de D-104 y D-105 (ADR-0111, decisión 3: mismo esquema y mismas funciones que la "
+        "lectura de siempre; plan 036, «Qué hace `sheet=True`»); origen: T-506, redacción de `hoja-v1`")),
+    "D-108": ("pendiente", (
+        "Derivada de D-100 y D-102 (REQ-258 y REQ-260; plan 036, «Abstención»); origen: T-506, "
+        "redacción de `hoja-v1`")),
 }
 PENDING_MARK = "pendiente de confirmación del responsable"
 CONFIRMED_MARK = re.compile(r"confirmada por el responsable el (\d{4}-\d{2}-\d{2})\b[^«“]*[«“][^»”]+[»”]")
@@ -950,6 +971,95 @@ def test_the_030_report_has_no_case_text():
     seguidas del caso chico y, si `corpus/casos/` está montado, de los casos 00 a 06. El fallo cuenta
     secuencias, nunca muestra texto de un caso."""
     report = read_report_030()
+    for forbidden in ("LPU25", "procedimiento 10", "Administrador Legitimado"):
+        assert forbidden not in report
+
+    assert len(shingles(report, SIZE) & small_case_shingles()) == 0
+    known = corpus_shingles()
+    if not known:
+        pytest.skip("corpus/casos/ no está montado en este entorno: el informe se comprobó solo "
+                    "contra el caso chico; montarlo para comprobar contra los casos 00 a 06")
+    assert len(shingles(report, SIZE) & known) == 0
+
+
+# --- T-506 (spec 036): el informe de la instrucción de la lectura de la hoja ------------------------------
+
+NEW_036 = ("hoja-v1",)
+
+
+def test_the_036_report_has_its_decisions_and_a_table_for_the_new_instruction():
+    """REQ-258 a REQ-261 (ADR-0070, ADR-0111): el informe de la 036 sigue la numeración de la 030 (D-100 en
+    adelante, sin saltos), cada decisión tiene su fuente, y `hoja-v1` tiene su tabla «oración → decisión»
+    completa con cada oración atada a una decisión."""
+    report = read_report_036()
+    decisions = decisions_of(report)
+
+    assert sorted(decisions) == [f"D-{n}" for n in range(100, 100 + len(decisions))]
+    assert len(decisions) >= 8
+    for row in decisions.values():
+        assert len(row) == 4 and all(row), row
+    complete = read_reports()
+    for version in NEW_036:
+        assert version in SIMPLIFIED
+        assert sentence_problems(complete, version) == []
+        assert uncovered_sentences(complete, version, _raw(SIMPLIFIED[version])) == []
+
+
+def test_the_036_report_quotes_the_requirements_it_applies():
+    """REQ-258, REQ-259, REQ-260, REQ-261: las decisiones D-100 a D-103 son los requisitos de la spec 036
+    copiados literales (el responsable controla contra ellos) y D-104 nombra el ADR-0095."""
+    report = read_report_036()
+    spec = (ROOT / "specs" / "036-externos-con-la-hoja-cargada" / "spec.md")
+    if not spec.is_file():
+        pytest.skip("specs/ no está montada en este entorno")
+    spec_text = spec.read_text(encoding="utf-8").replace("\r\n", "\n")
+    decisions = decisions_of(report)
+    for key, req in (("D-100", "REQ-258"), ("D-101", "REQ-259"), ("D-102", "REQ-260"),
+                     ("D-103", "REQ-261")):
+        assert decisions[key][1].startswith(f"{req}: «")
+        assert req in decisions[key][2]
+        # Una cita puede venir en tramos («… y sigue: …») y trae el texto de la spec con sus «» internas.
+        for piece in decisions[key][1].split(" y sigue: "):
+            literal = piece[piece.index("«") + 1:piece.rindex("»")]
+            assert literal in spec_text, (key, literal)
+    assert "ADR-0095" in decisions["D-104"][2]
+
+
+def test_the_036_derived_definitions_are_pending_and_in_the_control_table():
+    """REQ-258, REQ-260: las definiciones derivadas del informe de la 036 (D-106 a D-108) están pendientes de
+    confirmación del responsable y en la tabla de control `DERIVED`, con su fuente; las de la 016, la 028
+    y la 030 no se mezclan."""
+    report = read_report_036()
+
+    assert derived_problems(report) == []
+    found = [key for key, row in decisions_of(report).items()
+             if row[1].startswith("Definición derivada")]
+    assert found == ["D-106", "D-107", "D-108"]
+    assert all(DERIVED[key][0] == "pendiente" for key in found)
+    assert not [p for p in derived_problems(read_report_030()) if "D-10" in p]
+    assert not [p for p in derived_problems(read_report_028()) if "D-10" in p]
+
+
+def test_the_036_derived_check_finds_a_lost_mark():
+    """REQ-258 (H-281-4): quitar «pendiente de confirmación del responsable» de D-106 o cambiar su origen
+    hace fallar la comprobación."""
+    report = read_report_036()
+    line = "| " + " | ".join(decisions_of(report)["D-106"]) + " |"
+    assert line in report.replace("\r\n", "\n")
+    report = report.replace("\r\n", "\n")
+
+    lost = report.replace(line, line.replace("pendiente de confirmación del responsable",
+                                             "propuesta", 1))
+    assert [p for p in derived_problems(lost) if p.startswith("D-106:")]
+    moved = report.replace(line, line.replace("origen: T-506", "origen: T-999", 1))
+    assert [p for p in derived_problems(moved) if p.startswith("D-106:")]
+
+
+def test_the_036_report_has_no_case_text():
+    """P4 (REQ-258): el informe de la 036 no lleva las marcas que el de la 015 prohíbe ni 6 palabras
+    seguidas del caso chico y, si `corpus/casos/` está montado, de los casos 00 a 06. El fallo cuenta
+    secuencias, nunca muestra texto de un caso."""
+    report = read_report_036()
     for forbidden in ("LPU25", "procedimiento 10", "Administrador Legitimado"):
         assert forbidden not in report
 

@@ -61,8 +61,8 @@ def test_an_invented_purpose_is_refused(rows):
 
 
 def test_the_rules_version_is_v18():
-    """REQ-206, REQ-211: la versión de las reglas pasa a `reglas-v25`."""
-    assert settings.ASSESSMENT_RULES_VERSION == "reglas-v25"
+    """REQ-206, REQ-211: la versión de las reglas es `reglas-v26` (T-506, spec 036: la lectura de la hoja; la v25 fue de T-462)."""
+    assert settings.ASSESSMENT_RULES_VERSION == "reglas-v26"
 
 
 def test_the_new_parameters_exist_with_their_first_values():

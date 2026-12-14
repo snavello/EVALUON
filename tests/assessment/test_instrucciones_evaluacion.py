@@ -54,6 +54,8 @@ FROZEN = {
     "ausencia-revision-v1": "081d1190b79ccb1b16c54a5e0b32d7fb5c39f7f378168b317f8aa77f7468c539",
     # T-418 (spec 028, REQ-213): el contraste con los campos cerrados de documento y objeción.
     "contraste-v6": "b47ad49c1c85a83eebdf0832bd174f613ed2a8d19d1983154dc7f754999a774e",
+    # T-506 (spec 036, REQ-258): la lectura de la hoja de compliance, en un pedido propio.
+    "hoja-v1": "6ad7248bc24bd93af1594c1a3863cedd16078f4a994f1c0e070112d0fc3c99b3",
 }
 
 # Reglas que empujaban al error (informe de revisión, 4.7 a 4.9).
@@ -88,7 +90,9 @@ def test_the_current_versions_are_the_new_ones_and_exist():
         "evaluacion": "evaluacion-v14", "contraste": "contraste-v6", "clausulas": "clausulas-v6",
         # T-387 (spec 028): las tres instrucciones nuevas de la evaluación.
         "condicion": "condicion-v1", "ausencia": "ausencia-v1",
-        "ausencia_revision": "ausencia-revision-v1"}
+        "ausencia_revision": "ausencia-revision-v1",
+        # T-506 (spec 036): la lectura de la hoja de compliance.
+        "hoja": "hoja-v1"}
     for name in settings.ASSESSMENT_PROMPT_VERSIONS:
         assert prompting.load_prompt(name)
 
