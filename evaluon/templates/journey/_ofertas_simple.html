@@ -1,4 +1,4 @@
-{% load static ofertas_simple_tags %}{% comment %}«Ofertas» en la vista simple (feature 031, T-444; REQ-230, REQ-231, REQ-232): una tarjeta por oferta con lo mismo y en el mismo orden, una línea de comparación de precios y los accesos directos a los detalles de siempre (fichas, anexos y hojas, circulares, ofertas y sus documentos, Portal, «Más detalle»). Reemplaza al tablero de mosaicos. Cada número es un enlace al listado que lo explica (un cero no enlaza); el color nunca va solo: «está» y «falta» van escritos. Sin JavaScript se lee y se navega entero. Sin estilos ni scripts en línea. Variables de la sección: `details`, `abre`, `blocks`.{% endcomment %}
+{% load accesos_tags static ofertas_simple_tags %}{% comment %}«Ofertas» en la vista simple (feature 031, T-444; REQ-230, REQ-231, REQ-232): una tarjeta por oferta con lo mismo y en el mismo orden, una línea de comparación de precios y los accesos directos a los detalles de siempre (fichas, anexos y hojas, circulares, ofertas y sus documentos, Portal, «Más detalle»). Reemplaza al tablero de mosaicos. Cada número es un enlace al listado que lo explica (un cero no enlaza); el color nunca va solo: «está» y «falta» van escritos. Sin JavaScript se lee y se navega entero. Sin estilos ni scripts en línea. Variables de la sección: `details`, `abre`, `blocks`.{% endcomment %}
 <link rel="stylesheet" href="{% static 'journey/resumen_evaluador.css' %}">
 <link rel="stylesheet" href="{% static 'journey/ofertas_simple.css' %}">
 {% ofertas_simple_vista as o %}
@@ -32,12 +32,7 @@
     <p>{% for p in o.precios %}<span class="os-p"><b>{{ p.nombre }}</b> {{ p.monto }}{% if p.es_baja %} (la más baja){% elif p.diferencia %} ({{ p.diferencia }}){% endif %}</span>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
   </section>{% endif %}
 
-  <section class="rv-caja rv-accesos" id="rv-accesos" aria-labelledby="rv-accesos-t">
-    <h2 id="rv-accesos-t">Accesos directos</h2>
-    <ul>
-      {% for nombre, url in o.accesos %}<li><a class="btn secundario" href="{{ url }}">{{ nombre }}</a></li>{% endfor %}
-    </ul>
-  </section>
+  {% accesos_directos o.accesos "ofertas" %}
 </div>
 <div class="rv-detalles" id="detalles">
   {% for d in o.details %}<details class="rv-detalle" id="x-{{ d.id }}"{% if d.id == o.abre %} open{% endif %}>

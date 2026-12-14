@@ -188,7 +188,7 @@ def test_req229_las_acciones_de_siempre_siguen_alcanzables(
                   "s2-documentos", "s2-matriz"):
         assert f'id="{ident}"' in html, ident
     accesos = html[html.index('id="rv-accesos"'):html.index('id="detalles"')]
-    nombres = re.findall(r'<a class="btn secundario" href="([^"]*)">([^<]*)</a>', accesos)
+    nombres = re.findall(r'<a class="acc[^"]*" href="([^"]*)">.*?<b>([^<]*)</b>', accesos)
     assert [n for _, n in nombres if n] == list(dict.fromkeys(n for _, n in nombres))  # sin repetir
     esperados = ("Ver el pliego", "Ver la matriz", "Documentos", "Subir archivo", "Tomar del Portal",
                  "Subir una circular", "Validar la matriz", "Cuadro de cumplimiento", "Más detalle")

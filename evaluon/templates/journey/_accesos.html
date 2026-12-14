@@ -1,0 +1,7 @@
+{% comment %}«Accesos directos» en mosaico (T-512; pedido del responsable del 2026-12-14): icono, nombre y una línea que dice qué abre; el más usado primero, en oscuro y al doble de ancho. Son enlaces: ni formularios ni botones.{% endcomment %}<section class="rv-caja rv-accesos" id="rv-accesos" aria-labelledby="rv-accesos-t">
+  <h2 id="rv-accesos-t">Accesos directos</h2>
+  <ul>
+    {% for m in mosaicos %}<li{% if m.principal %} class="acc-principal"{% endif %}><a class="acc{% if m.accion %} acc-accion{% endif %}" href="{{ m.url }}"><span class="acc-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">{{ m.icono }}</svg></span><span class="acc-txt"><b>{{ m.nombre }}</b>{% if m.ayuda %}<span class="acc-d">{{ m.ayuda }}</span>{% endif %}</span></a></li>
+    {% endfor %}
+  </ul>
+</section>

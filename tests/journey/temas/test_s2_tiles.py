@@ -219,7 +219,8 @@ def test_la_pagina_abre_con_la_vista_simple_y_conserva_las_anclas_de_la_014(
     html = response.content.decode()
     assert 'class="board"' not in html and 'class="tile ' not in html
     assert html.index('id="pl-cargado"') < html.index('id="pl-requisitos"') < html.index('id="detalles"')
-    assert f'href="{tab(procedure).replace("pliego", "cuadro")}">Cuadro de cumplimiento</a>' in html
+    cuadro = tab(procedure).replace("pliego", "cuadro")
+    assert re.search(rf'<a class="acc" href="{re.escape(cuadro)}">.*?<b>Cuadro de cumplimiento</b>', html)
     for ident in ("d-s2-documentos", "d-s2-matriz", "s2-documentos", "s2-subir", "s2-matriz", "t-matriz"):
         assert f'id="{ident}"' in html, ident
 

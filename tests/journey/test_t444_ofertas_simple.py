@@ -186,7 +186,7 @@ def test_req230_los_accesos_directos_llevan_a_los_detalles_de_siempre(client, ca
     for nombre in ("Fichas opcionales", "Anexos y hojas de compliance", "Circulares",
                    "Ofertas y sus documentos", "Agregar una oferta", "Agregar oferta del acta del Portal",
                    "Más detalle"):
-        assert f">{nombre}</a>" in accesos, nombre
+        assert f"<b>{nombre}</b>" in accesos, nombre
     for ident in ("d-s3-ofertas", "d-s3-ficha", "d-s3-anexos", "d-s3-circulares", "d-s3-orden"):
         assert f'id="{ident}"' in html, ident
     mas = html[html.index('id="mas-detalle"'):]

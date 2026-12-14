@@ -51,7 +51,7 @@ def test_req227_los_accesos_directos_abren_los_detalles_de_siempre(client, caso)
     accesos = html[html.index('id="rv-accesos"'):html.index('class="rv-detalles"')]
     for nombre in ("Informe técnico", "Observaciones", "Dictamen", "Exportar",
                    "Cuadro de cumplimiento", "Más detalle"):
-        assert f">{nombre}</a>" in accesos
+        assert f"<b>{nombre}</b>" in accesos
     for ident in ("d-s4-informe", "d-s4-descartes", "d-s4-dictamen", "d-s4-exportar",
                   "d-s4-propuesta", "d-pendientes"):
         assert f'id="{ident}"' in html
