@@ -1900,7 +1900,7 @@ def _contrast_pair_requests(ctx, pair):
         messages = prompting.build_contrast_messages(
             system, pair.text.render(), conclusion, cited, _supports_text(combined),
             correction, portal_cites=portal_cites, previous=previous_output,
-            portal_offer=portal_offer)
+            portal_offer=portal_offer, sheet_source=pair.sheet_read)
         try:
             result = _generate(messages, prompting.CONTRAST_SCHEMA, step, ctx,
                                reasoning_step="contrast")

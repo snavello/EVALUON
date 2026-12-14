@@ -27,8 +27,6 @@ def _two_cites_second_not_in_the_sheet(call):
     return base
 
 
-@pytest.mark.xfail(strict=True, reason="H-1 (verificación 036): `_sheet_gap` rotula «la hoja no trata este "
-                   "chequeo» un punto cuya cita no se ubicó aunque la hoja lo trate")
 def test_req261_req260_the_label_does_not_claim_the_sheet_ignores_a_check_it_does_treat(
         evaluated, procedure, evaluator_user, model, full_sheet):
     """REQ-260, REQ-261: la hoja trata el registro y la condición queda sin resolver porque su cita no se

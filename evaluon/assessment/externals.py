@@ -199,6 +199,15 @@ def rule(pair, ctx):
                    question="", explanation=EXPLANATION.format(what=what), facts=facts)
 
 
+def _sheet_says_nothing(pair):
+    """T-509 (H-1): la lectura concluyó que la hoja no trata el chequeo: todas las condiciones leídas
+    tienen el resultado cerrado «no_consta» del modelo y ninguna apuntó a una cita que no se ubicó.
+    Una condición con cita sin ubicar (o con otro resultado) es un dato que la hoja sí trata."""
+    records = [r for group in (getattr(pair, "conditions", None) or {}).values() for r in group]
+    return all(r.get("resultado_modelo") == "no_consta" and not r.get("cita_no_ubicada")
+               for r in records)
+
+
 def _sheet_gap(pair, ctx, found):
     """La hoja ya está: el requisito se evalúa por lectura. Si la lectura no encontró nada sobre
     el chequeo (el modelo dijo "no consta" y quedó «no se encontró el documento»), la hoja no lo
@@ -209,7 +218,8 @@ def _sheet_gap(pair, ctx, found):
     combined = pair.combined
     without_line = (getattr(pair, "sheet_read", False)
                     and combined.outcome == combine.OUT_NO_DETERMINADO
-                    and combined.doubt == combine.NO_DATA)
+                    and combined.doubt == combine.NO_DATA
+                    and _sheet_says_nothing(pair))
     if not has_sheet(ctx.offer) or not (combined.outcome == combine.OUT_SIN_DOCUMENTO
                                          or without_line):
         return None

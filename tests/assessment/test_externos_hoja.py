@@ -201,3 +201,49 @@ def test_a_pair_is_not_read_from_the_sheet_by_default():
     """REQ-263: `PairData.sheet_read` empieza en falso: solo la rama de la hoja lo enciende."""
     pair = evaluate.PairData(requirement=None, text=None)
     assert pair.sheet_read is False
+
+
+def test_the_contrast_of_a_point_read_from_the_sheet_says_where_the_quote_comes_from(
+        evaluated, procedure, evaluator_user, model, full_sheet):
+    """REQ-258 (T-509): el contraste de un punto leído de la hoja recibe, como dato, que la cita viene de la
+    hoja de compliance (constancia de la verificación de la Comisión) y no es una declaración del oferente;
+    el de un punto que no se leyó de la hoja no lo lleva. La barrera sigue: el contraste corre."""
+    load_sheet(evaluator_user, evaluated, model,
+               {"registro": REGISTRY, "habilidad": HABILITY, "deuda": DEBT_OK, "poliza": POLICY_OK},
+               full_sheet)
+    from evaluon.assessment import prompting
+    sheet_contrasts = [c for c in model.contrast_calls if prompting.SHEET_SOURCE_NOTE in c.user]
+    assert sheet_contrasts, "el contraste corre sobre el «cumple» de la hoja y lleva su origen"
+    assert all(REGISTRY in c.user or DEBT_OK in c.user or HABILITY in c.user or POLICY_OK in c.user
+               for c in sheet_contrasts)
+    assert "no es una declaración del oferente" in prompting.SHEET_SOURCE_NOTE
+
+
+def test_the_contrast_request_without_the_sheet_is_byte_for_byte_the_same():
+    """REQ-258 (T-509): sin `sheet_source` (los puntos que no se leyeron de la hoja) el pedido del contraste
+    es exactamente el de antes."""
+    from evaluon.assessment import prompting
+    args = ("sistema", "Requisito 1", "cumple", [("Oferta.pdf", 2, "Texto citado.", "antes: «x»")])
+    plain = prompting.build_contrast_messages(*args)
+    assert prompting.build_contrast_messages(*args, sheet_source=False) == plain
+    sheet = prompting.build_contrast_messages(*args, sheet_source=True)
+    assert sheet != plain and prompting.SHEET_SOURCE_NOTE in sheet[1]["content"]
+    assert sheet[1]["content"].replace("\n" + prompting.SHEET_SOURCE_NOTE, "") == plain[1]["content"]
+    assert sheet[0] == plain[0]
+
+
+@pytest.mark.parametrize("records, converted", [
+    ({}, True),                                                              # sin condiciones registradas
+    ({0: [{"resultado_modelo": "no_consta", "cita": None}]}, True),          # la hoja no lo trata
+    ({0: [{"resultado_modelo": "cumple", "cita": None, "cita_no_ubicada": True}]}, False),
+    ({0: [{"resultado_modelo": "no_consta"}, {"resultado_modelo": "no_determinado"}]}, False)])
+def test_the_label_only_says_the_sheet_ignores_the_check_when_every_condition_is_no_consta(
+        evaluated, evaluator_user, full_sheet, records, converted):
+    """REQ-260, REQ-261 (T-509, H-1): por campos cerrados, no por palabras del texto libre."""
+    compliance.upload_sheet(evaluator_user, evaluated.pk, data=full_sheet, file_name="hoja.pdf")
+    pair = SimpleNamespace(
+        combined=combine.Combined(outcome=combine.OUT_NO_DETERMINADO, doubt=combine.NO_DATA),
+        sheet_read=True, conditions=records,
+        text=SimpleNamespace(text="Estar inscripto en el Registro de Proveedores.", context=None))
+    found = externals.match(pair.text.text)
+    assert (externals._sheet_gap(pair, SimpleNamespace(offer=evaluated), found) is not None) == converted
