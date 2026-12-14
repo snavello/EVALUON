@@ -76,7 +76,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (513)
+## Tareas (514)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -590,9 +590,10 @@ Qué significa cada prefijo:
 | **T-499** | 034 | Desplegar sin volver a evaluar, medir una vez contra el umbral y mirar las pantallas en el piloto | terminada |
 | **T-500** | 035 | Poner la guía de Evi al día, ofrecer las preguntas de la pantalla abierta y pasarle al modelo local el punto por el que… | terminada |
 | **T-501** | 035 | Medir una vez con la IA local y el procedimiento del piloto contra el umbral de la spec, y desplegar | terminada |
-| **T-506** | 036 | Redactar la instrucción hoja-v1, registrarla con sus controles y subir las reglas a reglas-v26 | pendiente |
-| **T-507** | 036 | Leer el punto externo con hoja en un pedido propio, solo con la hoja, y resolverlo por sus condiciones citadas | pendiente |
-| **T-508** | 036 | Probar que el resultado no depende del reparto de la oferta, que la condición manda y que sin hoja nada cambia | pendiente |
+| **T-506** | 036 | Redactar la instrucción hoja-v1, registrarla con sus controles y subir las reglas a reglas-v26 | terminada |
+| **T-507** | 036 | Leer el punto externo con hoja en un pedido propio, solo con la hoja, y resolverlo por sus condiciones citadas | terminada |
+| **T-508** | 036 | Probar que el resultado no depende del reparto de la oferta, que la condición manda y que sin hoja nada cambia | terminada |
+| **T-509** | 036 | Decirle al contraste que la cita viene de la hoja de la Comisión y rotular «la hoja no trata este chequeo» solo cuando… | terminada |
 
 ## Requisitos (263)
 
