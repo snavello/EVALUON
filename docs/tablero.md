@@ -135,7 +135,7 @@ flowchart LR
 | [033 · Segunda lectura externa de los «Cumple», con las protecciones de la relectura](#033) | La segunda lectura externa de los «Cumple» no envía documentos de clases reservadas, exige la autorización del evaluador en pantalla y se puede pedir sobre una evaluación ya guardada (ADR-0107) | 7 de 7 · Despliegue | 13/13 | ██████████ 100% |
 | [034 · «Probablemente cumple» y «Probablemente no cumple», a la vista](#034) | Con evidencia para cumple y ninguna para no cumple, el punto es «Probablemente cumple»; los probables se muestran y cuentan como resultados propios en todas las pantallas, sobre la evaluación ya guardada (ADR-0109) | Terminada | 10/10 | ██████████ 100% |
 | [035 · Evi al día, con preguntas de la pantalla y respuesta por punto](#035) | Evi explica los siete resultados y la segunda lectura, ofrece preguntas de la pantalla abierta y responde por un punto del procedimiento con lo que el sistema ya propone, sin decidir | 6 de 7 · Auditoría | 2/2 | ██████████ 100% |
-| [036 · Los puntos externos se resuelven con la hoja de compliance cargada](#036) | Con la hoja de la oferta cargada, cada punto que el pliego marca como consulta externa queda «Cumple» o «No cumple» según lo que la hoja asienta, con su cita; si la hoja no lo trata, sigue sin determinar | 4 de 7 · Desarrollo | 0/3 | ░░░░░░░░░░ 0% |
+| [036 · Los puntos externos se resuelven con la hoja de compliance cargada](#036) | Con la hoja de la oferta cargada, cada punto que el pliego marca como consulta externa queda «Cumple» o «No cumple» según lo que la hoja asienta, con su cita; si la hoja no lo trata, sigue sin determinar | 6 de 7 · Auditoría | 4/4 | ██████████ 100% |
 
 <a id="001"></a>
 
@@ -3181,11 +3181,11 @@ flowchart TD
 
 ## 036 · Los puntos externos se resuelven con la hoja de compliance cargada
 
-**Etapa actual:** 4 de 7 · Desarrollo · [carpeta](../specs/036-externos-con-la-hoja-cargada)
+**Etapa actual:** 6 de 7 · Auditoría · [carpeta](../specs/036-externos-con-la-hoja-cargada)
 
 ```mermaid
 flowchart LR
-  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["▶ 4. Desarrollo"]:::active --> E4["○ 5. Verificación"]:::todo --> E5["○ 6. Auditoría"]:::todo --> E6["○ 7. Despliegue"]:::todo
+  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["✓ 5. Verificación"]:::done --> E5["▶ 6. Auditoría"]:::active --> E6["○ 7. Despliegue"]:::todo
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -3195,24 +3195,27 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Desarrollar: 3 tareas sin terminar.
-- ○ T-506 · Redactar la instrucción `hoja-v1`, registrarla con sus controles y subir las reglas a `reglas-v26` (pendiente)
-- ○ T-507 · Leer el punto externo con hoja en un pedido propio, solo con la hoja, y resolverlo por sus condiciones citadas (pendiente)
-- ○ T-508 · Probar que el resultado no depende del reparto de la oferta, que la condición manda y que sin hoja nada cambia (pendiente)
+- **Próximo paso:** Auditoría: dictamen del auditor en `docs/auditorias/`.
 
 ### Qué se hizo
 
-- Etapas completas: Spec, Plan, Tareas.
+- Etapas completas: Spec, Plan, Tareas, Desarrollo, Verificación.
+- ✓ T-506 · Redactar la instrucción `hoja-v1`, registrarla con sus controles y subir las reglas a `reglas-v26` (`1821a8d8` 2026-12-13)
+- ✓ T-507 · Leer el punto externo con hoja en un pedido propio, solo con la hoja, y resolverlo por sus condiciones citadas (`430e6eb2` 2026-12-13)
+- ✓ T-508 · Probar que el resultado no depende del reparto de la oferta, que la condición manda y que sin hoja nada cambia (`2c06f483` 2026-12-13)
+- ✓ T-509 · Decirle al contraste que la cita viene de la hoja de la Comisión y rotular «la hoja no trata este chequeo» solo cuando la lectura dijo que no consta (`9151d052` 2026-12-13, `e36c68ac` 2026-12-13)
 
 ### Mapa de tareas
 
 ```mermaid
 flowchart TD
-  T506["○ T-506 · Redactar la instrucción hoja-v1, registrarl…"]:::todo
-  T507["○ T-507 · Leer el punto externo con hoja en un pedido…"]:::todo
-  T508["○ T-508 · Probar que el resultado no depende del repa…"]:::todo
+  T506["✓ T-506 · Redactar la instrucción hoja-v1, registrarl…"]:::done
+  T507["✓ T-507 · Leer el punto externo con hoja en un pedido…"]:::done
+  T508["✓ T-508 · Probar que el resultado no depende del repa…"]:::done
+  T509["✓ T-509 · Decirle al contraste que la cita viene de l…"]:::done
   T506 --> T507
   T507 --> T508
+  T508 --> T509
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -3224,9 +3227,9 @@ flowchart TD
 
 | Requisito | Descripción | Tareas | Estado |
 |---|---|---|---|
-| REQ-258 | Un punto que el pliego marca como consulta externa (catálogo de REQ-237) y cuya oferta tiene hoja de compliance se resuelve con lo que la hoja asienta para ese control: «Cumple» si asienta que cumple, «No cumple» si asienta que no cumple. El resultado lleva como cita la oración literal de la hoja. | T-506, T-507 | ○ pendiente |
-| REQ-259 | Para resolver ese punto, la fuente de la verificación es la hoja. Lo que la oferta declare o acompañe sobre el mismo control no lo resuelve ni lo contradice. El resultado no cambia por la cantidad de documentos de la oferta ni por cómo se repartan para leerlos. | T-506, T-508 | ○ pendiente |
-| REQ-260 | Si la hoja no trata el control que pide el punto, o lo asienta como pendiente, el punto queda «no determinado» con la explicación de que la hoja no lo trata (la de REQ-073). El sistema no completa ni infiere el control. | T-506, T-507 | ○ pendiente |
-| REQ-261 | Un «Cumple» o «No cumple» apoyado en la hoja exige que la cita se ubique en el texto leído de la hoja. Si no se ubica, el punto no se da por resuelto: queda «no determinado» y lo dice. | T-506, T-507 | ○ pendiente |
-| REQ-262 | Un punto externo que además está condicionado (por ejemplo, «en caso de póliza electrónica») conserva lo que ya vale para las condiciones: si la condición no se da, «No aplica»; si se da, se resuelve con la hoja según REQ-258. | T-508 | ○ pendiente |
-| REQ-263 | Sin hoja cargada nada cambia: el punto espera con «Falta la hoja de compliance» (REQ-063). Los puntos que el pliego no marca como externos no cambian con esta feature. | T-508 | ○ pendiente |
+| REQ-258 | Un punto que el pliego marca como consulta externa (catálogo de REQ-237) y cuya oferta tiene hoja de compliance se resuelve con lo que la hoja asienta para ese control: «Cumple» si asienta que cumple, «No cumple» si asienta que no cumple. El resultado lleva como cita la oración literal de la hoja. | T-506, T-507, T-509 | ✓ cubierto |
+| REQ-259 | Para resolver ese punto, la fuente de la verificación es la hoja. Lo que la oferta declare o acompañe sobre el mismo control no lo resuelve ni lo contradice. El resultado no cambia por la cantidad de documentos de la oferta ni por cómo se repartan para leerlos. | T-506, T-508 | ✓ cubierto |
+| REQ-260 | Si la hoja no trata el control que pide el punto, o lo asienta como pendiente, el punto queda «no determinado» con la explicación de que la hoja no lo trata (la de REQ-073). El sistema no completa ni infiere el control. | T-506, T-507, T-509 | ✓ cubierto |
+| REQ-261 | Un «Cumple» o «No cumple» apoyado en la hoja exige que la cita se ubique en el texto leído de la hoja. Si no se ubica, el punto no se da por resuelto: queda «no determinado» y lo dice. | T-506, T-507, T-509 | ✓ cubierto |
+| REQ-262 | Un punto externo que además está condicionado (por ejemplo, «en caso de póliza electrónica») conserva lo que ya vale para las condiciones: si la condición no se da, «No aplica»; si se da, se resuelve con la hoja según REQ-258. | T-508 | ✓ cubierto |
+| REQ-263 | Sin hoja cargada nada cambia: el punto espera con «Falta la hoja de compliance» (REQ-063). Los puntos que el pliego no marca como externos no cambian con esta feature. | T-508 | ✓ cubierto |

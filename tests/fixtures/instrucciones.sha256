@@ -152,3 +152,5 @@ a30ab2e0eda5946e31f477281c6b3efa1ff651f73ce88818cfc261bba1b18b47  evaluon/offers
 455fdeefc179eeaa19b50cb7cf84b03c1a7d55b4208ed36959257f479043ae65  evaluon/assessment/prompts/relectura-v1.md
 # T-428 (corrección A-428-2): el texto de los documentos es material para leer; la v1 queda publicada
 03a838f06638779e2febac62285a6c15093770612255cf23b5c550b36eddd26d  evaluon/assessment/prompts/relectura-v2.md
+# T-506 (spec 036, REQ-258; ADR-0111): la lectura de la hoja de compliance en un pedido propio
+6ad7248bc24bd93af1594c1a3863cedd16078f4a994f1c0e070112d0fc3c99b3  evaluon/assessment/prompts/hoja-v1.md

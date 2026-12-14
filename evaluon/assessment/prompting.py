@@ -504,13 +504,23 @@ CONTRAST_SCHEMA = {
     "additionalProperties": False}
 
 
+# T-509 (REQ-258): lo que el contraste sabe de una cita leída de la hoja de compliance.
+SHEET_SOURCE_NOTE = (
+    "Origen de la cita: la hoja de compliance de esta oferta, que es la constancia de la verificación "
+    "que hizo la Comisión Evaluadora fuera de la oferta (consulta a la fuente oficial); no es una "
+    "declaración del oferente.")
+
+
 def build_contrast_messages(system, requirement_block, conclusion, cited, supports_text="",
-                            correction="", portal_cites=(), previous="", portal_offer=()):
+                            correction="", portal_cites=(), previous="", portal_offer=(),
+                            sheet_source=False):
     """El pedido corto del contraste: el requisito, la conclusión, la oración citada de la oferta
     con su contexto (`cited`: lista de `(título, página, texto, contexto)`, T-235), los datos del
     Portal citados (`portal_cites`: textos escritos por el sistema), los demás datos del Portal de
     la oferta (`portal_offer`, T-257: el contraste ve el bloque completo) y los fundamentos. El
-    reintento suma la respuesta anterior (`previous`) y la corrección como dos turnos."""
+    reintento suma la respuesta anterior (`previous`) y la corrección como dos turnos. T-509
+    (REQ-258): con `sheet_source` (el punto se leyó de la hoja de compliance) el pedido dice, como
+    dato, de dónde viene la cita; sin él, el pedido es el de siempre."""
     lines = []
     for title, page, text, context in cited:
         lines.append(f"- {title}, página {page}: «{text}»")
@@ -518,6 +528,8 @@ def build_contrast_messages(system, requirement_block, conclusion, cited, suppor
             lines.append(f"  Contexto en la misma página (no es la cita): {context}")
     quotes = "Texto citado de la oferta (la oración completa y su contexto):\n" + "\n".join(
         lines) if lines else ""
+    if quotes and sheet_source:
+        quotes = f"{quotes}\n{SHEET_SOURCE_NOTE}"
     portal = ("Datos del Portal citados (fuente oficial):\n"
               + "\n".join(f"- {text}" for text in portal_cites)) if portal_cites else ""
     others = ("Otros datos del Portal de esta oferta (fuente oficial; la evaluación no los "

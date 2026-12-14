@@ -10,9 +10,13 @@ sistema no infiere la consulta (P9).
 
 Si la Comisión ya subió la hoja (una decisión `subsanar` sobre un resultado `externo` del mismo
 par, o la hoja de compliance de la oferta, un documento de tipo `compliance`: T-189, REQ-073), la
-regla no rige: la hoja es un documento más de la oferta y se evalúa por lectura, con su cita. Si
-la oferta tiene hoja y el modelo no encontró en ella nada sobre este chequeo, el resultado es
-«no determinado» con la explicación de que la hoja no lo trata (no «no se encontró el documento»).
+regla no rige y el punto se evalúa por lectura, con su cita. Desde T-507 (REQ-258, REQ-259; ADR-0111), si
+el texto del pliego casa con el catálogo y la hoja ya está leída, el punto se lee en pedidos cuyos únicos
+documentos son las hojas (`sheet_pieces`, `hoja-v1`): lo que la hoja asienta lo resuelve y lo demás que
+traiga la oferta no entra. Si la oferta tiene hoja y esa lectura no encontró en ella nada sobre este
+chequeo, el resultado es «no determinado» con la explicación de que la hoja no lo trata (no «no se
+encontró el documento»): `_sheet_gap` lo dice para `sin_documento` y, en un punto leído de la hoja
+(`pair.sheet_read`), para `no_determinado` con `sin_dato`.
 
 El catálogo es una lista de expresiones en código, versionada con `ASSESSMENT_RULES_VERSION`.
 Sumar un tipo de verificación es un cambio de código con su prueba. Cada entrada es lo más
@@ -136,6 +140,25 @@ def has_sheet(offer):
     return Document.objects.filter(offer=offer, kind=DocumentKind.COMPLIANCE).exists()
 
 
+def sheet_documents(offer_text):
+    """Las hojas de compliance vigentes de la oferta (`DocumentText`), sin las copias de otro documento,
+    con lectura o sin ella (T-507)."""
+    return [entry for entry in offer_text.documents
+            if entry.document.kind == DocumentKind.COMPLIANCE and entry.copy_of is None]
+
+
+def sheet_pieces(offer_text, pair):
+    """T-507 (REQ-258, REQ-259; ADR-0111): las piezas de las hojas de compliance vigentes de la oferta
+    con las que se lee el punto, o `None` si el punto sigue su camino de siempre: el texto del pliego no
+    casa con el catálogo (`_found`) o la oferta no tiene ninguna hoja con lectura. Decide el texto del
+    pliego y los documentos de la oferta, nunca lo que escribe el modelo (ADR-0095)."""
+    if not _found(pair):
+        return None
+    read = {entry.document.pk for entry in sheet_documents(offer_text) if entry.reading is not None}
+    pieces = [piece for piece in offer_text.pieces if piece.doc.document.pk in read]
+    return pieces or None
+
+
 def remedied(offer, requirement):
     """La Comisión ya subió la hoja para este par: la hoja de compliance de la oferta o una
     decisión `subsanar` sobre un resultado `externo` del par (`remedy.py`)."""
@@ -176,12 +199,29 @@ def rule(pair, ctx):
                    question="", explanation=EXPLANATION.format(what=what), facts=facts)
 
 
+def _sheet_says_nothing(pair):
+    """T-509 (H-1): la lectura concluyó que la hoja no trata el chequeo: todas las condiciones leídas
+    tienen el resultado cerrado «no_consta» del modelo y ninguna apuntó a una cita que no se ubicó.
+    Una condición con cita sin ubicar (o con otro resultado) es un dato que la hoja sí trata."""
+    records = [r for group in (getattr(pair, "conditions", None) or {}).values() for r in group]
+    return all(r.get("resultado_modelo") == "no_consta" and not r.get("cita_no_ubicada")
+               for r in records)
+
+
 def _sheet_gap(pair, ctx, found):
     """La hoja ya está: el requisito se evalúa por lectura. Si la lectura no encontró nada sobre
     el chequeo (el modelo dijo "no consta" y quedó «no se encontró el documento»), la hoja no lo
-    trata: «no determinado», no «no se encontró el documento». Si no, `None` (sigue el flujo)."""
+    trata: «no determinado», no «no se encontró el documento». Lo mismo (T-507, REQ-260) en un punto
+    leído de la hoja (`pair.sheet_read`) que quedó «no determinado» con `sin_dato`: ninguna condición
+    tiene su línea. No toca «Cumple», «No cumple», la contradicción, la lectura incompleta, `sin_cita` ni
+    `sin_corroborar`. Si no, `None` (sigue el flujo)."""
     combined = pair.combined
-    if not has_sheet(ctx.offer) or combined.outcome != combine.OUT_SIN_DOCUMENTO:
+    without_line = (getattr(pair, "sheet_read", False)
+                    and combined.outcome == combine.OUT_NO_DETERMINADO
+                    and combined.doubt == combine.NO_DATA
+                    and _sheet_says_nothing(pair))
+    if not has_sheet(ctx.offer) or not (combined.outcome == combine.OUT_SIN_DOCUMENTO
+                                         or without_line):
         return None
     what = f" ({'; '.join(c.label for c in found)})" if found else ""
     facts = {**combined.facts, "regla": RULE_SHEET_GAP,

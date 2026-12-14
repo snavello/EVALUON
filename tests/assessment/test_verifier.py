@@ -611,6 +611,11 @@ def test_with_the_invented_sheet_loaded_nothing_of_it_is_sent(
     def script(call):
         if "libre deuda" in call.requirement and call.alias_with("libre deuda vigente"):
             return cumple(call, "Certificado fiscal de libre deuda vigente al día de la apertura.")
+        if "libre deuda" in call.requirement and "hoja de compliance de una oferta" in (
+                call.messages[0]["content"]):
+            # T-507 (spec 036, REQ-259): el punto externo con la hoja se lee solo con la hoja; el
+            # certificado de la oferta ya no lo resuelve y la hoja inventada asienta el control.
+            return cumple(call, sheet[0])
         return local_script(call)
 
     _, _, saved = second_reading(operator_user, procedure, model, fake_external, script=script)

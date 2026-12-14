@@ -14,9 +14,10 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 
 | ID | Tarea | Requisitos | Depende de | Estado |
 |---|---|---|---|---|
-| T-506 | Redactar la instrucción `hoja-v1`, registrarla con sus controles y subir las reglas a `reglas-v26` | REQ-258, REQ-259, REQ-260, REQ-261 | — | pendiente |
-| T-507 | Leer el punto externo con hoja en un pedido propio, solo con la hoja, y resolverlo por sus condiciones citadas | REQ-258, REQ-260, REQ-261 | T-506 | pendiente |
-| T-508 | Probar que el resultado no depende del reparto de la oferta, que la condición manda y que sin hoja nada cambia | REQ-259, REQ-262, REQ-263 | T-507 | pendiente |
+| T-506 | Redactar la instrucción `hoja-v1`, registrarla con sus controles y subir las reglas a `reglas-v26` | REQ-258, REQ-259, REQ-260, REQ-261 | — | terminada |
+| T-507 | Leer el punto externo con hoja en un pedido propio, solo con la hoja, y resolverlo por sus condiciones citadas | REQ-258, REQ-260, REQ-261 | T-506 | terminada |
+| T-508 | Probar que el resultado no depende del reparto de la oferta, que la condición manda y que sin hoja nada cambia | REQ-259, REQ-262, REQ-263 | T-507 | terminada |
+| T-509 | Decirle al contraste que la cita viene de la hoja de la Comisión y rotular «la hoja no trata este chequeo» solo cuando la lectura dijo que no consta | REQ-258, REQ-260, REQ-261 | T-508 | terminada |
 
 ## Detalle
 
@@ -55,3 +56,21 @@ Dos tareas que no dependen entre sí y no comparten archivos se pueden hacer en 
 - **Archivos:** `tests/assessment/test_externos_hoja_equivalencia.py` (nuevo); si hace falta un ajuste, `evaluon/assessment/externals.py` y `evaluon/assessment/services/evaluate.py`.
 - **Verificación:** los casos de REQ-259 y REQ-262 fallan si la rama de la hoja leyera también los documentos de la oferta o si `_sheet_gap` pisara un «No aplica»; REQ-263 es de no regresión (pasa antes y después). Suite del área: la de T-507 más el archivo nuevo; la suite completa una sola vez, al final de la tarea. Verificación plena.
 - **No tocar:** la instrucción `hoja-v1` ni la configuración (T-506); las pruebas de T-507.
+
+### T-509 · Correcciones de la medición y de la verificación
+
+- **Origen:** primera medición sobre el caso cero (7 de 8: el contraste tomó la constancia de la hoja por una declaración del oferente) y hallazgo H-1 de la verificación de T-507 (rótulo «la hoja no trata este chequeo» cuando la hoja sí lo trata y la cita no se ubicó).
+- **Qué se hizo:** el pedido del contraste de un punto leído de la hoja lleva una línea con el origen de la cita (contenido variable; `contraste-v6` no cambia y el pedido de los demás puntos queda idéntico); `_sheet_gap` rotula solo si todas las condiciones son «no consta» y ninguna trae cita no ubicada (campos cerrados, ADR-0095).
+- **Archivos:** `evaluon/assessment/prompting.py`, `evaluon/assessment/services/evaluate.py`, `evaluon/assessment/externals.py`, `tests/assessment/test_externos_hoja.py`, `tests/aceptacion/test_036_hoja_externos.py`.
+- **Verificación:** `verificacion/T-509.md`.
+
+## Medición sobre el caso cero (2026-12-13)
+
+Umbral escrito en la spec antes de medir: al menos 7 de 8 puntos externos resueltos y ningún «No cumple». Punto de partida (main, antes de la feature): 1 de 8.
+
+| Ronda | Commit medido | Resueltos | «No cumple» | Causa de lo que faltó |
+|---|---|---|---|---|
+| 1 | `2c06f483` (T-508) | 7 de 8 | 0 | 1: el contraste no corroboró porque tomó la constancia por una declaración del oferente |
+| 2 | `e36c68ac` (T-509) | 8 de 8 | 0 | — |
+
+El commit final de la rama (`9151d052`) difiere del medido en la ronda 2 solo en una prueba; no cambia código. Hojas sintéticas, una por oferta, con 7 controles (los que usan información ajena a la oferta). El detalle por punto queda en la carpeta local del Coordinador; el texto del caso no va al repositorio (P4).

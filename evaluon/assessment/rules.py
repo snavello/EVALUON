@@ -21,7 +21,9 @@ Orden (cada regla es una función `(pair, ctx) -> Combined | None` en su módulo
 3. presentación física (`presentation.py`, T-257, decisión del 2026-10-12): lo que hay que
    presentar en la Mesa de Entrada y no consta es «no cumple», con el aviso de que puede faltar
    cargarlo;
-4. externo (`externals.py`, REQ-063): siempre "falta la hoja de compliance";
+4. externo (`externals.py`, REQ-063): siempre "falta la hoja de compliance"; con la hoja cargada el punto
+   ya se leyó solo con ella (T-507, `evaluate._read_sheet`) y esta regla solo dice que la hoja no trata
+   el chequeo (`externals._sheet_gap`);
 5. técnico (`technical.py`, REQ-061): hechos y «pendiente del informe técnico» (T-167);
 6. no se pudo leer (`unreadable.py`, REQ-064);
 7. cuentas (`calculations.py`, REQ-210, T-391): porcentaje de la garantía sobre el total y tope en

@@ -467,6 +467,9 @@ class PairData:
     absence: object = None
     # Lo que se dejó en el par sobre las partes impuestas por el pliego (`imposed.Verdict`, T-414, REQ-214).
     imposed: object = None
+    # T-507 (REQ-258; ADR-0111): el punto se leyó solo con la hoja de compliance (`_read_sheet`):
+    # `externals._sheet_gap` lo usa para decir que la hoja no trata el chequeo (REQ-260).
+    sheet_read: bool = False
 
 
 class Context:
@@ -837,16 +840,23 @@ def _check_conditions(conditions, evidence, cited, anomalies, unlocated=()):
     return effective, records
 
 
-def _group_result(ctx, pair, group_index, pieces, relevance_note):
-    """Pide un grupo (con un reintento si hace falta) y devuelve su `GroupResult`."""
+def _group_result(ctx, pair, group_index, pieces, relevance_note, sheet=False):
+    """Pide un grupo (con un reintento si hace falta) y devuelve su `GroupResult`. Con `sheet=True`
+    (T-507, REQ-258, REQ-259; ADR-0111) los documentos son solo las hojas de compliance y el pedido
+    lleva la instrucción `hoja`, sin Portal, sin respuestas de la Comisión y sin normas."""
     docs_text, doc_map = prompting.render_documents(pieces)
-    answers_text, answer_map = prompting.render_answers(pair.answers)
-    norms_text, norm_map = prompting.render_norms(pair.norms)
-    portal_text, portal_map = ctx.portal_block()
+    if sheet:
+        answers_text, norms_text, portal_text = "", "", ""
+        answer_map, norm_map, portal_map = {}, {}, {}
+    else:
+        answers_text, answer_map = prompting.render_answers(pair.answers)
+        norms_text, norm_map = prompting.render_norms(pair.norms)
+        portal_text, portal_map = ctx.portal_block()
     support_map = {**answer_map, **norm_map}
     schema = prompting.evaluation_schema(list(doc_map), list(support_map), list(portal_map))
-    system = prompting.load_prompt("evaluacion")
-    instruction = prompting.prompt_record("evaluacion")
+    prompt_name = "hoja" if sheet else "evaluacion"
+    system = prompting.load_prompt(prompt_name)
+    instruction = prompting.prompt_record(prompt_name)
     requirement_block = pair.text.render()
     pieces_record = [p.record() for p in pieces]
     if relevance_note:
@@ -875,7 +885,9 @@ def _group_result(ctx, pair, group_index, pieces, relevance_note):
         step = StepData(Purpose.GRUPO, pair.requirement, group_index=group_index,
                         documents=pieces_record, retry_of=previous)
         position = ctx.add(step)
-        pair.norms_given = True
+        if not sheet:
+            # P6: con la hoja no se mandó ninguna norma.
+            pair.norms_given = True
         try:
             result = _generate(messages, schema, step, ctx,
                                max_tokens=prompting.evaluation_max_tokens(),
@@ -1108,6 +1120,11 @@ def _read_pair_groups(ctx, pair):
             explanation=TOO_LONG_NOTE, unread_warning=True, ask=True)
         pair.seconds = ctx.clock() - started
         return
+    sheet = externals.sheet_pieces(offer_text, pair)
+    if sheet is not None:
+        # REQ-258, REQ-259 (ADR-0111): el punto externo con la hoja leída se lee solo con la hoja.
+        _read_sheet(ctx, pair, sheet, budget, started)
+        return
     plan, note = _plan_for(ctx, pair, budget)
     if plan.unread_groups:
         pair.anomalies.append({"type": ANOMALY_UNREAD_GROUPS,
@@ -1142,14 +1159,76 @@ def _read_pair_groups(ctx, pair):
     pair.seconds = ctx.clock() - started
 
 
-def _read_group(ctx, pair, pieces, note, budget, splits=0):
+def _sheet_within(entries, budget):
+    """Las piezas de las hojas `entries` (`DocumentText` con lectura) dentro de `budget`: el documento
+    entero si entra y, si no, ventanas de ese tope, como en `_within`."""
+    pieces = []
+    for entry in entries:
+        if entry.tokens <= budget:
+            pieces.append(documents.Piece(entry, entry.tokens))
+            continue
+        for part in sizing.windows(entry.page_tokens, budget):
+            pieces.append(_window(entry, part[0] + 1, part[-1] + 1))
+    return pieces
+
+
+def _read_sheet(ctx, pair, pieces, budget, started):
+    """T-507 (REQ-258, REQ-259, REQ-260, REQ-261; ADR-0111): lee el punto externo con la hoja de
+    compliance de la oferta en pedidos cuyos únicos documentos son las hojas (`hoja-v1`), con la misma
+    ubicación de citas y el mismo resultado por condición de siempre. Los demás documentos de la oferta no
+    entran: ni el reparto de su lectura ni lo que declaren cambian el resultado. La unión no cuenta lo que
+    no son las hojas: las páginas sin leer y los documentos sin lectura son los de las hojas."""
+    offer_text = ctx.offer_text
+    entries = externals.sheet_documents(offer_text)
+    readable = [entry for entry in entries if entry.reading is not None]
+    ids = {entry.document.pk for entry in entries}
+    if not all(piece.tokens <= budget for piece in pieces):
+        pieces = _sheet_within(readable, budget)
+    sheet_text = replace(
+        offer_text, documents=entries, pieces=pieces, budget=budget,
+        unread=[page for page in offer_text.unread if page["document"] in ids],
+        without_reading=[pk for pk in offer_text.without_reading if pk in ids])
+    plan = documents.plan_groups(sheet_text, budget=budget)
+    if plan.unread_groups:
+        pair.anomalies.append({"type": ANOMALY_UNREAD_GROUPS,
+                               "requirement": pair.requirement.number,
+                               "groups": plan.unread_groups})
+    too_long = 0
+    for index, group in enumerate(plan.groups):
+        if len(plan.groups) > 1:
+            ctx.report(f"Leyendo el requisito {pair.requirement.number}: grupo de la hoja de "
+                       f"compliance {index + 1} de {len(plan.groups)}", ctx.read_done, ctx.total)
+        too_long += _read_group(ctx, pair, group, None, budget, sheet=True)
+    pair.external_flagged = any(group.external for group in pair.groups)
+    for group in pair.groups:
+        # El campo `externo` no decide nada con la hoja delante (como cuando la hoja ya está subida).
+        group.external = False
+    pair.sheet_read = True
+    pair.combined = combine.combine(
+        pair.groups, unread=sheet_text.unread, without_reading=sheet_text.without_reading,
+        unread_groups=plan.unread_groups + too_long,
+        condition=pair.condition.condition.text if pair.condition is not None else "",
+        relevant_unread=list(sheet_text.unread))
+    if too_long and TOO_LONG_NOTE not in pair.combined.explanation:
+        pair.combined = replace(pair.combined, explanation=(
+            f"{pair.combined.explanation} {TOO_LONG_NOTE}".strip()))
+    # P6: qué hojas se leyeron y con qué instrucción (sin `regla`: no cambia cómo tratan el punto el
+    # verificador, la consistencia ni la barrera de las reglas).
+    pair.combined = replace(pair.combined, facts={
+        **pair.combined.facts,
+        "hoja_compliance": {"documentos": [entry.document.pk for entry in readable],
+                            "instruccion": settings.ASSESSMENT_PROMPT_VERSIONS["hoja"]}})
+    pair.seconds = ctx.clock() - started
+
+
+def _read_group(ctx, pair, pieces, note, budget, splits=0, sheet=False):
     """Lee un grupo y suma su resultado a `pair.groups`. Si su pedido no entra en el contexto
     (T-261), lo parte en dos y lee cada mitad, hasta `sizing.MAX_SPLITS` veces; lo que ni así
     entra queda como un grupo «no determinado» por lectura incompleta, con su anomalía (P6).
     Devuelve cuántas partes quedaron sin leer."""
     index = len(pair.groups)
     try:
-        pair.groups.append(_group_result(ctx, pair, index, pieces, note))
+        pair.groups.append(_group_result(ctx, pair, index, pieces, note, sheet=sheet))
         return 0
     except RequestTooLong as error:
         tokens, output = error.tokens, error.output
@@ -1160,7 +1239,7 @@ def _read_group(ctx, pair, pieces, note, budget, splits=0):
     if halves:
         pair.anomalies.append({"type": ANOMALY_SPLIT, **record})
         return sum(_read_group(ctx, pair, half, note if number == 0 else None, budget,
-                               splits + 1) for number, half in enumerate(halves))
+                               splits + 1, sheet=sheet) for number, half in enumerate(halves))
     pair.anomalies.append({"type": ANOMALY_TOO_LONG, **record})
     pair.groups.append(combine.GroupResult(
         index, prompting.NO_DETERMINADO, doubt=combine.INCOMPLETE, explanation=TOO_LONG_NOTE))
@@ -1821,7 +1900,7 @@ def _contrast_pair_requests(ctx, pair):
         messages = prompting.build_contrast_messages(
             system, pair.text.render(), conclusion, cited, _supports_text(combined),
             correction, portal_cites=portal_cites, previous=previous_output,
-            portal_offer=portal_offer)
+            portal_offer=portal_offer, sheet_source=pair.sheet_read)
         try:
             result = _generate(messages, prompting.CONTRAST_SCHEMA, step, ctx,
                                reasoning_step="contrast")
