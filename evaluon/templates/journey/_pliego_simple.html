@@ -1,4 +1,4 @@
-{% load static %}{% comment %}«Pliego y matriz» en la vista simple (feature 031, T-443; REQ-229, REQ-231, REQ-232): «Qué hay cargado», «Requisitos» y los accesos directos; debajo, los detalles de siempre (documentos y matriz) y «Más detalle». Reemplaza al tablero de mosaicos. Cada detalle es el mismo (mismo id `d-…`, mismos formularios) dentro de un `<details>`: el enlace de un acceso lo abre aunque no haya JavaScript. Cada número es un enlace al listado que lo explica (un cero no enlaza). Variables: `pliego` (`journey/pliego_simple.py`), `details`, `mas_detalle`, `abre`, `abre_mas`. Sin estilos ni scripts en línea.{% endcomment %}
+{% load accesos_tags static %}{% comment %}«Pliego y matriz» en la vista simple (feature 031, T-443; REQ-229, REQ-231, REQ-232): «Qué hay cargado», «Requisitos» y los accesos directos; debajo, los detalles de siempre (documentos y matriz) y «Más detalle». Reemplaza al tablero de mosaicos. Cada detalle es el mismo (mismo id `d-…`, mismos formularios) dentro de un `<details>`: el enlace de un acceso lo abre aunque no haya JavaScript. Cada número es un enlace al listado que lo explica (un cero no enlaza). Variables: `pliego` (`journey/pliego_simple.py`), `details`, `mas_detalle`, `abre`, `abre_mas`. Sin estilos ni scripts en línea.{% endcomment %}
 <link rel="stylesheet" href="{% static 'journey/resumen_evaluador.css' %}">
 <link rel="stylesheet" href="{% static 'journey/pliego_simple.css' %}">
 {% with p=pliego r=pliego.requisitos %}
@@ -38,12 +38,7 @@
     {% endif %}
   </section>
 
-  <section class="rv-caja rv-accesos" id="rv-accesos" aria-labelledby="rv-accesos-t">
-    <h2 id="rv-accesos-t">Accesos directos</h2>
-    <ul>
-      {% for a in p.accesos %}<li><a class="btn secundario" href="{{ a.url }}">{{ a.nombre }}</a></li>{% endfor %}
-    </ul>
-  </section>
+  {% accesos_directos p.accesos "pliego" %}
 </div>
 {% endwith %}
 <div class="rv-detalles" id="detalles">
