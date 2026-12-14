@@ -2,7 +2,7 @@
 
 Plan: `specs/036-externos-con-la-hoja-cargada/plan.md`
 
-Despliegue: pendiente
+Despliegue: aprobado 2026-12-14
 
 > El tablero (`docs/tablero.md`) se genera de este archivo. Al aprobarse el despliegue, la línea de arriba pasa a `Despliegue: aprobado AAAA-MM-DD`.
 
