@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="{% static 'journey/tablero.css' %}">
   <link rel="stylesheet" href="{% static 'journey/pase.css' %}">
   <link rel="stylesheet" href="{% static 'journey/avance.css' %}">
-  <script src="{% static 'journey/pase.js' %}"></script>
+  <script src="{% static 'journey/pase.js' %}" data-ingreso="{% url 'accounts:login' %}"></script>
   {% if user.is_authenticated %}<link rel="stylesheet" href="{% static 'journey/evi.css' %}">
   <script src="{% static 'journey/evi.js' %}" defer></script>{% endif %}
   {% block head %}{% endblock %}

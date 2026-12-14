@@ -1,4 +1,5 @@
-"""Pase de hoja entre secciones con transiciones entre documentos (REQ-139; ADR-0075; T-311).
+"""Pase de hoja con transiciones entre documentos (REQ-139; ADR-0075; T-311), que desde T-510 gira
+solo al pasar de la pantalla de ingreso a la primera pantalla; entre las demás el cambio es directo.
 Los tests leen `pase.css` y `pase.js` y las plantillas; el efecto en el navegador se revisa a mano
 en Edge (T-316). Todo el material es inventado (P4)."""
 
@@ -97,26 +98,42 @@ def test_with_reduced_motion_the_pass_is_a_short_fade():
     assert "::view-transition-old(hoja)" in reducido and "::view-transition-new(hoja)" in reducido
 
 
-def test_the_direction_script_is_tiny_local_and_listens_to_pagereveal():
-    """REQ-139 (ADR-0075): `pase.js` fija la dirección en `pagereveal` (unas 15 líneas), sin
-    direcciones externas, sin `eval`."""
+def test_the_script_is_tiny_local_and_listens_to_both_ends_of_the_navigation():
+    """REQ-139 (ADR-0075; T-510): `pase.js` es corto, escucha la página que se va (`pageswap`) y
+    la que llega (`pagereveal`), sin direcciones externas, sin `eval`."""
     js = leer("journey/pase.js")
     codigo = [l for l in js.splitlines() if l.strip() and not l.strip().startswith(("//", "/*", "*"))]
     assert len(codigo) <= 30, len(codigo)
-    assert "pagereveal" in js and "dataset" in js
+    assert "pagereveal" in js and "pageswap" in js and "dataset" in js
     for prohibido in ("http://", "https://", "eval(", "innerHTML", "document.write", "fetch("):
         assert prohibido not in js
 
 
-def test_the_direction_selectors_exist_in_the_sheet():
-    """REQ-139: las dos direcciones (adelante y atrás) están en la hoja y el script usa los
-    mismos valores."""
-    css = sin_comentarios(leer("journey/pase.css"))
+def test_the_sheet_only_turns_when_coming_from_the_login_screen():
+    """REQ-139 (T-510; pedido del responsable del 2026-12-14): entre pantallas el cambio es
+    directo. El script saltea la transición salvo al pasar de la pantalla de ingreso a otra, y ya
+    no hay pase hacia atrás ni dirección por pestaña."""
     js = leer("journey/pase.js")
-    valores = set(re.findall(r'data-pase="(\w+)"', css))
-    assert {"adelante", "atras"} <= valores
-    for valor in valores:
-        assert f'"{valor}"' in js or f"'{valor}'" in js, valor
+    css = sin_comentarios(leer("journey/pase.css"))
+    assert js.count("skipTransition()") == 2
+    assert "dataset.ingreso" in js and "navigation.activation" in js
+    # La página que se va saltea si no es la de ingreso; la que llega, si no viene de ella o si
+    # es la de ingreso otra vez (clave equivocada).
+    assert re.search(r"pageswap.*?!isLogin\(location\.href\).*?skipTransition", js, re.S)
+    assert re.search(r"pagereveal.*?!isLogin\(from\.url\)\s*\|\|\s*isLogin\(location\.href\).*?skipTransition",
+                     js, re.S)
+    assert "data-pase" not in css and "hoja-entra" not in css.replace("hoja-fundido-entra", "")
+    assert "nav.tabs a.tab" not in js
+
+
+@pytest.mark.django_db
+def test_the_script_tag_carries_the_login_address(client, operator_user):
+    """REQ-139 (T-510): la etiqueta del script lleva la dirección de la pantalla de ingreso, en
+    la pantalla de ingreso y en las demás."""
+    esperado = f'journey/pase.js" data-ingreso="{reverse("accounts:login")}"'
+    assert esperado in client.get(reverse("accounts:login")).content.decode()
+    assert client.login(username=operator_user.username, password=TEST_PASSWORD)
+    assert esperado in client.get(reverse("expedientes:index")).content.decode()
 
 
 @pytest.mark.django_db
