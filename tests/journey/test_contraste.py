@@ -121,6 +121,12 @@ def _pares() -> list[tuple[str, str, str, float]]:
     add("franja «El sistema pregunta» / «El sistema necesita»: --bg / --ink", "--bg", "--ink", TEXTO)
     # Acciones, pestañas y mosaico oscuro.
     add("texto sobre lima", "--on-lime", "--lime", TEXTO)
+    # Zona «Decisión de la Comisión» (T-511): texto y botones sobre el verde, iguales en los dos temas.
+    add("decisión: texto / verde", "--com-ink", "--com-bg", TEXTO)
+    add("decisión: botón principal", "--com-campo", "--com-ink", TEXTO)
+    add("decisión: botón principal (hover)", "--com-campo", "--com-btn-h", TEXTO)
+    add("decisión: botón secundario", "--com-ink", "--com-campo", TEXTO)
+    add("decisión: botón secundario (hover)", "--com-ink", "--com-campo-h", TEXTO)
     add("botón", "--on-btn", "--btn", TEXTO)
     add("botón (hover)", "--on-btn", "--btn-h", TEXTO)
     add("pestaña inactiva", "--nav-ink", "--nav-track", TEXTO)
