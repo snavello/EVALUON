@@ -28,3 +28,4 @@ Se propone **A**. Si la Comisión usa un navegador sin la función (Firefox), el
 - Más fácil: ningún script depende del pase; cada sección es una dirección propia; la animación se ajusta con CSS.
 - Más difícil: el efecto no se puede probar con los tests del proyecto (se revisa a mano en Edge); si el tablero tarda más de 4 s no hay animación.
 - Para revertir: borrar `pase.css` y `pase.js`; no hay otro cambio. Para pasar a B: agregar el script de intercepción sin tocar las plantillas.
+- Cambio del 2026-12-14 (T-510, pedido del responsable): el efecto queda solo al pasar de la pantalla de ingreso a la primera pantalla; `pase.js` saltea la transición en los demás cambios y se quitó la dirección por pestaña. La técnica no cambia.

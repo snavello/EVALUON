@@ -76,7 +76,7 @@ Qué significa cada prefijo:
 | **010** | 010 | Asistente técnico: Un asistente que compara la parte técnica de cada oferta con las especificaciones del pliego, renglón por… |  |
 | **011** | 011 | Pautas para documentos legibles por IA: Una sección que, con el sistema maduro, genera recomendaciones para redactar pliegos, circulares y… |  |
 
-## Tareas (514)
+## Tareas (515)
 
 | Código | Feature | Qué es | Estado |
 |---|---|---|---|
@@ -427,6 +427,7 @@ Qué significa cada prefijo:
 | **T-337** | 017 | Cuadros de indicadores arriba y detalle debajo en todas las secciones y el primer panel («Qué hay y qué falta»… | terminada |
 | **T-338** | 017 | Pliego y matriz más claros: Hay/Falta coherente, cumplimiento desglosado, renglones técnicos con su bien y cláusulas… | terminada |
 | **T-339** | 017 | Renglones técnicos de Evaluación sin repetir (mismo criterio que T-338) | terminada |
+| **T-510** | 017 | El efecto de hoja queda solo después del ingreso; entre pantallas el cambio es directo (pedido del responsable del… | terminada |
 | **T-340** | 018 | Armar los fixtures de los tres procedimientos de la tabla con el caso chico | terminada |
 | **T-341** | 018 | Escribir la tabla de 21 estados como test, antes del cálculo | terminada |
 | **T-342** | 018 | Preparar el cálculo sin cambiar comportamiento (origen de renglones, cuentas públicas, dictamen cargado, guarda de… | terminada |
@@ -737,7 +738,7 @@ Qué significa cada prefijo:
 | **REQ-136** | 017 | Cada usuario tiene en su perfil «Mis fotos»: sube, ve y quita hasta 10 fotos. Si no tiene fotos propias, se muestra la… |  |
 | **REQ-137** | 017 | Al subir una foto, el sistema la ajusta para que todas tengan el mismo tono, saturación, temperatura, brillo y… |  |
 | **REQ-138** | 017 | La foto se elige al azar entre las del usuario y cambia solo al cambiar de pantalla, nunca mientras se está en ella.… |  |
-| **REQ-139** | 017 | Al cambiar de sección, la pantalla pasa con efecto de hoja que gira. Con «reducir movimiento» activado en el equipo, el… |  |
+| **REQ-139** | 017 | Al entrar, la pantalla de ingreso pasa a la primera pantalla con efecto de hoja que gira; entre las demás pantallas el… |  |
 | **REQ-140** | 017 | Mientras corre un proceso largo (evaluar ofertas, proponer la matriz, leer un documento, explorar el Portal), se ve su… |  |
 | **REQ-141** | 017 | Los tableros muestran solo datos que el sistema tiene; lo que todavía no existe se muestra como «falta» o «pendiente»… |  |
 | **REQ-142** | 017 | La marca sigue siendo el logotipo «EVALU ON» y el isotipo «E + on» aprobados el 2026-10-13, con la misma forma, el… |  |
