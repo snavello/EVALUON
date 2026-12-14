@@ -43,7 +43,7 @@ flowchart LR
   F033["▶ 033 · Segunda lectura externa de lo…"]:::active
   F034["✓ 034 · «Probablemente cumple» y «Pro…"]:::done
   F035["▶ 035 · Evi al día, con preguntas de…"]:::active
-  F036["▶ 036 · Los puntos externos se resuel…"]:::active
+  F036["✓ 036 · Los puntos externos se resuel…"]:::done
   F001 --> F002
   F003 --> F002
   F001 --> F003
@@ -135,7 +135,7 @@ flowchart LR
 | [033 · Segunda lectura externa de los «Cumple», con las protecciones de la relectura](#033) | La segunda lectura externa de los «Cumple» no envía documentos de clases reservadas, exige la autorización del evaluador en pantalla y se puede pedir sobre una evaluación ya guardada (ADR-0107) | 7 de 7 · Despliegue | 13/13 | ██████████ 100% |
 | [034 · «Probablemente cumple» y «Probablemente no cumple», a la vista](#034) | Con evidencia para cumple y ninguna para no cumple, el punto es «Probablemente cumple»; los probables se muestran y cuentan como resultados propios en todas las pantallas, sobre la evaluación ya guardada (ADR-0109) | Terminada | 10/10 | ██████████ 100% |
 | [035 · Evi al día, con preguntas de la pantalla y respuesta por punto](#035) | Evi explica los siete resultados y la segunda lectura, ofrece preguntas de la pantalla abierta y responde por un punto del procedimiento con lo que el sistema ya propone, sin decidir | 6 de 7 · Auditoría | 2/2 | ██████████ 100% |
-| [036 · Los puntos externos se resuelven con la hoja de compliance cargada](#036) | Con la hoja de la oferta cargada, cada punto que el pliego marca como consulta externa queda «Cumple» o «No cumple» según lo que la hoja asienta, con su cita; si la hoja no lo trata, sigue sin determinar | 7 de 7 · Despliegue | 4/4 | ██████████ 100% |
+| [036 · Los puntos externos se resuelven con la hoja de compliance cargada](#036) | Con la hoja de la oferta cargada, cada punto que el pliego marca como consulta externa queda «Cumple» o «No cumple» según lo que la hoja asienta, con su cita; si la hoja no lo trata, sigue sin determinar | Terminada | 4/4 | ██████████ 100% |
 
 <a id="001"></a>
 
@@ -3181,11 +3181,11 @@ flowchart TD
 
 ## 036 · Los puntos externos se resuelven con la hoja de compliance cargada
 
-**Etapa actual:** 7 de 7 · Despliegue · [carpeta](../specs/036-externos-con-la-hoja-cargada)
+**Etapa actual:** Terminada · [carpeta](../specs/036-externos-con-la-hoja-cargada)
 
 ```mermaid
 flowchart LR
-  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["✓ 5. Verificación"]:::done --> E5["✓ 6. Auditoría"]:::done --> E6["▶ 7. Despliegue"]:::active
+  E0["✓ 1. Spec"]:::done --> E1["✓ 2. Plan"]:::done --> E2["✓ 3. Tareas"]:::done --> E3["✓ 4. Desarrollo"]:::done --> E4["✓ 5. Verificación"]:::done --> E5["✓ 6. Auditoría"]:::done --> E6["✓ 7. Despliegue"]:::done
   classDef done fill:#1a7f37,stroke:#116329,color:#ffffff
   classDef review fill:#0969da,stroke:#0550ae,color:#ffffff
   classDef active fill:#bf8700,stroke:#7d4e00,color:#ffffff
@@ -3195,11 +3195,11 @@ flowchart LR
 
 ### Qué falta
 
-- **Próximo paso:** Despliegue: lo prepara el implementador y lo aprueba el responsable.
+- **Próximo paso:** Feature terminada.
 
 ### Qué se hizo
 
-- Etapas completas: Spec, Plan, Tareas, Desarrollo, Verificación, Auditoría.
+- Etapas completas: Spec, Plan, Tareas, Desarrollo, Verificación, Auditoría, Despliegue.
 - ✓ T-506 · Redactar la instrucción `hoja-v1`, registrarla con sus controles y subir las reglas a `reglas-v26` (`1821a8d8` 2026-12-13)
 - ✓ T-507 · Leer el punto externo con hoja en un pedido propio, solo con la hoja, y resolverlo por sus condiciones citadas (`430e6eb2` 2026-12-13)
 - ✓ T-508 · Probar que el resultado no depende del reparto de la oferta, que la condición manda y que sin hoja nada cambia (`2c06f483` 2026-12-13)
