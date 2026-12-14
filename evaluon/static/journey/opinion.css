@@ -116,3 +116,18 @@
 /* T-413: «El pliego pide:» arriba de la opinión, a la vista; sobrio, como una nota. */
 .op-pliego-pide { margin: 10px 0 0; padding: 6px 12px; border-left: 3px solid var(--ink-2); background: var(--tile); font-size: var(--ev-t-sm); line-height: 1.45; max-width: 100ch; overflow-wrap: anywhere; }
 .ph .dec > .op-pliego-pide { margin: 12px 18px 0; }
+
+/* T-511 (REQ-228; pedido del responsable del 2026-12-14): la zona «Decisión de la Comisión» va sobre el verde
+   de la marca, para que se distinga del resto del recuadro, en la ficha de cada punto, en el detalle del punto
+   y en la propuesta. El texto y los botones que van directo sobre el verde usan tinta oscura en los dos temas;
+   los formularios que se despliegan conservan su propio fondo y los colores del tema. */
+.ph .ph-dec, .s4-prop .op-decision, .bloque.op-decision { background: var(--com-bg); color: var(--com-ink); }
+.s4-prop .op-decision { padding: 10px 12px; border-radius: var(--ev-radio-btn); }
+:is(.ph .ph-dec, .s4-prop .op-decision, .bloque.op-decision) :is(.dec-rot, .suave, .op-falta, .ayuda, h3, a:not(.btn)) { color: var(--com-ink); }
+:is(.ph .ph-dec, .s4-prop .op-decision, .bloque.op-decision) .btn.primario:not(details.acc form .btn) { background: var(--com-ink); color: var(--com-campo); }
+:is(.ph .ph-dec, .s4-prop .op-decision, .bloque.op-decision) .btn.primario:not(details.acc form .btn):hover { background: var(--com-btn-h); }
+:is(.ph .ph-dec, .s4-prop .op-decision, .bloque.op-decision) .btn.secundario:not(details.acc form .btn) { background: var(--com-campo); color: var(--com-ink); }
+:is(.ph .ph-dec, .s4-prop .op-decision, .bloque.op-decision) .btn.secundario:not(details.acc form .btn):hover { background: var(--com-campo-h); }
+:is(.ph .ph-dec, .s4-prop .op-decision, .bloque.op-decision) :focus-visible { outline-color: var(--com-ink); }
+:is(.ph .ph-dec, .s4-prop .op-decision, .bloque.op-decision) details.acc form { color: var(--ink); }
+:is(.ph .ph-dec, .s4-prop .op-decision, .bloque.op-decision) details.acc form :is(.ayuda, .suave) { color: var(--ink-2); }

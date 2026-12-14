@@ -129,6 +129,12 @@
 /* ---------- Tintas de estado y alias de los tokens viejos ----------
    Se declaran también en [data-theme] para que se recalculen si el tema se pone en un descendiente. */
 :root, [data-theme="negro"] {
+  /* Zona «Decisión de la Comisión» (T-511): verde de la marca, igual en los dos temas; el tema negro no los cambia */
+  --com-bg: var(--lime);
+  --com-ink: #171A20;
+  --com-campo: #FFFFFF;
+  --com-campo-h: #ECECEC;
+  --com-btn-h: #000000;
   --ok-bg: color-mix(in srgb, var(--ok) 20%, var(--bg));
   --ok-ink: color-mix(in srgb, var(--ok) 65%, var(--ink));
   --no-bg: color-mix(in srgb, var(--no) 20%, var(--bg));

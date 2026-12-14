@@ -80,7 +80,7 @@ body.app .ph .ph-grupo > header h3 { margin: 0; font: 600 var(--ev-t-h3)/1.2 var
 .ph .ph-aparte { margin: 0 18px 12px; font-size: var(--ev-t-sm); color: var(--ink-2); }
 
 /* Al pie: «Decide la Comisión» con las acciones. */
-.ph .ph-dec { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 14px; padding: 12px 18px 8px; border-top: 1px solid var(--line); background: var(--tile); border-radius: 0 0 var(--ev-radio-panel) var(--ev-radio-panel); }
+.ph .ph-dec { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 14px; padding: 12px 18px 8px; border-top: 1px solid var(--line); background: var(--com-bg); color: var(--com-ink); border-radius: 0 0 var(--ev-radio-panel) var(--ev-radio-panel); }
 .ph .ph-dec .dec-rot { margin: 6px 10px 0 0; }
 .ph .dec-acc { flex: 1 1 auto; min-width: 0; }
 
