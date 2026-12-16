@@ -266,3 +266,19 @@ def test_a_governing_amendment_is_counted_once_in_the_section(after, two_regimes
     assert not any("500/2024" in m.text for m in s5_rigen.status(None, after).missing)
     mine = [m for m in s5_normas.status(operator_user, after).missing if "500/2024" in m.text]
     assert len(mine) == 1
+
+
+def test_the_summary_tells_the_norms_of_the_system_from_the_ones_that_govern(
+        after, two_regimes, operator_user):
+    """T-513 (REQ-095): la frase separa las normas cargadas en el sistema de las que rigen este
+    procedimiento, para que no se lean como la misma cuenta."""
+    import re
+
+    from evaluon.norms.models import Norm
+
+    ctx = s5_rigen.context(operator_user, after, None)
+    assert ctx["total"] == Norm.objects.count() == 2 and ctx["loaded"] == 1
+    html = render_to_string(s5_rigen.PARTIAL, {"t": ctx})
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html))
+    assert "De las 2 normas cargadas en el sistema, 1 rige este procedimiento" in text
+    assert f"faltan cargar {ctx['missing']}." in text or f"falta cargar {ctx['missing']}." in text
