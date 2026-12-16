@@ -451,6 +451,8 @@ def context(user, procedure, request):
         "loaded": sum(1 for r in listed if r.state in (LOADED, UNVALIDATED)),
         "unvalidated": sum(1 for r in listed if r.state == UNVALIDATED),
         "missing": sum(1 for r in listed if r.state == MISSING),
+        # Todas las del sistema, para no confundirlas con las que rigen este procedimiento (T-513).
+        "total": Norm.objects.count(),
         "upload_url": upload_url(procedure),
     }
 

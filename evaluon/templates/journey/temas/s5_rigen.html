@@ -1,7 +1,7 @@
 {% comment %}Tema s5_rigen (T-215, REQ-095, REQ-097): «Normas que lo rigen y cuáles faltan». Una fila por norma: por qué lo rige, estado, de dónde vino y acciones. La que no aplica sale marcada; la que falta lleva «Subir archivo» hacia el ancla de subida de T-214 (#s5-subir). Recibe `t` (ver evaluon/journey/temas/s5_rigen.py).{% endcomment %}
 <div class="bloque" id="s5-rigen">
   <div class="bloque-cab"><h3>Normas que lo rigen y cuáles faltan</h3></div>
-  <p class="resumen-linea">Este procedimiento se autorizó el <b>{{ t.date }}</b>. <b>{{ t.loaded }}</b> norma{{ t.loaded|pluralize }} cargada{{ t.loaded|pluralize }}{% if t.unvalidated %}, <b>{{ t.unvalidated }}</b> sin validar{% endif %}; <b>{{ t.missing }}</b> falta{{ t.missing|pluralize:",n" }} cargar.</p>
+  <p class="resumen-linea">Este procedimiento se autorizó el <b>{{ t.date }}</b>. De las <b>{{ t.total }}</b> norma{{ t.total|pluralize }} cargada{{ t.total|pluralize }} en el sistema, <b>{{ t.loaded }}</b> rige{{ t.loaded|pluralize:",n" }} este procedimiento{% if t.unvalidated %}, <b>{{ t.unvalidated }}</b> sin validar{% endif %}; falta{{ t.missing|pluralize:",n" }} cargar <b>{{ t.missing }}</b>.</p>
   <div class="tabla-scroll"><table class="matriz lectura">
     <thead><tr><th scope="col">Norma</th><th scope="col">Por qué lo rige</th><th scope="col" class="e">Estado</th><th scope="col">De dónde vino</th><th scope="col">Acciones</th></tr></thead>
     <tbody>
